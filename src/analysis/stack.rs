@@ -1276,8 +1276,8 @@ panic fn on_panic() -> ! { loop {} }
             "`ping` names `pong` with `sym` here"
         );
         assert_eq!(
-            diags[0].note.as_deref(),
-            Some("the cycle: `ping` \u{2192} `pong` \u{2192} `ping`")
+            diags[0].notes,
+            ["the cycle: `ping` \u{2192} `pong` \u{2192} `ping`"]
         );
         assert!(diags[0].help.is_none());
         // No overflow with a stack of 16 bytes and a frame of 1000: the worst
@@ -1360,8 +1360,8 @@ panic fn on_panic() -> ! { loop {} }
             ]
         );
         assert_eq!(
-            diags[2].note.as_deref(),
-            Some("the stack bound reaches it through `_start` \u{2192} `main` \u{2192} `external`")
+            diags[2].notes,
+            ["the stack bound reaches it through `_start` \u{2192} `main` \u{2192} `external`"]
         );
         assert!(diags[2].help.as_deref().unwrap().contains("#[stack(N)]"));
         let stub = mir.body(BodyId(id(&mir, "stub") as u32));
@@ -1465,7 +1465,8 @@ panic fn on_panic() -> ! { loop {} }
             Some("declare a stack of at least 447 bytes, or make the deepest path need less")
         );
         // One line per part that is not 0.
-        let note = diag.note.as_deref().unwrap();
+        assert_eq!(diag.notes.len(), 1);
+        let note = &diag.notes[0];
         let lines: Vec<&str> = note.lines().collect();
         assert_eq!(lines.len(), 3, "{note}");
         assert_eq!(
@@ -1504,7 +1505,7 @@ panic fn on_panic() -> ! { loop {} }
         );
         let deep = mir.body(mir.inserted[0]).name.clone();
         let (_, diags) = run(&mir, &RISCV32IMAC, &[(&deep, 600)], 0);
-        let note = diags[0].note.as_deref().unwrap();
+        let note = &diags[0].notes[0];
         assert!(
             note.contains(&format!("`{}` (600, inserted)", shown(&deep))),
             "{note}"

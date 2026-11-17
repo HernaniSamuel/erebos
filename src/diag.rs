@@ -29,8 +29,9 @@ pub struct Diagnostic {
     /// The first label is the primary one.
     pub labels: Vec<Label>,
     pub help: Option<String>,
-    /// A fact about the error that is no advice, shown after the help.
-    pub note: Option<String>,
+    /// Facts about the error that are no advice, in the order they were
+    /// added, each on its own line after the help.
+    pub notes: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -55,7 +56,7 @@ impl Diagnostic {
             message: message.into(),
             labels: Vec::new(),
             help: None,
-            note: None,
+            notes: Vec::new(),
         }
     }
 
@@ -72,8 +73,9 @@ impl Diagnostic {
         self
     }
 
+    /// Adds a note after the ones already there.
     pub fn note(mut self, note: impl Into<String>) -> Self {
-        self.note = Some(note.into());
+        self.notes.push(note.into());
         self
     }
 }
@@ -135,9 +137,12 @@ pub fn render(diags: &[Diagnostic], sources: &SourceMap, color: bool) -> String 
         };
         let mut handler = GraphicalReportHandler::new_themed(theme).with_width(100);
         // `miette` has no note; its footer, shown after the help, is the
-        // nearest thing, and is set per diagnostic.
-        if let Some(note) = &diag.note {
-            handler = handler.with_footer(note.clone());
+        // nearest thing, and is set per diagnostic, one note per line.
+        if !diag.notes.is_empty() {
+            handler = handler.with_footer(diag.notes.join(
+                "
+",
+            ));
         }
         let report = WithSource {
             diag,
@@ -349,6 +354,35 @@ mod tests {
         let note = out.find("the cycle: a -> b").expect(&out);
         assert!(note > help, "{out}");
         assert_eq!(out.matches("the cycle").count(), 1, "{out}");
+    }
+
+    /// Notes are shown in the order they were added, one per line, after
+    /// the help.
+    #[test]
+    fn several_notes_are_shown_in_order_one_per_line_after_the_help() {
+        let mut sources = SourceMap::default();
+        let file = sources.add(
+            "test.ers",
+            "fn main() {}
+",
+        );
+        let diag = Diagnostic::error("test::example", "something is wrong")
+            .label(Span::new(file, 3, 7), "here")
+            .help("try something else")
+            .note("first note")
+            .note("second note");
+        assert_eq!(diag.notes, ["first note", "second note"]);
+
+        let out = render(&[diag], &sources, false);
+
+        let help = out.find("try something else").expect(&out);
+        let first = out.find("first note").expect(&out);
+        let second = out.find("second note").expect(&out);
+        assert!(help < first && first < second, "{out}");
+        let lines: Vec<_> = out.lines().collect();
+        let on = |text: &str| lines.iter().position(|l| l.contains(text)).unwrap();
+        assert_eq!(on("second note"), on("first note") + 1, "{out}");
+        assert_eq!(out.matches("first note").count(), 1, "{out}");
     }
 
     #[test]
