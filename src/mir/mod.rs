@@ -598,6 +598,7 @@ impl Body {
                             f(ptr);
                             f(len);
                         }
+                        Rvalue::MakeType(_, operands) => operands.iter_mut().for_each(&mut *f),
                         Rvalue::AddressOf { .. }
                         | Rvalue::Ref { .. }
                         | Rvalue::SliceAddress(_)
@@ -690,6 +691,7 @@ impl Body {
             Operand::Const(Const::Unit) => Ty::Unit,
             Operand::Const(Const::Static(s)) => s.def().address_ty(),
             Operand::Const(Const::Peripheral(p)) => p.def().address_ty(),
+            Operand::Const(Const::Type(..)) => Ty::Type,
         }
     }
 }
@@ -864,6 +866,10 @@ pub enum Ty {
     /// A peripheral type (ADR 0058): only the pointee of a pointer, through
     /// which its registers are reached. No value has it.
     Peripheral(PeripheralTypeRef),
+    /// `type` (ADR 0125): the type of a value that names a type, at compile
+    /// time only. Only the locals of a body marked `comptime` have it
+    /// (rule Y1).
+    Type,
 }
 
 /// An enum, listed in dumps (ADR 0035): its integer type, and the value of
@@ -1256,7 +1262,8 @@ impl Ty {
             | Ty::Int(_)
             | Ty::Ptr(_)
             | Ty::Slice(_)
-            | Ty::Peripheral(_) => true,
+            | Ty::Peripheral(_)
+            | Ty::Type => true,
         }
     }
 
@@ -1325,7 +1332,8 @@ impl Ty {
             | Ty::Int(_)
             | Ty::Ptr(_)
             | Ty::Ref(_)
-            | Ty::Peripheral(_) => false,
+            | Ty::Peripheral(_)
+            | Ty::Type => false,
         }
     }
 
@@ -1400,7 +1408,8 @@ impl Ty {
             | Ty::Ref(_)
             | Ty::Array(..)
             | Ty::Slice(_)
-            | Ty::Peripheral(_) => {}
+            | Ty::Peripheral(_)
+            | Ty::Type => {}
         }
     }
 
@@ -1485,6 +1494,8 @@ impl Ty {
             Ty::Peripheral(_) => {
                 unreachable!("a peripheral type has no size, and no value has it (ADR 0058)")
             }
+            // The number of a type in the evaluator (ADR 0125).
+            Ty::Type => Layout { size: 4, align: 4 },
         }
     }
 }
@@ -1567,6 +1578,7 @@ impl Statement {
                     f(ptr);
                     f(len);
                 }
+                Rvalue::MakeType(_, operands) => operands.iter().for_each(f),
                 Rvalue::AddressOf { .. }
                 | Rvalue::Ref { .. }
                 | Rvalue::SliceAddress(_)
@@ -1757,6 +1769,26 @@ pub enum Const {
     /// The address of a peripheral, a pointer made from an integer, through
     /// which its registers are reached (ADR 0058).
     Peripheral(PeripheralRef),
+    /// A type, a value of type `type` (ADR 0125): the number that names it
+    /// in the evaluator, and the type as written in dumps.
+    Type(u32, &'static str),
+}
+
+/// What an `Rvalue::MakeType` makes of the types it is given (ADR 0125).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TypeForm {
+    /// `*const T`, `*mut T`, `*const volatile T`, `*mut volatile T`
+    Ptr { mutable: bool, volatile: bool },
+    /// `&T`, `&mut T`, `&volatile T`, `&mut volatile T`
+    Ref { mutable: bool, volatile: bool },
+    /// `[T; N]`, with its length
+    Array(u64),
+    /// `[T]`
+    Slice,
+    /// `Option(T)`
+    Option,
+    /// `Result(T, E)`
+    Result,
 }
 
 #[derive(Clone, Debug)]
@@ -1791,6 +1823,9 @@ pub enum Rvalue {
     /// The length part of the slice in the place, a `usize`. It reads the
     /// slice, never what it points to.
     SliceLen(Place),
+    /// The type that `form` makes of the operands, which are of type `type`
+    /// (ADR 0125): only in a body marked `comptime` (rule Y1).
+    MakeType(TypeForm, Vec<Operand>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1915,6 +1950,7 @@ impl fmt::Display for Ty {
             Ty::Struct(s) => f.write_str(&s.def().name),
             Ty::Enum(e) => f.write_str(&e.def().name),
             Ty::Peripheral(p) => f.write_str(&p.def().name),
+            Ty::Type => f.write_str("type"),
         }
     }
 }
@@ -1968,6 +2004,7 @@ impl fmt::Display for Operand {
             }
             Operand::Const(Const::Static(s)) => write!(f, "const static {}", s.def().name),
             Operand::Const(Const::Peripheral(p)) => write!(f, "const peripheral {}", p.def().name),
+            Operand::Const(Const::Type(_, text)) => write!(f, "const type {text}"),
         }
     }
 }
@@ -1990,6 +2027,26 @@ impl fmt::Display for Rvalue {
             Rvalue::Slice { ptr, len } => write!(f, "slice({ptr}, {len})"),
             Rvalue::SliceAddress(place) => write!(f, "address({place})"),
             Rvalue::SliceLen(place) => write!(f, "len({place})"),
+            Rvalue::MakeType(form, operands) => {
+                let operands: Vec<String> = operands.iter().map(Operand::to_string).collect();
+                let form = match form {
+                    TypeForm::Ptr { mutable, volatile } => {
+                        let mutability = if *mutable { "mut" } else { "const" };
+                        let volatile = if *volatile { " volatile" } else { "" };
+                        format!("*{mutability}{volatile}")
+                    }
+                    TypeForm::Ref { mutable, volatile } => {
+                        let mutability = if *mutable { " mut" } else { "" };
+                        let volatile = if *volatile { " volatile" } else { "" };
+                        format!("&{mutability}{volatile}")
+                    }
+                    TypeForm::Array(len) => format!("[_; {len}]"),
+                    TypeForm::Slice => "[_]".to_owned(),
+                    TypeForm::Option => "Option".to_owned(),
+                    TypeForm::Result => "Result".to_owned(),
+                };
+                write!(f, "type {form} ({})", operands.join(", "))
+            }
         }
     }
 }

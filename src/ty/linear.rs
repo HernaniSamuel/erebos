@@ -85,6 +85,10 @@ impl Walk<'_, '_> {
                 found
             }
             Ty::Applied(applied) => applied.args.iter().any(|&arg| self.linear(arg)),
+            Ty::Computed(id) => match self.q.computed_type_if_known(id) {
+                Some(computed) => self.linear(computed),
+                None => false,
+            },
             Ty::Array(elem, _) | Ty::Slice(elem) => self.arrays && self.linear(*elem),
             Ty::Unit
             | Ty::Never
@@ -95,6 +99,7 @@ impl Walk<'_, '_> {
             | Ty::BitStruct(_)
             | Ty::Enum(_)
             | Ty::Peripheral(_)
+            | Ty::Type
             | Ty::Error => false,
         }
     }
@@ -406,6 +411,8 @@ fn operands_of<'a>(expr: &'a Expr, operands: &mut Vec<&'a Expr>, blocks: &mut Ve
         | ExprKind::ByteString(_)
         | ExprKind::Bool(_)
         | ExprKind::Unit
+        | ExprKind::TypeValue(_)
+        | ExprKind::NotAType(_)
         | ExprKind::SizeOf(_)
         | ExprKind::AlignOf(_)
         | ExprKind::OffsetOf(..)
@@ -426,6 +433,7 @@ fn operands_of<'a>(expr: &'a Expr, operands: &mut Vec<&'a Expr>, blocks: &mut Ve
         | ExprKind::Len(e)
         | ExprKind::End(e)
         | ExprKind::Comptime(e)
+        | ExprKind::PtrTy { pointee: e, .. }
         | ExprKind::Try(e, _)
         | ExprKind::Unary(_, e)
         | ExprKind::Deref(e)
@@ -434,6 +442,7 @@ fn operands_of<'a>(expr: &'a Expr, operands: &mut Vec<&'a Expr>, blocks: &mut Ve
         | ExprKind::Ref { place: e, .. } => operands.push(e),
         ExprKind::Call { args, .. }
         | ExprKind::Array(args)
+        | ExprKind::AppliedTy(_, args)
         | ExprKind::Variant(_, _, Some(args))
         | ExprKind::ContextVariant(_, _, Some(args)) => operands.extend(args),
         ExprKind::MethodCall { receiver, args, .. } => {

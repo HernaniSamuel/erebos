@@ -1,0 +1,83 @@
+// emit: typeck
+// Types are values of type `type` (ADR 0125): a constant of type `type` is a
+// type alias, used in every type position; a function returning `type`
+// computes one; `&x` and `[x; 4]` are a borrow and a repeat when `x` is a
+// variable, and a reference type and an array type when `x` is a type;
+// `==` and `!=` compare types, which `[u8; 4]` and `[u8; 2 + 2]` are alike
+// in. A type is copy.
+const Byte: type = u8;
+const Word: type = u32;
+const Ptr: type = *const Byte;
+const Table: type = [Byte; 2 + 2];
+const Shared: type = &volatile Word;
+const Maybe: type = Option(Ptr);
+const Alias: type = Byte;
+const Unit: type = ();
+const Never: type = (!);
+const X: Byte = 7;
+
+struct Pair { a: Byte, b: Word }
+
+fn Reg(wide: bool) -> type {
+    let mut t: type = u16;
+    if wide { t = u32; }
+    t
+}
+
+fn Wrap(depth: u32) -> type {
+    let mut t: type = Byte;
+    let mut i: u32 = 0;
+    while i < depth {
+        t = *const t;
+        i += 1;
+    }
+    t
+}
+
+fn Copies() -> type {
+    let a: type = Byte;
+    let b: type = a;
+    let c: type = a;
+    if b == c { a } else { Word }
+}
+
+fn alias_positions(p: Ptr, t: Table) -> Byte {
+    let a: Byte = X;
+    let b: Reg(true) = 1;
+    let c: *const Byte = &raw const a;
+    let d: [Byte; 2] = [a; 2];
+    let e: Option(Byte) = .Some(a);
+    let f: Maybe = .None;
+    let g: Pair = Pair { a: a, b: 2 };
+    let h: usize = size_of(Table) + align_of(Reg(false)) + offset_of(Pair, b);
+    let i: Byte = a as Alias;
+    let j: bool = comptime Byte == u8;
+    a
+}
+
+fn borrows() {
+    let x: u32 = 3;
+    let r: &u32 = &x;
+    let m: [u32; 4] = [x; 4];
+    let one: [u32; 1] = [x];
+}
+
+comptime {
+    assert(Byte == u8);
+    assert(Byte != Word);
+    assert(Table == [u8; 4]);
+    assert([u8; 4] == [u8; 2 + 2]);
+    assert(Alias == Byte);
+    assert(Reg(true) == u32);
+    assert(Wrap(2) == *const *const u8);
+    assert(Shared == &volatile u32);
+    assert(Copies() == u8);
+    assert(Maybe == Option(*const u8));
+    assert([u8] == [Byte]);
+    assert(type == type);
+    assert(Unit == ());
+    assert(Never == (!));
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

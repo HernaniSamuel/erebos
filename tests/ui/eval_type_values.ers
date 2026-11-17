@@ -1,0 +1,47 @@
+// emit: mir
+// Types at compile time (ADR 0125): a type function chooses a type by a
+// branch, another loops over a variable of type `type`, wrapping it; the
+// assertions on the types they return hold, and compare `[u8; 4]` with
+// `[u8; 2 + 2]` as the same type.
+fn Reg(wide: bool) -> type {
+    if wide { u32 } else { u16 }
+}
+
+fn Wrap(depth: u32) -> type {
+    let mut t: type = u8;
+    let mut i: u32 = 0;
+    while i < depth {
+        t = *const t;
+        i += 1;
+    }
+    t
+}
+
+fn Shape(kind: u8) -> type {
+    match kind {
+        0 => [u8; 4],
+        1 => &mut u16,
+        2 => [Wrap(1)],
+        _ => Option(Reg(false)),
+    }
+}
+
+const Narrow: type = Reg(false);
+const Many: usize = size_of(Wrap(5));
+
+comptime {
+    assert(Reg(true) == u32);
+    assert(Reg(false) != u32);
+    assert(Narrow == u16);
+    assert(Wrap(0) == u8);
+    assert(Wrap(3) == *const *const *const u8);
+    assert(Shape(0) == [u8; 2 + 2]);
+    assert(Shape(1) == &mut u16);
+    assert(Shape(2) == [*const u8]);
+    assert(Shape(3) == Option(u16));
+    assert(Many == 4);
+    assert(size_of(Shape(0)) == 4);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

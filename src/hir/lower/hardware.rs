@@ -344,7 +344,7 @@ impl Lowerer<'_> {
             _ => (&cluster.ty, None),
         };
         let (what, register) = match &elem.kind {
-            ast::TyKind::Named(path) => match self.named_ty(path) {
+            ast::TyKind::Named(path) => match self.named_ty_in(path, false) {
                 ty @ (Ty::Peripheral(_) | Ty::Error) => {
                     return (self.cluster_array(ty, len), true);
                 }
@@ -362,7 +362,9 @@ impl Lowerer<'_> {
             ast::TyKind::Ref { .. } => ("a reference type", false),
             ast::TyKind::Array { .. } => ("arrays", false),
             ast::TyKind::Slice(_) => ("a slice type", false),
-            ast::TyKind::Never | ast::TyKind::Unit => ("a built-in type", false),
+            ast::TyKind::Never | ast::TyKind::Unit | ast::TyKind::Type => {
+                ("a built-in type", false)
+            }
         };
         // Judged bad; the length is still computed, for its own errors.
         self.cluster_array(Ty::Error, len);
@@ -490,7 +492,7 @@ impl Lowerer<'_> {
     /// peripheral type.
     fn peripheral_of(&mut self, decl: &ast::PeripheralDecl) -> Ty {
         let what = match &decl.ty.kind {
-            ast::TyKind::Named(path) => match self.named_ty(path) {
+            ast::TyKind::Named(path) => match self.named_ty_in(path, false) {
                 ty @ (Ty::Peripheral(_) | Ty::Error) => return ty,
                 Ty::Struct(_) => "a struct",
                 Ty::BitStruct(_) => "a bit-field struct",
@@ -505,7 +507,7 @@ impl Lowerer<'_> {
             ast::TyKind::Ref { .. } => "a reference type",
             ast::TyKind::Array { .. } => "an array type",
             ast::TyKind::Slice(_) => "a slice type",
-            ast::TyKind::Never | ast::TyKind::Unit => "a built-in type",
+            ast::TyKind::Never | ast::TyKind::Unit | ast::TyKind::Type => "a built-in type",
         };
         self.diags.push(
             Diagnostic::error(

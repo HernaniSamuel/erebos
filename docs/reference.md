@@ -87,10 +87,11 @@ block.
   of it be named `llvm`.
 - **Keywords:** `align_of as asm break comptime const continue crate critical
   else entry enum extern false fn if impl interrupt let loop match mod mut
-  offset_of panic pub return self Self size_of static struct super true unsafe
-  use volatile while`. `self` and `Self` name the receiver and the type of an
-  `impl` (see "Functions of a type and methods"); `impl` starts an item.
-  `unsafe` starts a block or marks a function (see "`unsafe`").
+  offset_of panic pub return self Self size_of static struct super true type
+  unsafe use volatile while`. `self` and `Self` name the receiver and the type
+  of an `impl` (see "Functions of a type and methods"); `impl` starts an item.
+  `type` is the type of types (ADR 0125). `unsafe` starts a block or marks a
+  function (see "`unsafe`").
   `raw` is a keyword only right after `&`. `memory`, and the words inside a `memory`
   block (`region`, `origin`, `size`, `code`, `data`, `stack`, `in`), are no
   keywords: they are recognized only in their place (see "Memory maps"),
@@ -9135,6 +9136,9 @@ Every error has a stable code, shown with the message.
 | `ty::end-type` | `end(e)` with `e` of a type that is not a `#[linear]` struct: a scalar, a pointer, a struct that is not marked, an `Option` or a `Result` that holds a linear value |
 | `ty::end-private-field` | `end(e)` of a `#[linear]` struct with a field that is not visible where `end` is written (ADR 0050); the first such field is labeled |
 | `ty::never-in-memory` | `!` as a pointee, slice element, field, payload type, type argument of `Option` or `Result`, array element, register type, the type of a static, `extern static`, `const` or `comptime` value, a layout query operand, the referent of a reference, or under `&raw`, `&` or `&mut` |
+| `ty::type-in-memory` | `type` as the type of a field, an array or slice element, a payload, a pointee or referent, a type argument of `Option` or `Result`, a register, a bit field, a `static` or `extern static`, the operand of `size_of`, `align_of` or `offset_of`, or the target of `as`; several types in an array literal; a type computed at compile time that is `type`, written in such a position |
+| `ty::type-at-run-time` | a parameter of type `type` (which `comptime` parameters will allow, ADR 0126); in a body compiled for the target, a variable of type `type`, a call of a type function, a comparison of types and any other value of type `type`, outside a place required at compile time |
+| `ty::not-a-type` | a type position naming a constant of a type other than `type`, a function or a static, or a call of a function that does not return `type`; an operand of a pointer, array, slice or reference type, or of `Option` or `Result`, that is not a type; `&volatile e` and `&mut volatile e` with `e` not a type |
 | `ty::invalid-align` | `#[align(N)]` on a struct, static or function with `N` not a power of two, too large or below the natural alignment |
 | `ty::aligned-in-packed` | a packed struct containing a type with `#[align(N)]`, at any depth, such as an enum with such a payload |
 | `ty::not-comptime` | a run-time variable where a compile-time value is required, in a `const` operand of `asm` too |

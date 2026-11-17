@@ -5,9 +5,9 @@ use std::collections::HashMap;
 
 use crate::diag::Diagnostic;
 use crate::hir::{
-    Asm, AsmOperand, AsmOperandKind, AsmOption, AsmReg, AsmSym, BitStructId, Block, EnumId, Expr,
-    ExprId, ExprKind, FnId, Local, LocalId, ModuleId, NeverPosition, Stmt, StructId, Ty,
-    UnsizedPosition,
+    Asm, AsmOperand, AsmOperandKind, AsmOption, AsmReg, AsmSym, BitStructId, Block, BuiltinEnum,
+    EnumId, Expr, ExprId, ExprKind, FnId, IntTy, Local, LocalId, ModuleId, NeverInMemory,
+    NeverPosition, Stmt, StructId, Ty, UnsizedPosition,
 };
 use crate::span::Span;
 use crate::syntax::ast;
@@ -263,6 +263,13 @@ impl Lowerer<'_> {
         self.diags.push(diag.help(help));
     }
 
+    /// An expression of kind `kind` written at `span`, with an id of its own.
+    pub(super) fn new_expr(&mut self, kind: ExprKind, span: Span) -> Expr {
+        let id = ExprId(self.next_expr);
+        self.next_expr += 1;
+        Expr { id, kind, span }
+    }
+
     pub(super) fn block(&mut self, block: &ast::Block) -> Block {
         self.scopes.push(HashMap::new());
         let stmts = block.stmts.iter().map(|stmt| self.stmt(stmt)).collect();
@@ -354,6 +361,15 @@ impl Lowerer<'_> {
             self.unknown_self(name);
             return None;
         }
+        // A built-in type is a value of type `type` (ADR 0125).
+        if let Some(name) = plain_name(path) {
+            if name.name == "bool" {
+                return Some(ExprKind::TypeValue(Ty::Bool));
+            }
+            if let Some(int) = IntTy::from_name(&name.name) {
+                return Some(ExprKind::TypeValue(Ty::Int(int)));
+            }
+        }
         let named = self.lookup_path(path);
         let message = if path.segments.len() == 1 {
             format!("cannot find `{}` in this scope", written(path))
@@ -363,6 +379,25 @@ impl Lowerer<'_> {
         let diag = Diagnostic::error("resolve::unknown-name", message);
         let diag = match named {
             Named::Item(Def::Const(id)) => return Some(ExprKind::Const(id)),
+            // So is a declared type (ADR 0125).
+            Named::Item(Def::Struct(id)) => {
+                return Some(ExprKind::TypeValue(Ty::Struct(
+                    self.struct_tys[id.0 as usize],
+                )));
+            }
+            Named::Item(Def::BitStruct(id)) => {
+                return Some(ExprKind::TypeValue(Ty::BitStruct(
+                    self.bit_struct_tys[id.0 as usize],
+                )));
+            }
+            Named::Item(Def::Enum(id)) => {
+                return Some(ExprKind::TypeValue(Ty::Enum(self.enum_tys[id.0 as usize])));
+            }
+            Named::Item(Def::PeripheralType(id)) => {
+                return Some(ExprKind::TypeValue(Ty::Peripheral(
+                    self.peripheral_tys[id.0 as usize],
+                )));
+            }
             Named::Item(Def::Static(id)) => return Some(ExprKind::Static(id)),
             Named::Item(Def::Peripheral(id)) => return Some(ExprKind::Peripheral(id)),
             Named::Variant(id, index) => return Some(ExprKind::Variant(id, index, None)),
@@ -374,9 +409,6 @@ impl Lowerer<'_> {
             Named::Item(Def::Fn(_)) => diag
                 .label(path.span, "a function, which is not a value")
                 .help(format!("call it: `{}(...)`", written(path))),
-            Named::Item(def) => {
-                diag.label(path.span, format!("{}, which is not a value", def.what()))
-            }
             Named::TypeFn(def, _) => diag
                 .label(
                     path.span,
@@ -476,6 +508,17 @@ impl Lowerer<'_> {
             }
             ast::ExprKind::Bool(value) => ExprKind::Bool(*value),
             ast::ExprKind::Unit => ExprKind::Unit,
+            ast::ExprKind::TypeKw => ExprKind::TypeValue(Ty::Type),
+            ast::ExprKind::NeverTy => ExprKind::TypeValue(Ty::Never),
+            ast::ExprKind::PtrTy {
+                mutable,
+                volatile,
+                pointee,
+            } => ExprKind::PtrTy {
+                mutable: *mutable,
+                volatile: *volatile,
+                pointee: self.boxed(pointee),
+            },
             ast::ExprKind::Array(elems) => {
                 ExprKind::Array(elems.iter().map(|e| self.expr(e)).collect())
             }
@@ -568,6 +611,40 @@ impl Lowerer<'_> {
                     None => ExprKind::Len(first),
                 }
             }
+            // `Option(e)` and `Result(e, f)`: the built-in enums, with types
+            // written as expressions as arguments (ADR 0045, 0125).
+            ast::ExprKind::Call(path, args)
+                if let Some(name) = plain_name(path)
+                    && let Some(builtin) = BuiltinEnum::from_name(&name.name)
+                    && self.find_local(&name.name).is_none() =>
+            {
+                if args.len() != builtin.arity() {
+                    self.type_argument_count(expr.span, path, Some(builtin), args.len());
+                    for arg in args {
+                        self.expr(arg);
+                    }
+                    return Expr {
+                        id,
+                        kind: ExprKind::Unit,
+                        span: expr.span,
+                    };
+                }
+                let args = args
+                    .iter()
+                    .map(|arg| match arg.kind {
+                        // `!` is no type argument (ADR 0034, 0045).
+                        ast::ExprKind::NeverTy => {
+                            self.never_in_memory.push(NeverInMemory {
+                                span: arg.span,
+                                position: NeverPosition::TypeArgument,
+                            });
+                            self.new_expr(ExprKind::TypeValue(Ty::Error), arg.span)
+                        }
+                        _ => self.expr(arg),
+                    })
+                    .collect();
+                ExprKind::AppliedTy(builtin, args)
+            }
             // A function's arguments, or the values of a variant's payload
             // (ADR 0039), which type checking counts.
             ast::ExprKind::Call(path, args) => {
@@ -624,8 +701,13 @@ impl Lowerer<'_> {
                 mutable: *mutable,
                 place: self.boxed(place),
             },
-            ast::ExprKind::Ref { mutable, expr } => ExprKind::Ref {
+            ast::ExprKind::Ref {
+                mutable,
+                volatile,
+                expr,
+            } => ExprKind::Ref {
                 mutable: *mutable,
+                volatile: *volatile,
                 place: self.boxed(expr),
             },
             ast::ExprKind::Binary(op, lhs, rhs, op_span) => {

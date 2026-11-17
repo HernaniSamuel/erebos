@@ -1,0 +1,71 @@
+// Types as values (ADR 0125): constants of type `type` are type aliases, and
+// a function returning `type` computes one; both are used as the types of
+// locals, of a field, and as the operand of `size_of`, and the types
+// compared at compile time agree with the layouts the program prints.
+// expect-output: 1 4 2 4 8
+// expect-output: ok
+// expect-exit: 0
+mod board;
+use board::{exit, putc};
+
+const Byte: type = u8;
+const Word: type = u32;
+const Cells: type = [Byte; 2 + 2];
+
+fn Reg(wide: bool) -> type {
+    let mut t: type = u16;
+    if wide {
+        t = u32;
+    }
+    t
+}
+
+struct Frame {
+    tag: Byte,
+    len: Reg(false),
+    data: Cells,
+}
+
+comptime {
+    assert(Reg(true) == Word);
+    assert(Cells == [u8; 4]);
+    assert(size_of(Frame) == 8);
+}
+
+fn digit(n: usize) {
+    putc(b'0' + n as u8);
+}
+
+entry fn main() -> ! {
+    digit(size_of(Byte));
+    putc(b' ');
+    digit(size_of(Reg(true)));
+    putc(b' ');
+    digit(size_of(Reg(false)));
+    putc(b' ');
+    digit(size_of(Cells));
+    putc(b' ');
+    digit(size_of(Frame));
+    putc(b'\n');
+
+    let b: Byte = 200;
+    let w: Reg(true) = 70000;
+    let h: Reg(false) = 500;
+    let cells: Cells = [1, 2, 3, 4];
+    let frame: Frame = Frame { tag: b, len: h, data: cells };
+    let sum: Word = frame.tag as Word + w + frame.len as Word + frame.data[3] as Word;
+    if sum == 70704 {
+        putc(b'o');
+        putc(b'k');
+    } else {
+        putc(b'n');
+        putc(b'o');
+    }
+    putc(b'\n');
+    exit(0)
+}
+
+panic fn on_panic() -> ! {
+    putc(b'p');
+    exit(1)
+}

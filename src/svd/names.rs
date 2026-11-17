@@ -280,6 +280,10 @@ mod tests {
         assert_eq!(lower("CRITICAL"), "critical_");
         // So is `interrupt` (ADR 0084).
         assert_eq!(lower("INTERRUPT"), "interrupt_");
+        // So is `type` (ADR 0125): an SVD name `TYPE` is renamed like any
+        // other keyword, with no change to the code that does it.
+        assert_eq!(lower("TYPE"), "type_");
+        assert_eq!(name("type", Index::Whole, Case::Keep), "type_");
         assert_eq!(lower("CORE"), "core_");
         assert_eq!(lower("U8"), "u8_");
         assert_eq!(name("OPTION", Index::Whole, Case::Pascal), "Option_");

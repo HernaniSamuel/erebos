@@ -342,6 +342,7 @@ File {
                                     init: Expr {
                                         kind: Ref {
                                             mutable: false,
+                                            volatile: false,
                                             expr: Expr {
                                                 kind: Name(
                                                     Path {
@@ -393,6 +394,7 @@ File {
                                     init: Expr {
                                         kind: Ref {
                                             mutable: true,
+                                            volatile: false,
                                             expr: Expr {
                                                 kind: Name(
                                                     Path {
@@ -546,6 +548,7 @@ File {
                                     init: Expr {
                                         kind: Ref {
                                             mutable: false,
+                                            volatile: false,
                                             expr: Expr {
                                                 kind: Name(
                                                     Path {
@@ -597,6 +600,7 @@ File {
                                     init: Expr {
                                         kind: Ref {
                                             mutable: false,
+                                            volatile: false,
                                             expr: Expr {
                                                 kind: Field(
                                                     Expr {
@@ -657,6 +661,7 @@ File {
                                     init: Expr {
                                         kind: Ref {
                                             mutable: true,
+                                            volatile: false,
                                             expr: Expr {
                                                 kind: Name(
                                                     Path {
@@ -715,9 +720,11 @@ File {
                                     init: Expr {
                                         kind: Ref {
                                             mutable: false,
+                                            volatile: false,
                                             expr: Expr {
                                                 kind: Ref {
                                                     mutable: false,
+                                                    volatile: false,
                                                     expr: Expr {
                                                         kind: Name(
                                                             Path {
@@ -779,9 +786,11 @@ File {
                                     init: Expr {
                                         kind: Ref {
                                             mutable: false,
+                                            volatile: false,
                                             expr: Expr {
                                                 kind: Ref {
                                                     mutable: true,
+                                                    volatile: false,
                                                     expr: Expr {
                                                         kind: Name(
                                                             Path {
@@ -843,9 +852,11 @@ File {
                                     init: Expr {
                                         kind: Ref {
                                             mutable: true,
+                                            volatile: false,
                                             expr: Expr {
                                                 kind: Ref {
                                                     mutable: false,
+                                                    volatile: false,
                                                     expr: Expr {
                                                         kind: Name(
                                                             Path {
@@ -900,6 +911,7 @@ File {
                                     init: Expr {
                                         kind: Ref {
                                             mutable: false,
+                                            volatile: false,
                                             expr: Expr {
                                                 kind: Deref(
                                                     Expr {
@@ -956,6 +968,7 @@ File {
                                     init: Expr {
                                         kind: Ref {
                                             mutable: true,
+                                            volatile: false,
                                             expr: Expr {
                                                 kind: Field(
                                                     Expr {
@@ -1016,6 +1029,7 @@ File {
                                     init: Expr {
                                         kind: Ref {
                                             mutable: false,
+                                            volatile: false,
                                             expr: Expr {
                                                 kind: Index(
                                                     Expr {
@@ -1108,6 +1122,7 @@ File {
                                                     Expr {
                                                         kind: Ref {
                                                             mutable: false,
+                                                            volatile: false,
                                                             expr: Expr {
                                                                 kind: Name(
                                                                     Path {
@@ -1135,6 +1150,7 @@ File {
                                                     Expr {
                                                         kind: Ref {
                                                             mutable: false,
+                                                            volatile: false,
                                                             expr: Expr {
                                                                 kind: Name(
                                                                     Path {
@@ -1204,6 +1220,7 @@ File {
                                                     Expr {
                                                         kind: Ref {
                                                             mutable: false,
+                                                            volatile: false,
                                                             expr: Expr {
                                                                 kind: Name(
                                                                     Path {

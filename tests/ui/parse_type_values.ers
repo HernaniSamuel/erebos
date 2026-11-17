@@ -1,0 +1,59 @@
+// emit: ast
+// A type is an expression where a value is expected (ADR 0125): `type`, a
+// pointer type, a reference type, an array type, a slice type, the unit type,
+// the never type and `Option` and `Result` of types, as a constant's
+// initializer and as an argument. `!` is the never type before a token that
+// cannot begin an expression, and a not before one that can; `*const` and
+// `*mut` never begin a dereference.
+const T: type = type;
+const P: type = *const u8;
+const PM: type = *mut u8;
+const PV: type = *const volatile u8;
+const PMV: type = *mut volatile u8;
+const R: type = &u8;
+const RM: type = &mut u8;
+const RV: type = &volatile u8;
+const RMV: type = &mut volatile u8;
+const A: type = [u8; 4];
+const S: type = [u8];
+const U: type = ();
+const N: type = (!);
+const O: type = Option(*const u8);
+const E: type = Result(&u8, [u8; 2]);
+const PP: type = *const *mut [u16; 2];
+
+fn takes(t: type) {}
+
+fn arguments() {
+    takes(type);
+    takes(*const u8);
+    takes(&mut volatile u8);
+    takes([u8; 4]);
+    takes([u8]);
+    takes(());
+    takes(!);
+    takes(Option(!));
+    takes(Result((), !));
+}
+
+fn nots(x: bool, y: u8) {
+    takes(!);
+    takes(!,);
+    let a: bool = !x;
+    let b: bool = !-y == 1;
+    let c: bool = !!x;
+    let d: bool = !{ x };
+    let e: bool = !(x);
+    let f: bool = !*(&x as *const bool);
+    let g: bool = !&x == &false;
+    match x {
+        true => !,
+        false => !x,
+    };
+    [!];
+    [!; 4];
+    let h: bool = ! == !;
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

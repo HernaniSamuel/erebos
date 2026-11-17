@@ -1,0 +1,33 @@
+// emit: hir
+// A type written as an expression lowers to a type value, and a type with a
+// computed part (a path to a constant, a call) to a body of its own that
+// type checking normalizes (ADR 0125).
+const Byte: type = u8;
+const Ptr: type = *const Byte;
+const Table: type = [Byte; 2 + 2];
+
+struct Pair { a: u16, b: u16 }
+
+fn Reg(wide: bool) -> type {
+    if wide { u32 } else { u16 }
+}
+
+struct Holder {
+    byte: Byte,
+    reg: Reg(true),
+    ptr: *const Byte,
+    list: Option(Byte),
+}
+
+fn locals(n: u32) {
+    let a: Byte = 1;
+    let b: Reg(false) = 2;
+    let c: Option(*const Byte) = .None;
+}
+
+fn values() -> type {
+    Pair
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

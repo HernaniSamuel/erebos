@@ -101,6 +101,9 @@ enum PeripheralFailures {
     Ignored,
 }
 
+/// The bytes of a value of type `type` in the evaluator (ADR 0125).
+pub const TYPE_BYTES: usize = 4;
+
 /// How diagnostics name a body.
 fn describe(q: &Queries, f: &hir::Fn) -> String {
     let hir = q.hir;
@@ -109,6 +112,7 @@ fn describe(q: &Queries, f: &hir::Fn) -> String {
         Some(Comptime::Static(id)) => format!("the static `{}`", hir.static_(id).path),
         Some(Comptime::Block) => "this `comptime` block".to_owned(),
         Some(Comptime::Value) => "this value".to_owned(),
+        Some(Comptime::Type) => "this type".to_owned(),
         Some(Comptime::Discriminant(id, index)) => variant_name(q.enum_def(id), index),
         Some(Comptime::Bits(id, index)) => {
             let def = hir.bit_struct(id);
@@ -286,6 +290,15 @@ pub struct Queries<'h> {
     /// argument computed at compile time, and of each end of a bit field's
     /// bits (ADR 0059).
     values: HashMap<FnId, Option<u64>>,
+    /// The type each type computed at compile time denotes, normalized;
+    /// `{error}` if it failed (reported).
+    computed_types: HashMap<FnId, hir::Ty>,
+    /// Where each type computed at compile time is written (ADR 0125): what
+    /// its value may be there.
+    computed_positions: HashMap<FnId, hir::UnsizedPosition>,
+    /// The types that values of type `type` name, normalized: the number of
+    /// a type is its index (ADR 0125). A type is there once.
+    type_values: Vec<hir::Ty>,
     /// Read-only data computed at compile time, and what it came from.
     data: Vec<ConstData>,
     data_ids: HashMap<DataSource, DataId>,
@@ -354,6 +367,16 @@ impl<'h> Queries<'h> {
             byte_string_ids: HashMap::new(),
             comptime: HashMap::new(),
             values: HashMap::new(),
+            computed_types: HashMap::new(),
+            computed_positions: hir
+                .computed_uses
+                .iter()
+                .filter_map(|found| match found.ty {
+                    hir::Ty::Computed(id) => Some((id, found.position)),
+                    _ => None,
+                })
+                .collect(),
+            type_values: Vec::new(),
             data: Vec::new(),
             data_ids: HashMap::new(),
             vector_table: None,
@@ -451,7 +474,17 @@ impl<'h> Queries<'h> {
     /// needed it.
     pub fn check_all(&mut self) {
         let hir = self.hir;
+        // Every type computed at compile time first, so that what looks at a
+        // type without computing anything finds each one computed
+        // (`computed_type_if_known`; ADR 0125).
+        for (id, f) in hir.fns() {
+            if f.comptime == Some(Comptime::Type) {
+                self.computed_type(id);
+            }
+        }
         ty::report_never_in_memory(self);
+        ty::report_types_in_memory(self);
+        ty::report_computed_uses(self);
         ty::report_unsized_types(self);
         ty::report_peripherals_by_value(self);
         ty::report_volatile_peripherals(self);
@@ -961,24 +994,27 @@ impl<'h> Queries<'h> {
         if ty.is_normal() {
             return ty;
         }
+        // `type` is no type of memory: a part computed to be `type` is a
+        // mistake reported where it is written (ADR 0125), and the type
+        // holding it is `{error}`.
         match ty {
             hir::Ty::Array(elem, len) => {
                 let elem = self.normalize(*elem);
                 match (self.array_len(len), elem) {
-                    (_, hir::Ty::Error) | (None, _) => hir::Ty::Error,
+                    (_, hir::Ty::Error | hir::Ty::Type) | (None, _) => hir::Ty::Error,
                     (Some(len), elem) => hir::Ty::array(elem, len),
                 }
             }
             hir::Ty::Ptr(ptr) => match self.normalize(*ptr.pointee) {
-                hir::Ty::Error => hir::Ty::Error,
+                hir::Ty::Error | hir::Ty::Type => hir::Ty::Error,
                 pointee => hir::Ty::ptr(ptr.mutable, ptr.volatile, pointee),
             },
             hir::Ty::Ref(r) => match self.normalize(*r.referent) {
-                hir::Ty::Error => hir::Ty::Error,
+                hir::Ty::Error | hir::Ty::Type => hir::Ty::Error,
                 referent => hir::Ty::reference(r.mutable, r.volatile, referent),
             },
             hir::Ty::Slice(elem) => match self.normalize(*elem) {
-                hir::Ty::Error => hir::Ty::Error,
+                hir::Ty::Error | hir::Ty::Type => hir::Ty::Error,
                 elem => hir::Ty::slice(elem),
             },
             hir::Ty::Applied(applied) => {
@@ -987,12 +1023,149 @@ impl<'h> Queries<'h> {
                     .iter()
                     .map(|&arg| self.normalize(arg))
                     .collect();
-                if args.contains(&hir::Ty::Error) {
+                if args.contains(&hir::Ty::Error) || args.contains(&hir::Ty::Type) {
                     return hir::Ty::Error;
                 }
                 hir::Ty::Enum(self.instance(applied.builtin, args))
             }
+            hir::Ty::Computed(id) => self.computed_type(id),
             ty => ty,
+        }
+    }
+
+    /// The type that the body `id` computes, of type `type`, normalized, or
+    /// `{error}` if it failed (reported) (ADR 0125).
+    pub fn computed_type(&mut self, id: FnId) -> hir::Ty {
+        let ty = self.computed_type_raw(id);
+        self.fits_position(id, ty)
+    }
+
+    /// `ty`, the value of the type computed by `id`, as its position takes
+    /// it: `{error}` where it may not be `type`, `!` or `[T]`, which was
+    /// reported where the type is written (`ty::report_computed_uses`), as
+    /// these are when written out (ADR 0031, 0034, 0125).
+    fn fits_position(&self, id: FnId, ty: hir::Ty) -> hir::Ty {
+        use hir::{NeverPosition as N, UnsizedPosition as P};
+        match (ty, self.computed_positions.get(&id)) {
+            // A constant is a value, not memory (ADR 0029).
+            (hir::Ty::Type, Some(P::Memory(position))) if *position != N::Const => hir::Ty::Error,
+            (hir::Ty::Never, Some(P::Memory(_))) => hir::Ty::Error,
+            // Behind a pointer or a reference it is a slice's pointee.
+            (hir::Ty::Slice(_), Some(P::Memory(N::Pointee | N::Referent))) => ty,
+            (hir::Ty::Slice(_), Some(_)) => hir::Ty::Error,
+            _ => ty,
+        }
+    }
+
+    /// The type that the body `id` computes, whatever its position allows.
+    pub fn computed_type_raw(&mut self, id: FnId) -> hir::Ty {
+        if let Some(&ty) = self.computed_types.get(&id) {
+            return ty;
+        }
+        let f = self.hir.fn_(id);
+        let span = f.span;
+        let what = describe(self, f);
+        if !self.start(Item::Value(id), span, what.clone()) {
+            return hir::Ty::Error;
+        }
+        let value = self.mir_body(id).and_then(|body| {
+            let origin = Origin { what, span };
+            eval::evaluate(self, body, origin)
+        });
+        self.finish(Item::Value(id));
+        let ty = match value {
+            Some(value) => self.type_of_value(value.int(TYPE_BYTES)),
+            None => hir::Ty::Error,
+        };
+        self.computed_types.insert(id, ty);
+        ty
+    }
+
+    /// The type that the body `id` computes, if it was computed already:
+    /// for the checks that read types without computing any (`is_copy`,
+    /// `is_linear`). `check_all` computes every one before it checks
+    /// anything.
+    pub fn computed_type_if_known(&self, id: FnId) -> Option<hir::Ty> {
+        let ty = self.computed_types.get(&id).copied()?;
+        Some(self.fits_position(id, ty))
+    }
+
+    /// The number that a value of type `type` holds for `ty`, normalized
+    /// first: two types that are the same type have one number (ADR 0125).
+    pub fn type_value(&mut self, ty: hir::Ty) -> u64 {
+        let ty = self.normalize(ty);
+        match self.type_values.iter().position(|&known| known == ty) {
+            Some(index) => index as u64,
+            None => {
+                self.type_values.push(ty);
+                self.type_values.len() as u64 - 1
+            }
+        }
+    }
+
+    /// The type that the number `value` names, as a value of type `type`
+    /// holds it. A number no type has is never made.
+    pub fn type_of_value(&self, value: u64) -> hir::Ty {
+        self.type_values[value as usize]
+    }
+
+    /// The number of the type that `form` makes of the types numbered
+    /// `operands` (ADR 0125), the array's length being in `form`; or why it
+    /// makes none: a part that no memory could hold, or one that failed
+    /// (`ty::made_type_failure` says it).
+    pub fn make_type(
+        &mut self,
+        form: mir::TypeForm,
+        operands: &[u64],
+    ) -> Result<u64, ty::MadeTypeFailure> {
+        for &operand in operands {
+            // Behind a pointer or a reference `[T]` is a slice's pointee.
+            let behind = matches!(form, mir::TypeForm::Ptr { .. } | mir::TypeForm::Ref { .. });
+            match self.type_of_value(operand) {
+                hir::Ty::Type => return Err(ty::MadeTypeFailure::Type),
+                hir::Ty::Never => return Err(ty::MadeTypeFailure::Never),
+                slice @ hir::Ty::Slice(_) if !behind => {
+                    return Err(ty::MadeTypeFailure::Unsized(slice));
+                }
+                hir::Ty::Error => return Err(ty::MadeTypeFailure::Failed),
+                _ => {}
+            }
+        }
+        let arg = |q: &Self, i: usize| q.type_of_value(operands[i]);
+        let ty = match form {
+            mir::TypeForm::Ptr { mutable, volatile } => {
+                hir::Ty::ptr(mutable, volatile, arg(self, 0))
+            }
+            mir::TypeForm::Ref { mutable, volatile } => {
+                hir::Ty::reference(mutable, volatile, arg(self, 0))
+            }
+            mir::TypeForm::Array(len) => hir::Ty::array(arg(self, 0), len),
+            mir::TypeForm::Slice => hir::Ty::slice(arg(self, 0)),
+            mir::TypeForm::Option => hir::Ty::applied(BuiltinEnum::Option, vec![arg(self, 0)]),
+            mir::TypeForm::Result => {
+                hir::Ty::applied(BuiltinEnum::Result, vec![arg(self, 0), arg(self, 1)])
+            }
+        };
+        Ok(self.type_value(ty))
+    }
+
+    /// Reports why `form` could make no type of its operands, at `span`,
+    /// unless it was reported already (`make_type`).
+    pub fn report_made_type(
+        &mut self,
+        failure: ty::MadeTypeFailure,
+        form: mir::TypeForm,
+        span: Span,
+    ) {
+        let what = match form {
+            mir::TypeForm::Ptr { .. } => "the pointee of a pointer",
+            mir::TypeForm::Ref { .. } => "the referent of a reference",
+            mir::TypeForm::Array(_) => "an array element",
+            mir::TypeForm::Slice => "the element type of a slice",
+            mir::TypeForm::Option | mir::TypeForm::Result => "a type argument",
+        };
+        if let Some(diag) = ty::made_type_failure(failure, what, span) {
+            self.diags.push(diag);
         }
     }
 
@@ -1819,10 +1992,11 @@ impl<'h> Queries<'h> {
             // Stored as its integer type, which is all MIR sees: its fields
             // are shifts and masks of it (ADR 0059).
             hir::Ty::BitStruct(s) => mir::Ty::Int(s.int),
-            hir::Ty::Applied(_) => {
+            hir::Ty::Applied(_) | hir::Ty::Computed(_) => {
                 let ty = self.normalize(ty);
                 self.mir_ty(ty)
             }
+            hir::Ty::Type => mir::Ty::Type,
             hir::Ty::Peripheral(p) => mir::Ty::Peripheral(self.mir_peripheral_type(p.id)),
             hir::Ty::Error => unreachable!("MIR is only built for well-typed programs"),
         }
@@ -2017,7 +2191,7 @@ impl<'h> Queries<'h> {
                     .into_iter()
                     .any(|value| self.lacks_layout_in(value, seen, peripherals))
             }
-            hir::Ty::Applied(_) => {
+            hir::Ty::Applied(_) | hir::Ty::Computed(_) => {
                 let ty = self.normalize(ty);
                 self.lacks_layout(ty, seen, peripherals)
             }

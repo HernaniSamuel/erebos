@@ -69,63 +69,53 @@ resolve::duplicate-type
     ╰────
 resolve::unknown-type
 
-  × unknown type `a::C`
+  × unknown type `a::E::V`
     ╭─[resolve_module_names.ers:20:12]
  19 │ fn kinds() {
- 20 │     let x: a::C = 0;
-    ·            ──┬─
-    ·              ╰── a constant, not a type
- 21 │     let v: a::E::V = a::E::V;
-    ╰────
-resolve::unknown-type
-
-  × unknown type `a::E::V`
-    ╭─[resolve_module_names.ers:21:12]
- 20 │     let x: a::C = 0;
- 21 │     let v: a::E::V = a::E::V;
+ 20 │     let v: a::E::V = a::E::V;
     ·            ───┬───
     ·               ╰── a variant, not a type
- 22 │     a::C();
+ 21 │     a::C();
     ╰────
 resolve::unknown-function
 
   × cannot find function `a::C`
-    ╭─[resolve_module_names.ers:22:5]
- 21 │     let v: a::E::V = a::E::V;
- 22 │     a::C();
+    ╭─[resolve_module_names.ers:21:5]
+ 20 │     let v: a::E::V = a::E::V;
+ 21 │     a::C();
     ·     ──┬─
     ·       ╰── a constant, not a function
- 23 │     a::E {};
+ 22 │     a::E {};
     ╰────
 resolve::unknown-type
 
   × unknown struct `a::E`
-    ╭─[resolve_module_names.ers:23:5]
- 22 │     a::C();
- 23 │     a::E {};
+    ╭─[resolve_module_names.ers:22:5]
+ 21 │     a::C();
+ 22 │     a::E {};
     ·     ──┬─
     ·       ╰── an enum, not a struct
- 24 │     a::E::V {};
+ 23 │     a::E::V {};
     ╰────
 resolve::unknown-type
 
   × unknown struct `a::E::V`
-    ╭─[resolve_module_names.ers:24:5]
- 23 │     a::E {};
- 24 │     a::E::V {};
+    ╭─[resolve_module_names.ers:23:5]
+ 22 │     a::E {};
+ 23 │     a::E::V {};
     ·     ───┬───
     ·        ╰── a variant, not a struct
- 25 │     let m: u8 = u8::MAX;
+ 24 │     let m: u8 = u8::MAX;
     ╰────
 resolve::not-an-enum
 
   × `u8` is neither a module, an enum nor a type with functions
-    ╭─[resolve_module_names.ers:25:17]
- 24 │     a::E::V {};
- 25 │     let m: u8 = u8::MAX;
+    ╭─[resolve_module_names.ers:24:17]
+ 23 │     a::E::V {};
+ 24 │     let m: u8 = u8::MAX;
     ·                 ─┬
     ·                  ╰── a built-in type
- 26 │     let n: u8 = len::x;
+ 25 │     let n: u8 = len::x;
     ╰────
   help: `::` follows a module, to name one of its items, an enum, to name one of its variants or
         functions, or a struct, bit-field struct or peripheral type, to name one of its functions,
@@ -133,12 +123,12 @@ resolve::not-an-enum
 resolve::not-an-enum
 
   × `len` is neither a module, an enum nor a type with functions
-    ╭─[resolve_module_names.ers:26:17]
- 25 │     let m: u8 = u8::MAX;
- 26 │     let n: u8 = len::x;
+    ╭─[resolve_module_names.ers:25:17]
+ 24 │     let m: u8 = u8::MAX;
+ 25 │     let n: u8 = len::x;
     ·                 ─┬─
     ·                  ╰── a built-in function
- 27 │ }
+ 26 │ }
     ╰────
   help: `::` follows a module, to name one of its items, an enum, to name one of its variants or
         functions, or a struct, bit-field struct or peripheral type, to name one of its functions,

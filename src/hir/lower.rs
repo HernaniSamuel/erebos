@@ -4,11 +4,11 @@ use std::collections::HashMap;
 
 use crate::diag::{Diagnostic, Diagnostics};
 use crate::hir::{
-    self, BitStructDef, BitStructId, BitStructTy, BuiltinEnum, ConstId, CoreStart, EnumDef, EnumId,
-    EnumTy, ExprId, FileDef, Fn, FnId, FnKind, Hir, IntTy, Local, LocalId, ModuleDef, ModuleId,
-    NeverInMemory, PeripheralByValue, PeripheralId, PeripheralTy, PeripheralTypeDef,
-    PeripheralTypeId, ReferenceType, StaticDef, StaticId, StructDef, StructId, StructTy, Ty,
-    UnsizedType, Visibility, VolatilePeripheral,
+    self, BitStructDef, BitStructId, BitStructTy, BuiltinEnum, ComputedUse, ConstId, CoreStart,
+    EnumDef, EnumId, EnumTy, ExprId, FileDef, Fn, FnId, FnKind, Hir, IntTy, Local, LocalId,
+    ModuleDef, ModuleId, NeverInMemory, PeripheralByValue, PeripheralId, PeripheralTy,
+    PeripheralTypeDef, PeripheralTypeId, ReferenceType, StaticDef, StaticId, StructDef, StructId,
+    StructTy, Ty, TypeInMemory, UnsizedType, Visibility, VolatilePeripheral,
 };
 use crate::span::Span;
 use crate::syntax::ast;
@@ -301,6 +301,8 @@ pub fn lower(
         uses,
         use_stack: Vec::new(),
         never_in_memory: Vec::new(),
+        types_in_memory: Vec::new(),
+        computed_uses: Vec::new(),
         unsized_types: Vec::new(),
         peripherals_by_value: Vec::new(),
         volatile_peripherals: Vec::new(),
@@ -349,6 +351,8 @@ pub fn lower(
                 module: core_root,
                 expr: lowerer.next_expr,
                 never_in_memory: lowerer.never_in_memory.len(),
+                types_in_memory: lowerer.types_in_memory.len(),
+                computed_uses: lowerer.computed_uses.len(),
                 unsized_types: lowerer.unsized_types.len(),
                 peripherals_by_value: lowerer.peripherals_by_value.len(),
                 volatile_peripherals: lowerer.volatile_peripherals.len(),
@@ -441,6 +445,8 @@ pub fn lower(
     fns.append(&mut lowerer.values);
     let expr_count = lowerer.next_expr;
     let never_in_memory = lowerer.never_in_memory;
+    let types_in_memory = lowerer.types_in_memory;
+    let computed_uses = lowerer.computed_uses;
     let unsized_types = lowerer.unsized_types;
     let peripherals_by_value = lowerer.peripherals_by_value;
     let volatile_peripherals = lowerer.volatile_peripherals;
@@ -505,6 +511,8 @@ pub fn lower(
         peripheral_types,
         peripherals,
         never_in_memory,
+        types_in_memory,
+        computed_uses,
         unsized_types,
         peripherals_by_value,
         volatile_peripherals,
@@ -1726,6 +1734,11 @@ struct Lowerer<'a> {
     use_stack: Vec<usize>,
     /// Each `!` written where memory would have its type (ADR 0034).
     never_in_memory: Vec<NeverInMemory>,
+    /// Each `type` written where memory would have its type, and each type
+    /// computed at compile time written there (ADR 0125).
+    types_in_memory: Vec<TypeInMemory>,
+    /// Each type computed at compile time, where it is written (ADR 0125).
+    computed_uses: Vec<ComputedUse>,
     /// Each `[T]` written where a size is needed (ADR 0031).
     unsized_types: Vec<UnsizedType>,
     /// Each peripheral type written where a value would have it, and each

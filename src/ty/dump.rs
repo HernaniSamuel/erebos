@@ -412,8 +412,27 @@ fn expr_label(q: &Queries, instance: InstanceId, f: &Fn, expr: &Expr) -> String 
         ExprKind::Try(..) => "try".to_owned(),
         ExprKind::AddrOf { mutable: true, .. } => "&raw mut".to_owned(),
         ExprKind::AddrOf { mutable: false, .. } => "&raw const".to_owned(),
-        ExprKind::Ref { mutable: true, .. } => "&mut".to_owned(),
-        ExprKind::Ref { mutable: false, .. } => "&".to_owned(),
+        ExprKind::Ref {
+            mutable, volatile, ..
+        } => format!(
+            "&{}{}",
+            if *mutable { "mut" } else { "" },
+            match (mutable, volatile) {
+                (true, true) => " volatile",
+                (false, true) => "volatile",
+                _ => "",
+            }
+        ),
+        ExprKind::TypeValue(ty) => format!("type {ty}"),
+        ExprKind::PtrTy {
+            mutable, volatile, ..
+        } => format!(
+            "type *{}{}",
+            if *mutable { "mut" } else { "const" },
+            if *volatile { " volatile" } else { "" }
+        ),
+        ExprKind::AppliedTy(builtin, _) => format!("type {}", builtin.name()),
+        ExprKind::NotAType(what) => format!("not a type ({what})"),
         ExprKind::Binary(op, _, _, _) => format!("binary {}", op.symbol()),
         ExprKind::Cast(_, ty, _) => format!("as {ty}"),
         ExprKind::Assign(..) => "assign".to_owned(),

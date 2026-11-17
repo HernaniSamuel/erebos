@@ -12,9 +12,9 @@ use super::{Checker, is_linear};
 /// raw pointer, a shared reference, an array of a copy type, `Option(T)` and
 /// `Result(T, E)` of copy arguments, and a struct or an enum with payloads
 /// declared `#[copy]`. What declares itself is not looked into: the check of
-/// `#[copy]` makes the declaration true. `!`, peripheral types, `[T]` and
-/// `{error}` have no values to move, and are copy here so that they report
-/// nothing more.
+/// `#[copy]` makes the declaration true. `type` is copy: a type is a value with
+/// nothing to own (ADR 0125). `!`, peripheral types, `[T]` and `{error}` have
+/// no values to move, and are copy here so that they report nothing more.
 pub fn is_copy(q: &Queries, ty: Ty) -> bool {
     match ty {
         Ty::Unit
@@ -25,7 +25,14 @@ pub fn is_copy(q: &Queries, ty: Ty) -> bool {
         | Ty::Slice(_)
         | Ty::BitStruct(_)
         | Ty::Peripheral(_)
+        // A type is a value with nothing to own (ADR 0125).
+        | Ty::Type
         | Ty::Error => true,
+        // A type computed at compile time is the type it denotes; one that
+        // failed was reported (ADR 0125).
+        Ty::Computed(id) => q
+            .computed_type_if_known(id)
+            .is_none_or(|computed| is_copy(q, computed)),
         // A shared reference is copy, a mutable one is not (ADR 0105).
         Ty::Ref(r) => !r.mutable,
         Ty::Array(elem, _) => is_copy(q, *elem),
@@ -59,6 +66,9 @@ fn culprit(q: &Queries, ty: Ty) -> Option<Ty> {
         Ty::Struct(_) => Some(ty),
         Ty::Array(elem, _) => culprit(q, *elem),
         Ty::Applied(applied) => applied.args.iter().find_map(|&arg| culprit(q, arg)),
+        Ty::Computed(id) => q
+            .computed_type_if_known(id)
+            .and_then(|computed| culprit(q, computed)),
         Ty::Enum(e) if !e.payloads => None,
         Ty::Enum(e) => match q.builtin_enum(e.id) {
             Some(_) => payload_types(&q.enum_def(e.id).variants).find_map(|ty| culprit(q, ty)),

@@ -1,0 +1,1005 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_type_values_errors.ers
+---
+--- errors ---
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:16:17]
+ 15 │ 
+ 16 │ struct Bad { t: type, p: *const type, r: &type, a: [type; 2], s: *const [type] }
+    ·                 ──┬─
+    ·                   ╰── `type` as the type of a field
+ 17 │ enum Payload: u8 { A(type) = 0 }
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:16:33]
+ 15 │ 
+ 16 │ struct Bad { t: type, p: *const type, r: &type, a: [type; 2], s: *const [type] }
+    ·                                 ──┬─
+    ·                                   ╰── `type` as the pointee of a pointer
+ 17 │ enum Payload: u8 { A(type) = 0 }
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:16:43]
+ 15 │ 
+ 16 │ struct Bad { t: type, p: *const type, r: &type, a: [type; 2], s: *const [type] }
+    ·                                           ──┬─
+    ·                                             ╰── `type` as the referent of a reference
+ 17 │ enum Payload: u8 { A(type) = 0 }
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:16:53]
+ 15 │ 
+ 16 │ struct Bad { t: type, p: *const type, r: &type, a: [type; 2], s: *const [type] }
+    ·                                                     ──┬─
+    ·                                                       ╰── `type` as an array element
+ 17 │ enum Payload: u8 { A(type) = 0 }
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:16:74]
+ 15 │ 
+ 16 │ struct Bad { t: type, p: *const type, r: &type, a: [type; 2], s: *const [type] }
+    ·                                                                          ──┬─
+    ·                                                                            ╰── `type` as the element type of a slice
+ 17 │ enum Payload: u8 { A(type) = 0 }
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:17:22]
+ 16 │ struct Bad { t: type, p: *const type, r: &type, a: [type; 2], s: *const [type] }
+ 17 │ enum Payload: u8 { A(type) = 0 }
+    ·                      ──┬─
+    ·                        ╰── `type` as a payload type
+ 18 │ static BS: type = u8;
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:18:12]
+ 17 │ enum Payload: u8 { A(type) = 0 }
+ 18 │ static BS: type = u8;
+    ·            ──┬─
+    ·              ╰── `type` as the type of a static
+ 19 │ extern static ES: type;
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:19:19]
+ 18 │ static BS: type = u8;
+ 19 │ extern static ES: type;
+    ·                   ──┬─
+    ·                     ╰── `type` as the type of a static
+ 20 │ const ALIAS_OF_TYPE: type = type;
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:21:26]
+ 20 │ const ALIAS_OF_TYPE: type = type;
+ 21 │ struct ThroughAlias { t: ALIAS_OF_TYPE, p: *const ALIAS_OF_TYPE }
+    ·                          ──────┬──────
+    ·                                ╰── `type` as the type of a field
+ 22 │ const Many: type = [u8, u16];
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:21:51]
+ 20 │ const ALIAS_OF_TYPE: type = type;
+ 21 │ struct ThroughAlias { t: ALIAS_OF_TYPE, p: *const ALIAS_OF_TYPE }
+    ·                                                   ──────┬──────
+    ·                                                         ╰── `type` as the pointee of a pointer
+ 22 │ const Many: type = [u8, u16];
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:22:20]
+ 21 │ struct ThroughAlias { t: ALIAS_OF_TYPE, p: *const ALIAS_OF_TYPE }
+ 22 │ const Many: type = [u8, u16];
+    ·                    ────┬────
+    ·                        ╰── an array of types
+ 23 │ const Aref: type = &volatile N;
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no array holds one;
+        `[T]` is the slice type, and `[T; N]` the array type (ADR 0125)
+ty::not-a-type
+
+  × `&volatile` writes a reference type
+    ╭─[typeck_type_values_errors.ers:23:20]
+ 22 │ const Many: type = [u8, u16];
+ 23 │ const Aref: type = &volatile N;
+    ·                    ─────┬─────
+    ·                         ╰── its operand is not a type
+ 24 │ const NotType: type = N;
+    ╰────
+  help: a volatile reference is made by borrowing a volatile place with `&`, such as `&*p` with
+        `p` a `*volatile` pointer; `&volatile T` is only the type of one (ADR 0110, 0125)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_type_values_errors.ers:24:23]
+ 23 │ const Aref: type = &volatile N;
+ 24 │ const NotType: type = N;
+    ·                       ┬
+    ·                       ╰── expected `type`, found `u32`
+ 25 │ 
+    ╰────
+ty::cycle
+
+  × the constant `CycleA` depends on its own value
+    ╭─[typeck_type_values_errors.ers:26:7]
+ 25 │ 
+ 26 │ const CycleA: type = CycleB;
+    ·       ───┬──
+    ·          ╰── needed while computing itself
+ 27 │ const CycleB: type = CycleA;
+    ·       ───┬──
+    ·          ╰── through the constant `CycleB`
+ 28 │ const Opt: type = Option(type);
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:28:26]
+ 27 │ const CycleB: type = CycleA;
+ 28 │ const Opt: type = Option(type);
+    ·                          ──┬─
+    ·                            ╰── `type` as a type argument
+ 29 │ extern fn returns_type() -> type;
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_type_values_errors.ers:29:29]
+ 28 │ const Opt: type = Option(type);
+ 29 │ extern fn returns_type() -> type;
+    ·                             ──┬─
+    ·                               ╰── the result of an `extern fn`, defined outside the program
+ 30 │ 
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_type_values_errors.ers:35:20]
+ 34 │ fn named_as_values() {
+ 35 │     let p: Point = Point;
+    ·                    ──┬──
+    ·                      ╰── expected `Point`, found `type`
+ 36 │     let m: Mode = Mode;
+    ╰────
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_type_values_errors.ers:35:20]
+ 34 │ fn named_as_values() {
+ 35 │     let p: Point = Point;
+    ·                    ──┬──
+    ·                      ╰── a value of type `type`
+ 36 │     let m: Mode = Mode;
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_type_values_errors.ers:36:19]
+ 35 │     let p: Point = Point;
+ 36 │     let m: Mode = Mode;
+    ·                   ──┬─
+    ·                     ╰── expected `Mode`, found `type`
+ 37 │ }
+    ╰────
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_type_values_errors.ers:36:19]
+ 35 │     let p: Point = Point;
+ 36 │     let m: Mode = Mode;
+    ·                   ──┬─
+    ·                     ╰── a value of type `type`
+ 37 │ }
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::type-at-run-time
+
+  × a parameter of type `type` must be `comptime`
+    ╭─[typeck_type_values_errors.ers:39:14]
+ 38 │ 
+ 39 │ fn parameter(t: type, b: bool) {}
+    ·              ┬
+    ·              ╰── its value would exist at run time
+ 40 │ 
+    ╰────
+  help: a type is a value only at compile time: make the parameter `comptime`, as in `comptime T:
+        type` (ADR 0125, 0126)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_type_values_errors.ers:42:9]
+ 41 │ fn runtime(x: u32) -> u32 {
+ 42 │     let t: type = u8;
+    ·         ┬
+    ·         ╰── a variable of type `type`
+ 43 │     let same: bool = Byte == u8;
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_type_values_errors.ers:43:22]
+ 42 │     let t: type = u8;
+ 43 │     let same: bool = Byte == u8;
+    ·                      ─────┬────
+    ·                           ╰── a comparison of types
+ 44 │     let made: u32 = size_of(Reg(true)) as u32;
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_type_values_errors.ers:45:5]
+ 44 │     let made: u32 = size_of(Reg(true)) as u32;
+ 45 │     Reg(false);
+    ·     ─────┬────
+    ·          ╰── a call of a type function
+ 46 │     let sized: usize = size_of(type) + align_of(type);
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:46:32]
+ 45 │     Reg(false);
+ 46 │     let sized: usize = size_of(type) + align_of(type);
+    ·                                ──┬─
+    ·                                  ╰── `type` as the operand of `size_of`
+ 47 │     x
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:46:49]
+ 45 │     Reg(false);
+ 46 │     let sized: usize = size_of(type) + align_of(type);
+    ·                                                 ──┬─
+    ·                                                   ╰── `type` as the operand of `align_of`
+ 47 │     x
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::invalid-operand
+
+  × `<` needs integers or pointers, found `type`
+    ╭─[typeck_type_values_errors.ers:51:19]
+ 50 │ fn Operators() -> type {
+ 51 │     let a: bool = Byte < u8;
+    ·                   ────┬────
+    ·                       ╰── has type `type`
+ 52 │     let b: bool = Byte + u8;
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_type_values_errors.ers:52:19]
+ 51 │     let a: bool = Byte < u8;
+ 52 │     let b: bool = Byte + u8;
+    ·                   ──┬─
+    ·                     ╰── expected `bool`, found `type`
+ 53 │     let c: u32 = Byte as u32;
+    ╰────
+ty::invalid-operand
+
+  × `+` needs an integer, found `type`
+    ╭─[typeck_type_values_errors.ers:52:19]
+ 51 │     let a: bool = Byte < u8;
+ 52 │     let b: bool = Byte + u8;
+    ·                   ────┬────
+    ·                       ╰── has type `type`
+ 53 │     let c: u32 = Byte as u32;
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_type_values_errors.ers:52:19]
+ 51 │     let a: bool = Byte < u8;
+ 52 │     let b: bool = Byte + u8;
+    ·                   ────┬────
+    ·                       ╰── expected `bool`, found `type`
+ 53 │     let c: u32 = Byte as u32;
+    ╰────
+ty::invalid-cast
+
+  × cannot cast a type
+    ╭─[typeck_type_values_errors.ers:53:18]
+ 52 │     let b: bool = Byte + u8;
+ 53 │     let c: u32 = Byte as u32;
+    ·                  ──┬─
+    ·                    ╰── a value of type `type`
+ 54 │     let d: u32 = 3 as type;
+    ╰────
+  help: a type is not a number: it exists only at compile time, and `==` and `!=` are what applies
+        to it (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:54:23]
+ 53 │     let c: u32 = Byte as u32;
+ 54 │     let d: u32 = 3 as type;
+    ·                       ──┬─
+    ·                         ╰── `type` as the target of a cast
+ 55 │     let e: bool = Byte == 3;
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, and nothing converts to
+        one (ADR 0125)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_type_values_errors.ers:55:27]
+ 54 │     let d: u32 = 3 as type;
+ 55 │     let e: bool = Byte == 3;
+    ·                           ┬
+    ·                           ╰── expected `type`, found an integer
+ 56 │     u8
+    ╰────
+ty::not-a-type
+
+  × `N` is not a type
+    ╭─[typeck_type_values_errors.ers:60:12]
+ 59 │ fn not_types() {
+ 60 │     let a: N = 1;
+    ·            ┬
+    ·            ╰── a constant of type `u32`, not `type`
+ 61 │     let b: double = 2;
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+ty::not-a-type
+
+  × a function is not a type
+    ╭─[typeck_type_values_errors.ers:61:12]
+ 60 │     let a: N = 1;
+ 61 │     let b: double = 2;
+    ·            ───┬──
+    ·               ╰── a function, not a type
+ 62 │     let c: S = 3;
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+ty::not-a-type
+
+  × a static is not a type
+    ╭─[typeck_type_values_errors.ers:62:12]
+ 61 │     let b: double = 2;
+ 62 │     let c: S = 3;
+    ·            ┬
+    ·            ╰── a static, not a type
+ 63 │     let d: double(3) = 4;
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+ty::not-a-type
+
+  × `double(..)` is not a type
+    ╭─[typeck_type_values_errors.ers:63:12]
+ 62 │     let c: S = 3;
+ 63 │     let d: double(3) = 4;
+    ·            ────┬────
+    ·                ╰── returns `u32`, not `type`
+ 64 │     let e: Option(N) = 5;
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+ty::not-a-type
+
+  × `N` is not a type
+    ╭─[typeck_type_values_errors.ers:64:19]
+ 63 │     let d: double(3) = 4;
+ 64 │     let e: Option(N) = 5;
+    ·                   ┬
+    ·                   ╰── a constant of type `u32`, not `type`
+ 65 │     let f: NotType = 6;
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+ty::not-a-type
+
+  × `&volatile` writes a reference type
+    ╭─[typeck_type_values_errors.ers:70:18]
+ 69 │     let x: u32 = 3;
+ 70 │     let y: u32 = &volatile x;
+    ·                  ─────┬─────
+    ·                       ╰── its operand is not a type
+ 71 │ }
+    ╰────
+  help: a volatile reference is made by borrowing a volatile place with `&`, such as `&*p` with
+        `p` a `*volatile` pointer; `&volatile T` is only the type of one (ADR 0110, 0125)
+ty::literal-out-of-range
+
+  × literal out of range for `u8`
+    ╭─[typeck_type_values_errors.ers:74:19]
+ 73 │ fn mismatch() {
+ 74 │     let a: Byte = 300;
+    ·                   ─┬─
+    ·                    ╰── `300` does not fit in `u8`
+ 75 │     let b: Table = 1;
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_type_values_errors.ers:75:20]
+ 74 │     let a: Byte = 300;
+ 75 │     let b: Table = 1;
+    ·                    ┬
+    ·                    ╰── expected `[u8; 4]`, found an integer
+ 76 │     let c: u32 = Byte;
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_type_values_errors.ers:76:18]
+ 75 │     let b: Table = 1;
+ 76 │     let c: u32 = Byte;
+    ·                  ──┬─
+    ·                    ╰── expected `u32`, found `type`
+ 77 │     let n: u32 = 1;
+    ╰────
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_type_values_errors.ers:76:18]
+ 75 │     let b: Table = 1;
+ 76 │     let c: u32 = Byte;
+    ·                  ──┬─
+    ·                    ╰── a value of type `type`
+ 77 │     let n: u32 = 1;
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_type_values_errors.ers:78:19]
+ 77 │     let n: u32 = 1;
+ 78 │     let d: Byte = n;
+    ·                   ┬
+    ·                   ╰── expected `u8`, found `u32`
+ 79 │ }
+    ╰────
+  help: integer types never convert implicitly; use `as u8` (ADR 0008)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:90:25]
+ 89 │ const Tt: type = type;
+ 90 │ const ViaOption: type = Option(Tt);
+    ·                         ─────┬────
+    ·                              ╰── `type` as a type argument
+ 91 │ const ViaResult: type = Result(u8, Tt);
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:91:25]
+ 90 │ const ViaOption: type = Option(Tt);
+ 91 │ const ViaResult: type = Result(u8, Tt);
+    ·                         ───────┬──────
+    ·                                ╰── `type` as a type argument
+ 92 │ const ViaArray: type = [Tt; 4];
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:92:24]
+ 91 │ const ViaResult: type = Result(u8, Tt);
+ 92 │ const ViaArray: type = [Tt; 4];
+    ·                        ───┬───
+    ·                           ╰── `type` as an array element
+ 93 │ const ViaSlice: type = [Tt];
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:93:24]
+ 92 │ const ViaArray: type = [Tt; 4];
+ 93 │ const ViaSlice: type = [Tt];
+    ·                        ──┬─
+    ·                          ╰── `type` as the element type of a slice
+ 94 │ const ViaRef: type = &Tt;
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:94:22]
+ 93 │ const ViaSlice: type = [Tt];
+ 94 │ const ViaRef: type = &Tt;
+    ·                      ─┬─
+    ·                       ╰── `type` as the referent of a reference
+ 95 │ const ViaPtr: type = *const Tt;
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:95:22]
+ 94 │ const ViaRef: type = &Tt;
+ 95 │ const ViaPtr: type = *const Tt;
+    ·                      ────┬────
+    ·                          ╰── `type` as the pointee of a pointer
+ 96 │ fn VarOption() -> type { let t: type = type; Option(t) }
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:96:46]
+ 95 │ const ViaPtr: type = *const Tt;
+ 96 │ fn VarOption() -> type { let t: type = type; Option(t) }
+    ·                                              ────┬────
+    ·                                                  ╰── `type` as a type argument
+ 97 │ fn VarResult() -> type { let t: type = type; Result(t, u8) }
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:97:46]
+ 96 │ fn VarOption() -> type { let t: type = type; Option(t) }
+ 97 │ fn VarResult() -> type { let t: type = type; Result(t, u8) }
+    ·                                              ──────┬──────
+    ·                                                    ╰── `type` as a type argument
+ 98 │ fn VarArray() -> type { let t: type = type; [t; 4] }
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_type_values_errors.ers:98:45]
+ 97 │ fn VarResult() -> type { let t: type = type; Result(t, u8) }
+ 98 │ fn VarArray() -> type { let t: type = type; [t; 4] }
+    ·                                             ───┬──
+    ·                                                ╰── `type` as an array element
+ 99 │ fn VarSlice() -> type { let t: type = type; [t] }
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+     ╭─[typeck_type_values_errors.ers:99:45]
+  98 │ fn VarArray() -> type { let t: type = type; [t; 4] }
+  99 │ fn VarSlice() -> type { let t: type = type; [t] }
+     ·                                             ─┬─
+     ·                                              ╰── `type` as the element type of a slice
+ 100 │ fn VarRef() -> type { let t: type = type; &t }
+     ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+     ╭─[typeck_type_values_errors.ers:100:43]
+  99 │ fn VarSlice() -> type { let t: type = type; [t] }
+ 100 │ fn VarRef() -> type { let t: type = type; &t }
+     ·                                           ─┬
+     ·                                            ╰── `type` as the referent of a reference
+ 101 │ fn VarPtr() -> type { let t: type = type; *const t }
+     ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+     ╭─[typeck_type_values_errors.ers:101:43]
+ 100 │ fn VarRef() -> type { let t: type = type; &t }
+ 101 │ fn VarPtr() -> type { let t: type = type; *const t }
+     ·                                           ────┬───
+     ·                                               ╰── `type` as the pointee of a pointer
+ 102 │ const FromOption: type = VarOption();
+     ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+     ╭─[typeck_type_values_errors.ers:114:19]
+ 113 │ const NeverT: type = (!);
+ 114 │ fn takes_slice(a: SliceT) {}
+     ·                   ───┬──
+     ·                      ╰── `[u8]` as the type of a parameter
+ 115 │ fn takes_never(a: NeverT) {}
+     ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+ty::param-type
+
+  × a parameter cannot have type `!`
+     ╭─[typeck_type_values_errors.ers:115:16]
+ 114 │ fn takes_slice(a: SliceT) {}
+ 115 │ fn takes_never(a: NeverT) {}
+     ·                ┬
+     ·                ╰── has no value to pass
+ 116 │ fn returns_slice() -> SliceT { loop {} }
+     ╰────
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+     ╭─[typeck_type_values_errors.ers:116:23]
+ 115 │ fn takes_never(a: NeverT) {}
+ 116 │ fn returns_slice() -> SliceT { loop {} }
+     ·                       ───┬──
+     ·                          ╰── `[u8]` as a return type
+ 117 │ fn local_slice() { let a: SliceT = loop {}; }
+     ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+     ╭─[typeck_type_values_errors.ers:117:27]
+ 116 │ fn returns_slice() -> SliceT { loop {} }
+ 117 │ fn local_slice() { let a: SliceT = loop {}; }
+     ·                           ───┬──
+     ·                              ╰── `[u8]` as the type of a variable
+ 118 │ struct HoldsSlice { s: SliceT, a: [SliceT; 2] }
+     ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+     ╭─[typeck_type_values_errors.ers:118:24]
+ 117 │ fn local_slice() { let a: SliceT = loop {}; }
+ 118 │ struct HoldsSlice { s: SliceT, a: [SliceT; 2] }
+     ·                        ───┬──
+     ·                           ╰── `[u8]` as the type of a field
+ 119 │ struct HoldsNever { n: NeverT, p: *const NeverT }
+     ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+     ╭─[typeck_type_values_errors.ers:118:36]
+ 117 │ fn local_slice() { let a: SliceT = loop {}; }
+ 118 │ struct HoldsSlice { s: SliceT, a: [SliceT; 2] }
+     ·                                    ───┬──
+     ·                                       ╰── `[u8]` as an array element
+ 119 │ struct HoldsNever { n: NeverT, p: *const NeverT }
+     ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+     ╭─[typeck_type_values_errors.ers:119:24]
+ 118 │ struct HoldsSlice { s: SliceT, a: [SliceT; 2] }
+ 119 │ struct HoldsNever { n: NeverT, p: *const NeverT }
+     ·                        ───┬──
+     ·                           ╰── `!` as the type of a field
+ 120 │ // Behind a pointer or a reference `[T]` is a slice's pointee, and `!` the
+     ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+     ╭─[typeck_type_values_errors.ers:119:42]
+ 118 │ struct HoldsSlice { s: SliceT, a: [SliceT; 2] }
+ 119 │ struct HoldsNever { n: NeverT, p: *const NeverT }
+     ·                                          ───┬──
+     ·                                             ╰── `!` as the pointee of a pointer
+ 120 │ // Behind a pointer or a reference `[T]` is a slice's pointee, and `!` the
+     ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+     ╭─[typeck_type_values_errors.ers:130:27]
+ 129 │ // still no type of memory.
+ 130 │ const NeverOption: type = Option(NeverT);
+     ·                           ───────┬──────
+     ·                                  ╰── `!` as a type argument
+ 131 │ const NeverResult: type = Result(NeverT, u8);
+     ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+     ╭─[typeck_type_values_errors.ers:131:27]
+ 130 │ const NeverOption: type = Option(NeverT);
+ 131 │ const NeverResult: type = Result(NeverT, u8);
+     ·                           ─────────┬────────
+     ·                                    ╰── `!` as a type argument
+ 132 │ const NeverArray: type = [NeverT; 2];
+     ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+     ╭─[typeck_type_values_errors.ers:132:26]
+ 131 │ const NeverResult: type = Result(NeverT, u8);
+ 132 │ const NeverArray: type = [NeverT; 2];
+     ·                          ─────┬─────
+     ·                               ╰── `!` as an array element
+ 133 │ const NeverSlice: type = [NeverT];
+     ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+     ╭─[typeck_type_values_errors.ers:133:26]
+ 132 │ const NeverArray: type = [NeverT; 2];
+ 133 │ const NeverSlice: type = [NeverT];
+     ·                          ────┬───
+     ·                              ╰── `!` as the element type of a slice
+ 134 │ const NeverPtr: type = *const NeverT;
+     ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+     ╭─[typeck_type_values_errors.ers:134:24]
+ 133 │ const NeverSlice: type = [NeverT];
+ 134 │ const NeverPtr: type = *const NeverT;
+     ·                        ──────┬──────
+     ·                              ╰── `!` as the pointee of a pointer
+ 135 │ const NeverRef: type = &NeverT;
+     ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+     ╭─[typeck_type_values_errors.ers:135:24]
+ 134 │ const NeverPtr: type = *const NeverT;
+ 135 │ const NeverRef: type = &NeverT;
+     ·                        ───┬───
+     ·                           ╰── `!` as the referent of a reference
+ 136 │ const SliceOption: type = Option(SliceT);
+     ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+     ╭─[typeck_type_values_errors.ers:136:27]
+ 135 │ const NeverRef: type = &NeverT;
+ 136 │ const SliceOption: type = Option(SliceT);
+     ·                           ───────┬──────
+     ·                                  ╰── `[u8]` as a type argument
+ 137 │ const SliceResult: type = Result(u8, SliceT);
+     ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+     ╭─[typeck_type_values_errors.ers:137:27]
+ 136 │ const SliceOption: type = Option(SliceT);
+ 137 │ const SliceResult: type = Result(u8, SliceT);
+     ·                           ─────────┬────────
+     ·                                    ╰── `[u8]` as a type argument
+ 138 │ const SliceArray: type = [SliceT; 2];
+     ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+     ╭─[typeck_type_values_errors.ers:138:26]
+ 137 │ const SliceResult: type = Result(u8, SliceT);
+ 138 │ const SliceArray: type = [SliceT; 2];
+     ·                          ─────┬─────
+     ·                               ╰── `[u8]` as an array element
+ 139 │ const SliceSlice: type = [SliceT];
+     ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+     ╭─[typeck_type_values_errors.ers:139:26]
+ 138 │ const SliceArray: type = [SliceT; 2];
+ 139 │ const SliceSlice: type = [SliceT];
+     ·                          ────┬───
+     ·                              ╰── `[u8]` as the element type of a slice
+ 140 │ const SlicePtr: type = *const SliceT;
+     ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+     ╭─[typeck_type_values_errors.ers:142:53]
+ 141 │ const SliceRef: type = &SliceT;
+ 142 │ fn VarNeverOption() -> type { let t: type = NeverT; Option(t) }
+     ·                                                     ────┬────
+     ·                                                         ╰── `!` as a type argument
+ 143 │ fn VarNeverResult() -> type { let t: type = NeverT; Result(u8, t) }
+     ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+     ╭─[typeck_type_values_errors.ers:143:53]
+ 142 │ fn VarNeverOption() -> type { let t: type = NeverT; Option(t) }
+ 143 │ fn VarNeverResult() -> type { let t: type = NeverT; Result(u8, t) }
+     ·                                                     ──────┬──────
+     ·                                                           ╰── `!` as a type argument
+ 144 │ fn VarNeverArray() -> type { let t: type = NeverT; [t; 2] }
+     ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+     ╭─[typeck_type_values_errors.ers:144:52]
+ 143 │ fn VarNeverResult() -> type { let t: type = NeverT; Result(u8, t) }
+ 144 │ fn VarNeverArray() -> type { let t: type = NeverT; [t; 2] }
+     ·                                                    ───┬──
+     ·                                                       ╰── `!` as an array element
+ 145 │ fn VarNeverSlice() -> type { let t: type = NeverT; [t] }
+     ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+     ╭─[typeck_type_values_errors.ers:145:52]
+ 144 │ fn VarNeverArray() -> type { let t: type = NeverT; [t; 2] }
+ 145 │ fn VarNeverSlice() -> type { let t: type = NeverT; [t] }
+     ·                                                    ─┬─
+     ·                                                     ╰── `!` as the element type of a slice
+ 146 │ fn VarNeverPtr() -> type { let t: type = NeverT; *const t }
+     ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+     ╭─[typeck_type_values_errors.ers:146:50]
+ 145 │ fn VarNeverSlice() -> type { let t: type = NeverT; [t] }
+ 146 │ fn VarNeverPtr() -> type { let t: type = NeverT; *const t }
+     ·                                                  ────┬───
+     ·                                                      ╰── `!` as the pointee of a pointer
+ 147 │ fn VarSliceOption() -> type { let t: type = SliceT; Option(t) }
+     ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+     ╭─[typeck_type_values_errors.ers:147:53]
+ 146 │ fn VarNeverPtr() -> type { let t: type = NeverT; *const t }
+ 147 │ fn VarSliceOption() -> type { let t: type = SliceT; Option(t) }
+     ·                                                     ────┬────
+     ·                                                         ╰── `[u8]` as a type argument
+ 148 │ fn VarSliceResult() -> type { let t: type = SliceT; Result(t, u8) }
+     ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+     ╭─[typeck_type_values_errors.ers:148:53]
+ 147 │ fn VarSliceOption() -> type { let t: type = SliceT; Option(t) }
+ 148 │ fn VarSliceResult() -> type { let t: type = SliceT; Result(t, u8) }
+     ·                                                     ──────┬──────
+     ·                                                           ╰── `[u8]` as a type argument
+ 149 │ fn VarSliceArray() -> type { let t: type = SliceT; [t; 2] }
+     ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+     ╭─[typeck_type_values_errors.ers:149:52]
+ 148 │ fn VarSliceResult() -> type { let t: type = SliceT; Result(t, u8) }
+ 149 │ fn VarSliceArray() -> type { let t: type = SliceT; [t; 2] }
+     ·                                                    ───┬──
+     ·                                                       ╰── `[u8]` as an array element
+ 150 │ fn VarSliceSlice() -> type { let t: type = SliceT; [t] }
+     ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+     ╭─[typeck_type_values_errors.ers:150:52]
+ 149 │ fn VarSliceArray() -> type { let t: type = SliceT; [t; 2] }
+ 150 │ fn VarSliceSlice() -> type { let t: type = SliceT; [t] }
+     ·                                                    ─┬─
+     ·                                                     ╰── `[u8]` as the element type of a slice
+ 151 │ fn VarSlicePtr() -> type { let t: type = SliceT; *const t }
+     ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)

@@ -670,6 +670,28 @@ fn injected_use(injected_h: InjHolder) {}"
         "struct InjN { a: ! }\nfn injected_use(injected_n: InjN) {}"
     ),
     s!(
+        "ty::type-in-memory",
+        Mir,
+        Items,
+        "struct InjType { a: type }
+fn injected_use(injected_t: InjType) {}"
+    ),
+    s!(
+        "ty::type-at-run-time",
+        Mir,
+        Statements,
+        "let injected_t: type = u8;"
+    ),
+    s!(
+        "ty::not-a-type",
+        Mir,
+        Items,
+        "const INJ_N: u32 = 1;
+fn injected_use() {
+    let injected_a: INJ_N = 1;
+}"
+    ),
+    s!(
         "ty::too-large",
         Mir,
         Items,

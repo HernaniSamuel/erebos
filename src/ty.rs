@@ -28,6 +28,7 @@ pub use linear::{has_linear_elements, is_linear, report_linear_arrays, report_li
 use place::{Unmovable, is_place};
 use reference::is_reference;
 pub use reference::report_reference_types;
+pub use types::{MadeTypeFailure, made_type_failure, report_computed_uses, report_types_in_memory};
 
 mod asm;
 mod copy;
@@ -38,6 +39,7 @@ mod method;
 mod pattern;
 mod place;
 mod reference;
+mod types;
 mod unsafety;
 mod usefulness;
 
@@ -353,6 +355,8 @@ pub fn check_fn(q: &mut Queries, instance: InstanceId, f: &Fn) -> usize {
         payload_depth: 0,
         nested_or: None,
         assert_message: Vec::new(),
+        comptime_depth: 0,
+        type_lets: HashSet::new(),
     };
     checker.fn_(f);
     checker.elsewhere
@@ -517,6 +521,11 @@ struct Checker<'a, 'h> {
     /// are blocks, branches of an `if` or arms of a `match`: a mismatch of
     /// one of them that is a raw byte slice gets the help of ADR 0116.
     assert_message: Vec<ExprId>,
+    /// How many `comptime` operands enclose the expression being checked.
+    comptime_depth: u32,
+    /// The initializers of the variables of type `type` reported in code
+    /// compiled for the target: reported there, not again (ADR 0125).
+    type_lets: HashSet<ExprId>,
 }
 
 /// A `==` or `!=`: its operator and the ids of its operands, in order.
@@ -682,6 +691,9 @@ impl Checker<'_, '_> {
             );
         }
 
+        if f.body.is_none() && self.ret == Ty::Type {
+            self.type_result_of_extern(f.ret_span.unwrap_or(f.name_span));
+        }
         self.params(f);
         self.reference_return(f);
         if let FnKind::Interrupt(vector) = f.kind {
@@ -701,7 +713,12 @@ impl Checker<'_, '_> {
         }
 
         if let Some(body) = &f.body {
-            self.checked_block(f, body, self.ret, because);
+            if types::is_type_body(f) {
+                self.type_body(f, body);
+            } else {
+                self.checked_block(f, body, self.ret, because);
+            }
+            self.types_at_run_time(f, body);
             self.report_made_arrays(body);
             self.report_made_references(body);
             unsafety::check(self.q, self.instance, f, body);
@@ -729,6 +746,8 @@ impl Checker<'_, '_> {
     }
 
     fn too_large(&mut self, ty: Ty, span: Span, label: &str) {
+        // Shown as the type it denotes (ADR 0125).
+        let ty = self.norm(ty);
         self.q.diags.push(
             Diagnostic::error("ty::too-large", format!("`{ty}` is too large"))
                 .label(span, label)
@@ -781,11 +800,16 @@ impl Checker<'_, '_> {
             );
         }
         for param in f.params() {
-            if matches!(param.ty, Ty::Unit | Ty::Never) {
+            // A parameter of type `type` is `comptime` (ADR 0125, 0126).
+            if self.norm(param.ty) == Ty::Type {
+                self.type_param(param.span);
+            }
+            let param_ty = self.norm(param.ty);
+            if matches!(param_ty, Ty::Unit | Ty::Never) {
                 self.q.diags.push(
                     Diagnostic::error(
                         "ty::param-type",
-                        format!("a parameter cannot have type `{}`", param.ty),
+                        format!("a parameter cannot have type `{param_ty}`"),
                     )
                     .label(param.span, "has no value to pass"),
                 );
@@ -944,6 +968,9 @@ impl Checker<'_, '_> {
             let ty = match stmt {
                 Stmt::Let { local, init } => {
                     let ty = self.local_ty(f, *local);
+                    if ty == Ty::Type {
+                        self.type_let(f, *local, init);
+                    }
                     self.check(f, init, Some(ty))
                 }
                 // A statement without `;` (`if`, `loop`, ...) must not
@@ -1074,8 +1101,27 @@ impl Checker<'_, '_> {
             ExprKind::Int(value) => self.int_literal(f, expr, *value, false, expected),
             ExprKind::Byte(_) => Ty::Int(IntTy::U8),
             ExprKind::Bool(_) => Ty::Bool,
+            // The unit type, where a type is expected (ADR 0125).
+            ExprKind::Unit if expected == Some(Ty::Type) => Ty::Type,
             ExprKind::Unit => Ty::Unit,
+            ExprKind::TypeValue(Ty::Error) => Ty::Error,
+            ExprKind::TypeValue(_) => Ty::Type,
+            ExprKind::NotAType(what) => self.not_a_type_path(expr, what),
+            ExprKind::PtrTy { pointee, .. } => self.ptr_type(f, pointee),
+            ExprKind::AppliedTy(_, args) => self.applied_type(f, args),
+            ExprKind::Array(elems)
+                if elems.first().is_some_and(|first| {
+                    self.is_type_expr(f, first, expected.filter(|&want| want == Ty::Type))
+                }) =>
+            {
+                self.type_array(f, expr, elems)
+            }
             ExprKind::Array(elems) => self.array(f, expr, elems, expected),
+            ExprKind::Repeat(value, len)
+                if self.is_type_expr(f, value, expected.filter(|&want| want == Ty::Type)) =>
+            {
+                self.array_type(f, value, *len)
+            }
             ExprKind::Repeat(value, len) => {
                 let want = element_of(expected);
                 let ty = self.check(f, value, want);
@@ -1109,21 +1155,26 @@ impl Checker<'_, '_> {
             }
             // The value is computed later; its type is checked here, with
             // the expected type passed through (ADR 0029).
-            ExprKind::Comptime(inner) => match self.check(f, inner, expected) {
-                // A value computed at compile time is data (ADR 0034).
-                Ty::Never => {
-                    self.q.diags.push(never_in_memory(
-                        expr.span,
-                        "the value of a `comptime` expression",
-                        NeverHelp::Unit,
-                    ));
-                    Ty::Error
+            ExprKind::Comptime(inner) => {
+                self.comptime_depth += 1;
+                let inner_ty = self.check(f, inner, expected);
+                self.comptime_depth -= 1;
+                match inner_ty {
+                    // A value computed at compile time is data (ADR 0034).
+                    Ty::Never => {
+                        self.q.diags.push(never_in_memory(
+                            expr.span,
+                            "the value of a `comptime` expression",
+                            NeverHelp::Unit,
+                        ));
+                        Ty::Error
+                    }
+                    ty => {
+                        self.check_comptime_copy(expr, ty);
+                        ty
+                    }
                 }
-                ty => {
-                    self.check_comptime_copy(expr, ty);
-                    ty
-                }
-            },
+            }
             ExprKind::SizeOf(ty) | ExprKind::AlignOf(ty) => {
                 self.queried_layout(*ty, expr.span);
                 Ty::Int(IntTy::Usize)
@@ -1257,7 +1308,18 @@ impl Checker<'_, '_> {
                 info.ty
             }
             ExprKind::AddrOf { mutable, place } => self.addr_of(f, *mutable, place),
-            ExprKind::Ref { mutable, place } => {
+            // The reference type, where the operand is a type (ADR 0125).
+            ExprKind::Ref { place, .. }
+                if self.is_type_expr(f, place, expected.filter(|&want| want == Ty::Type)) =>
+            {
+                self.ref_type(f, place)
+            }
+            ExprKind::Ref {
+                volatile: true,
+                place,
+                ..
+            } => self.volatile_borrow(f, expr, place),
+            ExprKind::Ref { mutable, place, .. } => {
                 // A literal under `&` takes the referent type expected,
                 // except a slice, which no value has: the array under it is
                 // typed on its own, and converts (ADR 0108).
@@ -1418,6 +1480,11 @@ impl Checker<'_, '_> {
             Ty::Ref(_) => false,
             // A device, reached one register at a time (ADR 0058).
             Ty::Peripheral(_) => false,
+            // Types are told apart, never ordered or computed with
+            // (ADR 0125).
+            Ty::Type => matches!(allowed, Operands::Equatable),
+            // Normalized before use.
+            Ty::Computed(_) => false,
             // Compared field by field, or as an integer made with `as`
             // (ADR 0059).
             Ty::BitStruct(_) => false,

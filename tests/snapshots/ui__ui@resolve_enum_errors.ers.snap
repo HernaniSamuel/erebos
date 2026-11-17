@@ -147,25 +147,5 @@ resolve::unknown-path
  18 │     let c: u8 = Nowhere::Thing;
     ·                 ───┬───
     ·                    ╰── not found in the root module
- 19 │     // An enum's name alone is no value, as a struct's is not.
-    ╰────
-resolve::unknown-name
-
-  × cannot find `Mode` in this scope
-    ╭─[resolve_enum_errors.ers:20:19]
- 19 │     // An enum's name alone is no value, as a struct's is not.
- 20 │     let d: Mode = Mode;
-    ·                   ──┬─
-    ·                     ╰── an enum, which is not a value
- 21 │     let e: Point = Point;
-    ╰────
-resolve::unknown-name
-
-  × cannot find `Point` in this scope
-    ╭─[resolve_enum_errors.ers:21:20]
- 20 │     let d: Mode = Mode;
- 21 │     let e: Point = Point;
-    ·                    ──┬──
-    ·                      ╰── a struct, which is not a value
- 22 │ }
+ 19 │ }
     ╰────

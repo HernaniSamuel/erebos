@@ -1,0 +1,56 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/parse_type_keyword_errors.ers
+---
+--- errors ---
+parser::unexpected-token
+
+  × expected identifier, found `type`
+   ╭─[parse_type_keyword_errors.ers:3:4]
+ 2 │ // `type` is a keyword (ADR 0125): no name can be it.
+ 3 │ fn type() {}
+   ·    ──┬─
+   ·      ╰── expected identifier
+ 4 │ struct type {}
+   ╰────
+parser::unexpected-token
+
+  × expected identifier, found `type`
+   ╭─[parse_type_keyword_errors.ers:4:8]
+ 3 │ fn type() {}
+ 4 │ struct type {}
+   ·        ──┬─
+   ·          ╰── expected identifier
+ 5 │ const type: u8 = 1;
+   ╰────
+parser::unexpected-token
+
+  × expected identifier, found `type`
+   ╭─[parse_type_keyword_errors.ers:5:7]
+ 4 │ struct type {}
+ 5 │ const type: u8 = 1;
+   ·       ──┬─
+   ·         ╰── expected identifier
+ 6 │ fn f(type: u8) {}
+   ╰────
+parser::unexpected-token
+
+  × expected identifier, found `type`
+   ╭─[parse_type_keyword_errors.ers:6:6]
+ 5 │ const type: u8 = 1;
+ 6 │ fn f(type: u8) {}
+   ·      ──┬─
+   ·        ╰── expected identifier
+ 7 │ fn g() {
+   ╰────
+parser::unexpected-token
+
+  × expected identifier, found `type`
+   ╭─[parse_type_keyword_errors.ers:8:9]
+ 7 │ fn g() {
+ 8 │     let type: u8 = 1;
+   ·         ──┬─
+   ·           ╰── expected identifier
+ 9 │ }
+   ╰────

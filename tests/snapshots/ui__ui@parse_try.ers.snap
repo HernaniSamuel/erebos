@@ -30,8 +30,8 @@ File {
                                 span: 282..288,
                             },
                             [
-                                Ty {
-                                    kind: Named(
+                                Expr {
+                                    kind: Name(
                                         Path {
                                             segments: [
                                                 Ident {

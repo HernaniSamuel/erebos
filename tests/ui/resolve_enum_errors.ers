@@ -16,9 +16,6 @@ fn f() {
     let a: Mode = Mode::Walk;
     let b: u8 = Point::Origin;
     let c: u8 = Nowhere::Thing;
-    // An enum's name alone is no value, as a struct's is not.
-    let d: Mode = Mode;
-    let e: Point = Point;
 }
 
 entry fn main() -> ! { loop {} }

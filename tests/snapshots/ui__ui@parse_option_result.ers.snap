@@ -62,8 +62,8 @@ File {
                                         span: 418..424,
                                     },
                                     [
-                                        Ty {
-                                            kind: Named(
+                                        Expr {
+                                            kind: Name(
                                                 Path {
                                                     segments: [
                                                         Ident {
@@ -121,8 +121,8 @@ File {
                                     span: 450..456,
                                 },
                                 [
-                                    Ty {
-                                        kind: Named(
+                                    Expr {
+                                        kind: Name(
                                             Path {
                                                 segments: [
                                                     Ident {
@@ -160,8 +160,8 @@ File {
                                             span: 467..473,
                                         },
                                         [
-                                            Ty {
-                                                kind: Named(
+                                            Expr {
+                                                kind: Name(
                                                     Path {
                                                         segments: [
                                                             Ident {
@@ -174,8 +174,8 @@ File {
                                                 ),
                                                 span: 474..476,
                                             },
-                                            Ty {
-                                                kind: Named(
+                                            Expr {
+                                                kind: Name(
                                                     Path {
                                                         segments: [
                                                             Ident {
@@ -228,8 +228,8 @@ File {
                             span: 497..503,
                         },
                         [
-                            Ty {
-                                kind: Applied(
+                            Expr {
+                                kind: Call(
                                     Path {
                                         segments: [
                                             Ident {
@@ -240,8 +240,8 @@ File {
                                         span: 504..510,
                                     },
                                     [
-                                        Ty {
-                                            kind: Named(
+                                        Expr {
+                                            kind: Name(
                                                 Path {
                                                     segments: [
                                                         Ident {
@@ -301,10 +301,10 @@ File {
                                     span: 542..548,
                                 },
                                 [
-                                    Ty {
-                                        kind: Array {
-                                            elem: Ty {
-                                                kind: Named(
+                                    Expr {
+                                        kind: Repeat(
+                                            Expr {
+                                                kind: Name(
                                                     Path {
                                                         segments: [
                                                             Ident {
@@ -317,7 +317,7 @@ File {
                                                 ),
                                                 span: 550..552,
                                             },
-                                            len: Expr {
+                                            Expr {
                                                 kind: Int(
                                                     Some(
                                                         4,
@@ -325,11 +325,11 @@ File {
                                                 ),
                                                 span: 554..555,
                                             },
-                                        },
+                                        ),
                                         span: 549..556,
                                     },
-                                    Ty {
-                                        kind: Named(
+                                    Expr {
+                                        kind: Name(
                                             Path {
                                                 segments: [
                                                     Ident {
@@ -376,10 +376,10 @@ File {
                                                 span: 575..581,
                                             },
                                             [
-                                                Ty {
-                                                    kind: Array {
-                                                        elem: Ty {
-                                                            kind: Named(
+                                                Expr {
+                                                    kind: Repeat(
+                                                        Expr {
+                                                            kind: Name(
                                                                 Path {
                                                                     segments: [
                                                                         Ident {
@@ -392,7 +392,7 @@ File {
                                                             ),
                                                             span: 583..585,
                                                         },
-                                                        len: Expr {
+                                                        Expr {
                                                             kind: Int(
                                                                 Some(
                                                                     4,
@@ -400,11 +400,11 @@ File {
                                                             ),
                                                             span: 587..588,
                                                         },
-                                                    },
+                                                    ),
                                                     span: 582..589,
                                                 },
-                                                Ty {
-                                                    kind: Named(
+                                                Expr {
+                                                    kind: Name(
                                                         Path {
                                                             segments: [
                                                                 Ident {
@@ -464,8 +464,8 @@ File {
                                             span: 617..623,
                                         },
                                         [
-                                            Ty {
-                                                kind: Named(
+                                            Expr {
+                                                kind: Name(
                                                     Path {
                                                         segments: [
                                                             Ident {
@@ -500,12 +500,12 @@ File {
                                 span: 633..639,
                             },
                             [
-                                Ty {
+                                Expr {
                                     kind: Unit,
                                     span: 640..642,
                                 },
-                                Ty {
-                                    kind: Named(
+                                Expr {
+                                    kind: Name(
                                         Path {
                                             segments: [
                                                 Ident {
@@ -557,26 +557,28 @@ File {
                                     span: 657..663,
                                 },
                                 [
-                                    Ty {
-                                        kind: Ptr {
+                                    Expr {
+                                        kind: PtrTy {
                                             mutable: false,
                                             volatile: false,
-                                            pointee: Ty {
-                                                kind: Slice(
-                                                    Ty {
-                                                        kind: Named(
-                                                            Path {
-                                                                segments: [
-                                                                    Ident {
-                                                                        name: "u8",
-                                                                        span: 672..674,
-                                                                    },
-                                                                ],
-                                                                span: 672..674,
-                                                            },
-                                                        ),
-                                                        span: 672..674,
-                                                    },
+                                            pointee: Expr {
+                                                kind: Array(
+                                                    [
+                                                        Expr {
+                                                            kind: Name(
+                                                                Path {
+                                                                    segments: [
+                                                                        Ident {
+                                                                            name: "u8",
+                                                                            span: 672..674,
+                                                                        },
+                                                                    ],
+                                                                    span: 672..674,
+                                                                },
+                                                            ),
+                                                            span: 672..674,
+                                                        },
+                                                    ],
                                                 ),
                                                 span: 671..675,
                                             },
@@ -628,8 +630,8 @@ File {
                                                 span: 703..709,
                                             },
                                             [
-                                                Ty {
-                                                    kind: Applied(
+                                                Expr {
+                                                    kind: Call(
                                                         Path {
                                                             segments: [
                                                                 Ident {
@@ -640,8 +642,8 @@ File {
                                                             span: 710..716,
                                                         },
                                                         [
-                                                            Ty {
-                                                                kind: Named(
+                                                            Expr {
+                                                                kind: Name(
                                                                     Path {
                                                                         segments: [
                                                                             Ident {
@@ -658,12 +660,12 @@ File {
                                                     ),
                                                     span: 710..720,
                                                 },
-                                                Ty {
-                                                    kind: Ptr {
+                                                Expr {
+                                                    kind: PtrTy {
                                                         mutable: true,
                                                         volatile: false,
-                                                        pointee: Ty {
-                                                            kind: Named(
+                                                        pointee: Expr {
+                                                            kind: Name(
                                                                 Path {
                                                                     segments: [
                                                                         Ident {
@@ -747,8 +749,8 @@ File {
                                                                 span: 771..777,
                                                             },
                                                             [
-                                                                Ty {
-                                                                    kind: Named(
+                                                                Expr {
+                                                                    kind: Name(
                                                                         Path {
                                                                             segments: [
                                                                                 Ident {
@@ -782,8 +784,8 @@ File {
                                                                 span: 795..801,
                                                             },
                                                             [
-                                                                Ty {
-                                                                    kind: Named(
+                                                                Expr {
+                                                                    kind: Name(
                                                                         Path {
                                                                             segments: [
                                                                                 Ident {
@@ -796,8 +798,8 @@ File {
                                                                     ),
                                                                     span: 802..804,
                                                                 },
-                                                                Ty {
-                                                                    kind: Named(
+                                                                Expr {
+                                                                    kind: Name(
                                                                         Path {
                                                                             segments: [
                                                                                 Ident {
@@ -871,8 +873,8 @@ File {
                                                                                 span: 845..851,
                                                                             },
                                                                             [
-                                                                                Ty {
-                                                                                    kind: Named(
+                                                                                Expr {
+                                                                                    kind: Name(
                                                                                         Path {
                                                                                             segments: [
                                                                                                 Ident {

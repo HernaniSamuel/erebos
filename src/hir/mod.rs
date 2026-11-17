@@ -107,6 +107,14 @@ pub struct Hir {
     /// Each `!` written where it would be the type of memory, whose type
     /// was lowered as `{error}`; the type checker reports them (ADR 0034).
     pub never_in_memory: Vec<NeverInMemory>,
+    /// Each `type` written where memory would have its type, or a type
+    /// computed at compile time written there, which the type checker finds
+    /// to be `type` (ADR 0125). A `type` written is lowered as `{error}`.
+    pub types_in_memory: Vec<TypeInMemory>,
+    /// Each type computed at compile time (`Ty::Computed`) with the position
+    /// it is written at: the type checker finds whether its value fits it, as
+    /// the types written do (ADR 0031, 0034, 0125).
+    pub computed_uses: Vec<ComputedUse>,
     /// Each `[T]` written where a size is needed, whose type was lowered
     /// as `{error}`; the type checker reports them (ADR 0031).
     pub unsized_types: Vec<UnsizedType>,
@@ -207,6 +215,8 @@ pub struct CoreStart {
     /// The first expression id of `core`.
     pub expr: u32,
     pub never_in_memory: usize,
+    pub types_in_memory: usize,
+    pub computed_uses: usize,
     pub unsized_types: usize,
     pub peripherals_by_value: usize,
     pub volatile_peripherals: usize,
@@ -252,6 +262,8 @@ impl Hir {
             peripheral_types: Vec<&'a PeripheralTypeDef>,
             peripherals: Vec<&'a PeripheralDef>,
             never_in_memory: &'a [NeverInMemory],
+            types_in_memory: &'a [TypeInMemory],
+            computed_uses: &'a [ComputedUse],
             unsized_types: &'a [UnsizedType],
             peripherals_by_value: &'a [PeripheralByValue],
             volatile_peripherals: &'a [VolatilePeripheral],
@@ -292,6 +304,8 @@ impl Hir {
                 .filter(|p| !self.in_core(p.module))
                 .collect(),
             never_in_memory: &self.never_in_memory[..core.never_in_memory],
+            types_in_memory: &self.types_in_memory[..core.types_in_memory],
+            computed_uses: &self.computed_uses[..core.computed_uses],
             unsized_types: &self.unsized_types[..core.unsized_types],
             peripherals_by_value: &self.peripherals_by_value[..core.peripherals_by_value],
             volatile_peripherals: &self.volatile_peripherals[..core.volatile_peripherals],
@@ -668,6 +682,27 @@ pub struct NeverInMemory {
     pub position: NeverPosition,
 }
 
+/// A `type` written where memory would have its type: `type` is no type of
+/// memory (ADR 0125).
+#[derive(Clone, Copy, Debug)]
+pub struct TypeInMemory {
+    /// The span of the type written.
+    pub span: Span,
+    pub position: NeverPosition,
+}
+
+/// A type computed at compile time (`Ty::Computed`), written at `position`:
+/// its value is `type`, `!` or `[T]` there only if the position allows it,
+/// which type checking finds out (ADR 0031, 0034, 0125).
+#[derive(Clone, Copy, Debug)]
+pub struct ComputedUse {
+    /// The span of the type written.
+    pub span: Span,
+    /// The `Ty::Computed`.
+    pub ty: Ty,
+    pub position: UnsizedPosition,
+}
+
 /// Where a `!` would be the type of memory (ADR 0034).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NeverPosition {
@@ -761,6 +796,9 @@ pub enum Comptime {
     /// block (ADR 0057), a register's offset or a peripheral's address
     /// (ADR 0058).
     Value,
+    /// A type written with a part computed at compile time: a path to a
+    /// constant, a call (ADR 0125). Its value is of type `type`.
+    Type,
 }
 
 /// `struct Name { field: Type, ... }` (ADR 0021)
@@ -1156,6 +1194,18 @@ pub struct FnOwner {
 }
 
 impl Fn {
+    /// Whether this is a type function: a function whose declared return type
+    /// is `type` (ADR 0125). It runs only in the evaluator.
+    pub fn is_type_fn(&self) -> bool {
+        self.comptime.is_none() && self.body.is_some() && self.ret == Ty::Type
+    }
+
+    /// Whether the body runs only at compile time: a constant's, a static's,
+    /// a `comptime` block's, a value's, or a type function's (ADR 0125).
+    pub fn is_compile_time(&self) -> bool {
+        self.comptime.is_some() || self.is_type_fn()
+    }
+
     pub fn local(&self, id: LocalId) -> &Local {
         &self.locals[id.0 as usize]
     }
@@ -1199,6 +1249,13 @@ pub enum Ty {
     /// A peripheral type (ADR 0058): the type of a peripheral, or the
     /// pointee of a pointer, never the type of a value.
     Peripheral(PeripheralTy),
+    /// `type`, the type of types (ADR 0125): its values exist only at
+    /// compile time.
+    Type,
+    /// A type written with a part computed at compile time (ADR 0125): the
+    /// value of the body of this function, of type `type`. Normalizing it
+    /// gives the type it denotes, as it does for an array length.
+    Computed(FnId),
     /// Produced only by the type checker after reporting an error, so one
     /// mistake does not cascade into more. Compatible with every type.
     Error,
@@ -1354,7 +1411,7 @@ impl Ty {
             Ty::Slice(elem) => elem.is_normal(),
             Ty::Ptr(ptr) => ptr.pointee.is_normal(),
             Ty::Ref(r) => r.referent.is_normal(),
-            Ty::Applied(_) => false,
+            Ty::Applied(_) | Ty::Computed(_) => false,
             _ => true,
         }
     }
@@ -1405,6 +1462,9 @@ impl fmt::Display for Ty {
             Ty::BitStruct(s) => f.write_str(s.name),
             Ty::Enum(e) => f.write_str(e.name),
             Ty::Peripheral(p) => f.write_str(p.name),
+            Ty::Type => f.write_str("type"),
+            // Shown as an unknown length is: not yet computed.
+            Ty::Computed(_) => f.write_str("_"),
             Ty::Applied(applied) => {
                 let args: Vec<String> = applied.args.iter().map(Ty::to_string).collect();
                 write!(f, "{}({})", applied.builtin.name(), args.join(", "))
@@ -1535,11 +1595,33 @@ pub enum ExprKind {
         mutable: bool,
         place: Box<Expr>,
     },
-    /// `&place` or `&mut place` (ADR 0105)
+    /// `&place` or `&mut place` (ADR 0105); with `volatile`, `&volatile e` or
+    /// `&mut volatile e`, which only the type of a reference is (ADR 0125).
+    /// With `place` a type, the reference type: type checking decides.
     Ref {
         mutable: bool,
+        volatile: bool,
         place: Box<Expr>,
     },
+    /// A type written where a value is expected, whose parts are all known
+    /// when names are resolved: a struct, a bit-field struct, an enum, a
+    /// peripheral type, a built-in type name, `type`, `!` (ADR 0125). Its
+    /// value is the type, perhaps with array lengths still to compute.
+    TypeValue(Ty),
+    /// `*const e`, `*mut e`, `*const volatile e` or `*mut volatile e`, with
+    /// `e` a type (ADR 0125).
+    PtrTy {
+        mutable: bool,
+        volatile: bool,
+        pointee: Box<Expr>,
+    },
+    /// `Option(e)` or `Result(e, f)` with expressions as arguments
+    /// (ADR 0045, 0125): the built-in enum those types make.
+    AppliedTy(BuiltinEnum, Vec<Expr>),
+    /// The path of a type position that names a function or a static, which
+    /// is no type (ADR 0125): the type checker reports it, saying what the
+    /// path names.
+    NotAType(&'static str),
     /// `lhs op rhs`, with the span of the operator, where a division's
     /// check is located (ADR 0053).
     Binary(BinOp, Box<Expr>, Box<Expr>, Span),
@@ -1738,6 +1820,8 @@ impl Expr {
             | ExprKind::ByteString(_)
             | ExprKind::Bool(_)
             | ExprKind::Unit
+            | ExprKind::TypeValue(_)
+            | ExprKind::NotAType(_)
             | ExprKind::SizeOf(_)
             | ExprKind::AlignOf(_)
             | ExprKind::OffsetOf(..)
@@ -1759,6 +1843,7 @@ impl Expr {
             }
             ExprKind::Call { args, .. }
             | ExprKind::Array(args)
+            | ExprKind::AppliedTy(_, args)
             | ExprKind::Variant(_, _, Some(args))
             | ExprKind::ContextVariant(_, _, Some(args)) => {
                 for arg in args {
@@ -1771,6 +1856,7 @@ impl Expr {
             | ExprKind::Len(e)
             | ExprKind::End(e)
             | ExprKind::Comptime(e)
+            | ExprKind::PtrTy { pointee: e, .. }
             | ExprKind::Try(e, _) => e.walk(f),
             ExprKind::Subslice { base, from, to, .. } => {
                 base.walk(f);

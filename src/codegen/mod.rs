@@ -358,7 +358,9 @@ fn basic_type(context: &Context, ty: Ty) -> Option<BasicTypeEnum<'_>> {
         | Ty::Slice(_)
         | Ty::Struct(_)
         | Ty::Enum(_)
-        | Ty::Peripheral(_) => None,
+        | Ty::Peripheral(_)
+        // Code generation never meets a type (ADR 0125).
+        | Ty::Type => None,
     }
 }
 
@@ -1676,7 +1678,9 @@ impl<'a, 'ctx> FnCodegen<'a, 'ctx> {
             }
             Rvalue::SliceAddress(place) => return self.read_slice_part(*place, 0),
             Rvalue::SliceLen(place) => return self.read_slice_part(*place, 1),
-            Rvalue::Slice { .. } => unreachable!("a slice is written to its place whole"),
+            Rvalue::Slice { .. } | Rvalue::MakeType(..) => {
+                unreachable!("a slice is written to its place whole, and a type is never built")
+            }
         };
         built.expect("builder is positioned").into()
     }
@@ -1821,7 +1825,9 @@ impl<'a, 'ctx> FnCodegen<'a, 'ctx> {
                 .bool_type()
                 .const_int(u64::from(*value), false)
                 .into(),
-            Operand::Const(Const::Unit) => unreachable!("`()` has no value to use"),
+            Operand::Const(Const::Unit | Const::Type(..)) => {
+                unreachable!("`()` and a type have no value to use")
+            }
             Operand::Const(Const::Static(s)) => self.statics[s.def().id.0 as usize].into(),
             // A constant pointer made from the integer: nothing is emitted
             // for a peripheral (ADR 0058).

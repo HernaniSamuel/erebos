@@ -637,7 +637,7 @@ impl Checker<'_, '_> {
             Ty::BitStruct(s) => Some(Ty::Int(s.int)),
             // Reported, such as `as *const !` (ADR 0034), or below, `as !`
             // and `as Mode`, which a literal has no type to take for.
-            Ty::Error | Ty::Never | Ty::Enum(_) | Ty::Ref(_) => Some(Ty::Error),
+            Ty::Error | Ty::Never | Ty::Enum(_) | Ty::Ref(_) | Ty::Type => Some(Ty::Error),
             _ => None,
         };
         let expected = if takes_literal_type(operand) {
@@ -647,6 +647,24 @@ impl Checker<'_, '_> {
         };
         let from = self.check(f, operand, expected);
         let castable = |ty: Ty| matches!(ty, Ty::Int(_) | Ty::Ptr(_) | Ty::Error | Ty::Never);
+        // A type converts to nothing, and nothing converts to a type: no
+        // memory holds one (ADR 0125).
+        if from == Ty::Type {
+            self.q.diags.push(
+                Diagnostic::error("ty::invalid-cast", "cannot cast a type")
+                    .label(operand.span, "a value of type `type`")
+                    .help("a type is not a number: it exists only at compile time, and `==` and `!=` are what applies to it (ADR 0125)"),
+            );
+            return Ty::Error;
+        }
+        if target == Ty::Type {
+            self.q.diags.push(
+                Diagnostic::error("ty::type-in-memory", "`type` is not a type of memory")
+                    .label(target_span, "`type` as the target of a cast")
+                    .help("a value of type `type` exists only while the program is compiled, and nothing converts to one (ADR 0125)"),
+            );
+            return Ty::Error;
+        }
         // Its result would be a value of type `!`, which never exists
         // (ADR 0034), whatever is cast.
         if target == Ty::Never {

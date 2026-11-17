@@ -138,6 +138,11 @@ impl<'b> Flow<'b> {
                         Rvalue::Use(operand)
                         | Rvalue::Unary(_, operand)
                         | Rvalue::Cast(operand, _) => self.operand(at, operand),
+                        Rvalue::MakeType(_, operands) => {
+                            for operand in operands {
+                                self.operand(at, operand);
+                            }
+                        }
                         Rvalue::Binary(_, lhs, rhs)
                         | Rvalue::Slice {
                             ptr: lhs, len: rhs, ..

@@ -1,0 +1,11 @@
+// emit: ast
+// `type` is a keyword (ADR 0125): no name can be it.
+fn type() {}
+struct type {}
+const type: u8 = 1;
+fn f(type: u8) {}
+fn g() {
+    let type: u8 = 1;
+}
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

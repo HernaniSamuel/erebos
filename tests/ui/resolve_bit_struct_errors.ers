@@ -41,9 +41,5 @@ struct Lcr: u8 { dlab: bool at 7 }
 
 peripheral STATUS: Status at 0x1000_0000;
 
-fn value() -> u32 {
-    Status
-}
-
 entry fn main() -> ! { loop {} }
 panic fn on_panic() -> ! { loop {} }

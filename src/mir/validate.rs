@@ -13,7 +13,9 @@
 //! R2 and R3 where the places they concern are: those written, and those a
 //! `Ref` borrows. R4 of ADR 0112 is checked once per body, over its statements.
 //! R5 of ADR 0118, which says what a body that returns a reference may take,
-//! is checked once per body, over its signature.
+//! is checked once per body, over its signature. Y1 of ADR 0125, which keeps
+//! the type `type` out of the bodies compiled for the target, is checked once
+//! per body, over its locals.
 
 use std::collections::HashSet;
 use std::fmt;
@@ -256,6 +258,7 @@ impl<'a> Checker<'a> {
         }
         checker.critical();
         checker.at = Location::Body;
+        checker.type_locals();
         checker.copy_kinds();
         checker.linear_kinds();
         checker.reference_positions();
@@ -634,6 +637,7 @@ impl<'a> Checker<'a> {
                 self.peripheral_named(*p);
                 Some(p.def().address_ty())
             }
+            Operand::Const(Const::Type(..)) => Some(Ty::Type),
         }
     }
 
@@ -673,6 +677,24 @@ impl<'a> Checker<'a> {
                     );
                     break;
                 }
+            }
+        }
+    }
+
+    /// Y1 (ADR 0125): the type `type` is the type of a local of a body marked
+    /// `comptime` only. Every operand and place of that type then belongs to
+    /// such a body too: it is a local, or a part of one, or a constant.
+    fn type_locals(&mut self) {
+        let body = self.body;
+        if body.comptime {
+            return;
+        }
+        for (local, decl) in body.locals() {
+            if decl.ty == Ty::Type {
+                self.violation(
+                    "Y1",
+                    format!("the local `{local}` has type `type`, in a body not marked `comptime`"),
+                );
             }
         }
     }
@@ -752,7 +774,8 @@ impl<'a> Checker<'a> {
             | Ty::Ptr(_)
             | Ty::Ref(_)
             | Ty::Slice(_)
-            | Ty::Peripheral(_) => {}
+            | Ty::Peripheral(_)
+            | Ty::Type => {}
         }
     }
 
@@ -1346,6 +1369,11 @@ impl<'a> Checker<'a> {
                         "T5",
                         format!("a cast from `{from}` to `{target}`, one of them an aggregate"),
                     );
+                } else if from == Ty::Type || *target == Ty::Type {
+                    self.violation(
+                        "T5",
+                        format!("a cast from `{from}` to `{target}`, one of them a type"),
+                    );
                 } else if let Ty::Ref(_) = target {
                     self.violation(
                         "T5",
@@ -1419,6 +1447,26 @@ impl<'a> Checker<'a> {
                     );
                 }
             }
+            Rvalue::MakeType(form, operands) => {
+                let wanted = match form {
+                    super::TypeForm::Result => 2,
+                    _ => 1,
+                };
+                if operands.len() != wanted {
+                    self.violation(
+                        "T5",
+                        format!("`{form:?}` takes {wanted} types, not {}", operands.len()),
+                    );
+                }
+                for operand in operands {
+                    if let Some(ty) = self.operand(operand)
+                        && ty != Ty::Type
+                    {
+                        self.violation("T5", format!("a type is made from `{ty}`, no type"));
+                    }
+                }
+                self.fit("a type made", Ty::Type, dest);
+            }
             Rvalue::SliceAddress(place) => {
                 let Some(typed) = self.place(*place) else {
                     return;
@@ -1483,6 +1531,8 @@ impl<'a> Checker<'a> {
                 Ty::Ptr(ptr) => thin(&ptr),
                 Ty::Unit | Ty::Never | Ty::Array(..) | Ty::Slice(_) | Ty::Struct(_) => false,
                 Ty::Enum(_) | Ty::Peripheral(_) => false,
+                // Types are told apart, never ordered (ADR 0125).
+                Ty::Type => matches!(op, BinOp::Eq | BinOp::Ne),
                 // Neither the values nor the addresses are meant (ADR 0105).
                 Ty::Ref(_) => false,
             };
@@ -1755,7 +1805,8 @@ impl<'a> Checker<'a> {
             | Ty::Slice(_)
             | Ty::Struct(_)
             | Ty::Enum(_)
-            | Ty::Peripheral(_) => {
+            | Ty::Peripheral(_)
+            | Ty::Type => {
                 self.violation(
                     "T7",
                     format!("`switch` tests `{ty}`, not an integer or `bool`"),
@@ -1847,7 +1898,8 @@ impl<'a> Checker<'a> {
             | Ty::Slice(_)
             | Ty::Struct(_)
             | Ty::Enum(_)
-            | Ty::Peripheral(_) => false,
+            | Ty::Peripheral(_)
+            | Ty::Type => false,
         };
         if !allowed {
             self.violation(
@@ -2217,7 +2269,7 @@ fn linear_arrays(ty: Ty, seen: &mut HashSet<*const ()>, found: &mut Vec<(Ty, Ty)
                 }
             }
         }
-        Ty::Unit | Ty::Never | Ty::Bool | Ty::Int(_) | Ty::Peripheral(_) => {}
+        Ty::Unit | Ty::Never | Ty::Bool | Ty::Int(_) | Ty::Peripheral(_) | Ty::Type => {}
     }
 }
 
@@ -2253,7 +2305,7 @@ fn references_below(ty: Ty, seen: &mut HashSet<*const ()>, found: &mut Vec<Ty>) 
                 }
             }
         }
-        Ty::Unit | Ty::Never | Ty::Bool | Ty::Int(_) | Ty::Peripheral(_) => {}
+        Ty::Unit | Ty::Never | Ty::Bool | Ty::Int(_) | Ty::Peripheral(_) | Ty::Type => {}
     }
 }
 
@@ -2271,7 +2323,8 @@ fn reference_part(part: Ty, seen: &mut HashSet<*const ()>, found: &mut Vec<Ty>) 
 /// not `!`, `[T]` or a peripheral type, nor an array of the last two.
 fn values(ty: Ty) -> bool {
     match ty {
-        Ty::Never | Ty::Slice(_) | Ty::Peripheral(_) => false,
+        // No memory holds a type (ADR 0125).
+        Ty::Never | Ty::Slice(_) | Ty::Peripheral(_) | Ty::Type => false,
         Ty::Array(item, _) => values(*item),
         Ty::Unit
         | Ty::Bool
@@ -2729,6 +2782,62 @@ mod tests {
         body.blocks = vec![block(Vec::new(), Terminator::Return)];
         body.param_count = 0;
         breaks_only(&body, "S1");
+    }
+
+    /// Y1 (ADR 0125): the type `type` is the type of the locals of a body
+    /// marked `comptime` only.
+    #[test]
+    fn y1_only_a_body_marked_comptime_has_a_local_of_type_type() {
+        let make = |comptime| {
+            let mut body = valid();
+            body.comptime = comptime;
+            body.locals.push(decl(Ty::Type));
+            // `_11 = const type u8`, a type made of it, and a comparison.
+            let named = Operand::Const(Const::Type(0, "u8"));
+            statement_of(&mut body, Statement::Assign(local(11), Rvalue::Use(named)));
+            body
+        };
+        assert!(check_body(&make(true)).is_empty());
+        breaks_only(&make(false), "Y1");
+        // The rest of the rules hold for the types: made from types, and
+        // equal or not, never ordered.
+        let mut body = make(true);
+        body.locals.push(decl(Ty::Type));
+        body.locals.push(decl(Ty::Bool));
+        statement_of(
+            &mut body,
+            Statement::Assign(
+                local(12),
+                Rvalue::MakeType(
+                    crate::mir::TypeForm::Ptr {
+                        mutable: false,
+                        volatile: false,
+                    },
+                    vec![copy(11)],
+                ),
+            ),
+        );
+        statement_of(
+            &mut body,
+            Statement::Assign(local(13), Rvalue::Binary(BinOp::Eq, copy(11), copy(12))),
+        );
+        assert!(check_body(&body).is_empty(), "{:#?}", check_body(&body));
+        statement_of(
+            &mut body,
+            Statement::Assign(local(13), Rvalue::Binary(BinOp::Lt, copy(11), copy(12))),
+        );
+        breaks_only(&body, "T5");
+        // A type made of an integer is no type.
+        let mut body = make(true);
+        body.locals.push(decl(Ty::Type));
+        statement_of(
+            &mut body,
+            Statement::Assign(
+                local(12),
+                Rvalue::MakeType(crate::mir::TypeForm::Slice, vec![copy(1)]),
+            ),
+        );
+        breaks_only(&body, "T5");
     }
 
     #[test]

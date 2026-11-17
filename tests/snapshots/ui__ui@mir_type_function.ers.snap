@@ -1,0 +1,104 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/mir_type_function.ers
+---
+--- mir ---
+enum Option([*const u8; 2]): u8 { 0 None = 0, 1 Some(0 [*const u8; 2] at 4) = 1 } // size 12, align 4
+
+comptime fn Wrap(_1: bool) -> type {
+    let _0: type;
+    let _1: bool; // t
+    let _2: type; // inner
+    let _3: type;
+    let _4: type;
+    let _5: type;
+
+    bb0: {
+        _2 = const type u8;
+        if copy _1 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _3 = type *const (copy _2);
+        _2 = copy _3;
+        _4 = type [_; 2] (copy _2);
+        _2 = copy _4;
+        _5 = type Option (copy _2);
+        _2 = copy _5;
+        goto -> bb3;
+    }
+
+    bb2: {
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _2;
+        return;
+    }
+}
+
+fn sized() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        _1 = Add(const 12_usize, const 1_usize);
+        _0 = copy _1;
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+comptime fn Byte() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u8;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Wrap(const true);
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u8;
+        return;
+    }
+}

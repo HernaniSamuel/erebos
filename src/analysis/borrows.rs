@@ -441,7 +441,7 @@ impl<'b> Flow<'b> {
                 let root = match address {
                     Const::Static(s) => Root::Static(*s),
                     Const::Peripheral(p) => Root::Peripheral(*p),
-                    Const::Int(..) | Const::Bool(_) | Const::Unit => continue,
+                    Const::Int(..) | Const::Bool(_) | Const::Unit | Const::Type(..) => continue,
                 };
                 if let Some(slot) = addresses.get_mut(dest.local.0 as usize) {
                     *slot = Some(root);
@@ -482,6 +482,11 @@ impl<'b> Flow<'b> {
                         Rvalue::Use(operand)
                         | Rvalue::Unary(_, operand)
                         | Rvalue::Cast(operand, _) => self.operand(&mut stmt, operand),
+                        Rvalue::MakeType(_, operands) => {
+                            for operand in operands {
+                                self.operand(&mut stmt, operand);
+                            }
+                        }
                         Rvalue::Binary(_, lhs, rhs)
                         | Rvalue::Slice {
                             ptr: lhs, len: rhs, ..

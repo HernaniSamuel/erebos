@@ -1,0 +1,23 @@
+// emit: mir
+// A type function and a constant of type `type` are bodies marked
+// `comptime`, with locals of type `type`; the types they name are shown as
+// types, and a type made of one held in a variable is made when the body
+// runs (ADR 0125). The program's own functions have none of it.
+const Byte: type = u8;
+
+fn Wrap(t: bool) -> type {
+    let mut inner: type = Byte;
+    if t {
+        inner = *const inner;
+        inner = [inner; 2];
+        inner = Option(inner);
+    }
+    inner
+}
+
+fn sized() -> usize {
+    size_of(Wrap(true)) + size_of(Byte)
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

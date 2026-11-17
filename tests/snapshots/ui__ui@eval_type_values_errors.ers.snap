@@ -1,0 +1,71 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/eval_type_values_errors.ers
+---
+--- errors ---
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[eval_type_values_errors.ers:11:5]
+ 10 │ fn Fails() -> type {
+ 11 │     assert(false);
+    ·     ──────┬──────
+    ·           ╰── assertion failed
+ 12 │     u8
+ 13 │ }
+ 14 │ 
+ 15 │ fn Peek() -> type {
+ 16 │     let mut t: type = u8;
+ 17 │     let p: *mut u32 = &raw mut t as *mut u32;
+ 18 │     let n: u32 = unsafe { *p };
+ 19 │     t
+ 20 │ }
+ 21 │ 
+ 22 │ const Alias: type = Fails();
+    ·       ──┬──         ───┬───
+    ·         │              ╰── called here
+    ·         ╰── while evaluating the constant `Alias`
+ 23 │ const X: Alias = 1;
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::pointer-to-int
+
+  × these bytes hold a type, which is a number only the compiler knows
+    ╭─[eval_type_values_errors.ers:18:27]
+ 17 │     let p: *mut u32 = &raw mut t as *mut u32;
+ 18 │     let n: u32 = unsafe { *p };
+    ·                           ─┬
+    ·                            ╰── read here
+ 19 │     t
+ 20 │ }
+ 21 │ 
+ 22 │ const Alias: type = Fails();
+ 23 │ const X: Alias = 1;
+ 24 │ struct Holder { f: Alias }
+ 25 │ 
+ 26 │ comptime {
+ 27 │     assert(Reg(true) == u16);
+ 28 │ }
+ 29 │ 
+ 30 │ const Seen: type = Peek();
+    ·       ──┬─         ───┬──
+    ·         │             ╰── called here
+    ·         ╰── while evaluating the constant `Seen`
+ 31 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[eval_type_values_errors.ers:27:5]
+ 25 │ 
+ 26 │ comptime {
+    · ────┬───
+    ·     ╰── while evaluating this `comptime` block
+ 27 │     assert(Reg(true) == u16);
+    ·     ────────────┬───────────
+    ·                 ╰── assertion failed
+ 28 │ }
+    ╰────
+  help: this code runs at compile time (ADR 0027)

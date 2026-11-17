@@ -1,0 +1,25 @@
+// emit: hir
+// Resolution knows names only: a path to something that is no type is
+// `ty::not-a-type` for the type checker, but a name that is nothing, a count
+// of type arguments that is wrong and a variable in a type are resolved here
+// (ADR 0125).
+const Byte: type = u8;
+
+fn Reg(wide: bool) -> type {
+    if wide { u32 } else { u16 }
+}
+
+fn f(flag: bool) {
+    let a: Nothing = 1;
+    let b: Option(Byte, Byte) = 2;
+    let c: Option() = 3;
+    let d: Result(Byte) = 4;
+    let e: Reg(flag) = 5;
+    let g: u8 = Option(Byte);
+    let h: u8 = Result(Byte, Byte, Byte);
+    let i: Byte = u9;
+    let j: u32(Unknown) = 6;
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

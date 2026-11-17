@@ -521,9 +521,13 @@ pub enum TyKind {
     Unit,
     /// A type written by its path, such as `u32`.
     Named(Path),
-    /// A path followed by type arguments in parentheses, such as
-    /// `Option(u32)` or `Result(u32, E)` (ADR 0045); none for `Name()`.
-    Applied(Path, Vec<Ty>),
+    /// `type`, the type of types (ADR 0125).
+    Type,
+    /// A path followed by arguments in parentheses, such as `Option(u32)` or
+    /// `Result(u32, E)` (ADR 0045), or a call of a function returning `type`
+    /// (ADR 0125). The arguments are expressions: of `Option` and `Result`,
+    /// types written as expressions; none for `Name()`.
+    Applied(Path, Vec<Expr>),
     /// `*const T`, `*mut T`, optionally `volatile` (ADR 0013).
     Ptr {
         mutable: bool,
@@ -589,11 +593,25 @@ pub enum ExprKind {
     ByteString(Option<Vec<u8>>),
     /// `true` or `false`
     Bool(bool),
-    /// `()`
+    /// `()`, which is the unit type where the expected type is `type`
+    /// (ADR 0125).
     Unit,
-    /// `[a, b, c]`
+    /// `type`, the type of types (ADR 0125).
+    TypeKw,
+    /// `!` followed by a token that cannot begin an expression: the never
+    /// type (ADR 0125).
+    NeverTy,
+    /// `*const e`, `*mut e`, `*const volatile e` or `*mut volatile e`: the
+    /// raw pointer type, with `e` a type (ADR 0125).
+    PtrTy {
+        mutable: bool,
+        volatile: bool,
+        pointee: Box<Expr>,
+    },
+    /// `[a, b, c]`; `[e]` with `e` a type is the slice type (ADR 0125).
     Array(Vec<Expr>),
-    /// `[value; N]`, where `N` is computed at compile time (ADR 0029).
+    /// `[value; N]`, where `N` is computed at compile time (ADR 0029); with
+    /// `value` a type, the array type (ADR 0125).
     Repeat(Box<Expr>, Box<Expr>),
     /// A path used as a value: a local variable, a constant, a static, or
     /// `Enum::Variant` (ADR 0035).
@@ -647,9 +665,12 @@ pub enum ExprKind {
         mutable: bool,
         place: Box<Expr>,
     },
-    /// `&expr` or `&mut expr` (ADR 0105). `&&expr` is two of them.
+    /// `&expr` or `&mut expr` (ADR 0105). `&&expr` is two of them. With
+    /// `volatile`, `&volatile e` or `&mut volatile e`, which exist only as
+    /// types (ADR 0110, 0125); with `expr` a type, the reference type.
     Ref {
         mutable: bool,
+        volatile: bool,
         expr: Box<Expr>,
     },
     /// `lhs op rhs`, with the span of the operator, where a division's

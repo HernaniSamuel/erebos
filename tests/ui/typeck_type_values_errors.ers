@@ -1,0 +1,167 @@
+// emit: typeck
+// What the type checker rejects of types as values (ADR 0125). `type` is no
+// type of memory: a field, an element, a payload, a pointee, a static, the
+// operand of `size_of` and the target of `as`. A parameter of type `type` is
+// `comptime` (ADR 0126); a body compiled for the target holds no type: a
+// variable, a call of a type function, a comparison, any value. A path in a
+// type position that names a constant of another type, a function or a
+// static, and a call of a function that returns no `type`, is not a type. No
+// operator but `==` and `!=` applies to types, and `as` converts none.
+const Byte: type = u8;
+const N: u32 = 3;
+static S: u8 = 1;
+fn double(x: u32) -> u32 { x * 2 }
+fn Reg(wide: bool) -> type { if wide { u32 } else { u16 } }
+
+struct Bad { t: type, p: *const type, r: &type, a: [type; 2], s: *const [type] }
+enum Payload: u8 { A(type) = 0 }
+static BS: type = u8;
+extern static ES: type;
+const ALIAS_OF_TYPE: type = type;
+struct ThroughAlias { t: ALIAS_OF_TYPE, p: *const ALIAS_OF_TYPE }
+const Many: type = [u8, u16];
+const Aref: type = &volatile N;
+const NotType: type = N;
+
+const CycleA: type = CycleB;
+const CycleB: type = CycleA;
+const Opt: type = Option(type);
+extern fn returns_type() -> type;
+
+struct Point { x: u32 }
+enum Mode: u8 { Run = 0 }
+
+fn named_as_values() {
+    let p: Point = Point;
+    let m: Mode = Mode;
+}
+
+fn parameter(t: type, b: bool) {}
+
+fn runtime(x: u32) -> u32 {
+    let t: type = u8;
+    let same: bool = Byte == u8;
+    let made: u32 = size_of(Reg(true)) as u32;
+    Reg(false);
+    let sized: usize = size_of(type) + align_of(type);
+    x
+}
+
+fn Operators() -> type {
+    let a: bool = Byte < u8;
+    let b: bool = Byte + u8;
+    let c: u32 = Byte as u32;
+    let d: u32 = 3 as type;
+    let e: bool = Byte == 3;
+    u8
+}
+
+fn not_types() {
+    let a: N = 1;
+    let b: double = 2;
+    let c: S = 3;
+    let d: double(3) = 4;
+    let e: Option(N) = 5;
+    let f: NotType = 6;
+}
+
+fn volatile_borrow() {
+    let x: u32 = 3;
+    let y: u32 = &volatile x;
+}
+
+fn mismatch() {
+    let a: Byte = 300;
+    let b: Table = 1;
+    let c: u32 = Byte;
+    let n: u32 = 1;
+    let d: Byte = n;
+}
+const Table: type = [Byte; 4];
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }
+
+// A type value that is `type`, `!` or `[T]` reaches the same positions
+// through a constant or a variable, and is no more accepted there: the type
+// made of it is reported where it is made, and a type computed that does not
+// fit the position it is written at is reported there (ADR 0031, 0034, 0125).
+const Tt: type = type;
+const ViaOption: type = Option(Tt);
+const ViaResult: type = Result(u8, Tt);
+const ViaArray: type = [Tt; 4];
+const ViaSlice: type = [Tt];
+const ViaRef: type = &Tt;
+const ViaPtr: type = *const Tt;
+fn VarOption() -> type { let t: type = type; Option(t) }
+fn VarResult() -> type { let t: type = type; Result(t, u8) }
+fn VarArray() -> type { let t: type = type; [t; 4] }
+fn VarSlice() -> type { let t: type = type; [t] }
+fn VarRef() -> type { let t: type = type; &t }
+fn VarPtr() -> type { let t: type = type; *const t }
+const FromOption: type = VarOption();
+const FromResult: type = VarResult();
+const FromArray: type = VarArray();
+const FromSlice: type = VarSlice();
+const FromRef: type = VarRef();
+const FromPtr: type = VarPtr();
+fn uses_made(a: ViaOption, b: ViaArray, c: ViaRef, d: ViaPtr, e: FromPtr, f: FromRef) {}
+struct HoldsMade { a: ViaOption, b: ViaResult, c: ViaSlice, d: ViaArray, e: ViaRef, f: ViaPtr }
+fn uses_from(a: FromOption, b: FromResult, c: FromArray, d: FromSlice) {}
+
+const SliceT: type = [u8];
+const NeverT: type = (!);
+fn takes_slice(a: SliceT) {}
+fn takes_never(a: NeverT) {}
+fn returns_slice() -> SliceT { loop {} }
+fn local_slice() { let a: SliceT = loop {}; }
+struct HoldsSlice { s: SliceT, a: [SliceT; 2] }
+struct HoldsNever { n: NeverT, p: *const NeverT }
+// Behind a pointer or a reference `[T]` is a slice's pointee, and `!` the
+// type of a function that does not return.
+fn through_pointers(p: *const SliceT, r: &SliceT) {}
+fn diverges() -> NeverT { loop {} }
+
+// The types made of `!` and of `[T]` are reported too, where they are made
+// (ADR 0031, 0034, 0125): in the builder when every operand is a constant, in
+// the evaluator when an operand is held in a variable of a type function.
+// Behind a pointer or a reference a `[T]` is a slice's pointee, and `!` is
+// still no type of memory.
+const NeverOption: type = Option(NeverT);
+const NeverResult: type = Result(NeverT, u8);
+const NeverArray: type = [NeverT; 2];
+const NeverSlice: type = [NeverT];
+const NeverPtr: type = *const NeverT;
+const NeverRef: type = &NeverT;
+const SliceOption: type = Option(SliceT);
+const SliceResult: type = Result(u8, SliceT);
+const SliceArray: type = [SliceT; 2];
+const SliceSlice: type = [SliceT];
+const SlicePtr: type = *const SliceT;
+const SliceRef: type = &SliceT;
+fn VarNeverOption() -> type { let t: type = NeverT; Option(t) }
+fn VarNeverResult() -> type { let t: type = NeverT; Result(u8, t) }
+fn VarNeverArray() -> type { let t: type = NeverT; [t; 2] }
+fn VarNeverSlice() -> type { let t: type = NeverT; [t] }
+fn VarNeverPtr() -> type { let t: type = NeverT; *const t }
+fn VarSliceOption() -> type { let t: type = SliceT; Option(t) }
+fn VarSliceResult() -> type { let t: type = SliceT; Result(t, u8) }
+fn VarSliceArray() -> type { let t: type = SliceT; [t; 2] }
+fn VarSliceSlice() -> type { let t: type = SliceT; [t] }
+fn VarSlicePtr() -> type { let t: type = SliceT; *const t }
+fn VarSliceRef() -> type { let t: type = SliceT; &t }
+const FromNeverOption: type = VarNeverOption();
+const FromNeverResult: type = VarNeverResult();
+const FromNeverArray: type = VarNeverArray();
+const FromNeverSlice: type = VarNeverSlice();
+const FromNeverPtr: type = VarNeverPtr();
+const FromSliceOption: type = VarSliceOption();
+const FromSliceResult: type = VarSliceResult();
+const FromSliceArray: type = VarSliceArray();
+const FromSliceSlice: type = VarSliceSlice();
+const FromSlicePtr: type = VarSlicePtr();
+const FromSliceRef: type = VarSliceRef();
+fn uses_never_made(a: NeverOption, b: NeverResult, c: NeverArray, d: NeverSlice, e: NeverPtr, f: NeverRef) {}
+fn uses_slice_made(a: SliceOption, b: SliceResult, c: SliceArray, d: SliceSlice, e: SlicePtr, f: SliceRef) {}
+fn uses_from_never(a: FromNeverOption, b: FromNeverResult, c: FromNeverArray, d: FromNeverSlice, e: FromNeverPtr) {}
+fn uses_from_slice(a: FromSliceOption, b: FromSliceResult, c: FromSliceArray, d: FromSliceSlice, e: FromSlicePtr, f: FromSliceRef) {}

@@ -8,9 +8,9 @@ use crate::mir::validate;
 use crate::mir::{
     BasicBlock, BasicBlockData, BinOp, Body, BodyId, Const, DataId, Local, LocalDecl, Operand,
     PanicCause, PanicInfoAt, PanicSite, Place, PlaceElem, Ptr, Ref, Rvalue, Statement, StaticRef,
-    Terminator, Ty, UnOp,
+    Terminator, Ty, TypeForm, UnOp,
 };
-use crate::query::{DataSource, InstanceId, Queries};
+use crate::query::{DataSource, InstanceId, Queries, TYPE_BYTES};
 use crate::span::Span;
 
 use known::Known;
@@ -43,10 +43,18 @@ pub fn build_body(q: &mut Queries, instance: InstanceId) -> Option<Body> {
     }
     // A body run at compile time has no symbol, and is shown by what it
     // computes (ADR 0049, 0051).
+    // A type function is a compile-time body too, but takes its parameters
+    // (ADR 0125).
+    let param_count = if f.comptime.is_some() {
+        0
+    } else {
+        f.param_count
+    };
     builder.finish(
         f.symbol.clone().unwrap_or_else(|| f.path.clone()),
         f.span,
-        f.comptime.is_some(),
+        f.is_compile_time(),
+        param_count,
         f.runtime,
         f.body.is_none(),
     )
@@ -73,7 +81,7 @@ pub fn build_expr_body(q: &mut Queries, instance: InstanceId, expr: &hir::Expr) 
     if builder.current.is_some() {
         builder.terminate(Terminator::Return);
     }
-    builder.finish("comptime".to_owned(), expr.span, true, false, false)
+    builder.finish("comptime".to_owned(), expr.span, true, 0, false, false)
 }
 
 struct PartialBlock {
@@ -187,7 +195,7 @@ impl<'a, 'h> Builder<'a, 'h> {
         let hir = q.hir;
         let fn_id = q.instance_fn(instance);
         let f = hir.fn_(fn_id);
-        let located = f.comptime.is_none() && q.takes_panic_info();
+        let located = !f.is_compile_time() && q.takes_panic_info();
         let mut builder = Builder {
             q,
             instance,
@@ -227,17 +235,13 @@ impl<'a, 'h> Builder<'a, 'h> {
         name: String,
         span: Span,
         comptime: bool,
+        param_count: usize,
         runtime: bool,
         external: bool,
     ) -> Option<Body> {
         if self.failed {
             return None;
         }
-        let param_count = if comptime {
-            0
-        } else {
-            self.q.hir.fn_(self.fn_id).param_count
-        };
         // A `const` operand's value is a body of its own, not the function's.
         let naked = !comptime && self.q.hir.fn_(self.fn_id).kind == hir::FnKind::Naked;
         let align = if comptime || external {
@@ -389,6 +393,102 @@ impl Builder<'_, '_> {
                 )
             }
             Ty::Peripheral(_) => unreachable!("no value has a peripheral type (ADR 0058)"),
+            // The number of the type the value names (ADR 0125).
+            Ty::Type => self.type_operand(value.int(TYPE_BYTES)),
+        }
+    }
+
+    /// The constant that names the type numbered `number` (ADR 0125), shown
+    /// in dumps as the type.
+    fn type_operand(&mut self, number: u64) -> Operand {
+        let text: &'static str = self.q.type_of_value(number).to_string().leak();
+        Operand::Const(Const::Type(number as u32, text))
+    }
+
+    /// The constant that names the type `ty`.
+    fn type_const(&mut self, ty: hir::Ty) -> Operand {
+        let number = self.q.type_value(ty);
+        self.type_operand(number)
+    }
+
+    /// The type that `form` makes of the types `operands` name: a constant
+    /// when each is one, else a value made when the body runs (ADR 0125).
+    fn make_type(&mut self, form: TypeForm, operands: Vec<Operand>) -> Operand {
+        let numbers: Option<Vec<u64>> = operands
+            .iter()
+            .map(|operand| match operand {
+                Operand::Const(Const::Type(number, _)) => Some(u64::from(*number)),
+                _ => None,
+            })
+            .collect();
+        match numbers {
+            Some(numbers) => match self.q.make_type(form, &numbers) {
+                Ok(number) => self.type_operand(number),
+                // Reported where the type is written; the body is not used.
+                Err(failure) => {
+                    self.q.report_made_type(failure, form, self.span);
+                    self.failed = true;
+                    Operand::Const(Const::Unit)
+                }
+            },
+            None => self.temp(Ty::Type, Rvalue::MakeType(form, operands)),
+        }
+    }
+
+    /// An expression of type `type` that writes a type (ADR 0125), if it is
+    /// one of the forms that do; `None` for any other expression, a call or
+    /// a variable, for instance.
+    fn type_expr(&mut self, expr: &hir::Expr) -> Option<Operand> {
+        match &expr.kind {
+            hir::ExprKind::Unit => Some(self.type_const(hir::Ty::Unit)),
+            hir::ExprKind::TypeValue(ty) => Some(self.type_const(*ty)),
+            hir::ExprKind::PtrTy {
+                mutable,
+                volatile,
+                pointee,
+            } => {
+                let pointee = self.expr(pointee);
+                let form = TypeForm::Ptr {
+                    mutable: *mutable,
+                    volatile: *volatile,
+                };
+                Some(self.make_type(form, vec![pointee]))
+            }
+            hir::ExprKind::Ref {
+                mutable,
+                volatile,
+                place,
+            } => {
+                let referent = self.expr(place);
+                let form = TypeForm::Ref {
+                    mutable: *mutable,
+                    volatile: *volatile,
+                };
+                Some(self.make_type(form, vec![referent]))
+            }
+            hir::ExprKind::Repeat(elem, len) => {
+                let elem = self.expr(elem);
+                // The type checker found the length; one that failed was
+                // reported, and the body is not used.
+                let Some(len) = self.q.array_len(*len) else {
+                    self.failed = true;
+                    return Some(elem);
+                };
+                Some(self.make_type(TypeForm::Array(len), vec![elem]))
+            }
+            hir::ExprKind::Array(elems) if let [elem] = elems.as_slice() => {
+                let elem = self.expr(elem);
+                Some(self.make_type(TypeForm::Slice, vec![elem]))
+            }
+            hir::ExprKind::AppliedTy(builtin, args) => {
+                let args = self.operands(args);
+                let form = match builtin {
+                    hir::BuiltinEnum::Option => TypeForm::Option,
+                    hir::BuiltinEnum::Result => TypeForm::Result,
+                };
+                Some(self.make_type(form, args))
+            }
+            _ => None,
         }
     }
 
@@ -702,6 +802,11 @@ impl Builder<'_, '_> {
 
     fn expr_kind(&mut self, expr: &hir::Expr) -> Operand {
         let ty = self.ty_of(expr);
+        if ty == Ty::Type
+            && let Some(value) = self.type_expr(expr)
+        {
+            return value;
+        }
         let value = match &expr.kind {
             hir::ExprKind::Int(value) => {
                 let Ty::Int(int) = ty else {
@@ -724,8 +829,14 @@ impl Builder<'_, '_> {
             // A device is read one register at a time: the type checker
             // rejects reading one whole (ADR 0058), and its registers are
             // places reached through `place`.
-            hir::ExprKind::Peripheral(_) => {
-                unreachable!("a peripheral is only reached through its registers")
+            hir::ExprKind::Peripheral(_)
+            | hir::ExprKind::TypeValue(_)
+            | hir::ExprKind::PtrTy { .. }
+            | hir::ExprKind::AppliedTy(..)
+            | hir::ExprKind::NotAType(_) => {
+                unreachable!(
+                    "a peripheral is only reached through its registers, and a type is built by `type_expr`"
+                )
             }
             // Resolved by type checking, as `E::V` is by name (ADR 0044).
             hir::ExprKind::ContextVariant(_, _, args) => {
@@ -943,7 +1054,7 @@ impl Builder<'_, '_> {
             }
             // A reference to a place, or to the value in a variable of its own
             // (ADR 0105, 0107).
-            hir::ExprKind::Ref { mutable, place } => {
+            hir::ExprKind::Ref { mutable, place, .. } => {
                 let Some(place) = self.borrowed_place(place) else {
                     // The value did not finish, and nothing follows.
                     return Operand::Const(Const::Unit);
@@ -2394,6 +2505,7 @@ impl Builder<'_, '_> {
             Operand::Const(Const::Unit) => Ty::Unit,
             Operand::Const(Const::Static(s)) => s.def().address_ty(),
             Operand::Const(Const::Peripheral(p)) => p.def().address_ty(),
+            Operand::Const(Const::Type(..)) => Ty::Type,
         }
     }
 

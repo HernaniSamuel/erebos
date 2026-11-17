@@ -1,0 +1,127 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/recursion_type_function.ers
+---
+--- mir ---
+fn digits(_1: u32) -> u32 {
+    let _0: u32;
+    let _1: u32; // n
+    let _2: bool;
+    let _3: u32;
+    let _4: u32;
+    let _5: u32;
+    let _6: u32;
+
+    bb0: {
+        _2 = Lt(copy _1, const 10_u32);
+        if copy _2 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _3 = const 1_u32;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _4 = Div(copy _1, const 10_u32);
+        _5 = call digits(copy _4);
+        _6 = Add(const 1_u32, copy _5);
+        _3 = copy _6;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _3;
+        return;
+    }
+}
+
+comptime fn Wrap(_1: u32) -> type {
+    let _0: type;
+    let _1: u32; // depth
+    let _2: type; // t
+    let _3: u32; // i
+    let _4: bool;
+    let _5: type;
+
+    bb0: {
+        _2 = const type u8;
+        _3 = const 0_u32;
+        goto -> bb1;
+    }
+
+    bb1: {
+        _4 = Lt(copy _3, copy _1);
+        if copy _4 -> [true: bb2, false: bb3];
+    }
+
+    bb2: {
+        _5 = type *const (copy _2);
+        _2 = copy _5;
+        _3 = Add(copy _3, const 1_u32);
+        goto -> bb1;
+    }
+
+    bb3: {
+        _0 = copy _2;
+        return;
+    }
+}
+
+comptime fn Depth() -> type {
+    let _0: type;
+    let _1: u32;
+    let _2: type;
+
+    bb0: {
+        _1 = call digits(const 12345_u32);
+        _2 = call Wrap(copy _1);
+        _0 = copy _2;
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+comptime fn SIZE() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 4_usize;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Depth();
+        _0 = copy _1;
+        return;
+    }
+}

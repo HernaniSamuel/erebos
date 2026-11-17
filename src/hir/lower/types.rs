@@ -2,8 +2,9 @@
 
 use crate::diag::Diagnostic;
 use crate::hir::{
-    BuiltinEnum, IntTy, NeverInMemory, NeverPosition, PeripheralByValue, ReferencePosition,
-    ReferenceType, Ty, UnsizedPosition, UnsizedType, VolatilePeripheral,
+    self, BuiltinEnum, Comptime, ComputedUse, ExprKind, IntTy, NeverInMemory, NeverPosition,
+    PeripheralByValue, ReferencePosition, ReferenceType, Ty, TypeInMemory, UnsizedPosition,
+    UnsizedType, VolatilePeripheral,
 };
 use crate::span::Span;
 use crate::syntax::ast;
@@ -21,7 +22,39 @@ impl Lowerer<'_> {
             });
             return Ty::Error;
         }
-        self.ty(ty, UnsizedPosition::Memory(position))
+        let lowered = self.ty(ty, UnsizedPosition::Memory(position));
+        self.in_memory(lowered, ty.span, position)
+    }
+
+    /// `lowered`, written at `span` where memory holds a value of the type at
+    /// `position`: `type` there is `{error}` (ADR 0125). A constant may be of
+    /// type `type`: a constant is a value, not memory (ADR 0029). A type
+    /// computed at compile time is recorded by `ty` and `expr_ty`.
+    fn in_memory(&mut self, lowered: Ty, span: Span, position: NeverPosition) -> Ty {
+        if position == NeverPosition::Const {
+            return lowered;
+        }
+        match lowered {
+            Ty::Type => {
+                self.types_in_memory.push(TypeInMemory { span, position });
+                Ty::Error
+            }
+            lowered => lowered,
+        }
+    }
+
+    /// [`Lowerer::memory_ty`] for a type written as an expression: an
+    /// argument of `Option` or `Result` (ADR 0045, 0125).
+    fn memory_expr_ty(&mut self, expr: &ast::Expr, position: NeverPosition) -> Ty {
+        if let ast::ExprKind::NeverTy = expr.kind {
+            self.never_in_memory.push(NeverInMemory {
+                span: expr.span,
+                position,
+            });
+            return Ty::Error;
+        }
+        let lowered = self.expr_ty(expr, UnsizedPosition::Memory(position));
+        self.in_memory(lowered, expr.span, position)
     }
 
     /// The type of a parameter or a variable, `mutable` or not. A reference
@@ -78,6 +111,25 @@ impl Lowerer<'_> {
     /// written on a pointer to a peripheral type is dropped (ADR 0031,
     /// 0058). One containing `{error}` is `{error}` as a whole.
     pub(super) fn ty(&mut self, ty: &ast::Ty, position: UnsizedPosition) -> Ty {
+        let lowered = self.ty_written(ty, position);
+        self.computed_use(lowered, ty.span, position)
+    }
+
+    /// Records `lowered`, written at `span` at `position`, if it is a type
+    /// computed at compile time: whether its value fits the position is for
+    /// the type checker to find (ADR 0125).
+    fn computed_use(&mut self, lowered: Ty, span: Span, position: UnsizedPosition) -> Ty {
+        if let Ty::Computed(_) = lowered {
+            self.computed_uses.push(ComputedUse {
+                span,
+                ty: lowered,
+                position,
+            });
+        }
+        lowered
+    }
+
+    fn ty_written(&mut self, ty: &ast::Ty, position: UnsizedPosition) -> Ty {
         match &ty.kind {
             ast::TyKind::Never => Ty::Never,
             ast::TyKind::Unit => Ty::Unit,
@@ -87,124 +139,221 @@ impl Lowerer<'_> {
                 mutable,
                 volatile,
                 pointee,
-            } => {
-                let pointee_span = pointee.span;
-                let pointee = match &pointee.kind {
-                    ast::TyKind::Slice(elem) => self.slice_ty(pointee_span, elem),
-                    _ => self.memory_ty(pointee, NeverPosition::Pointee),
-                };
-                match pointee {
-                    Ty::Error => Ty::Error,
-                    // Accesses through it are volatile already (ADR 0058):
-                    // reported, and lowered as written without the word.
-                    Ty::Peripheral(_) if *volatile => {
-                        let lowered = Ty::ptr(*mutable, false, pointee);
-                        self.volatile_peripherals.push(VolatilePeripheral {
-                            span: ty.span,
-                            ty: lowered,
-                        });
-                        lowered
-                    }
-                    pointee => Ty::ptr(*mutable, *volatile, pointee),
-                }
-            }
+            } => self.ptr_with(ty.span, *mutable, *volatile, |this| match &pointee.kind {
+                ast::TyKind::Slice(elem) => this.slice_ty(pointee.span, elem),
+                _ => this.memory_ty(pointee, NeverPosition::Pointee),
+            }),
             ast::TyKind::Ref {
                 mutable,
-                volatile: volatile_written,
+                volatile,
                 referent,
-            } => {
-                // Where none may be (ADR 0105), once per written type: what
-                // is inside a reference recorded is not recorded again. A
-                // return type is a position of one, at its top (ADR 0118):
-                // the signature rule judges it (`ty::reference-return`), and
-                // what is inside it is a referent, a type argument, an
-                // element or a pointee, and is recorded as such.
-                let forbidden = match position {
-                    UnsizedPosition::Memory(position) => Some(ReferencePosition::Memory(position)),
-                    UnsizedPosition::Return
-                    | UnsizedPosition::Variable
-                    | UnsizedPosition::Parameter
-                    | UnsizedPosition::Cast => None,
-                }
-                .or(self.mut_binding.take())
-                .filter(|_| self.reference_reported == 0);
-                self.reference_reported += u32::from(forbidden.is_some());
+            } => self.ref_with(ty.span, *mutable, *volatile, position, |this| {
                 // Behind a reference, `[T]` is the referent of a slice
                 // (ADR 0108).
-                let referent = match &referent.kind {
-                    ast::TyKind::Slice(elem) => self.slice_ty(referent.span, elem),
-                    _ => self.memory_ty(referent, NeverPosition::Referent),
-                };
-                self.reference_reported -= u32::from(forbidden.is_some());
-                match referent {
-                    Ty::Error => Ty::Error,
-                    referent => {
-                        // The accesses through a reference to a peripheral
-                        // type reach registers, which are volatile already
-                        // (ADR 0110): reported, and lowered as written
-                        // without the word.
-                        let peripheral = matches!(referent, Ty::Peripheral(_));
-                        let lowered =
-                            Ty::reference(*mutable, *volatile_written && !peripheral, referent);
-                        if *volatile_written && peripheral {
-                            self.volatile_peripherals.push(VolatilePeripheral {
-                                span: ty.span,
-                                ty: lowered,
-                            });
-                        }
-                        if let Some(position) = forbidden {
-                            self.reference_types.push(ReferenceType {
-                                span: ty.span,
-                                ty: lowered,
-                                position,
-                            });
-                        }
-                        lowered
-                    }
+                match &referent.kind {
+                    ast::TyKind::Slice(elem) => this.slice_ty(referent.span, elem),
+                    _ => this.memory_ty(referent, NeverPosition::Referent),
                 }
-            }
+            }),
             ast::TyKind::Array { elem, len } => {
                 let elem = self.memory_ty(elem, NeverPosition::Element);
                 let len = self.array_len(len);
-                match elem {
+                self.array_with(ty.span, elem, len)
+            }
+            ast::TyKind::Type => Ty::Type,
+            ast::TyKind::Applied(path, args) => self.applied_ty(ty, path, args),
+            ast::TyKind::Named(path) => self.path_ty(path, ty.span, position),
+        }
+    }
+
+    /// A type written by its path, at `position`.
+    fn path_ty(&mut self, path: &ast::Path, span: Span, position: UnsizedPosition) -> Ty {
+        match self.named_ty(path) {
+            // Only behind a pointer or a reference, or as a register's
+            // type, which is checked once types are computed (ADR 0058,
+            // 0110).
+            peripheral @ Ty::Peripheral(_)
+                if !matches!(
+                    position,
+                    UnsizedPosition::Memory(
+                        NeverPosition::Pointee | NeverPosition::Referent | NeverPosition::Register
+                    )
+                ) =>
+            {
+                self.peripherals_by_value.push(PeripheralByValue {
+                    span,
+                    ty: peripheral,
+                    position,
+                });
+                Ty::Error
+            }
+            lowered => lowered,
+        }
+    }
+
+    /// A raw pointer type written at `span`, to the type `pointee` lowers.
+    fn ptr_with(
+        &mut self,
+        span: Span,
+        mutable: bool,
+        volatile: bool,
+        pointee: impl FnOnce(&mut Self) -> Ty,
+    ) -> Ty {
+        match pointee(self) {
+            Ty::Error => Ty::Error,
+            // Accesses through it are volatile already (ADR 0058): reported,
+            // and lowered as written without the word.
+            pointee @ Ty::Peripheral(_) if volatile => {
+                let lowered = Ty::ptr(mutable, false, pointee);
+                self.volatile_peripherals
+                    .push(VolatilePeripheral { span, ty: lowered });
+                lowered
+            }
+            pointee => Ty::ptr(mutable, volatile, pointee),
+        }
+    }
+
+    /// A reference type written at `span`, to the type `referent` lowers,
+    /// at `position`.
+    fn ref_with(
+        &mut self,
+        span: Span,
+        mutable: bool,
+        volatile_written: bool,
+        position: UnsizedPosition,
+        referent: impl FnOnce(&mut Self) -> Ty,
+    ) -> Ty {
+        // Where none may be (ADR 0105), once per written type: what is
+        // inside a reference recorded is not recorded again. A return type is
+        // a position of one, at its top (ADR 0118): the signature rule judges
+        // it (`ty::reference-return`), and what is inside it is a referent, a
+        // type argument, an element or a pointee, and is recorded as such.
+        let forbidden = match position {
+            UnsizedPosition::Memory(position) => Some(ReferencePosition::Memory(position)),
+            UnsizedPosition::Return
+            | UnsizedPosition::Variable
+            | UnsizedPosition::Parameter
+            | UnsizedPosition::Cast => None,
+        }
+        .or(self.mut_binding.take())
+        .filter(|_| self.reference_reported == 0);
+        self.reference_reported += u32::from(forbidden.is_some());
+        let referent = referent(self);
+        self.reference_reported -= u32::from(forbidden.is_some());
+        match referent {
+            Ty::Error => Ty::Error,
+            referent => {
+                // The accesses through a reference to a peripheral type reach
+                // registers, which are volatile already (ADR 0110): reported,
+                // and lowered as written without the word.
+                let peripheral = matches!(referent, Ty::Peripheral(_));
+                let lowered = Ty::reference(mutable, volatile_written && !peripheral, referent);
+                if volatile_written && peripheral {
+                    self.volatile_peripherals
+                        .push(VolatilePeripheral { span, ty: lowered });
+                }
+                if let Some(position) = forbidden {
+                    self.reference_types.push(ReferenceType {
+                        span,
+                        ty: lowered,
+                        position,
+                    });
+                }
+                lowered
+            }
+        }
+    }
+
+    /// The array type of `elem` and `len` written at `span`.
+    fn array_with(&mut self, span: Span, elem: Ty, len: hir::ArrayLen) -> Ty {
+        match elem {
+            Ty::Error => Ty::Error,
+            elem => {
+                let lowered = Ty::array_of(elem, len);
+                self.array_types.push((span, lowered));
+                lowered
+            }
+        }
+    }
+
+    /// A type written as an expression, at `position` (ADR 0125): an
+    /// argument of `Option` or `Result`. What cannot be read as a type
+    /// without computing it is a type computed at compile time.
+    fn expr_ty(&mut self, expr: &ast::Expr, position: UnsizedPosition) -> Ty {
+        let lowered = self.expr_ty_written(expr, position);
+        self.computed_use(lowered, expr.span, position)
+    }
+
+    fn expr_ty_written(&mut self, expr: &ast::Expr, position: UnsizedPosition) -> Ty {
+        match &expr.kind {
+            ast::ExprKind::Name(path) => self.path_ty(path, expr.span, position),
+            ast::ExprKind::Unit => Ty::Unit,
+            ast::ExprKind::NeverTy => Ty::Never,
+            ast::ExprKind::TypeKw => Ty::Type,
+            ast::ExprKind::PtrTy {
+                mutable,
+                volatile,
+                pointee,
+            } => self.ptr_with(expr.span, *mutable, *volatile, |this| {
+                this.pointee_expr(pointee, NeverPosition::Pointee)
+            }),
+            ast::ExprKind::Ref {
+                mutable,
+                volatile,
+                expr: referent,
+            } => self.ref_with(expr.span, *mutable, *volatile, position, |this| {
+                this.pointee_expr(referent, NeverPosition::Referent)
+            }),
+            ast::ExprKind::Repeat(elem, len) => {
+                let elem = self.memory_expr_ty(elem, NeverPosition::Element);
+                let len = self.array_len(len);
+                self.array_with(expr.span, elem, len)
+            }
+            // `[T]`, which has no size here (ADR 0031).
+            ast::ExprKind::Array(elems) if let [elem] = elems.as_slice() => {
+                let elem = self.memory_expr_ty(elem, NeverPosition::SliceElement);
+                if elem != Ty::Error {
+                    self.unsized_types.push(UnsizedType {
+                        span: expr.span,
+                        ty: Ty::slice(elem),
+                        position,
+                    });
+                }
+                Ty::Error
+            }
+            ast::ExprKind::Call(path, args) => self.applied_at(expr.span, path, args),
+            _ => Ty::Computed(self.comptime_value(expr, "type", Ty::Type, Comptime::Type)),
+        }
+    }
+
+    /// The pointee of a pointer or the referent of a reference written as an
+    /// expression: `[T]` there is the slice (ADR 0031, 0108).
+    fn pointee_expr(&mut self, expr: &ast::Expr, position: NeverPosition) -> Ty {
+        match &expr.kind {
+            ast::ExprKind::Array(elems) if let [elem] = elems.as_slice() => {
+                match self.memory_expr_ty(elem, NeverPosition::SliceElement) {
                     Ty::Error => Ty::Error,
                     elem => {
-                        let lowered = Ty::array_of(elem, len);
-                        self.array_types.push((ty.span, lowered));
-                        lowered
+                        let slice = Ty::slice(elem);
+                        self.array_types.push((expr.span, slice));
+                        slice
                     }
                 }
             }
-            ast::TyKind::Applied(path, args) => self.applied_ty(ty, path, args),
-            ast::TyKind::Named(path) => match self.named_ty(path) {
-                // Only behind a pointer or a reference, or as a register's
-                // type, which is checked once types are computed (ADR 0058,
-                // 0110).
-                peripheral @ Ty::Peripheral(_)
-                    if !matches!(
-                        position,
-                        UnsizedPosition::Memory(
-                            NeverPosition::Pointee
-                                | NeverPosition::Referent
-                                | NeverPosition::Register
-                        )
-                    ) =>
-                {
-                    self.peripherals_by_value.push(PeripheralByValue {
-                        span: ty.span,
-                        ty: peripheral,
-                        position,
-                    });
-                    Ty::Error
-                }
-                lowered => lowered,
-            },
+            _ => self.memory_expr_ty(expr, position),
         }
     }
 
     /// A type written by its path, without type arguments; a peripheral
     /// type whatever the position, which the caller judges.
     pub(super) fn named_ty(&mut self, path: &ast::Path) -> Ty {
+        self.named_ty_in(path, true)
+    }
+
+    /// [`Lowerer::named_ty`]; with `computed` false, a path to a constant, a
+    /// function or a static is `resolve::unknown-type`, where a type computed
+    /// at compile time (ADR 0125) has no place: the type of a peripheral.
+    pub(super) fn named_ty_in(&mut self, path: &ast::Path, computed: bool) -> Ty {
         if let Some(name) = plain_name(path) {
             if name.name == "bool" {
                 return Ty::Bool;
@@ -238,6 +387,18 @@ impl Lowerer<'_> {
             Named::Item(Def::PeripheralType(id)) => {
                 Ty::Peripheral(self.peripheral_tys[id.0 as usize])
             }
+            // The value of a constant of type `type` is the type, which the
+            // type checker finds out; one of another type is no type, and
+            // neither is a function or a static (ADR 0125).
+            Named::Item(Def::Const(id)) if computed => {
+                self.computed_path(path, ExprKind::Const(id))
+            }
+            Named::Item(Def::Fn(_)) if computed => {
+                self.computed_path(path, ExprKind::NotAType("a function"))
+            }
+            Named::Item(Def::Static(_)) if computed => {
+                self.computed_path(path, ExprKind::NotAType("a static"))
+            }
             named => {
                 self.not_a_type(path, named);
                 Ty::Error
@@ -245,73 +406,111 @@ impl Lowerer<'_> {
         }
     }
 
+    /// The type that the body computing `kind`, written at `path`, is the
+    /// value of (ADR 0125).
+    fn computed_path(&mut self, path: &ast::Path, kind: ExprKind) -> Ty {
+        let id = self.computed_body(path.span, "type", Ty::Type, Comptime::Type, |this| {
+            this.new_expr(kind, path.span)
+        });
+        Ty::Computed(id)
+    }
+
     /// `name(args)`, written as `ty`: `Option(T)` or `Result(T, E)`, with
     /// as many type arguments as it takes, each a type of memory, as a
-    /// payload type is (ADR 0045). Any other type takes none. One whose
-    /// arguments are in error, reported, is `{error}` as a whole.
-    pub(super) fn applied_ty(&mut self, ty: &ast::Ty, path: &ast::Path, args: &[ast::Ty]) -> Ty {
-        let lowered: Vec<Ty> = args
-            .iter()
-            .map(|arg| self.memory_ty(arg, NeverPosition::TypeArgument))
-            .collect();
+    /// payload type is (ADR 0045), or a call of a function returning `type`
+    /// (ADR 0125). Any other type takes none. One whose arguments are in
+    /// error, reported, is `{error}` as a whole.
+    pub(super) fn applied_ty(&mut self, ty: &ast::Ty, path: &ast::Path, args: &[ast::Expr]) -> Ty {
+        self.applied_at(ty.span, path, args)
+    }
+
+    /// [`Lowerer::applied_ty`] for the type written at `span`.
+    fn applied_at(&mut self, span: Span, path: &ast::Path, args: &[ast::Expr]) -> Ty {
         let builtin = plain_name(path).and_then(|name| BuiltinEnum::from_name(&name.name));
-        if builtin.is_none() && !self.names_type(path) {
-            return Ty::Error;
-        }
-        let name = written(path);
-        let takes = builtin.map_or(0, BuiltinEnum::arity);
-        let Some(builtin) = builtin.filter(|_| args.len() == takes) else {
-            let given = match args.len() {
-                0 => "none were given".to_owned(),
-                1 => "1 was given".to_owned(),
-                n => format!("{n} were given"),
+        let Some(builtin) = builtin else {
+            let named_type = match plain_name(path) {
+                Some(name) if name.name == "bool" || IntTy::from_name(&name.name).is_some() => true,
+                _ => match self.lookup_path(path) {
+                    Named::Item(Def::Fn(id)) | Named::TypeFn(_, id) => {
+                        return self.call_ty(span, id, args);
+                    }
+                    Named::Item(
+                        Def::Struct(_) | Def::BitStruct(_) | Def::Enum(_) | Def::PeripheralType(_),
+                    ) => true,
+                    named => {
+                        self.not_a_type(path, named);
+                        false
+                    }
+                },
             };
-            let help = match builtin {
-                Some(builtin) => format!("it is written `{}` (ADR 0045)", builtin.written()),
-                None => {
-                    "only `Option(T)` and `Result(T, E)` take type arguments (ADR 0045)".to_owned()
-                }
-            };
-            // `u32()`: no arguments, but parentheses all the same.
-            let message = if builtin.is_none() && args.is_empty() {
-                format!("`{name}` takes no type arguments, and is written without parentheses")
-            } else {
-                format!("`{name}` takes {}, but {given}", type_arguments(takes))
-            };
-            self.diags.push(
-                Diagnostic::error("resolve::type-argument-count", message)
-                    .label(ty.span, "in this type")
-                    .help(help),
-            );
+            // The arguments are types of memory, whatever the name is, so
+            // that their own errors are reported.
+            for arg in args {
+                self.memory_expr_ty(arg, NeverPosition::TypeArgument);
+            }
+            if named_type {
+                self.type_argument_count(span, path, None, args.len());
+            }
             return Ty::Error;
         };
+        let lowered: Vec<Ty> = args
+            .iter()
+            .map(|arg| self.memory_expr_ty(arg, NeverPosition::TypeArgument))
+            .collect();
+        if args.len() != builtin.arity() {
+            self.type_argument_count(span, path, Some(builtin), args.len());
+            return Ty::Error;
+        }
         if lowered.contains(&Ty::Error) {
             return Ty::Error;
         }
         let applied = Ty::applied(builtin, lowered);
-        self.applications.push((ty.span, applied));
+        self.applications.push((span, applied));
         applied
     }
 
-    /// Whether `path` names a type that takes no type arguments: `bool`,
-    /// an integer type, a struct, a bit-field struct, an enum or a
-    /// peripheral type. Anything
-    /// else is reported.
-    fn names_type(&mut self, path: &ast::Path) -> bool {
-        if let Some(name) = plain_name(path)
-            && (name.name == "bool" || IntTy::from_name(&name.name).is_some())
-        {
-            return true;
-        }
-        match self.lookup_path(path) {
-            Named::Item(
-                Def::Struct(_) | Def::BitStruct(_) | Def::Enum(_) | Def::PeripheralType(_),
-            ) => true,
-            named => {
-                self.not_a_type(path, named);
-                false
-            }
-        }
+    /// A call of the function `callee` returning `type`, written as a type
+    /// at `span` (ADR 0125): the type that its body computes.
+    fn call_ty(&mut self, span: Span, callee: hir::FnId, args: &[ast::Expr]) -> Ty {
+        let id = self.computed_body(span, "type", Ty::Type, Comptime::Type, |this| {
+            let args = args.iter().map(|arg| this.expr(arg)).collect();
+            this.new_expr(ExprKind::Call { callee, args }, span)
+        });
+        Ty::Computed(id)
+    }
+
+    /// `resolve::type-argument-count` for `name(args)` written at `span`
+    /// with `given` arguments, where `builtin` is `Option` or `Result` if
+    /// the name is one (ADR 0045).
+    pub(super) fn type_argument_count(
+        &mut self,
+        span: Span,
+        path: &ast::Path,
+        builtin: Option<BuiltinEnum>,
+        given: usize,
+    ) {
+        let name = written(path);
+        let takes = builtin.map_or(0, BuiltinEnum::arity);
+        let given_text = match given {
+            0 => "none were given".to_owned(),
+            1 => "1 was given".to_owned(),
+            n => format!("{n} were given"),
+        };
+        let help = match builtin {
+            Some(builtin) => format!("it is written `{}` (ADR 0045)", builtin.written()),
+            None => "only `Option(T)` and `Result(T, E)` take type arguments (ADR 0045)".to_owned(),
+        };
+        // `u32()`: no arguments, but parentheses all the same.
+        let message = if builtin.is_none() && given == 0 {
+            format!("`{name}` takes no type arguments, and is written without parentheses")
+        } else {
+            format!("`{name}` takes {}, but {given_text}", type_arguments(takes))
+        };
+        self.diags.push(
+            Diagnostic::error("resolve::type-argument-count", message)
+                .label(span, "in this type")
+                .help(help),
+        );
     }
 
     /// Reports `path`, which `named` shows not to be a type, unless that

@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use crate::diag::Diagnostic;
 use crate::hir::{
     ArrayLen, BitFieldDef, BitStructDef, BitStructId, Block, Comptime, ConstDef, ConstId, EnumDef,
-    EnumId, FieldDef, Fn, FnId, FnKind, FnOwner, HandlerVector, IntTy, ModuleDef, ModuleId,
+    EnumId, Expr, FieldDef, Fn, FnId, FnKind, FnOwner, HandlerVector, IntTy, ModuleDef, ModuleId,
     NeverPosition, PayloadDef, PeripheralByValue, StaticDef, StaticId, StructDef, Ty,
     UnsizedPosition, VariantDef, VariantValue, Visibility,
 };
@@ -810,14 +810,28 @@ impl Lowerer<'_> {
     /// A body of its own computing `expr`, a value of type `ret` that the
     /// program needs at compile time, for `comptime`, named `name` in the
     /// dumps.
-    fn comptime_value(
+    pub(super) fn comptime_value(
         &mut self,
         expr: &ast::Expr,
         name: &str,
         ret: Ty,
         comptime: Comptime,
     ) -> FnId {
-        let id = FnId(self.value_base + self.values.len() as u32);
+        self.computed_body(expr.span, name, ret, comptime, |this| this.expr(expr))
+    }
+
+    /// A body of its own computing the expression that `lower` makes,
+    /// written at `span`, a value of type `ret` that the program needs at
+    /// compile time (`comptime_value`). The nested bodies `lower` makes come
+    /// first, so the id is that of the position after them.
+    pub(super) fn computed_body(
+        &mut self,
+        span: Span,
+        name: &str,
+        ret: Ty,
+        comptime: Comptime,
+        lower: impl FnOnce(&mut Self) -> Expr,
+    ) -> FnId {
         // Variables around it exist only at run time, and are reported as
         // such if used; its own are its body's.
         let locals = std::mem::take(&mut self.locals);
@@ -825,17 +839,18 @@ impl Lowerer<'_> {
         let floor = self.comptime_floor.replace(self.scopes.len());
         let was_comptime = std::mem::replace(&mut self.in_comptime, true);
         self.scopes.push(HashMap::new());
-        let value = self.expr(expr);
+        let value = lower(self);
         self.scopes.pop();
         self.in_comptime = was_comptime;
         self.comptime_floor = floor;
         self.loops = loops;
         let body_locals = std::mem::replace(&mut self.locals, locals);
+        let id = FnId(self.value_base + self.values.len() as u32);
         self.values.push(Fn {
             name: name.to_owned(),
             path: name.to_owned(),
             symbol: None,
-            name_span: expr.span,
+            name_span: span,
             module: self.module,
             vis: Visibility::Private,
             kind: FnKind::Plain,
@@ -846,10 +861,10 @@ impl Lowerer<'_> {
             locals: body_locals,
             body: Some(Block {
                 stmts: Vec::new(),
-                span: expr.span,
+                span,
                 tail: Some(Box::new(value)),
             }),
-            span: expr.span,
+            span,
             runtime: false,
             comptime: Some(comptime),
             align: None,

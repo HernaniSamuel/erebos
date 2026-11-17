@@ -527,6 +527,8 @@ fn children_of<'a>(expr: &'a Expr, out: &mut Vec<&'a Expr>) {
         | ExprKind::ByteString(_)
         | ExprKind::Bool(_)
         | ExprKind::Unit
+        | ExprKind::TypeValue(_)
+        | ExprKind::NotAType(_)
         | ExprKind::SizeOf(_)
         | ExprKind::AlignOf(_)
         | ExprKind::OffsetOf(..)
@@ -547,6 +549,7 @@ fn children_of<'a>(expr: &'a Expr, out: &mut Vec<&'a Expr>) {
         | ExprKind::Len(e)
         | ExprKind::End(e)
         | ExprKind::Comptime(e)
+        | ExprKind::PtrTy { pointee: e, .. }
         | ExprKind::Try(e, _)
         | ExprKind::Unary(_, e)
         | ExprKind::Deref(e)
@@ -555,6 +558,7 @@ fn children_of<'a>(expr: &'a Expr, out: &mut Vec<&'a Expr>) {
         | ExprKind::Ref { place: e, .. } => out.push(e),
         ExprKind::Call { args, .. }
         | ExprKind::Array(args)
+        | ExprKind::AppliedTy(_, args)
         | ExprKind::Variant(_, _, Some(args))
         | ExprKind::ContextVariant(_, _, Some(args)) => out.extend(args),
         ExprKind::MethodCall { receiver, args, .. } => {

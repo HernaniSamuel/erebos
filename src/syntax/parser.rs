@@ -1748,6 +1748,10 @@ impl Parser<'_> {
                 self.bump();
                 TyKind::Never
             }
+            TokenKind::Type => {
+                self.bump();
+                TyKind::Type
+            }
             TokenKind::LParen => {
                 self.bump();
                 let close = self.expect(TokenKind::RParen)?;
@@ -1761,7 +1765,7 @@ impl Parser<'_> {
                 // Type arguments, as `Option(u32)`; `Name()` parses, and is
                 // a count error (ADR 0045).
                 if self.eat(TokenKind::LParen).is_some() {
-                    let args = self.comma_list(Self::ty)?;
+                    let args = self.comma_list(Self::nested_expr)?;
                     let close = self.tokens[self.pos - 1].span;
                     return Ok(Ty {
                         kind: TyKind::Applied(path, args),
@@ -2149,7 +2153,21 @@ impl Parser<'_> {
         let token = self.peek();
         let op = match token.kind {
             TokenKind::Minus => Some(UnOp::Neg),
+            // `!` before a token that cannot begin an expression is the
+            // never type (ADR 0125).
+            TokenKind::Bang if !self.begins_expr(self.peek_second()) => {
+                self.bump();
+                return Ok(Expr {
+                    kind: ExprKind::NeverTy,
+                    span: token.span,
+                });
+            }
             TokenKind::Bang => Some(UnOp::Not),
+            // `*const` and `*mut` never begin a dereference: they write a
+            // pointer type (ADR 0125).
+            TokenKind::Star if matches!(self.peek_second(), TokenKind::Const | TokenKind::Mut) => {
+                return self.pointer_type();
+            }
             TokenKind::Star => None,
             TokenKind::Amp => {
                 // `&raw const` and `&raw mut` are addresses (ADR 0021);
@@ -2173,6 +2191,7 @@ impl Parser<'_> {
                     span: outer.to(borrowed.span),
                     kind: ExprKind::Ref {
                         mutable: false,
+                        volatile: false,
                         expr: Box::new(borrowed),
                     },
                 });
@@ -2196,14 +2215,81 @@ impl Parser<'_> {
         self.borrow_after(amp)
     }
 
-    /// The rest of `&e` or `&mut e` after its `&`, which spans `amp`.
+    /// The rest of `&e`, `&mut e`, `&volatile e` or `&mut volatile e` after
+    /// its `&`, which spans `amp`. The `volatile` forms exist only as types
+    /// (ADR 0125).
     fn borrow_after(&mut self, amp: Span) -> PResult<Expr> {
         let mutable = self.eat(TokenKind::Mut).is_some();
+        let volatile = self.eat(TokenKind::Volatile).is_some();
         let expr = Box::new(self.expr_bp(PREFIX_BP)?);
         Ok(Expr {
             span: amp.to(expr.span),
-            kind: ExprKind::Ref { mutable, expr },
+            kind: ExprKind::Ref {
+                mutable,
+                volatile,
+                expr,
+            },
         })
+    }
+
+    /// `*const e`, `*mut e`, `*const volatile e` or `*mut volatile e`, at the
+    /// `*`: the pointer type written as an expression (ADR 0125).
+    fn pointer_type(&mut self) -> PResult<Expr> {
+        let star = self.bump();
+        let mutable = self.bump().kind == TokenKind::Mut;
+        let volatile = self.eat(TokenKind::Volatile).is_some();
+        let pointee = Box::new(self.expr_bp(PREFIX_BP)?);
+        Ok(Expr {
+            span: star.span.to(pointee.span),
+            kind: ExprKind::PtrTy {
+                mutable,
+                volatile,
+                pointee,
+            },
+        })
+    }
+
+    /// Whether a token of kind `kind` can begin an expression.
+    fn begins_expr(&self, kind: TokenKind) -> bool {
+        matches!(
+            kind,
+            TokenKind::Int
+                | TokenKind::Byte
+                | TokenKind::ByteString
+                | TokenKind::String
+                | TokenKind::Asm
+                | TokenKind::True
+                | TokenKind::False
+                | TokenKind::Continue
+                | TokenKind::Comptime
+                | TokenKind::Break
+                | TokenKind::Return
+                | TokenKind::If
+                | TokenKind::Match
+                | TokenKind::Underscore
+                | TokenKind::While
+                | TokenKind::Ident
+                | TokenKind::Crate
+                | TokenKind::Super
+                | TokenKind::SelfValue
+                | TokenKind::SelfType
+                | TokenKind::Dot
+                | TokenKind::LParen
+                | TokenKind::LBrace
+                | TokenKind::LBracket
+                | TokenKind::SizeOf
+                | TokenKind::AlignOf
+                | TokenKind::OffsetOf
+                | TokenKind::Loop
+                | TokenKind::Critical
+                | TokenKind::Unsafe
+                | TokenKind::Type
+                | TokenKind::Minus
+                | TokenKind::Bang
+                | TokenKind::Star
+                | TokenKind::Amp
+                | TokenKind::AndAnd
+        )
     }
 
     /// `&raw const place` or `&raw mut place`, at the `&`, which `prefix`
@@ -2329,6 +2415,10 @@ impl Parser<'_> {
                 ExprKind::ByteString(None)
             }
             TokenKind::Asm => return Ok(self.asm_expr()),
+            TokenKind::Type => {
+                self.bump();
+                ExprKind::TypeKw
+            }
             TokenKind::True | TokenKind::False => {
                 self.bump();
                 ExprKind::Bool(token.kind == TokenKind::True)

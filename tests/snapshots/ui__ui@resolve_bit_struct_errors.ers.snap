@@ -168,13 +168,3 @@ resolve::not-a-peripheral-type
   help: a peripheral places a device's registers at an address: its type is declared as
         `peripheral NAME { registers }`, and a pointer to one is written in code, as `*mut NAME`
         (ADR 0058)
-resolve::unknown-name
-
-  × cannot find `Status` in this scope
-    ╭─[resolve_bit_struct_errors.ers:45:5]
- 44 │ fn value() -> u32 {
- 45 │     Status
-    ·     ───┬──
-    ·        ╰── a bit-field struct, which is not a value
- 46 │ }
-    ╰────

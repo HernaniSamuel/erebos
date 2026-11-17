@@ -286,7 +286,12 @@ pub fn of(ty: Ty, composite: &mut impl FnMut(Composite) -> Option<Layout>) -> Op
             }
         }
         Ty::Struct(s) => composite(Composite::Struct(s.id))?,
-        Ty::Applied(_) => unreachable!("types are normalized before they are laid out"),
+        // A type is a number of four bytes in the evaluator (ADR 0125); no
+        // memory of the program holds one.
+        Ty::Type => Layout { size: 4, align: 4 },
+        Ty::Applied(_) | Ty::Computed(_) => {
+            unreachable!("types are normalized before they are laid out")
+        }
     };
     (layout.size <= MAX_SIZE).then_some(layout)
 }

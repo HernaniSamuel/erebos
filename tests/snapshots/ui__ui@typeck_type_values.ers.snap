@@ -1,0 +1,235 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_type_values.ers
+---
+--- typeck ---
+struct Pair { a: u8 at 0, b: u32 at 4 } size 8, align 4
+enum Option(*const u8): u8 { None = 0, Some(*const u8 at 4) = 1 } size 8, align 4
+enum Option(u8): u8 { None = 0, Some(u8 at 1) = 1 } size 2, align 1
+fn Reg(wide: bool) -> type
+    let mut t: type
+    expr 2 type u16 774..777: type
+    expr 3 if 783..803: ()
+    expr 4 local wide 786..790: bool
+    expr 5 assign 793..800: ()
+    expr 6 local t 793..794: type
+    expr 7 type u32 797..800: type
+    expr 8 local t 808..809: type
+fn Wrap(depth: u32) -> type
+    let mut t: type
+    let mut i: u32
+    expr 9 const Byte 865..869: type
+    expr 10 int 0 892..893: u32
+    expr 11 while 899..960: ()
+    expr 12 binary < 905..914: bool
+    expr 13 local i 905..906: u32
+    expr 14 local depth 909..914: u32
+    expr 15 assign 925..937: ()
+    expr 16 local t 925..926: type
+    expr 17 type *const 929..937: type
+    expr 18 local t 936..937: type
+    expr 19 assign += 947..953: ()
+    expr 20 local i 947..948: u32
+    expr 21 int 1 952..953: u32
+    expr 22 local t 965..966: type
+fn Copies() -> type
+    let a: type
+    let b: type
+    let c: type
+    expr 23 const Byte 1010..1014: type
+    expr 24 local a 1034..1035: type
+    expr 25 local a 1055..1056: type
+    expr 26 if 1062..1091: type
+    expr 27 binary == 1065..1071: bool
+    expr 28 local b 1065..1066: type
+    expr 29 local c 1070..1071: type
+    expr 30 local a 1074..1075: type
+    expr 31 block 1083..1091: type
+    expr 32 const Word 1085..1089: type
+fn alias_positions(p: *const u8, t: [u8; 4]) -> u8
+    let a: u8
+    let b: u32
+    let c: *const u8
+    let d: [u8; 2]
+    let e: Option(u8)
+    let f: Option(*const u8)
+    let g: Pair
+    let h: usize
+    let i: u8
+    let j: bool
+    expr 36 const X 1160..1161: u8
+    expr 38 int 1 1186..1187: u32
+    expr 41 &raw const 1214..1226: *const u8
+    expr 42 local a 1225..1226: u8
+    expr 44 repeat 1251..1257: [u8; 2]
+    expr 45 local a 1252..1253: u8
+    expr 47 variant .Some (Option(u8)::Some) 1285..1293: Option(u8)
+    expr 48 local a 1291..1292: u8
+    expr 50 variant .None (Option(*const u8)::None) 1314..1319: Option(*const u8)
+    expr 52 struct Pair 1339..1358: Pair
+    expr 53 local a 1349..1350: u8
+    expr 54 int 2 1355..1356: u32
+    expr 55 binary + 1379..1437: usize
+    expr 56 binary + 1379..1416: usize
+    expr 57 size_of(_) 1379..1393: usize
+    expr 59 align_of(_) 1396..1416: usize
+    expr 62 offset_of(Pair, b) 1419..1437: usize
+    expr 63 as _ 1457..1467: u8
+    expr 64 local a 1457..1458: u8
+    expr 67 comptime 1487..1506: bool
+    expr 68 binary == 1496..1506: bool
+    expr 69 const Byte 1496..1500: type
+    expr 70 type u8 1504..1506: type
+    expr 71 local a 1512..1513: u8
+fn borrows() -> ()
+    let x: u32
+    let r: &u32
+    let m: [u32; 4]
+    let one: [u32; 1]
+    expr 72 int 3 1549..1550: u32
+    expr 73 & 1570..1572: &u32
+    expr 74 local x 1571..1572: u32
+    expr 75 repeat 1596..1602: [u32; 4]
+    expr 76 local x 1597..1598: u32
+    expr 77 array 1628..1631: [u32; 1]
+    expr 78 local x 1629..1630: u32
+entry fn main() -> !
+    expr 79 loop 2096..2103: !
+panic fn on_panic() -> !
+    expr 80 loop 2133..2140: !
+comptime fn Byte() -> type
+    expr 81 type u8 431..433: type
+comptime fn Word() -> type
+    expr 82 type u32 454..457: type
+comptime fn Ptr() -> type
+    expr 83 type *const 477..488: type
+    expr 84 const Byte 484..488: type
+comptime fn Table() -> type
+    expr 85 repeat 510..523: type
+    expr 86 const Byte 511..515: type
+comptime fn Shared() -> type
+    expr 90 &volatile 546..560: type
+    expr 91 const Word 556..560: type
+comptime fn Maybe() -> type
+    expr 92 type Option 582..593: type
+    expr 93 const Ptr 589..592: type
+comptime fn Alias() -> type
+    expr 94 const Byte 615..619: type
+comptime fn Unit() -> type
+    expr 95 unit 640..642: type
+comptime fn Never() -> type
+    expr 96 type ! 664..667: type
+comptime fn X() -> u8
+    expr 98 int 7 685..686: u8
+comptime fn comptime() -> ()
+    expr 99 assert 1651..1669: ()
+    expr 100 binary == 1658..1668: bool
+    expr 101 const Byte 1658..1662: type
+    expr 102 type u8 1666..1668: type
+    expr 103 assert 1675..1695: ()
+    expr 104 binary != 1682..1694: bool
+    expr 105 const Byte 1682..1686: type
+    expr 106 const Word 1690..1694: type
+    expr 107 assert 1701..1725: ()
+    expr 108 binary == 1708..1724: bool
+    expr 109 const Table 1708..1713: type
+    expr 110 repeat 1717..1724: type
+    expr 111 type u8 1718..1720: type
+    expr 112 assert 1731..1761: ()
+    expr 113 binary == 1738..1760: bool
+    expr 114 repeat 1738..1745: type
+    expr 115 type u8 1739..1741: type
+    expr 116 repeat 1749..1760: type
+    expr 117 type u8 1750..1752: type
+    expr 121 assert 1767..1788: ()
+    expr 122 binary == 1774..1787: bool
+    expr 123 const Alias 1774..1779: type
+    expr 124 const Byte 1783..1787: type
+    expr 125 assert 1794..1818: ()
+    expr 126 binary == 1801..1817: bool
+    expr 127 call 1801..1810: type
+    expr 128 bool true 1805..1809: bool
+    expr 129 type u32 1814..1817: type
+    expr 130 assert 1824..1859: ()
+    expr 131 binary == 1831..1858: bool
+    expr 132 call 1831..1838: type
+    expr 133 int 2 1836..1837: u32
+    expr 134 type *const 1842..1858: type
+    expr 135 type *const 1849..1858: type
+    expr 136 type u8 1856..1858: type
+    expr 137 assert 1865..1896: ()
+    expr 138 binary == 1872..1895: bool
+    expr 139 const Shared 1872..1878: type
+    expr 140 &volatile 1882..1895: type
+    expr 141 type u32 1892..1895: type
+    expr 142 assert 1902..1924: ()
+    expr 143 binary == 1909..1923: bool
+    expr 144 call 1909..1917: type
+    expr 145 type u8 1921..1923: type
+    expr 146 assert 1930..1964: ()
+    expr 147 binary == 1937..1963: bool
+    expr 148 const Maybe 1937..1942: type
+    expr 149 type Option 1946..1963: type
+    expr 150 type *const 1953..1962: type
+    expr 151 type u8 1960..1962: type
+    expr 152 assert 1970..1992: ()
+    expr 153 binary == 1977..1991: bool
+    expr 154 array 1977..1981: type
+    expr 155 type u8 1978..1980: type
+    expr 156 array 1985..1991: type
+    expr 157 const Byte 1986..1990: type
+    expr 158 assert 1998..2018: ()
+    expr 159 binary == 2005..2017: bool
+    expr 160 type type 2005..2009: type
+    expr 161 type type 2013..2017: type
+    expr 162 assert 2024..2042: ()
+    expr 163 binary == 2031..2041: bool
+    expr 164 const Unit 2031..2035: type
+    expr 165 unit 2039..2041: type
+    expr 166 assert 2048..2068: ()
+    expr 167 binary == 2055..2067: bool
+    expr 168 const Never 2055..2060: type
+    expr 169 type ! 2064..2067: type
+comptime fn type() -> type
+    expr 0 const Byte 706..710: type
+comptime fn type() -> type
+    expr 1 const Word 715..719: type
+comptime fn type() -> type
+    expr 33 const Byte 1135..1139: type
+comptime fn type() -> type
+    expr 34 const Ptr 1117..1120: type
+comptime fn type() -> type
+    expr 35 const Table 1125..1130: type
+comptime fn type() -> type
+    expr 37 const Byte 1153..1157: type
+comptime fn type() -> type
+    expr 40 call 1174..1183: type
+    expr 39 bool true 1178..1182: bool
+comptime fn type() -> type
+    expr 43 const Byte 1207..1211: type
+comptime fn type() -> type
+    expr 46 const Byte 1240..1244: type
+comptime fn type() -> type
+    expr 49 const Byte 1277..1281: type
+comptime fn type() -> type
+    expr 51 const Maybe 1306..1311: type
+comptime fn type() -> type
+    expr 58 const Table 1387..1392: type
+comptime fn type() -> type
+    expr 61 call 1405..1415: type
+    expr 60 bool false 1409..1414: bool
+comptime fn type() -> type
+    expr 65 const Alias 1462..1467: type
+comptime fn type() -> type
+    expr 66 const Byte 1450..1454: type
+comptime fn length() -> usize
+    expr 87 binary + 517..522: usize
+    expr 88 int 2 517..518: usize
+    expr 89 int 2 521..522: usize
+comptime fn type() -> type
+    expr 97 const Byte 678..682: type
+comptime fn length() -> usize
+    expr 118 binary + 1754..1759: usize
+    expr 119 int 2 1754..1755: usize
+    expr 120 int 2 1758..1759: usize

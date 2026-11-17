@@ -935,6 +935,8 @@ Hir {
         },
     ],
     never_in_memory: [],
+    types_in_memory: [],
+    computed_uses: [],
     unsized_types: [],
     peripherals_by_value: [],
     volatile_peripherals: [],

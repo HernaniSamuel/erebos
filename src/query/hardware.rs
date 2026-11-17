@@ -600,6 +600,10 @@ impl Queries<'_> {
             hir::Ty::Applied(applied) => {
                 (applied.args.iter()).any(|&arg| self.mentions_peripheral(arg, seen))
             }
+            hir::Ty::Computed(id) => match self.computed_type_if_known(id) {
+                Some(computed) => self.mentions_peripheral(computed, seen),
+                None => false,
+            },
             _ => false,
         }
     }

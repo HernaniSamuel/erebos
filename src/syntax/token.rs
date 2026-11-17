@@ -63,6 +63,8 @@ pub enum TokenKind {
     /// `super`, the parent module, at the start of a path (ADR 0049).
     Super,
     True,
+    /// `type`, the type of types and the expression naming it (ADR 0125).
+    Type,
     /// `unsafe`, which marks a block and a function whose callers uphold a
     /// condition the compiler does not check (ADR 0119).
     Unsafe,
@@ -172,6 +174,7 @@ impl TokenKind {
             "struct" => TokenKind::Struct,
             "super" => TokenKind::Super,
             "true" => TokenKind::True,
+            "type" => TokenKind::Type,
             "unsafe" => TokenKind::Unsafe,
             "use" => TokenKind::Use,
             "volatile" => TokenKind::Volatile,
@@ -223,6 +226,7 @@ impl TokenKind {
             TokenKind::Struct => "`struct`",
             TokenKind::Super => "`super`",
             TokenKind::True => "`true`",
+            TokenKind::Type => "`type`",
             TokenKind::Unsafe => "`unsafe`",
             TokenKind::Use => "`use`",
             TokenKind::Volatile => "`volatile`",

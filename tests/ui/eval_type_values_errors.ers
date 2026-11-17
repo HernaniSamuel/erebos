@@ -1,0 +1,33 @@
+// emit: mir
+// What fails when types are computed (ADR 0125): an `assert` on a type that
+// does not hold, a type function that fails, whose uses report nothing more,
+// and a type read as an integer through a pointer cast, which only the
+// compiler knows the number of (`eval::pointer-to-int`).
+fn Reg(wide: bool) -> type {
+    if wide { u32 } else { u16 }
+}
+
+fn Fails() -> type {
+    assert(false);
+    u8
+}
+
+fn Peek() -> type {
+    let mut t: type = u8;
+    let p: *mut u32 = &raw mut t as *mut u32;
+    let n: u32 = unsafe { *p };
+    t
+}
+
+const Alias: type = Fails();
+const X: Alias = 1;
+struct Holder { f: Alias }
+
+comptime {
+    assert(Reg(true) == u16);
+}
+
+const Seen: type = Peek();
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

@@ -1,0 +1,28 @@
+// emit: mir
+// A type function is a compile-time body, like a constant's: an ordinary
+// function that only type functions (and other compile-time bodies) call is
+// compile-time only in the sense of ADR 0120, and may recurse, bounded by
+// the evaluator's depth and step budget (ADR 0126, "Recursion and the
+// stack"). `digits` is called only by `Depth`, a type function.
+fn digits(n: u32) -> u32 {
+    if n < 10 { 1 } else { 1 + digits(n / 10) }
+}
+
+fn Wrap(depth: u32) -> type {
+    let mut t: type = u8;
+    let mut i: u32 = 0;
+    while i < depth {
+        t = *const t;
+        i += 1;
+    }
+    t
+}
+
+fn Depth() -> type {
+    Wrap(digits(12345))
+}
+
+const SIZE: usize = size_of(Depth());
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

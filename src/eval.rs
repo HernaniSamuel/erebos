@@ -6,9 +6,12 @@
 //! be written or not. A pointer is an object and an offset, never a host
 //! address; pointers stored in memory are recorded beside the bytes, since
 //! their addresses only exist after linking. A pointer made from an integer
-//! is just that integer: it can be computed with, but not read through.
+//! is just that integer: it can be computed with, but not read through. A
+//! value of type `type` is a number that names a type in a table `query`
+//! keeps (ADR 0125); like a pointer it is marked in the memory that holds it,
+//! and what is not a `type` cannot read it.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
 use crate::diag::Diagnostic;
@@ -17,7 +20,7 @@ use crate::mir::{
     BasicBlock, BinOp, Body, BodyId, Const, EnumDef, Local, Operand, PanicCause, Place, PlaceElem,
     Relocation, Rvalue, Statement, StaticId, StaticRef, Terminator, Ty, UnOp,
 };
-use crate::query::Queries;
+use crate::query::{Queries, TYPE_BYTES};
 use crate::span::Span;
 use crate::target;
 
@@ -86,6 +89,9 @@ struct Alloc {
     written: Vec<bool>,
     /// Pointers into compiler memory stored here, by offset.
     pointers: BTreeMap<u32, AllocId>,
+    /// Where a value of type `type` is stored, by offset (ADR 0125): its
+    /// four bytes are a number that only the compiler can read.
+    types: BTreeSet<u32>,
     /// False once the call it belongs to has returned: its stack slot is
     /// reused at run time, so pointers to it are dangling (ADR 0030).
     live: bool,
@@ -343,6 +349,7 @@ impl Interp<'_, '_> {
             bytes,
             written: vec![written; len],
             pointers: BTreeMap::new(),
+            types: BTreeSet::new(),
             live: true,
             static_: None,
         });
@@ -1154,6 +1161,29 @@ impl Interp<'_, '_> {
         for (i, byte) in bytes.iter().enumerate() {
             value |= u64::from(*byte) << (8 * i);
         }
+        // A type is read as a type, whole (ADR 0125).
+        let type_at = object.types.range(..(offset + size) as u32).next_back();
+        let type_overlaps = type_at.filter(|&&at| (at as usize) + TYPE_BYTES > offset);
+        match (place.ty, type_overlaps) {
+            (Ty::Type, Some(&at)) if at as usize == offset => return Ok(Scalar::Int(value)),
+            (Ty::Type, _) => {
+                return Err(self.error(
+                    "eval::pointer-to-int",
+                    "these bytes hold no type".to_owned(),
+                    "read here",
+                    span,
+                ));
+            }
+            (_, Some(_)) => {
+                return Err(self.error(
+                    "eval::pointer-to-int",
+                    "these bytes hold a type, which is a number only the compiler knows".to_owned(),
+                    "read here",
+                    span,
+                ));
+            }
+            (_, None) => {}
+        }
         let pointer_at = object.pointers.range(..(offset + size) as u32).next_back();
         let overlaps = pointer_at.filter(|(at, _)| (**at as usize) + 4 > offset);
         match (place.ty, overlaps) {
@@ -1190,6 +1220,10 @@ impl Interp<'_, '_> {
         self.whole_pointers(alloc, offset, size, true, span)?;
         let object = &mut self.allocs[alloc.0 as usize];
         clear_pointers(object, offset, size);
+        clear_types(object, offset, size);
+        if place.ty == Ty::Type {
+            object.types.insert(offset as u32);
+        }
         let bits = match value {
             Scalar::Int(value) => value,
             Scalar::Ptr(Pointer::Addr(address)) => u64::from(address),
@@ -1234,8 +1268,17 @@ impl Interp<'_, '_> {
             .range(at as u32..(at + size) as u32)
             .map(|(&offset, &target)| (offset - at as u32, target))
             .collect();
+        let types: Vec<u32> = object
+            .types
+            .range(at as u32..(at + size) as u32)
+            .map(|&offset| offset - at as u32)
+            .collect();
         let object = &mut self.allocs[dest.0 as usize];
         clear_pointers(object, to_at, size);
+        clear_types(object, to_at, size);
+        for offset in types {
+            object.types.insert(to_at as u32 + offset);
+        }
         object.bytes[to_at..to_at + size].copy_from_slice(&bytes);
         object.written[to_at..to_at + size].copy_from_slice(&written);
         for (offset, target) in pointers {
@@ -1291,6 +1334,7 @@ impl Interp<'_, '_> {
             Operand::Const(Const::Int(value, int)) => Ok(Scalar::Int(value & int.mask())),
             Operand::Const(Const::Bool(value)) => Ok(Scalar::Int(u64::from(*value))),
             Operand::Const(Const::Unit) => Ok(Scalar::Int(0)),
+            Operand::Const(Const::Type(number, _)) => Ok(Scalar::Int(u64::from(*number))),
             Operand::Const(Const::Static(s)) => Ok(Scalar::Ptr(Pointer::Mem {
                 alloc: self.static_alloc(*s),
                 offset: 0,
@@ -1339,6 +1383,19 @@ impl Interp<'_, '_> {
                 self.read_at(len, span)
             }
             Rvalue::Slice { .. } => unreachable!("a slice is written to its place whole"),
+            Rvalue::MakeType(form, operands) => {
+                let mut numbers = Vec::with_capacity(operands.len());
+                for operand in operands {
+                    numbers.push(self.operand(operand, span)?.int());
+                }
+                match self.q.make_type(*form, &numbers) {
+                    Ok(number) => Ok(Scalar::Int(number)),
+                    Err(failure) => {
+                        self.q.report_made_type(failure, *form, span);
+                        Err(Failure::Poisoned)
+                    }
+                }
+            }
         }
     }
 
@@ -1543,6 +1600,16 @@ fn checked_size(ty: Ty) -> Option<u64> {
         Ty::Array(elem, len) => checked_size(*elem)?.checked_mul(len),
         Ty::Slice(_) => None,
         ty => Some(ty.layout().size),
+    }
+}
+
+/// Forgets the types that bytes `offset..offset + size` overlap.
+fn clear_types(object: &mut Alloc, offset: usize, size: usize) {
+    let start = offset.saturating_sub(TYPE_BYTES - 1) as u32;
+    let end = (offset + size) as u32;
+    let stale: Vec<u32> = object.types.range(start..end).copied().collect();
+    for at in stale {
+        object.types.remove(&at);
     }
 }
 

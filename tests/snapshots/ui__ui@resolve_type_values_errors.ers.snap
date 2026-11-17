@@ -1,0 +1,102 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/resolve_type_values_errors.ers
+---
+--- errors ---
+resolve::unknown-type
+
+  × unknown type `Nothing`
+    ╭─[resolve_type_values_errors.ers:13:12]
+ 12 │ fn f(flag: bool) {
+ 13 │     let a: Nothing = 1;
+    ·            ───┬───
+    ·               ╰── not a type
+ 14 │     let b: Option(Byte, Byte) = 2;
+    ╰────
+resolve::type-argument-count
+
+  × `Option` takes 1 type argument, but 2 were given
+    ╭─[resolve_type_values_errors.ers:14:12]
+ 13 │     let a: Nothing = 1;
+ 14 │     let b: Option(Byte, Byte) = 2;
+    ·            ─────────┬────────
+    ·                     ╰── in this type
+ 15 │     let c: Option() = 3;
+    ╰────
+  help: it is written `Option(T)` (ADR 0045)
+resolve::type-argument-count
+
+  × `Option` takes 1 type argument, but none were given
+    ╭─[resolve_type_values_errors.ers:15:12]
+ 14 │     let b: Option(Byte, Byte) = 2;
+ 15 │     let c: Option() = 3;
+    ·            ────┬───
+    ·                ╰── in this type
+ 16 │     let d: Result(Byte) = 4;
+    ╰────
+  help: it is written `Option(T)` (ADR 0045)
+resolve::type-argument-count
+
+  × `Result` takes 2 type arguments, but 1 was given
+    ╭─[resolve_type_values_errors.ers:16:12]
+ 15 │     let c: Option() = 3;
+ 16 │     let d: Result(Byte) = 4;
+    ·            ──────┬─────
+    ·                  ╰── in this type
+ 17 │     let e: Reg(flag) = 5;
+    ╰────
+  help: it is written `Result(T, E)` (ADR 0045)
+ty::not-comptime
+
+  × `flag` is only known at run time
+    ╭─[resolve_type_values_errors.ers:17:16]
+ 16 │     let d: Result(Byte) = 4;
+ 17 │     let e: Reg(flag) = 5;
+    ·                ──┬─
+    ·                  ╰── a variable of the running program, used at compile time
+ 18 │     let g: u8 = Option(Byte);
+    ╰────
+  help: compile-time code can use constants, literals and function calls (ADR 0029)
+resolve::type-argument-count
+
+  × `Result` takes 2 type arguments, but 3 were given
+    ╭─[resolve_type_values_errors.ers:19:17]
+ 18 │     let g: u8 = Option(Byte);
+ 19 │     let h: u8 = Result(Byte, Byte, Byte);
+    ·                 ────────────┬───────────
+    ·                             ╰── in this type
+ 20 │     let i: Byte = u9;
+    ╰────
+  help: it is written `Result(T, E)` (ADR 0045)
+resolve::unknown-name
+
+  × cannot find `u9` in this scope
+    ╭─[resolve_type_values_errors.ers:20:19]
+ 19 │     let h: u8 = Result(Byte, Byte, Byte);
+ 20 │     let i: Byte = u9;
+    ·                   ─┬
+    ·                    ╰── not found
+ 21 │     let j: u32(Unknown) = 6;
+    ╰────
+resolve::type-argument-count
+
+  × `u32` takes no type arguments, but 1 was given
+    ╭─[resolve_type_values_errors.ers:21:12]
+ 20 │     let i: Byte = u9;
+ 21 │     let j: u32(Unknown) = 6;
+    ·            ──────┬─────
+    ·                  ╰── in this type
+ 22 │ }
+    ╰────
+  help: only `Option(T)` and `Result(T, E)` take type arguments (ADR 0045)
+resolve::unknown-type
+
+  × unknown type `Unknown`
+    ╭─[resolve_type_values_errors.ers:21:16]
+ 20 │     let i: Byte = u9;
+ 21 │     let j: u32(Unknown) = 6;
+    ·                ───┬───
+    ·                   ╰── not a type
+ 22 │ }
+    ╰────
