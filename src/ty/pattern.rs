@@ -509,7 +509,9 @@ impl Checker<'_, '_> {
             return None;
         };
         self.reachable_variant(f, enum_id, name, name_span, true);
-        self.q.tables.pattern_variants.insert(id, (enum_id, index));
+        self.q.tables[self.instance]
+            .pattern_variants
+            .insert(id, (enum_id, index));
         self.variant_pattern(f, pattern, ty, enum_id, index, subs)
     }
 

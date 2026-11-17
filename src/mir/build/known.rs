@@ -47,7 +47,7 @@ impl Builder<'_, '_> {
         // integer (ADR 0059 amending 0032): not a literal, a constant, a
         // `comptime` expression or a cast to one, and so neither a field
         // read from one nor a cast from one.
-        if let hir::Ty::BitStruct(_) = self.q.tables.expr_ty(expr.id) {
+        if let hir::Ty::BitStruct(_) = self.q.tables[self.instance].expr_ty(expr.id) {
             return Known::Unknown;
         }
         let ty = self.ty_of(expr);
@@ -82,7 +82,7 @@ impl Builder<'_, '_> {
             },
             // As `E::V`, once type checking resolved it (ADR 0044).
             hir::ExprKind::ContextVariant(..) => {
-                let (id, index) = self.q.tables.variant(expr.id);
+                let (id, index) = self.q.tables[self.instance].variant(expr.id);
                 match self.discriminant(id, index) {
                     Some(value) => Known::Value(value & mask),
                     None => Known::Failed,

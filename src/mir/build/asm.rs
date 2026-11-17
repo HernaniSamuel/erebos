@@ -24,7 +24,7 @@ impl Builder<'_, '_> {
         let mut operands = Vec::new();
         // The index in `operands` of each operand as written.
         let mut index_of: Vec<Option<usize>> = Vec::new();
-        let checked = self.q.tables.asm(expr.id);
+        let checked = self.q.tables[self.instance].asm(expr.id);
         let registers = checked.registers.clone();
         let pieces = checked.pieces.clone();
         for (written, operand) in asm.operands.iter().enumerate() {
@@ -173,10 +173,9 @@ impl Builder<'_, '_> {
 
     fn asm_sym(&mut self, sym: &hir::AsmSym) -> AsmSym {
         match sym {
-            // MIR bodies are built in HIR function order.
-            hir::AsmSym::Fn(id) => AsmSym::Body(BodyId(id.0)),
+            hir::AsmSym::Fn(id) => AsmSym::Body(self.q.fn_body_id(*id)),
             hir::AsmSym::Static(id) => AsmSym::Static(self.q.mir_static(*id)),
-            hir::AsmSym::Entry => AsmSym::Body(BodyId(self.q.hir.entry.0)),
+            hir::AsmSym::Entry => AsmSym::Body(self.q.fn_body_id(self.q.hir.entry)),
             // Reported by type checking; the body is not used.
             hir::AsmSym::Other(..) => {
                 self.failed = true;

@@ -66,8 +66,8 @@ impl PanicFields {
 enum Item {
     /// Type checking a body, which may need values computed at compile
     /// time, such as the length of an array type.
-    Check(FnId),
-    Body(FnId),
+    Check(InstanceId),
+    Body(InstanceId),
     Const(ConstId),
     Static(StaticId),
     Comptime(ExprId),
@@ -150,16 +150,66 @@ enum State<T> {
     Done(T),
 }
 
+/// The value of a `comptime` argument of an instance (ADR 0126). No function
+/// has a `comptime` parameter yet, so there is no value to hold.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum InstanceArg {}
+
+/// A function and the values of its `comptime` arguments, in order: what is
+/// type checked and built into MIR (ADR 0126, "Instances"). A function
+/// without `comptime` parameters is its one instance, with no arguments.
+/// Not to be confused with the `Option(T)` and `Result(T, E)` that `Queries`
+/// calls instances of a built-in enum (ADR 0045).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Instance {
+    pub fn_id: FnId,
+    pub args: Vec<InstanceArg>,
+}
+
+/// An [`Instance`], interned: two equal instances have one id.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct InstanceId(pub u32);
+
+/// A value kept for each instance made, indexed by its [`InstanceId`].
+pub struct PerInstance<T>(Vec<T>);
+
+impl<T> PerInstance<T> {
+    fn push(&mut self, value: T) {
+        self.0.push(value);
+    }
+}
+
+impl<T> std::ops::Index<InstanceId> for PerInstance<T> {
+    type Output = T;
+
+    fn index(&self, id: InstanceId) -> &T {
+        &self.0[id.0 as usize]
+    }
+}
+
+impl<T> std::ops::IndexMut<InstanceId> for PerInstance<T> {
+    fn index_mut(&mut self, id: InstanceId) -> &mut T {
+        &mut self.0[id.0 as usize]
+    }
+}
+
 pub struct Queries<'h> {
     pub hir: &'h Hir,
     /// The target being built for: the memory map is checked against its
     /// alignments (ADR 0073).
     target: &'static Target,
     pub diags: Diagnostics,
-    /// What type checking found out about expressions so far.
-    pub tables: Tables,
-    /// Type checking of each function: whether it found no errors.
-    checked: Vec<State<bool>>,
+    /// Every instance made so far, by id, and the id of each. The instance
+    /// of each function without arguments is made first, in the order of the
+    /// functions, so that the instance of a function is found by its id.
+    fn_instances: Vec<Instance>,
+    fn_instance_ids: HashMap<Instance, InstanceId>,
+    /// The instance of each function itself, without arguments.
+    own_instances: Vec<InstanceId>,
+    /// What type checking found out about the expressions of each instance.
+    pub tables: PerInstance<Tables>,
+    /// Type checking of each instance: whether it found no errors.
+    checked: PerInstance<State<bool>>,
     /// The layout of each struct; `None` when it contains itself or is too
     /// large, both reported.
     layouts: Vec<State<Option<StructLayout>>>,
@@ -195,8 +245,10 @@ pub struct Queries<'h> {
     /// peripheral (ADR 0058).
     mir_peripheral_types: Vec<Option<PeripheralTypeRef>>,
     mir_peripherals: Vec<Option<PeripheralRef>>,
-    /// The MIR of each function; `None` if it cannot be built.
-    bodies: Vec<State<Option<Rc<mir::Body>>>>,
+    /// The MIR of each instance; `None` if it cannot be built. Calls in it
+    /// name their callee by `BodyId(instance.0)` until `into_mir` numbers the
+    /// bodies in their final order.
+    bodies: PerInstance<State<Option<Rc<mir::Body>>>>,
     /// The value of each constant; `None` if it failed, which was reported.
     consts: Vec<State<Option<ConstValue>>>,
     /// The initial value of each static; `None` if it failed (reported).
@@ -260,8 +312,11 @@ impl<'h> Queries<'h> {
             hir,
             target,
             diags: Diagnostics::default(),
-            tables: Tables::new(hir.expr_count),
-            checked: hir.fns.iter().map(|_| State::NotStarted).collect(),
+            fn_instances: Vec::new(),
+            fn_instance_ids: HashMap::new(),
+            own_instances: Vec::new(),
+            tables: PerInstance(Vec::new()),
+            checked: PerInstance(Vec::new()),
             layouts: hir.structs.iter().map(|_| State::NotStarted).collect(),
             enum_layouts: hir.enums.iter().map(|_| State::NotStarted).collect(),
             peripheral_layouts: (hir.peripheral_types.iter())
@@ -281,7 +336,7 @@ impl<'h> Queries<'h> {
             mir_enums: vec![None; hir.enums.len()],
             mir_peripheral_types: vec![None; hir.peripheral_types.len()],
             mir_peripherals: vec![None; hir.peripherals.len()],
-            bodies: hir.fns.iter().map(|_| State::NotStarted).collect(),
+            bodies: PerInstance(Vec::new()),
             consts: hir.consts.iter().map(|_| State::NotStarted).collect(),
             statics: hir.statics.iter().map(|_| State::NotStarted).collect(),
             discriminants: hir
@@ -305,6 +360,13 @@ impl<'h> Queries<'h> {
             linear_arrays: Vec::new(),
             in_progress: Vec::new(),
         };
+        for id in 0..hir.fns.len() {
+            let own = q.intern_instance(Instance {
+                fn_id: FnId(id as u32),
+                args: Vec::new(),
+            });
+            q.own_instances.push(own);
+        }
         // Every file, whether or not it holds a check: that is only known
         // while building MIR (ADR 0032, 0053).
         if q.takes_panic_info() {
@@ -314,6 +376,68 @@ impl<'h> Queries<'h> {
             }
         }
         q
+    }
+
+    /// The id of `instance`, made if it is new: asking twice for the same
+    /// function and arguments gives one id (ADR 0126).
+    pub fn intern_instance(&mut self, instance: Instance) -> InstanceId {
+        if let Some(&id) = self.fn_instance_ids.get(&instance) {
+            return id;
+        }
+        let id = InstanceId(self.fn_instances.len() as u32);
+        self.fn_instances.push(instance.clone());
+        self.fn_instance_ids.insert(instance, id);
+        self.tables.push(Tables::default());
+        self.checked.push(State::NotStarted);
+        self.bodies.push(State::NotStarted);
+        id
+    }
+
+    /// The instance of function `id` itself, without arguments: the only
+    /// instance of a function without `comptime` parameters.
+    pub fn own_instance(&self, id: FnId) -> InstanceId {
+        self.own_instances[id.0 as usize]
+    }
+
+    /// The instance `id` is of.
+    pub fn instance_def(&self, id: InstanceId) -> &Instance {
+        &self.fn_instances[id.0 as usize]
+    }
+
+    /// The function `id` is an instance of.
+    pub fn instance_fn(&self, id: InstanceId) -> FnId {
+        self.instance_def(id).fn_id
+    }
+
+    /// The number that calls name the body of instance `id` by while bodies
+    /// are built, and evaluated: its own. `into_mir` renumbers them in the
+    /// canonical order.
+    pub fn body_id(&self, id: InstanceId) -> BodyId {
+        BodyId(id.0)
+    }
+
+    /// `body_id` of a function's own instance.
+    pub fn fn_body_id(&self, id: FnId) -> BodyId {
+        self.body_id(self.own_instance(id))
+    }
+
+    /// The instance whose body `id` names, before `into_mir` renumbers.
+    pub fn body_instance(&self, id: BodyId) -> InstanceId {
+        InstanceId(id.0)
+    }
+
+    /// Every instance made so far, in the order their bodies are numbered
+    /// (ADR 0126, "Dumps and the order of bodies"): the functions in the
+    /// order of HIR, and after each its instances with arguments. No
+    /// function has such instances yet, so this is the order of the
+    /// functions.
+    fn canonical_order(&self) -> Vec<InstanceId> {
+        debug_assert_eq!(
+            self.fn_instances.len(),
+            self.hir.fns.len(),
+            "an instance with arguments needs the order of ADR 0126"
+        );
+        self.own_instances.clone()
     }
 
     /// Whether the panic function takes a parameter, through which the
@@ -384,7 +508,8 @@ impl<'h> Queries<'h> {
             let Some(body) = &f.body else {
                 continue;
             };
-            if !self.typeck_fn(id) || self.needs_missing_layout(id) {
+            let instance = self.own_instance(id);
+            if !self.typeck_instance(instance) || self.needs_missing_layout(instance) {
                 continue;
             }
             let mut inner = Vec::new();
@@ -399,19 +524,24 @@ impl<'h> Queries<'h> {
         }
     }
 
-    /// Type checks a function, once; returns whether it had no errors.
+    /// Type checks a function's own instance (`typeck_instance`).
     pub fn typeck_fn(&mut self, id: FnId) -> bool {
-        if let State::Done(ok) = self.checked[id.0 as usize] {
+        self.typeck_instance(self.own_instance(id))
+    }
+
+    /// Type checks an instance, once; returns whether it had no errors.
+    pub fn typeck_instance(&mut self, id: InstanceId) -> bool {
+        if let State::Done(ok) = self.checked[id] {
             return ok;
         }
         let hir = self.hir;
-        let f = hir.fn_(id);
+        let f = hir.fn_(self.instance_fn(id));
         if !self.start(Item::Check(id), f.name_span, describe(self, f)) {
             return false;
         }
-        self.checked[id.0 as usize] = State::InProgress;
+        self.checked[id] = State::InProgress;
         let before = self.diags.len();
-        let elsewhere = ty::check_fn(self, f);
+        let elsewhere = ty::check_fn(self, id, f);
         // An error found elsewhere, such as a length that failed to
         // evaluate, leaves `{error}` types here without a new diagnostic.
         let mut poisoned = [f.ret]
@@ -419,11 +549,11 @@ impl<'h> Queries<'h> {
             .chain(f.locals.iter().map(|local| local.ty))
             .any(|ty| self.normalize(ty) == hir::Ty::Error);
         if let Some(body) = &f.body {
-            body.walk(&mut |e| poisoned |= self.tables.expr_ty(e.id) == hir::Ty::Error);
+            body.walk(&mut |e| poisoned |= self.tables[id].expr_ty(e.id) == hir::Ty::Error);
         }
         let ok = self.diags.len() - before == elsewhere && !poisoned;
         self.finish(Item::Check(id));
-        self.checked[id.0 as usize] = State::Done(ok);
+        self.checked[id] = State::Done(ok);
         ok
     }
 
@@ -777,7 +907,8 @@ impl<'h> Queries<'h> {
         }
         self.comptime.insert(expr.id, State::InProgress);
         // A body the analyses reject is not evaluated (ADR 0099).
-        let body = mir::build_expr_body(self, id, expr)
+        let instance = self.own_instance(id);
+        let body = mir::build_expr_body(self, instance, expr)
             .filter(|body| analysis::check_body(body, &mut self.diags));
         let value = body.and_then(|body| {
             let origin = Origin {
@@ -1701,28 +1832,33 @@ impl<'h> Queries<'h> {
     /// had errors, a check of ADR 0032 failed, or it needs a value that
     /// failed (all reported).
     pub fn mir_body(&mut self, id: FnId) -> Option<Rc<mir::Body>> {
-        match &self.bodies[id.0 as usize] {
+        self.mir_instance(self.own_instance(id))
+    }
+
+    /// `mir_body` for an instance.
+    pub fn mir_instance(&mut self, id: InstanceId) -> Option<Rc<mir::Body>> {
+        match &self.bodies[id] {
             State::Done(body) => return body.clone(),
             State::InProgress | State::NotStarted => {}
         }
-        if !self.typeck_fn(id) {
+        if !self.typeck_instance(id) {
             // Asked for while its own type checking is in progress, which
             // needed a constant that calls it: a cycle, reported. Once
             // checked, it is built like any other (ADR 0032).
-            if let State::InProgress = self.checked[id.0 as usize] {
+            if let State::InProgress = self.checked[id] {
                 return None;
             }
-            self.bodies[id.0 as usize] = State::Done(None);
+            self.bodies[id] = State::Done(None);
             return None;
         }
         if self.needs_missing_layout(id) {
-            self.bodies[id.0 as usize] = State::Done(None);
+            self.bodies[id] = State::Done(None);
             return None;
         }
         // A function's body may need a `comptime` value that needs the
         // function itself. A constant's body is only built for the constant,
         // which catches its own cycles.
-        let f = self.hir.fn_(id);
+        let f = self.hir.fn_(self.instance_fn(id));
         let tracked = f.comptime.is_none();
         if tracked
             && !self.start(
@@ -1733,7 +1869,7 @@ impl<'h> Queries<'h> {
         {
             return None;
         }
-        self.bodies[id.0 as usize] = State::InProgress;
+        self.bodies[id] = State::InProgress;
         // A body the analyses reject is stored as one that failed to build
         // (ADR 0099).
         let body = mir::build_body(self, id)
@@ -1742,16 +1878,16 @@ impl<'h> Queries<'h> {
         if tracked {
             self.finish(Item::Body(id));
         }
-        self.bodies[id.0 as usize] = State::Done(body.clone());
+        self.bodies[id] = State::Done(body.clone());
         body
     }
 
-    /// Lowers every function that type checks to MIR, which checks the
+    /// Lowers every instance that type checks to MIR, which checks the
     /// values known at compile time (ADR 0032), whatever errors other
     /// functions have.
     pub fn lower_all(&mut self) {
-        for id in 0..self.hir.fns.len() {
-            self.mir_body(FnId(id as u32));
+        for id in self.canonical_order() {
+            self.mir_instance(id);
         }
         // The table's byte strings follow every other one, and must exist
         // before `core_parts`, whose mask covers the byte strings made so far.
@@ -1760,13 +1896,13 @@ impl<'h> Queries<'h> {
         }
     }
 
-    /// Whether lowering function `id` needs the layout of a struct that has
+    /// Whether lowering instance `id` needs the layout of a struct that has
     /// none, or of a type that failed, both reported where they failed, or
     /// names an erroneous peripheral (ADR 0058), or a reference where none may
     /// be (ADR 0105). Like a body that does not
     /// type check, it is then left out without a new diagnostic.
-    fn needs_missing_layout(&mut self, id: FnId) -> bool {
-        let f = self.hir.fn_(id);
+    fn needs_missing_layout(&mut self, id: InstanceId) -> bool {
+        let f = self.hir.fn_(self.instance_fn(id));
         let mut types = vec![f.ret];
         types.extend(f.locals.iter().map(|local| local.ty));
         // A reference held by a constant or a static, bound `mut` or asked
@@ -1778,7 +1914,7 @@ impl<'h> Queries<'h> {
         let mut peripherals = Vec::new();
         if let Some(body) = &f.body {
             body.walk(&mut |e| {
-                types.push(self.tables.expr_ty(e.id));
+                types.push(self.tables[id].expr_ty(e.id));
                 match &e.kind {
                     ExprKind::SizeOf(ty) | ExprKind::AlignOf(ty) | ExprKind::OffsetOf(ty, _, _) => {
                         references |= matches!(ty, hir::Ty::Ref(_));
@@ -1916,7 +2052,9 @@ impl<'h> Queries<'h> {
     pub fn core_parts(&self) -> LeftOut {
         let hir = self.hir;
         LeftOut {
-            bodies: hir.fns.iter().map(|f| hir.in_core(f.module)).collect(),
+            bodies: (self.canonical_order().into_iter())
+                .map(|id| hir.in_core(hir.fn_(self.instance_fn(id)).module))
+                .collect(),
             structs: hir.structs.iter().map(|s| hir.in_core(s.module)).collect(),
             bit_structs: (hir.bit_structs.iter())
                 .map(|s| hir.in_core(s.module))
@@ -1940,8 +2078,9 @@ impl<'h> Queries<'h> {
         let structs = (0..self.hir.structs.len())
             .map(|id| self.mir_struct(StructId(id as u32)))
             .collect();
-        for id in 0..self.hir.fns.len() {
-            self.mir_body(FnId(id as u32));
+        let order = self.canonical_order();
+        for &id in &order {
+            self.mir_instance(id);
         }
         let handlers = self.handlers();
         // The declared enums, then the `Option(T)` and `Result(T, E)` the
@@ -2058,8 +2197,20 @@ impl<'h> Queries<'h> {
             self.memory_map()
                 .expect("every value of a program without errors is computed")
         });
+        // Until here a body is numbered as its instance is; the final numbers
+        // are those of the canonical order.
+        let mut numbers = vec![BodyId(u32::MAX); self.fn_instances.len()];
+        for (number, id) in order.iter().enumerate() {
+            numbers[id.0 as usize] = BodyId(number as u32);
+        }
+        let entry = self.fn_body_id(self.hir.entry);
+        let panic = self.fn_body_id(self.hir.panic);
+        let reset = self.fn_body_id(self.hir.reset);
+        let critical_enter = self.fn_body_id(self.hir.critical_enter);
+        let critical_exit = self.fn_body_id(self.hir.critical_exit);
         let bodies: Vec<mir::Body> = self
             .bodies
+            .0
             .into_iter()
             .map(|body| match body {
                 State::Done(Some(body)) => Rc::unwrap_or_clone(body),
@@ -2070,11 +2221,11 @@ impl<'h> Queries<'h> {
         // is no path) but `_start` (ADR 0123).
         let inserted = (bodies.iter().enumerate())
             .filter(|(id, body)| {
-                body.runtime && !body.name.contains('.') && *id != self.hir.reset.0 as usize
+                body.runtime && !body.name.contains('.') && *id != reset.0 as usize
             })
             .map(|(id, _)| BodyId(id as u32))
             .collect();
-        let mir = Mir {
+        let mut mir = Mir {
             structs,
             bit_structs,
             enums,
@@ -2083,16 +2234,17 @@ impl<'h> Queries<'h> {
             data: self.data,
             statics,
             bodies,
-            entry: BodyId(self.hir.entry.0),
-            panic: BodyId(self.hir.panic.0),
-            reset: Some(BodyId(self.hir.reset.0)),
-            critical_enter: Some(BodyId(self.hir.critical_enter.0)),
-            critical_exit: Some(BodyId(self.hir.critical_exit.0)),
+            entry,
+            panic,
+            reset: Some(reset),
+            critical_enter: Some(critical_enter),
+            critical_exit: Some(critical_exit),
             inserted,
             handlers,
             vector_table: self.vector_table,
             memory,
         };
+        mir.renumber_bodies(&numbers);
         mir::assert_valid_program(&mir);
         mir
     }
@@ -2133,7 +2285,7 @@ impl<'h> Queries<'h> {
                 vector: hir.vector_path(vector),
                 word,
                 kind,
-                body: BodyId(id.0),
+                body: self.fn_body_id(id),
             });
         }
         handlers
@@ -2226,6 +2378,45 @@ impl<'h> Queries<'h> {
 mod tests {
     use super::*;
     use crate::target::DEFAULT;
+
+    /// Two requests for the same instance give one id, so one check and one
+    /// body (ADR 0126): the instance of a function without arguments is the
+    /// function's own, made once, and another function's is another.
+    #[test]
+    fn interning_the_same_instance_twice_gives_one_id() {
+        let hir = crate::driver::hir_of(
+            "fn one() -> u32 { 1 }\n\
+             fn two() -> u32 { 2 }\n\
+             entry fn main() -> ! { loop {} }\n\
+             panic fn on_panic() -> ! { loop {} }\n",
+        )
+        .expect("the program is well formed");
+        let mut queries = Queries::new(&hir, DEFAULT);
+        let made = queries.fn_instances.len();
+        let (one, two) = (FnId(0), FnId(1));
+        let first = queries.intern_instance(Instance {
+            fn_id: one,
+            args: Vec::new(),
+        });
+        let again = queries.intern_instance(Instance {
+            fn_id: one,
+            args: Vec::new(),
+        });
+        let other = queries.intern_instance(Instance {
+            fn_id: two,
+            args: Vec::new(),
+        });
+        assert_eq!(first, again);
+        assert_eq!(first, queries.own_instance(one));
+        assert_ne!(first, other);
+        assert_eq!(other, queries.own_instance(two));
+        assert_eq!(queries.instance_fn(other), two);
+        assert_eq!(queries.fn_instances.len(), made);
+        // The tables, the check and the body of each are kept apart.
+        assert_eq!(queries.tables.0.len(), made);
+        assert_eq!(queries.checked.0.len(), made);
+        assert_eq!(queries.bodies.0.len(), made);
+    }
 
     /// The validator runs on every body as it is built, `comptime` ones
     /// included, through the queries and not by being called (ADR 0095,

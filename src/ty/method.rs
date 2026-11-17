@@ -108,7 +108,7 @@ impl Checker<'_, '_> {
             self.unchecked_args(f, args);
             return Ty::Error;
         }
-        self.q.tables.methods.insert(expr.id, callee);
+        self.q.tables[self.instance].methods.insert(expr.id, callee);
         self.receiver(f, receiver, &place, through, kind);
         self.call_args(f, expr, target, 1, args);
         self.norm(target.ret)

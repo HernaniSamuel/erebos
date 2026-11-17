@@ -172,6 +172,61 @@ impl Mir {
         &self.bodies[id.0 as usize]
     }
 
+    /// Numbers the bodies anew: the body numbered `old` becomes `numbers[old]`,
+    /// which must be a permutation, and every mention of a body, in a call, a
+    /// `sym`, the roles, the handlers and the vector table, follows. The
+    /// inserted functions stay in the order of their bodies.
+    pub fn renumber_bodies(&mut self, numbers: &[BodyId]) {
+        debug_assert_eq!(numbers.len(), self.bodies.len(), "every body has a number");
+        if (numbers.iter().enumerate()).all(|(old, new)| new.0 as usize == old) {
+            return;
+        }
+        let new_id = |id: BodyId| numbers[id.0 as usize];
+        let mut placed: Vec<(BodyId, Body)> = (std::mem::take(&mut self.bodies).into_iter())
+            .enumerate()
+            .map(|(old, body)| (new_id(BodyId(old as u32)), body))
+            .collect();
+        placed.sort_by_key(|(number, _)| number.0);
+        debug_assert!(
+            (placed.iter().enumerate()).all(|(at, (number, _))| number.0 as usize == at),
+            "the numbers are a permutation"
+        );
+        self.bodies = placed.into_iter().map(|(_, body)| body).collect();
+        for body in &mut self.bodies {
+            for block in &mut body.blocks {
+                for statement in &mut block.statements {
+                    if let Statement::Call { callee, .. } = statement {
+                        *callee = new_id(*callee);
+                    }
+                }
+            }
+            body.for_each_asm(&mut |asm| {
+                asm.for_each_sym(&mut |sym| {
+                    if let AsmSym::Body(id) = sym {
+                        *id = new_id(*id);
+                    }
+                });
+            });
+        }
+        self.entry = new_id(self.entry);
+        self.panic = new_id(self.panic);
+        self.reset = self.reset.map(new_id);
+        self.critical_enter = self.critical_enter.map(new_id);
+        self.critical_exit = self.critical_exit.map(new_id);
+        for id in &mut self.inserted {
+            *id = new_id(*id);
+        }
+        self.inserted.sort_by_key(|id| id.0);
+        for handler in &mut self.handlers {
+            handler.body = new_id(handler.body);
+        }
+        for word in (self.vector_table.iter_mut()).flat_map(|table| &mut table.words) {
+            if let VectorWord::Handler(body) = word {
+                *body = new_id(*body);
+            }
+        }
+    }
+
     /// Leaves out what `left_out` marks, as dumps leave `core` out
     /// (ADR 0052). A body that a body kept calls stays as a declaration, as
     /// an `extern fn` would be, so that the call still names it; the other
@@ -2563,6 +2618,68 @@ mod tests {
         assert!(mir.vector_table.is_none());
         assert_eq!(mir.data.len(), 1);
         assert_eq!(mir.data[0].bytes, [1]);
+    }
+
+    /// Numbering the bodies anew moves them and every mention of one: a call,
+    /// a `sym` in a statement and in a terminator, the roles, the handler, the
+    /// vector table and the inserted functions, which stay in the order of
+    /// their bodies; the identity changes nothing.
+    #[test]
+    fn renumbering_the_bodies_follows_every_mention() {
+        let mut mir = with_table(true);
+        let at = mir.bodies[1].span;
+        let mut ends = asm_naming(2, at);
+        ends.options.noreturn = true;
+        mir.bodies[1].blocks[0].statements = vec![
+            Statement::Call {
+                dest: None,
+                callee: BodyId(2),
+                args: Vec::new(),
+            },
+            Statement::InlineAsm(Box::new(asm_naming(2, at))),
+        ];
+        mir.bodies[1].blocks[0].spans = vec![at, at];
+        mir.bodies[1].blocks[0].terminator = Terminator::InlineAsm(Box::leak(Box::new(ends)));
+        mir.reset = Some(BodyId(0));
+        mir.critical_enter = Some(BodyId(0));
+        mir.critical_exit = Some(BodyId(2));
+        mir.inserted = vec![BodyId(0), BodyId(2)];
+
+        mir.renumber_bodies(&[BodyId(0), BodyId(1), BodyId(2)]);
+        let names: Vec<&str> = mir.bodies.iter().map(|b| b.name.as_str()).collect();
+        assert_eq!(names, ["core_fn", "entry", "tick"]);
+
+        // `core_fn` goes last, `entry` first, `tick` between.
+        mir.renumber_bodies(&[BodyId(2), BodyId(0), BodyId(1)]);
+        let names: Vec<&str> = mir.bodies.iter().map(|b| b.name.as_str()).collect();
+        assert_eq!(names, ["entry", "tick", "core_fn"]);
+        let blocks = &mir.bodies[0].blocks;
+        assert!(matches!(
+            blocks[0].statements[0],
+            Statement::Call {
+                callee: BodyId(1),
+                ..
+            }
+        ));
+        let Statement::InlineAsm(statement) = &blocks[0].statements[1] else {
+            panic!("a statement");
+        };
+        let Terminator::InlineAsm(ends) = blocks[0].terminator else {
+            panic!("a terminator");
+        };
+        assert_eq!(
+            statement.syms().collect::<Vec<_>>(),
+            [AsmSym::Body(BodyId(1))]
+        );
+        assert_eq!(ends.syms().collect::<Vec<_>>(), [AsmSym::Body(BodyId(1))]);
+        assert_eq!((mir.entry, mir.panic), (BodyId(0), BodyId(0)));
+        assert_eq!(mir.reset, Some(BodyId(2)));
+        assert_eq!(mir.critical_enter, Some(BodyId(2)));
+        assert_eq!(mir.critical_exit, Some(BodyId(1)));
+        assert_eq!(mir.inserted, [BodyId(1), BodyId(2)]);
+        assert_eq!(mir.handlers[0].body, BodyId(1));
+        let table = mir.vector_table.expect("the table");
+        assert_eq!(table.words[4], VectorWord::Handler(BodyId(1)));
     }
 
     /// A program that follows every rule of the program, `core` included,

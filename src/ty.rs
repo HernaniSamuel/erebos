@@ -18,7 +18,7 @@ use crate::hir::{
     PatternId, PeripheralTypeId, Ptr, Ref, StaticId, Stmt, Ty, UnsizedPosition,
 };
 use crate::layout;
-use crate::query::Queries;
+use crate::query::{InstanceId, Queries};
 use crate::span::Span;
 
 pub use asm::{AsmChecked, AsmPiece};
@@ -41,10 +41,13 @@ mod reference;
 mod unsafety;
 mod usefulness;
 
-/// What type checking found out about expressions, for every function
-/// checked so far.
+/// What type checking found out about the expressions of one instance
+/// (ADR 0126): an expression of a function is typed once for each instance
+/// of it, so each instance has its own tables.
+#[derive(Default)]
 pub struct Tables {
-    expr_types: Vec<Ty>,
+    /// The type of each expression checked; one not checked has none.
+    expr_types: HashMap<ExprId, Ty>,
     /// The field index of each field access, or the register index of
     /// each register access (ADR 0058).
     fields: HashMap<ExprId, u32>,
@@ -78,25 +81,9 @@ pub struct Tables {
 }
 
 impl Tables {
-    pub fn new(expr_count: u32) -> Tables {
-        Tables {
-            // Overwritten for every expression checked; the placeholder is
-            // never read.
-            expr_types: vec![Ty::Error; expr_count as usize],
-            fields: HashMap::new(),
-            entry_accesses: HashSet::new(),
-            derefed: HashSet::new(),
-            methods: HashMap::new(),
-            bit_fields: HashMap::new(),
-            coercions: HashMap::new(),
-            variants: HashMap::new(),
-            pattern_variants: HashMap::new(),
-            asms: HashMap::new(),
-        }
-    }
-
+    /// The type of the expression `id`; `{error}` for one not checked.
     pub fn expr_ty(&self, id: ExprId) -> Ty {
-        self.expr_types[id.0 as usize]
+        self.expr_types.get(&id).copied().unwrap_or(Ty::Error)
     }
 
     /// The index of the field that the field access `id` reads, or of the
@@ -351,10 +338,11 @@ fn never_in_memory(span: Span, what: &str, help: NeverHelp) -> Diagnostic {
 /// diagnostics pushed meanwhile come from evaluating the constants its
 /// patterns use: they are errors of those constants, not of the function
 /// (ADR 0032, 0037).
-pub fn check_fn(q: &mut Queries, f: &Fn) -> usize {
+pub fn check_fn(q: &mut Queries, instance: InstanceId, f: &Fn) -> usize {
     let hir = q.hir;
     let mut checker = Checker {
         q,
+        instance,
         hir,
         ret: Ty::Error,
         loops: Vec::new(),
@@ -499,6 +487,8 @@ fn element_of(expected: Option<Ty>) -> Option<Ty> {
 
 struct Checker<'a, 'h> {
     q: &'a mut Queries<'h>,
+    /// The instance being checked, whose tables are filled.
+    instance: InstanceId,
     hir: &'h Hir,
     /// The return type of the function being checked, normalized.
     ret: Ty,
@@ -714,7 +704,7 @@ impl Checker<'_, '_> {
             self.checked_block(f, body, self.ret, because);
             self.report_made_arrays(body);
             self.report_made_references(body);
-            unsafety::check(self.q, f, body);
+            unsafety::check(self.q, self.instance, f, body);
             if f.kind == FnKind::Naked {
                 self.naked_body(f, body);
             }
@@ -920,7 +910,7 @@ impl Checker<'_, '_> {
             expr,
             semi: Some(semi),
         }) = block.stmts.last()
-            && coerces(self.q.tables.expr_types[expr.id.0 as usize], expected)
+            && coerces(self.q.tables[self.instance].expr_ty(expr.id), expected)
         {
             diag = diag
                 .label(*semi, "remove this semicolon to return the value")
@@ -993,10 +983,12 @@ impl Checker<'_, '_> {
                 // Converted inside, so this value is the slice.
                 ty = expected;
             } else {
-                self.q.tables.coercions.insert(expr.id, expected);
+                self.q.tables[self.instance]
+                    .coercions
+                    .insert(expr.id, expected);
             }
         }
-        self.q.tables.expr_types[expr.id.0 as usize] = ty;
+        self.q.tables[self.instance].expr_types.insert(expr.id, ty);
         // Variables were checked where they are declared; any other
         // aggregate value needs a temporary of its size.
         if ty.is_aggregate()

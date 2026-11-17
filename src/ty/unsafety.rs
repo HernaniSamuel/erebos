@@ -10,7 +10,7 @@ use crate::diag::Diagnostic;
 use crate::hir::{
     Asm, AsmOperandKind, Block, Expr, ExprKind, Fn, FnKind, ReceiverKind, StaticId, Stmt, Ty,
 };
-use crate::query::Queries;
+use crate::query::{InstanceId, Queries};
 use crate::span::Span;
 
 /// The unsafe operations an expression can be.
@@ -140,6 +140,8 @@ struct Open {
 
 struct Unsafety<'a, 'h> {
     q: &'a mut Queries<'h>,
+    /// The instance whose body is checked, whose tables hold its types.
+    instance: InstanceId,
     /// The `unsafe` blocks around the expression being visited, innermost
     /// last.
     open: Vec<Open>,
@@ -154,9 +156,10 @@ struct Unsafety<'a, 'h> {
 /// HIR is a root, checked on its own; a `comptime(..)` operand is an
 /// expression of the body it is written in, so it is visited from there
 /// under the blocks around it (ADR 0119).
-pub(super) fn check(q: &mut Queries, f: &Fn, body: &Block) {
+pub(super) fn check(q: &mut Queries, instance: InstanceId, f: &Fn, body: &Block) {
     let mut pass = Unsafety {
         q,
+        instance,
         open: Vec::new(),
         in_unsafe_fn: f.is_unsafe,
     };
@@ -222,9 +225,9 @@ impl Unsafety<'_, '_> {
             }
             ExprKind::Static(id) => self.static_(expr, *id, access),
             ExprKind::Deref(pointer) => {
-                match self.q.tables.expr_ty(pointer.id) {
+                match self.q.tables[self.instance].expr_ty(pointer.id) {
                     Ty::Ptr(_) => {
-                        let in_error = self.q.tables.expr_ty(expr.id) == Ty::Error;
+                        let in_error = self.q.tables[self.instance].expr_ty(expr.id) == Ty::Error;
                         self.raw_pointer(expr, access, in_error);
                     }
                     // A pointer already in error may or may not be raw:
@@ -239,12 +242,12 @@ impl Unsafety<'_, '_> {
             }
             ExprKind::Field(base, ..) => self.place_base(base, access, false),
             ExprKind::Index(base, index, _) => {
-                match self.q.tables.expr_ty(base.id) {
+                match self.q.tables[self.instance].expr_ty(base.id) {
                     // `p[i]` reads `p` and touches the place it leads to,
                     // the address of which depends on `p` and on `i`.
                     Ty::Ptr(_) => {
-                        let in_error = self.q.tables.expr_ty(expr.id) == Ty::Error
-                            || self.q.tables.expr_ty(index.id) == Ty::Error;
+                        let in_error = self.q.tables[self.instance].expr_ty(expr.id) == Ty::Error
+                            || self.q.tables[self.instance].expr_ty(index.id) == Ty::Error;
                         self.raw_pointer(expr, access, in_error);
                         self.expr(base);
                     }
@@ -276,9 +279,7 @@ impl Unsafety<'_, '_> {
                 self.operation(expr);
                 // The receiver is borrowed when the method takes `&self` or
                 // `&mut self`, and read otherwise.
-                let borrowed = self
-                    .q
-                    .tables
+                let borrowed = self.q.tables[self.instance]
                     .methods
                     .get(&expr.id)
                     .and_then(|&callee| self.q.hir.fn_(callee).owner)
@@ -323,7 +324,7 @@ impl Unsafety<'_, '_> {
     /// error of an index or a range (`indexed`): the type checker reported
     /// them.
     fn place_base(&mut self, base: &Expr, access: Option<Access>, indexed: bool) {
-        match self.q.tables.expr_ty(base.id) {
+        match self.q.tables[self.instance].expr_ty(base.id) {
             Ty::Ref(_) => self.expr(base),
             Ty::Ptr(_) => {
                 self.mark_used();
@@ -379,7 +380,7 @@ impl Unsafety<'_, '_> {
         };
         let operation = Operation::ExternStatic(def.path.clone(), access);
         // A static whose type was reported (a reference) is in error itself.
-        let in_error = self.q.tables.expr_ty(expr.id) == Ty::Error;
+        let in_error = self.q.tables[self.instance].expr_ty(expr.id) == Ty::Error;
         self.report(operation, expr.span, in_error);
     }
 
@@ -394,7 +395,7 @@ impl Unsafety<'_, '_> {
 
     /// Handles `expr` if it is an unsafe operation.
     fn operation(&mut self, expr: &Expr) {
-        let tables = &self.q.tables;
+        let tables = &self.q.tables[self.instance];
         let in_error = |e: &Expr| tables.expr_ty(e.id) == Ty::Error;
         let (operation, at, operand_in_error) = match &expr.kind {
             ExprKind::Call { callee, args } => {
@@ -412,7 +413,7 @@ impl Unsafety<'_, '_> {
                 // A call that found no method was reported: it counts as
                 // unsafe for the blocks around it, and is not reported
                 // again.
-                let Some(&callee) = self.q.tables.methods.get(&expr.id) else {
+                let Some(&callee) = self.q.tables[self.instance].methods.get(&expr.id) else {
                     self.mark_used();
                     return;
                 };

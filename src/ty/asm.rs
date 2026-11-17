@@ -54,7 +54,7 @@ impl Checker<'_, '_> {
         let registers = self.asm_registers(asm);
         let pieces = self.asm_template(asm);
         self.asm_options(asm);
-        self.q.tables.asms.insert(
+        self.q.tables[self.instance].asms.insert(
             expr.id,
             AsmChecked {
                 pieces,
@@ -252,7 +252,7 @@ impl Checker<'_, '_> {
     /// is no place in memory (ADR 0059). Returns the type of the place.
     fn asm_output(&mut self, f: &Fn, place: &Expr) -> Ty {
         let ty = self.place(f, place, AccessMode::Write);
-        if self.q.tables.bit_field(place.id).is_some() {
+        if self.q.tables[self.instance].bit_field(place.id).is_some() {
             self.q.diags.push(
                 Diagnostic::error(
                     "ty::asm-operand-type",
@@ -294,7 +294,7 @@ impl Checker<'_, '_> {
             return;
         }
         let ty = self.place(f, expr, AccessMode::ReadWrite);
-        if self.q.tables.bit_field(expr.id).is_some() {
+        if self.q.tables[self.instance].bit_field(expr.id).is_some() {
             self.q.diags.push(
                 Diagnostic::error(
                     "ty::asm-operand-type",

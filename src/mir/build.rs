@@ -10,7 +10,7 @@ use crate::mir::{
     PanicCause, PanicInfoAt, PanicSite, Place, PlaceElem, Ptr, Ref, Rvalue, Statement, StaticRef,
     Terminator, Ty, UnOp,
 };
-use crate::query::{DataSource, Queries};
+use crate::query::{DataSource, InstanceId, Queries};
 use crate::span::Span;
 
 use known::Known;
@@ -22,11 +22,11 @@ mod known;
 /// The MIR of a function that passed type checking, or `None` if a value
 /// it needs from compile-time evaluation failed, or a check on a value
 /// known at compile time failed (ADR 0032), both reported.
-pub fn build_body(q: &mut Queries, id: hir::FnId) -> Option<Body> {
+pub fn build_body(q: &mut Queries, instance: InstanceId) -> Option<Body> {
     let hir = q.hir;
-    let f = hir.fn_(id);
+    let f = hir.fn_(q.instance_fn(instance));
     let ret = q.mir_ty(f.ret);
-    let mut builder = Builder::new(q, id, ret);
+    let mut builder = Builder::new(q, instance, ret);
     if let Some(body) = &f.body {
         let start = builder.new_block();
         builder.current = Some(start);
@@ -52,16 +52,16 @@ pub fn build_body(q: &mut Queries, id: hir::FnId) -> Option<Body> {
     )
 }
 
-/// A body that computes `expr`, part of function `id`, alone: the MIR that
-/// `comptime expr` runs (ADR 0029).
-pub fn build_expr_body(q: &mut Queries, id: hir::FnId, expr: &hir::Expr) -> Option<Body> {
+/// A body that computes `expr`, part of instance `instance`, alone: the MIR
+/// that `comptime expr` runs (ADR 0029).
+pub fn build_expr_body(q: &mut Queries, instance: InstanceId, expr: &hir::Expr) -> Option<Body> {
     // Its value is converted where it is, if it is (ADR 0031).
-    let ty = q
-        .tables
+    let tables = &q.tables[instance];
+    let ty = tables
         .coercion(expr.id)
-        .unwrap_or_else(|| q.tables.expr_ty(expr.id));
+        .unwrap_or_else(|| tables.expr_ty(expr.id));
     let ret = q.mir_ty(ty);
-    let mut builder = Builder::new(q, id, ret);
+    let mut builder = Builder::new(q, instance, ret);
     builder.span = expr.span;
     builder.located = false;
     let start = builder.new_block();
@@ -84,7 +84,9 @@ struct PartialBlock {
 
 struct Builder<'a, 'h> {
     q: &'a mut Queries<'h>,
-    /// The function being built, or containing the expression being built.
+    /// The instance being built, or containing the expression being built.
+    instance: InstanceId,
+    /// Its function.
     fn_id: hir::FnId,
     /// The source of the code being built, for statements' spans.
     span: Span,
@@ -181,12 +183,14 @@ struct LoopScope {
 }
 
 impl<'a, 'h> Builder<'a, 'h> {
-    fn new(q: &'a mut Queries<'h>, fn_id: hir::FnId, ret: Ty) -> Builder<'a, 'h> {
+    fn new(q: &'a mut Queries<'h>, instance: InstanceId, ret: Ty) -> Builder<'a, 'h> {
         let hir = q.hir;
+        let fn_id = q.instance_fn(instance);
         let f = hir.fn_(fn_id);
         let located = f.comptime.is_none() && q.takes_panic_info();
         let mut builder = Builder {
             q,
+            instance,
             fn_id,
             span: f.span,
             failed: false,
@@ -541,7 +545,7 @@ impl Builder<'_, '_> {
             return Operand::Const(Const::Unit);
         }
         let outer = std::mem::replace(&mut self.span, expr.span);
-        let coercion = self.q.tables.coercion(expr.id);
+        let coercion = self.q.tables[self.instance].coercion(expr.id);
         let target = coercion.map(|target| self.q.mir_ty(target));
         // A reference to an array converted to a reference to a slice is a
         // borrow of the elements, made in place of the reference
@@ -649,7 +653,7 @@ impl Builder<'_, '_> {
         match &arg.kind {
             hir::ExprKind::Local(local)
                 if self.is_mut_variable(arg)
-                    && self.q.tables.coercion(arg.id).is_none()
+                    && self.q.tables[self.instance].coercion(arg.id).is_none()
                     && self.current.is_some() =>
             {
                 let outer = std::mem::replace(&mut self.span, arg.span);
@@ -725,7 +729,7 @@ impl Builder<'_, '_> {
             }
             // Resolved by type checking, as `E::V` is by name (ADR 0044).
             hir::ExprKind::ContextVariant(_, _, args) => {
-                let (id, index) = self.q.tables.variant(expr.id);
+                let (id, index) = self.q.tables[self.instance].variant(expr.id);
                 self.variant(ty, id, index, args)
             }
             hir::ExprKind::SizeOf(_) | hir::ExprKind::AlignOf(_) | hir::ExprKind::OffsetOf(..) => {
@@ -799,8 +803,8 @@ impl Builder<'_, '_> {
             hir::ExprKind::Call { callee, args } => {
                 let args = self.operands(args);
                 let dest = self.result_place(ty);
-                // MIR bodies are built in HIR function order.
-                self.call(dest, BodyId(callee.0), args);
+                let callee = self.q.fn_body_id(*callee);
+                self.call(dest, callee, args);
                 self.read_result(dest)
             }
             // The call as written with the receiver explicit, first
@@ -811,11 +815,12 @@ impl Builder<'_, '_> {
                     self.expr(receiver);
                     return Operand::Const(Const::Unit);
                 }
-                let callee = self.q.tables.method(expr.id);
+                let callee = self.q.tables[self.instance].method(expr.id);
                 let receiver = self.receiver(receiver, callee);
                 let args = self.method_operands(receiver, args);
                 let dest = self.result_place(ty);
-                self.call(dest, BodyId(callee.0), args);
+                let callee = self.q.fn_body_id(callee);
+                self.call(dest, callee, args);
                 self.read_result(dest)
             }
             hir::ExprKind::StructLit(_, fields) => {
@@ -840,7 +845,7 @@ impl Builder<'_, '_> {
             // A bit field is no place in memory: the whole value is read,
             // and the field taken from it (ADR 0059).
             hir::ExprKind::Field(base, _, _)
-                if let Some((id, index)) = self.q.tables.bit_field(expr.id) =>
+                if let Some((id, index)) = self.q.tables[self.instance].bit_field(expr.id) =>
             {
                 self.read_bit_field(base, id, index)
             }
@@ -993,7 +998,7 @@ impl Builder<'_, '_> {
             }
             hir::ExprKind::Assign(place, value)
                 if let hir::ExprKind::Field(base, _, name) = &place.kind
-                    && let Some((id, index)) = self.q.tables.bit_field(place.id) =>
+                    && let Some((id, index)) = self.q.tables[self.instance].bit_field(place.id) =>
             {
                 self.assign_bit_field(base, id, index, *name, value);
                 Operand::Const(Const::Unit)
@@ -1007,7 +1012,7 @@ impl Builder<'_, '_> {
             }
             hir::ExprKind::CompoundAssign(op, place, value, op_span)
                 if let hir::ExprKind::Field(base, _, name) = &place.kind
-                    && let Some((id, index)) = self.q.tables.bit_field(place.id) =>
+                    && let Some((id, index)) = self.q.tables[self.instance].bit_field(place.id) =>
             {
                 self.compound_assign_bit_field(*op, base, id, index, *name, value, *op_span);
                 Operand::Const(Const::Unit)
@@ -1215,7 +1220,7 @@ impl Builder<'_, '_> {
         keyword: Span,
     ) -> Operand {
         let scrutinee_ty = self.ty_of(scrutinee);
-        let hir_ty = self.q.tables.expr_ty(scrutinee.id);
+        let hir_ty = self.q.tables[self.instance].expr_ty(scrutinee.id);
         let chains = matches!(hir_ty, hir::Ty::Enum(e) if e.payloads);
         // A place of a non-copy type is tested where it is, with no copy of
         // it, and its bindings move out of it (ADR 0098). Type checking has
@@ -1295,7 +1300,7 @@ impl Builder<'_, '_> {
     /// (ADR 0036, 0040), located at `question`, the `?` (ADR 0053).
     fn try_(&mut self, ty: Ty, operand: &hir::Expr, question: Span) -> Operand {
         let operand_ty = self.ty_of(operand);
-        let hir::Ty::Enum(e) = self.q.tables.expr_ty(operand.id) else {
+        let hir::Ty::Enum(e) = self.q.tables[self.instance].expr_ty(operand.id) else {
             // `!`: nothing follows the operand.
             self.expr(operand);
             return Operand::Const(Const::Unit);
@@ -1398,7 +1403,10 @@ impl Builder<'_, '_> {
         blocks: &[BasicBlock],
         at: Span,
     ) -> Option<Option<usize>> {
-        let is_enum = matches!(self.q.tables.expr_ty(scrutinee.id), hir::Ty::Enum(_));
+        let is_enum = matches!(
+            self.q.tables[self.instance].expr_ty(scrutinee.id),
+            hir::Ty::Enum(_)
+        );
         // For each arm, the values its alternatives match, `None` for every
         // value. Type checking rejects an arm after a catch-all, and a value
         // listed twice, except on an enum two of whose variants have one
@@ -1847,7 +1855,7 @@ impl Builder<'_, '_> {
                 Some((*id, *index, patterns.as_deref()))
             }
             hir::PatternKind::ContextVariant(id, _, _, patterns) => {
-                let (enum_id, index) = self.q.tables.pattern_variant(*id);
+                let (enum_id, index) = self.q.tables[self.instance].pattern_variant(*id);
                 Some((enum_id, index, patterns.as_deref()))
             }
             _ => None,
@@ -2059,7 +2067,7 @@ impl Builder<'_, '_> {
     /// receiver, as `&P` and `&mut P` would be, where `P` is `*receiver` when
     /// the receiver is a reference.
     fn receiver(&mut self, receiver: &hir::Expr, callee: hir::FnId) -> Operand {
-        let derefed = self.q.tables.is_derefed(receiver.id);
+        let derefed = self.q.tables[self.instance].is_derefed(receiver.id);
         let kind = self
             .q
             .hir
@@ -2073,7 +2081,7 @@ impl Builder<'_, '_> {
             _ if derefed => {
                 let outer = std::mem::replace(&mut self.span, receiver.span);
                 let place = self.place_then(receiver, false, false);
-                let ty = self.q.tables.base_ty(receiver.id);
+                let ty = self.q.tables[self.instance].base_ty(receiver.id);
                 let ty = self.q.mir_ty(ty);
                 let read = self.read(place);
                 let value = self.temp(ty, Rvalue::Use(read));
@@ -2090,7 +2098,7 @@ impl Builder<'_, '_> {
         };
         let value = match place {
             Some(place) => {
-                let referent = self.q.tables.base_ty(receiver.id);
+                let referent = self.q.tables[self.instance].base_ty(receiver.id);
                 let ty = self.q.mir_ty(hir::Ty::reference(mutable, false, referent));
                 self.temp(ty, Rvalue::Ref { mutable, place })
             }
@@ -2233,7 +2241,7 @@ impl Builder<'_, '_> {
             hir::ExprKind::ContextVariant(_, _, args)
                 if args.as_ref().is_none_or(|args| args.is_empty()) =>
             {
-                Some(self.q.tables.variant(expr.id))
+                Some(self.q.tables[self.instance].variant(expr.id))
             }
             _ => None,
         }
@@ -2348,7 +2356,7 @@ impl Builder<'_, '_> {
                     .q
                     .struct_layout(s.id)
                     .expect("well-typed programs have layouts");
-                layout.offsets[self.q.tables.field(expr.id) as usize]
+                layout.offsets[self.q.tables[self.instance].field(expr.id) as usize]
             }
             _ => unreachable!("not a layout query"),
         }
@@ -2362,7 +2370,7 @@ impl Builder<'_, '_> {
 
     /// The MIR type of an expression, from the type checker.
     fn ty_of(&mut self, expr: &hir::Expr) -> Ty {
-        let ty = self.q.tables.expr_ty(expr.id);
+        let ty = self.q.tables[self.instance].expr_ty(expr.id);
         self.q.mir_ty(ty)
     }
 
@@ -2370,7 +2378,7 @@ impl Builder<'_, '_> {
     /// a range in an index, stands for: what a reference refers to, if it is
     /// dereferenced there (ADR 0114), or else its own type.
     fn base_ty(&mut self, base: &hir::Expr) -> Ty {
-        let ty = self.q.tables.base_ty(base.id);
+        let ty = self.q.tables[self.instance].base_ty(base.id);
         self.q.mir_ty(ty)
     }
 
@@ -2460,7 +2468,7 @@ impl Builder<'_, '_> {
         // The base of a field, an index or a range in an index that is a
         // reference stands for what it refers to: `r.f` is `(*r).f`, with the
         // `Deref` that `*r` makes (ADR 0114).
-        if self.q.tables.is_derefed(expr.id) {
+        if self.q.tables[self.instance].is_derefed(expr.id) {
             return self
                 .pointer_place(expr, later_writes)
                 .project(PlaceElem::Deref);
@@ -2495,11 +2503,11 @@ impl Builder<'_, '_> {
             // step, which only the layout knows (ADR 0064). The index runs
             // after the place it indexes and before the access (ADR 0018).
             hir::ExprKind::Index(array, index, open)
-                if self.q.tables.is_entry_access(expr.id)
+                if self.q.tables[self.instance].is_entry_access(expr.id)
                     && let hir::ExprKind::Field(owner, _, _) = &array.kind
                     && let Ty::Peripheral(p) = self.base_ty(owner) =>
             {
-                let entry = self.q.tables.field(array.id);
+                let entry = self.q.tables[self.instance].field(array.id);
                 let later_writes = later_writes || !is_simple(index);
                 let owner = self.place_then(owner, later_writes, address);
                 let len = p.def().length(entry);
@@ -2514,7 +2522,7 @@ impl Builder<'_, '_> {
             }
             hir::ExprKind::Index(base, index, open) => {
                 let later_writes = later_writes || !is_simple(index);
-                let derefed = self.q.tables.is_derefed(base.id);
+                let derefed = self.q.tables[self.instance].is_derefed(base.id);
                 match self.base_ty(base) {
                     Ty::Array(_, len) => {
                         let base = self.place_then(base, later_writes, address);
@@ -2573,14 +2581,18 @@ impl Builder<'_, '_> {
                 .0
             }
             // A bit field is a value, read below (ADR 0059).
-            hir::ExprKind::Field(base, _, _) if self.q.tables.bit_field(expr.id).is_none() => {
+            hir::ExprKind::Field(base, _, _)
+                if self.q.tables[self.instance].bit_field(expr.id).is_none() =>
+            {
                 let base_place = self.place_then(base, later_writes, address);
                 // A base of type `!` is never computed, and has no fields.
                 if self.ty_of(base) == Ty::Never {
                     return base_place;
                 }
                 // A field, or a register of a peripheral type (ADR 0058).
-                base_place.project(PlaceElem::Field(self.q.tables.field(expr.id)))
+                base_place.project(PlaceElem::Field(
+                    self.q.tables[self.instance].field(expr.id),
+                ))
             }
             // A value, not a place: it is used where it is evaluated
             // (ADR 0018), so it is copied unless nothing else can write
@@ -2736,7 +2748,7 @@ impl Builder<'_, '_> {
         // `r[i]` and `r[a..b]` with `r` a reference to a slice are those of
         // `*r` (ADR 0114): the base is the reference itself.
         let pointer = match &base.kind {
-            _ if self.q.tables.is_derefed(base.id) => Some(base),
+            _ if self.q.tables[self.instance].is_derefed(base.id) => Some(base),
             hir::ExprKind::Deref(pointer) => Some(&**pointer),
             _ => None,
         };

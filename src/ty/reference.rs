@@ -185,7 +185,7 @@ impl Checker<'_, '_> {
         // `return` leaves every block around it, and is one error however
         // many (ADR 0118).
         let mut returning: HashSet<ExprId> = HashSet::new();
-        let tables = &self.q.tables;
+        let tables = &self.q.tables[self.instance];
         body.walk(&mut |expr| {
             if let ExprKind::Critical(block) = &expr.kind {
                 leaving.extend(breaks_out_of(block));

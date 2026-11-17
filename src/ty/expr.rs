@@ -156,7 +156,9 @@ impl Checker<'_, '_> {
             return Ty::Error;
         };
         self.reachable_variant(f, id, name, name_span, false);
-        self.q.tables.variants.insert(expr.id, (id, index));
+        self.q.tables[self.instance]
+            .variants
+            .insert(expr.id, (id, index));
         self.variant(f, expr, id, index, args)
     }
 
@@ -307,7 +309,7 @@ impl Checker<'_, '_> {
             Ty::Slice(_) => {}
             Ty::Array(elem, _) => {
                 let slice_ty = Ty::ptr(ptr.mutable, ptr.volatile, Ty::slice(*elem));
-                self.q.tables.coercions.insert(slice.id, slice_ty);
+                self.q.tables[self.instance].coercions.insert(slice.id, slice_ty);
             }
             _ => self.q.diags.push(
                 Diagnostic::error("ty::mismatched-types", "mismatched types")
@@ -558,7 +560,9 @@ impl Checker<'_, '_> {
         let ty = match (op, &operand.kind) {
             (UnOp::Neg, ExprKind::Int(value)) => {
                 let ty = self.int_literal(f, expr, *value, true, expected);
-                self.q.tables.expr_types[operand.id.0 as usize] = ty;
+                self.q.tables[self.instance]
+                    .expr_types
+                    .insert(operand.id, ty);
                 ty
             }
             _ => self.check(f, operand, expected),

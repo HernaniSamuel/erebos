@@ -14,7 +14,7 @@ use std::rc::Rc;
 use crate::diag::Diagnostic;
 use crate::int::IntTy;
 use crate::mir::{
-    BasicBlock, BinOp, Body, Const, EnumDef, Local, Operand, PanicCause, Place, PlaceElem,
+    BasicBlock, BinOp, Body, BodyId, Const, EnumDef, Local, Operand, PanicCause, Place, PlaceElem,
     Relocation, Rvalue, Statement, StaticId, StaticRef, Terminator, Ty, UnOp,
 };
 use crate::query::Queries;
@@ -457,7 +457,7 @@ impl Interp<'_, '_> {
                 let dest = self.place(*place)?;
                 self.write_at(dest, value, span)
             }
-            Statement::Call { dest, callee, args } => self.call(*dest, callee.0, args, span),
+            Statement::Call { dest, callee, args } => self.call(*dest, *callee, args, span),
             Statement::InlineAsm(_) => Err(self.asm(span)),
             // There are no interrupts to mask at compile time (ADR 0078): the
             // block runs as a block, and the local is never read.
@@ -481,12 +481,14 @@ impl Interp<'_, '_> {
     fn call(
         &mut self,
         dest: Option<Place>,
-        callee: u32,
+        callee: BodyId,
         args: &[Operand],
         span: Span,
     ) -> EvalResult<()> {
         let hir = self.q.hir;
-        let id = crate::hir::FnId(callee);
+        // Bodies are numbered as their instances until `into_mir`.
+        let instance = self.q.body_instance(callee);
+        let id = self.q.instance_fn(instance);
         if id == hir.panic {
             return Err(self.error(
                 "eval::panic",
@@ -517,7 +519,7 @@ impl Interp<'_, '_> {
                 _ => Arg::Scalar(self.operand(arg, span)?),
             });
         }
-        let body = self.q.mir_body(id).ok_or(Failure::Poisoned)?;
+        let body = self.q.mir_instance(instance).ok_or(Failure::Poisoned)?;
         self.push_frame(body, values, dest, span)
     }
 

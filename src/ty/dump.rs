@@ -6,7 +6,7 @@ use crate::hir::{
     self, EnumId, Expr, ExprKind, Fn, FnKind, ReadEffect, ReceiverKind, Ty, WriteEffect,
 };
 use crate::layout::PAST_ADDRESS_SPACE;
-use crate::query::Queries;
+use crate::query::{InstanceId, Queries};
 
 /// Lists the memory map with its values (ADR 0057), peripheral types with
 /// their layouts and their registers' read effects and alternate groups
@@ -245,7 +245,8 @@ pub fn dump(q: &mut Queries) -> String {
         )
         .unwrap();
     }
-    for (_, f) in hir.fns().filter(|(_, f)| !hir.in_core(f.module)) {
+    for (fn_id, f) in hir.fns().filter(|(_, f)| !hir.in_core(f.module)) {
+        let instance = q.own_instance(fn_id);
         let kind = match f.kind {
             FnKind::Plain => "",
             FnKind::Entry => "entry ",
@@ -285,19 +286,19 @@ pub fn dump(q: &mut Queries) -> String {
             continue;
         };
         body.walk(&mut |e| {
-            let ty = q.tables.expr_ty(e.id);
-            let mut converted = match q.tables.coercion(e.id) {
+            let ty = q.tables[instance].expr_ty(e.id);
+            let mut converted = match q.tables[instance].coercion(e.id) {
                 Some(to) => format!(" as {to}"),
                 None => String::new(),
             };
-            if q.tables.is_derefed(e.id) {
+            if q.tables[instance].is_derefed(e.id) {
                 converted.push_str(", dereferenced");
             }
             writeln!(
                 out,
                 "    expr {} {} {:?}: {ty}{converted}",
                 e.id.0,
-                expr_label(q, f, e),
+                expr_label(q, instance, f, e),
                 e.span
             )
             .unwrap();
@@ -343,7 +344,7 @@ fn default_text(q: &mut Queries, ty: Ty, value: Option<u64>) -> String {
     }
 }
 
-fn expr_label(q: &Queries, f: &Fn, expr: &Expr) -> String {
+fn expr_label(q: &Queries, instance: InstanceId, f: &Fn, expr: &Expr) -> String {
     let hir = q.hir;
     match &expr.kind {
         ExprKind::Bool(value) => format!("bool {value}"),
@@ -364,7 +365,7 @@ fn expr_label(q: &Queries, f: &Fn, expr: &Expr) -> String {
             format!("variant {}", q.enum_def(*id).variant_path(*index as usize))
         }
         // With the variant it names, once resolved (ADR 0044).
-        ExprKind::ContextVariant(name, _, _) => match q.tables.variants.get(&expr.id) {
+        ExprKind::ContextVariant(name, _, _) => match q.tables[instance].variants.get(&expr.id) {
             Some(&(id, index)) => {
                 let def = q.enum_def(id);
                 let variant = &def.variants[index as usize].name;
@@ -379,9 +380,9 @@ fn expr_label(q: &Queries, f: &Fn, expr: &Expr) -> String {
         ExprKind::BitStructLit(s, _, Some(_)) => format!("struct {} ..", s.name),
         // A register when the base is of a peripheral type (ADR 0058), a
         // bit field when it is of a bit-field struct type (ADR 0059).
-        ExprKind::Field(base, name, _) => match q.tables.base_ty(base.id) {
+        ExprKind::Field(base, name, _) => match q.tables[instance].base_ty(base.id) {
             Ty::Peripheral(_) => format!("register {name}"),
-            _ if q.tables.bit_field(expr.id).is_some() => format!("bit field {name}"),
+            _ if q.tables[instance].bit_field(expr.id).is_some() => format!("bit field {name}"),
             _ => format!("field {name}"),
         },
         ExprKind::SizeOf(ty) => format!("size_of({ty})"),
@@ -392,7 +393,7 @@ fn expr_label(q: &Queries, f: &Fn, expr: &Expr) -> String {
         ExprKind::Call { .. } => "call".to_owned(),
         // The function it calls and the form of its receiver (ADR 0114); a
         // receiver that is a reference is marked on its own line.
-        ExprKind::MethodCall { .. } => match q.tables.methods.get(&expr.id) {
+        ExprKind::MethodCall { .. } => match q.tables[instance].methods.get(&expr.id) {
             Some(&callee) => {
                 let target = hir.fn_(callee);
                 let receiver = target.owner.and_then(|owner| owner.receiver);

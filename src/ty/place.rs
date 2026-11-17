@@ -297,7 +297,7 @@ impl Checker<'_, '_> {
     /// one not read, a compound assignment doing both. Only asked for
     /// volatile places.
     fn field_mode(&self, expr: &Expr, kind: AccessMode) -> Option<FieldMode> {
-        let (s, index) = self.q.tables.bit_field(expr.id)?;
+        let (s, index) = self.q.tables[self.instance].bit_field(expr.id)?;
         let def = self.hir.bit_struct(s);
         let field = &def.fields[index as usize];
         let (mode, span) = field.access?;
@@ -438,7 +438,7 @@ impl Checker<'_, '_> {
                     // type (ADR 0064). Its element is a register, or, for a
                     // cluster array, a cluster, which is no register.
                     if base_place.register.is_some() {
-                        self.q.tables.entry_accesses.insert(expr.id);
+                        self.q.tables[self.instance].entry_accesses.insert(expr.id);
                         if matches!(*elem, Ty::Peripheral(_)) {
                             info.register = None;
                         }
@@ -539,7 +539,9 @@ impl Checker<'_, '_> {
             }
             _ => return None,
         };
-        self.q.tables.expr_types[expr.id.0 as usize] = info.ty;
+        self.q.tables[self.instance]
+            .expr_types
+            .insert(expr.id, info.ty);
         Some(info)
     }
 
@@ -641,7 +643,7 @@ impl Checker<'_, '_> {
     /// and checks. The base is read as the operand of `*` is, and
     /// recorded for MIR building.
     pub(super) fn dereferenced(&mut self, base: &Expr, r: hir::Ref) -> (Ty, PlaceInfo) {
-        self.q.tables.derefed.insert(base.id);
+        self.q.tables[self.instance].derefed.insert(base.id);
         let place = PlaceInfo::through_ref(r, base.span);
         (place.ty, place)
     }
@@ -705,7 +707,9 @@ impl Checker<'_, '_> {
         let Some(index) = self.named_field(&fields, name, name_span) else {
             return PlaceInfo::ERROR;
         };
-        self.q.tables.fields.insert(expr.id, index as u32);
+        self.q.tables[self.instance]
+            .fields
+            .insert(expr.id, index as u32);
         PlaceInfo {
             ty: self.norm(def.fields[index].ty),
             misaligned: base_place.misaligned || def.packed,
@@ -750,8 +754,7 @@ impl Checker<'_, '_> {
         let Some(index) = self.named_field(&fields, name, name_span) else {
             return PlaceInfo::ERROR;
         };
-        self.q
-            .tables
+        self.q.tables[self.instance]
             .bit_fields
             .insert(expr.id, (s.id, index as u32));
         PlaceInfo {
@@ -820,10 +823,12 @@ impl Checker<'_, '_> {
         }
         let entry = &def.entries[index];
         let ty = self.norm(entry.ty);
-        self.q.tables.fields.insert(expr.id, index as u32);
+        self.q.tables[self.instance]
+            .fields
+            .insert(expr.id, index as u32);
         let array = matches!(ty, Ty::Array(..));
         if entry.is_cluster() || array {
-            self.q.tables.entry_accesses.insert(expr.id);
+            self.q.tables[self.instance].entry_accesses.insert(expr.id);
         }
         // A cluster is a place of its peripheral type, whose registers are
         // reached through it, or an array of them. An array of registers or of
@@ -989,7 +994,7 @@ impl Checker<'_, '_> {
     /// have effects. A compound assignment to a bit field with a write effect
     /// writes back the bits it read: `ty::compound-write-effect`.
     fn assignment_effects(&mut self, place: &Expr, info: &PlaceInfo, kind: AccessMode) {
-        let field = self.q.tables.bit_field(place.id);
+        let field = self.q.tables[self.instance].bit_field(place.id);
         let compound = kind == AccessMode::ReadWrite;
         let volatile = info.register.is_some() || info.volatile;
         if !volatile || !(compound || field.is_some()) {
@@ -1522,17 +1527,17 @@ impl Checker<'_, '_> {
             ExprKind::Field(base, ..)
             | ExprKind::Index(base, ..)
             | ExprKind::Subslice { base, .. }
-                if self.q.tables.is_derefed(base.id) =>
+                if self.q.tables[self.instance].is_derefed(base.id) =>
             {
                 Root::Unmovable(Unmovable::Reference)
             }
             ExprKind::Static(_) => Root::Unmovable(Unmovable::Static),
-            ExprKind::Deref(pointer) => match self.q.tables.expr_types[pointer.id.0 as usize] {
+            ExprKind::Deref(pointer) => match self.q.tables[self.instance].expr_ty(pointer.id) {
                 Ty::Ref(_) => Root::Unmovable(Unmovable::Reference),
                 _ => Root::Unmovable(Unmovable::Pointer),
             },
             ExprKind::Field(base, ..) if is_place(base) => self.root(base),
-            ExprKind::Index(base, ..) => match self.q.tables.expr_types[base.id.0 as usize] {
+            ExprKind::Index(base, ..) => match self.q.tables[self.instance].expr_ty(base.id) {
                 // An element of an array, of a place or of a temporary alike
                 // (`f().items[i]`): MIR moves only out of a local followed by
                 // fields and payloads (ADR 0098, M3).
@@ -1547,14 +1552,16 @@ impl Checker<'_, '_> {
                 // A pointer to a slice's elements, or a slice place `(*s)`.
                 _ => Root::Unmovable(Unmovable::Pointer),
             },
-            ExprKind::Subslice { base, .. } => match self.q.tables.expr_types[base.id.0 as usize] {
-                Ty::Array(..) if is_place(base) => match self.root(base) {
-                    Root::Local | Root::Temporary => Root::Unmovable(Unmovable::ArrayElement),
-                    root => root,
-                },
-                Ty::Array(..) => Root::Unmovable(Unmovable::ArrayElement),
-                _ => self.root(base),
-            },
+            ExprKind::Subslice { base, .. } => {
+                match self.q.tables[self.instance].expr_ty(base.id) {
+                    Ty::Array(..) if is_place(base) => match self.root(base) {
+                        Root::Local | Root::Temporary => Root::Unmovable(Unmovable::ArrayElement),
+                        root => root,
+                    },
+                    Ty::Array(..) => Root::Unmovable(Unmovable::ArrayElement),
+                    _ => self.root(base),
+                }
+            }
             ExprKind::Local(_) => Root::Local,
             _ => Root::Temporary,
         }

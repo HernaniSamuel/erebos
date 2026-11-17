@@ -374,7 +374,7 @@ impl Checker<'_, '_> {
         for block in blocks {
             self.made_in_block(block);
         }
-        let ty = self.q.tables.expr_ty(expr.id);
+        let ty = self.q.tables[self.instance].expr_ty(expr.id);
         let mut reached = Vec::new();
         arrays_reached(self.q, ty, &mut reached);
         for array in reached {
