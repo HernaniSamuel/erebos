@@ -56,8 +56,8 @@ Do not write one for local implementation details that the code already explains
 | 0024 | [Implicit conversion from `*mut T` to `*const T`](0024-mut-to-const-pointer-conversion.md) | Accepted |
 | 0025 | [Aggregates across calls on riscv32](0025-aggregates-across-calls.md) | Accepted, amended by 0031, 0039, 0059 |
 | 0026 | [External functions](0026-external-functions.md) | Accepted, amended by 0051, 0119, 0122 |
-| 0027 | [Compile-time execution (comptime)](0027-compile-time-execution.md) | Accepted, amended by 0030 |
-| 0028 | [On-demand type checking and evaluation](0028-on-demand-compilation.md) | Accepted, amended by 0033, 0123 |
+| 0027 | [Compile-time execution (comptime)](0027-compile-time-execution.md) | Accepted, amended by 0030, 0124 |
+| 0028 | [On-demand type checking and evaluation](0028-on-demand-compilation.md) | Accepted, amended by 0033, 0123, 0126 |
 | 0029 | [Constants and comptime expressions](0029-constants-and-comptime-syntax.md) | Accepted, amended by 0030, 0031, 0034, 0049 |
 | 0030 | [Statics and startup initialization](0030-statics-and-startup-initialization.md) | Accepted, amended by 0034, 0051, 0057, 0074, 0083, 0085, 0086 |
 | 0031 | [Byte strings and slices](0031-byte-strings-and-slices.md) | Accepted, amended by 0053, 0108, 0116 |
@@ -74,7 +74,7 @@ Do not write one for local implementation details that the code already explains
 | 0042 | [`match` code tested arm by arm](0042-match-code-tested-arm-by-arm.md) | Accepted, amended by 0098 |
 | 0043 | [At most four witnesses searched](0043-at-most-four-witnesses.md) | Accepted |
 | 0044 | [Variants named by the expected type](0044-variants-named-by-the-expected-type.md) | Accepted |
-| 0045 | [`Option(T)` and `Result(T, E)`](0045-option-and-result.md) | Accepted, amended by 0047 |
+| 0045 | [`Option(T)` and `Result(T, E)`](0045-option-and-result.md) | Accepted, amended by 0047, 0124 |
 | 0046 | [The `?` operator](0046-the-question-mark-operator.md) | Accepted |
 | 0047 | [Zero-sized payloads have an offset](0047-zero-sized-payloads-have-an-offset.md) | Accepted |
 | 0048 | [Types with a failed length or alignment are erroneous](0048-types-with-a-failed-length-or-alignment-are-erroneous.md) | Accepted, amended by 0055, 0058, 0059, 0064 |
@@ -124,8 +124,8 @@ Do not write one for local implementation details that the code already explains
 | 0092 | [Interrupts generated from SVD](0092-interrupts-generated-from-svd.md) | Accepted |
 | 0093 | [Shared statics checked](0093-shared-statics-checked.md) | Accepted, amended by 0110, 0112, 0115, 0123 |
 | 0094 | [Ownership: copies, moves and references](0094-ownership-moves-and-references.md) | Accepted, amended by 0110, 0115, 0118 |
-| 0095 | [MIR validation](0095-mir-validation.md) | Accepted, amended by 0098, 0103, 0104, 0107, 0109, 0112, 0116, 0118 |
-| 0096 | [Copy types and `#[copy]`](0096-copy-types.md) | Accepted |
+| 0095 | [MIR validation](0095-mir-validation.md) | Accepted, amended by 0098, 0103, 0104, 0107, 0109, 0112, 0116, 0118, 0125 |
+| 0096 | [Copy types and `#[copy]`](0096-copy-types.md) | Accepted, amended by 0124, 0125 |
 | 0097 | [Moves](0097-moves.md) | Accepted, amended by 0100, 0103, 0105 |
 | 0098 | [Moves in MIR](0098-moves-in-mir.md) | Accepted, amended by 0103, 0107 |
 | 0099 | [The analyses of one body](0099-analyses-of-one-body.md) | Accepted, amended by 0100, 0103, 0107 |
@@ -148,8 +148,12 @@ Do not write one for local implementation details that the code already explains
 | 0116 | [References in `assert` and the panic function](0116-references-in-assert-and-the-panic-function.md) | Accepted |
 | 0117 | [What stays a raw pointer](0117-what-stays-a-raw-pointer.md) | Accepted, amended by 0118 |
 | 0118 | [Returning references](0118-returning-references.md) | Accepted, amended by 0119 |
-| 0119 | [`unsafe`](0119-unsafe.md) | Accepted |
-| 0120 | [No recursion in code that runs on the target](0120-no-recursion.md) | Accepted |
+| 0119 | [`unsafe`](0119-unsafe.md) | Accepted, amended by 0127 |
+| 0120 | [No recursion in code that runs on the target](0120-no-recursion.md) | Accepted, amended by 0126 |
 | 0121 | [A second panic stops](0121-a-second-panic-stops.md) | Accepted |
 | 0122 | [`#[stack(N)]`: stack the compiler cannot measure](0122-stack-attribute.md) | Accepted |
 | 0123 | [The stack bound](0123-the-stack-bound.md) | Accepted |
+| 0124 | [Generics in the Zig model: the plan for M6](0124-generics-in-the-zig-model.md) | Accepted |
+| 0125 | [Types as values](0125-types-as-values.md) | Accepted |
+| 0126 | [`comptime` parameters and instances](0126-comptime-parameters-and-instances.md) | Accepted |
+| 0127 | [`unsafe` in generic bodies](0127-unsafe-in-generic-bodies.md) | Accepted |

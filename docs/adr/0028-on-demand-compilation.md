@@ -1,6 +1,6 @@
 # 0028. On-demand type checking and evaluation
 
-- Status: Accepted; amended by 0033 (MIR building also asks for values), 0123 (one analysis also reads the frame sizes code generation measured)
+- Status: Accepted; amended by 0033 (MIR building also asks for values), 0123 (one analysis also reads the frame sizes code generation measured), 0126 (the depth of an instance is its shortest chain; diagnostics of instances at one position ordered by chain and message; a limit on the number of instances)
 - Date: 2026-10-14
 - Amends: 0003
 

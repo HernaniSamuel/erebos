@@ -1,6 +1,6 @@
 # 0045. `Option(T)` and `Result(T, E)`
 
-- Status: Accepted; amended by 0047 (the payload offset of `Option(())`)
+- Status: Accepted; amended by 0047 (the payload offset of `Option(())`), 0124 (`!` a valid type argument, from M6.3)
 - Date: 2026-10-19
 
 ## Context

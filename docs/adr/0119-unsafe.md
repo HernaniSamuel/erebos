@@ -1,6 +1,6 @@
 # 0119. `unsafe`
 
-- Status: Accepted
+- Status: Accepted; amended by 0127 (a block of a generic function is used when one of its instances uses it)
 - Date: 2026-11-15
 - Amends: 0020 (the Erebos signatures of `memcpy`, `memmove`, `memset` and
   the `__aeabi_mem*` functions are `unsafe fn`), 0026 (a call to an

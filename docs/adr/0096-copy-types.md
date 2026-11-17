@@ -1,6 +1,6 @@
 # 0096. Copy types and `#[copy]`
 
-- Status: Accepted
+- Status: Accepted; amended by 0124 (`#[copy]` takes an optional `bool`, from M6.2), 0125 (`type` is copy)
 - Date: 2026-11-09
 
 ## Context

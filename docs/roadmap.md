@@ -11,7 +11,7 @@ and ends with a program running on QEMU, verified by an automated test.
 | **M3** ✅ | `memory { ... }` blocks generating the linker script; `peripheral` blocks with native MMIO. The UART is declared in the language. |
 | **M4** ✅ | Interrupt handlers, vector tables, inline `asm`, compiler and hardware fences (ADR 0023), in the steps below. |
 | **M5** (M5.1 to M5.11 ✅) | Moves/ownership, then references and borrow checking (ADR 0009); methods (`impl`, `self`, `&self`, `&mut self`, `x.f()`); references returned when tied to the one reference parameter (ADR 0118); `unsafe` for what the checks do not cover (ADR 0119); no recursion in code that runs on the target (ADR 0120); the stack bound (ADR 0121 to 0123). |
-| **M6** | Types as values and `comptime` parameters: generics in the Zig model, monomorphized (ADR 0027). |
+| **M6** | Types as values and `comptime` parameters: generics in the Zig model, monomorphized (ADR 0027, 0124), in the steps below. |
 
 ## M2 steps
 
@@ -202,6 +202,38 @@ Decisions already agreed for the later steps (ADR 0094 holds them):
 - The analyses of one body run before compile-time evaluation runs it.
 - A `const` or `comptime` value of a non-copy type is an error; a static of
   one is never moved out of.
+
+## M6 steps
+
+M6 is split into steps like M5's, each ending with ADRs, the reference
+updated, and a program on QEMU. The model they share is ADR 0124.
+
+| Step | Delivers | Program on QEMU |
+|------|----------|-----------------|
+| **M6.1** Generic functions | `type` and types written as expressions, constants of type `type`, type functions returning types that exist (ADR 0125); `comptime` parameters, instances checked and compiled per set of arguments, their symbols, notes with the chain of instantiations, `ty::instantiation-depth` (ADR 0126); `unsafe` in generic bodies (ADR 0127) | generic functions over integers, structs, references and raw pointers, with `comptime` lengths and type aliases, each instance compared with the same call at compile time, on both targets |
+| **M6.2** Types made by functions | `struct { ... }` and `enum: u8 { ... }` as expressions in a function returning `type`; the same arguments, the same type; functions of such a type written inside it, `Self`; `#[copy(cond)]` and `is_copy`; pointers to types reaching a failed value (ADR 0048) | a generic ring buffer `Ring(T, N)` used with several element types, and pins in typestate `Pin(comptime state: PinState)` |
+| **M6.3** `Option` and `Result` in `core` | both become functions of `core` returning enums, with the layout, variants and syntax of ADR 0045; `?` on their instances; `!` as a type argument; `Option(u32)::...` paths | the e2e programs unchanged, the same output, and a driver generic over its error type with an infallible instance `Result(T, !)` |
+| **M6.4** Branches at compile time | `if comptime cond` checks only the taken branch; `compile_error` (ADR 0031); queries on types (`is_integer`, `is_copy`, ...) | a generic function with a branch per kind of type, and instances rejected by `compile_error` as ui tests |
+| **M6.5** Requirements | `where` with `comptime` functions returning `bool`, checked at each instantiation, reported at the call with the requirement's name; the queries on types they need | a driver generic over a bus, with a requirement, and a rejected instance |
+
+Decisions already agreed for the later steps (ADR 0124 holds them; agreed with
+the user on 2026-11-17):
+
+- Types are expressions where a value is expected (Zig's way), not a separate
+  grammar with a marker.
+- The functions of a type made by a function are written inside its struct or
+  enum expression, with `Self`; no `impl` with parameters, no generic
+  declaration form.
+- `comptime` parameters are of type `type`, an integer type, `bool` or an enum
+  without payloads; wider kinds can come later without breaking programs.
+- Copy of a type made by a function: `#[copy(cond)]`, a `bool` computed at
+  compile time, with `is_copy(T)`; linear stays derived from the fields.
+- `if comptime cond` prunes the branch not taken; an `if` whose condition is
+  merely known at compile time checks both.
+- `!` is a valid type argument from M6.3; a variant whose payload is `!` has
+  no value.
+- An `unsafe` block of a generic function is unused only when no instance uses
+  it; a function's `unsafe` never depends on a `comptime` parameter (ADR 0127).
 
 ## Deferred ideas
 
@@ -784,36 +816,48 @@ ADRs:
   - A static placed in a named region and handles with range-typed indexes
     (deferred ideas): counts in their entries (reason 6: 0 sites, reason 7:
     6 sites).
-- **M6:**
-  - `compile_error` (ADR 0031).
-  - `!` as a type argument, such as `Result(T, !)` for generic code
-    (ADR 0045).
-  - Whether a pointer to a type that reaches a failed length or
+- **M6** (ADR 0124 sets the model, and assigns each question below to a step;
+  the directions agreed with the user on 2026-11-17 are under "M6 steps"):
+  - M6.1: settled by ADR 0125 (types as values), 0126 (`comptime` parameters
+    and instances) and 0127 (`unsafe` in generic bodies, the question ADR
+    0119's Consequences left: a block is `ty::unused-unsafe` only when no
+    instance uses it, and a function's `unsafe` never depends on a `comptime`
+    parameter). ADR 0124 settles the return syntax: `-> T`, not ADR 0027's
+    Zig-style `fn max(comptime T: type, a: T, b: T) T`, since by ADR 0015 a
+    function without `->` returns `()`. Its plan is `.claude/plans/M6.1.md`.
+  - M6.1 leaves to M6.2 whether a `comptime` expression inside a function, or
+    an array length, exempts what it calls from ADR 0120 (the user's decision
+    of 2026-11-16 that M6 may reopen): ADR 0126 only adds type
+    functions to the compile-time bodies.
+  - M6.2: whether a pointer to a type that reaches a failed length or
     alignment stays usable where its pointee is not reached (ADR 0048).
     Today it makes the code that mentions it erroneous, so a length of
     `S` computed by a `comptime` function that only takes a `*const S`
     is a false `ty::cycle`; `comptime` functions over self-referential
     types make this common.
-  - Whether a type made by a `comptime` function is copy, depending on its
-    arguments as `Option(T)` and `Result(T, E)` are (ADR 0094).
-  - Requirements on type arguments (ADR 0027). The direction discussed:
-    a requirement is a `comptime` function returning `bool`, named in the
-    signature (as `where is_bus(B)`) and checked at each instantiation,
-    so that a failure is reported at the call with the requirement's
-    name, as C++20 concepts do. It needs comptime queries on types (which
-    functions and fields a type has, their types). No trait system: the
-    body is still checked only when instantiated, dynamic dispatch is a
-    struct of function pointers, and properties such as what may be
-    shared with interrupt handlers (M4, M5) are not requirements.
-  - ADR 0027 writes return types Zig-style (`fn max(comptime T: type,
-    a: T, b: T) T`); by ADR 0015 a function without `->` returns `()`, so
-    the M6 ADR writes `-> T`.
-  - `unsafe` in generic bodies (ADR 0119, Consequences). A generic body is
-    checked per instantiation (ADR 0027), so whether `*x` is an unsafe
-    operation can depend on the type argument (a raw pointer in one
-    instantiation, a reference in another). Two questions: whether an `unsafe`
-    block is `ty::unused-unsafe` only when no instantiation uses it, and
-    whether a function's `unsafe` can depend on a `comptime` parameter.
+  - M6.2: the details of `#[copy(cond)]` (ADR 0124 decides the form: a `bool`
+    computed at compile time, with `is_copy(T)`; ADR 0094 left the question),
+    the identity of a type made by a function across modules, and how such a
+    type is named in diagnostics and symbols (`Ring(u8, 64)`). ADR 0125 lets a
+    type function take plain parameters of types other than `type` (`fn
+    Reg(wide: bool) -> type`); whether those count for the identity of a type
+    it makes, as `comptime` ones do, or must be `comptime` when it makes one.
+  - M6.3: `!` as a type argument, such as `Result(T, !)` for generic code
+    (ADR 0045); ADR 0124 decides it is allowed, a variant whose payload is `!`
+    having no value; M6.3 settles `match` coverage, `?` and layout. How `?`
+    recognizes `core`'s `Option` and `Result`, and how their names stay
+    reserved and seen from every module once they are items of `core`.
+  - M6.4: `compile_error` (ADR 0031), under `if comptime` (ADR 0124); which
+    queries on types exist and what they answer.
+  - M6.5: requirements on type arguments (ADR 0027). The direction discussed,
+    which ADR 0124 keeps: a requirement is a `comptime` function returning
+    `bool`, named in the signature (as `where is_bus(B)`) and checked at each
+    instantiation, so that a failure is reported at the call with the
+    requirement's name, as C++20 concepts do. It needs comptime queries on
+    types (which functions and fields a type has, their types). No trait
+    system: the body is still checked only when instantiated, dynamic
+    dispatch is a struct of function pointers, and properties such as what
+    may be shared with interrupt handlers (M4, M5) are not requirements.
 
 Documentation owed:
 
@@ -1723,9 +1767,11 @@ Documentation owed:
   the machine's calls that default handlers make, which the oracle does not
   compare as edges because they are in no line of the report (the fault programs
   exercise that path at run time); and unsafe attributes (ADR 0119).
-- **Next: M6** (types as values and
-  `comptime` parameters: generics in the Zig
-  model, monomorphized, ADR 0027), after M5 (moves, ownership, references,
-  returned references, methods, `unsafe`, no recursion and the stack bound), whose
-  steps and model are above. What M6 must settle is listed under "M6" in the
-  pending decisions.
+- **Next: M6.1** (generic functions: types as values, `comptime` parameters
+  and instances, `unsafe` in generic bodies; ADR 0124 to 0127, Accepted),
+  the first step of M6 (types as values and `comptime` parameters: generics in
+  the Zig model, monomorphized, ADR 0027), after M5 (moves, ownership,
+  references, returned references, methods, `unsafe`, no recursion and the
+  stack bound). The steps of M6 and their model are under "M6 steps"; what
+  each step must settle is listed under "M6" in the pending decisions. Its
+  plan is `.claude/plans/M6.1.md`.

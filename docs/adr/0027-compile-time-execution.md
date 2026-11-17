@@ -1,6 +1,6 @@
 # 0027. Compile-time execution (comptime)
 
-- Status: Accepted; amended by 0030 (comparing pointers at compile time)
+- Status: Accepted; amended by 0030 (comparing pointers at compile time), 0124 (return types written `-> T`; functions of a made type written inside it; branches pruned only under `if comptime`)
 - Date: 2026-10-14
 
 ## Context
