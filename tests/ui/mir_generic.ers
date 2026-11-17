@@ -1,0 +1,100 @@
+// emit: mir
+// The instances of a generic function follow it in the dump, sorted by symbol
+// (ADR 0126), and each argument is spelled as the table says: integers in
+// decimal, `bool`, the path of an enum value, a type as it is shown but for
+// the spaces after commas and semicolons. The instance of a function of a
+// type has the function's symbol. An instance's body has the parameters that
+// are not `comptime`.
+mod pin {
+    pub enum PinState: u8 {
+        Low = 0,
+        High = 1,
+    }
+
+    pub struct Config {
+        pub speed: u8,
+    }
+}
+
+enum Mode: u8 {
+    Run = 0,
+    Stop = 1,
+}
+
+struct Point {
+    x: u8,
+}
+
+struct Flags: u8 {
+    low: u8 at 0..=3,
+}
+
+peripheral Uart {
+    read rbr: u8 at 0,
+}
+
+struct Buf {
+    data: [u8; 4],
+}
+
+impl Buf {
+    fn get(&self, comptime I: usize) -> u8 {
+        self.data[I]
+    }
+}
+
+fn int(comptime n: i32) -> i32 {
+    n
+}
+
+fn flag(comptime b: bool, x: u8) -> u8 {
+    if b { x } else { 0 }
+}
+
+fn mode(comptime m: pin::PinState) -> u8 {
+    match m {
+        pin::PinState::Low => 0,
+        pin::PinState::High => 1,
+    }
+}
+
+fn kind(comptime T: type) {}
+
+fn fill(comptime P: type, comptime N: usize, p: P) {}
+
+fn calls() {
+    int(16);
+    int(-3);
+    flag(true, 1);
+    flag(false, 2);
+    mode(pin::PinState::High);
+    kind(u8);
+    kind(bool);
+    kind(());
+    kind(!);
+    kind(type);
+    kind(Point);
+    kind(pin::Config);
+    kind(Flags);
+    kind(Mode);
+    kind(Uart);
+    kind(*const u8);
+    kind(*mut u8);
+    kind(*const volatile u8);
+    kind(*mut volatile u8);
+    kind(&u8);
+    kind(&mut u8);
+    kind(&volatile u8);
+    kind(&mut volatile u8);
+    kind([u8; 4]);
+    kind([u8]);
+    kind(Option(u8));
+    kind(Result(u8, Point));
+    let mut byte: u8 = 0;
+    fill(*const u8, 4, &raw const byte);
+    let buf: Buf = Buf { data: [1, 2, 3, 4] };
+    buf.get(2);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

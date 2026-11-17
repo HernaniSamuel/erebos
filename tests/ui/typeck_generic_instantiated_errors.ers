@@ -1,0 +1,25 @@
+// emit: typeck
+// The functions of `typeck_generic_uninstantiated.ers`, called: each instance
+// is checked, and the errors of its body and of the types written in its
+// signature are reported in the generic function, with the instance that
+// found them (ADR 0126). The arguments of the parameters whose types failed
+// are not checked further.
+fn unused(comptime N: usize) -> u32 {
+    let x: bool = 1;
+    x
+}
+
+fn unused_too(comptime T: type, a: T) -> T {
+    a + true
+}
+
+fn written(comptime N: usize, a: [!; 2], b: *const type, c: [u8], d: [&u8; 2]) {}
+
+fn uses() {
+    unused(1);
+    unused_too(u8, 1);
+    written(1, 0, 0, 0, 0);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

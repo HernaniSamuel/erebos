@@ -148,6 +148,10 @@ struct Unsafety<'a, 'h> {
     /// The body is the body of an `unsafe fn`, which is not an `unsafe`
     /// block (ADR 0119).
     in_unsafe_fn: bool,
+    /// The body is a generic function's: a block no operation of this
+    /// instance uses may be used by another, so `ty::unused-unsafe` is not
+    /// reported until the instances are joined (ADR 0127).
+    generic: bool,
 }
 
 /// Checks the typed body of `f`: reports each unsafe operation outside an
@@ -162,6 +166,7 @@ pub(super) fn check(q: &mut Queries, instance: InstanceId, f: &Fn, body: &Block)
         instance,
         open: Vec::new(),
         in_unsafe_fn: f.is_unsafe,
+        generic: f.is_generic(),
     };
     if f.kind == FnKind::Naked {
         // The `asm` that is the body of a naked function is the one `asm`
@@ -219,6 +224,7 @@ impl Unsafety<'_, '_> {
                 self.block(block);
                 if let Some(closed) = self.open.pop()
                     && !closed.used
+                    && !self.generic
                 {
                     self.unused(closed.keyword);
                 }
@@ -538,6 +544,7 @@ fn children_of<'a>(expr: &'a Expr, out: &mut Vec<&'a Expr>) {
         | ExprKind::Variant(_, _, None)
         | ExprKind::ContextVariant(_, _, None)
         | ExprKind::Local(_)
+        | ExprKind::ComptimeParam(_)
         | ExprKind::Continue { .. }
         | ExprKind::Break { value: None, .. }
         | ExprKind::Return(None) => {}

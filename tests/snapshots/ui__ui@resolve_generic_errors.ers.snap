@@ -1,0 +1,114 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/resolve_generic_errors.ers
+---
+--- errors ---
+resolve::generic-fixed-symbol
+
+  × an `#[export]` function cannot have a `comptime` parameter
+    ╭─[resolve_generic_errors.ers:11:22]
+ 10 │ #[export]
+ 11 │ fn exported(comptime N: usize) {}
+    ·                      ┬
+    ·                      ╰── a `comptime` parameter
+ 12 │ 
+    ╰────
+  help: the target, C or assembly calls it by its symbol, so it has one signature and one symbol,
+        and no instance could be called; write an ordinary function that calls a generic one (ADR
+        0126)
+resolve::generic-fixed-symbol
+
+  × an `extern fn` cannot have a `comptime` parameter
+    ╭─[resolve_generic_errors.ers:13:29]
+ 12 │ 
+ 13 │ extern fn external(comptime N: usize);
+    ·                             ┬
+    ·                             ╰── a `comptime` parameter
+ 14 │ 
+    ╰────
+  help: the target, C or assembly calls it by its symbol, so it has one signature and one symbol,
+        and no instance could be called; write an ordinary function that calls a generic one (ADR
+        0126)
+resolve::generic-fixed-symbol
+
+  × a `#[naked]` function cannot have a `comptime` parameter
+    ╭─[resolve_generic_errors.ers:16:17]
+ 15 │ #[naked]
+ 16 │ fn raw(comptime N: usize) {
+    ·                 ┬
+    ·                 ╰── a `comptime` parameter
+ 17 │     asm("ret", options(noreturn));
+    ╰────
+  help: the target, C or assembly calls it by its symbol, so it has one signature and one symbol,
+        and no instance could be called; write an ordinary function that calls a generic one (ADR
+        0126)
+resolve::generic-fixed-symbol
+
+  × an interrupt handler cannot have a `comptime` parameter
+    ╭─[resolve_generic_errors.ers:20:28]
+ 19 │ 
+ 20 │ interrupt fn tick(comptime N: usize) at Vector::MachineTimer {}
+    ·                            ┬
+    ·                            ╰── a `comptime` parameter
+ 21 │ 
+    ╰────
+  help: the target, C or assembly calls it by its symbol, so it has one signature and one symbol,
+        and no instance could be called; write an ordinary function that calls a generic one (ADR
+        0126)
+resolve::generic-fixed-symbol
+
+  × the entry function cannot have a `comptime` parameter
+    ╭─[resolve_generic_errors.ers:22:24]
+ 21 │ 
+ 22 │ entry fn main(comptime N: usize) -> ! {
+    ·                        ┬
+    ·                        ╰── a `comptime` parameter
+ 23 │     loop {}
+    ╰────
+  help: the target, C or assembly calls it by its symbol, so it has one signature and one symbol,
+        and no instance could be called; write an ordinary function that calls a generic one (ADR
+        0126)
+resolve::generic-fixed-symbol
+
+  × the panic function cannot have a `comptime` parameter
+    ╭─[resolve_generic_errors.ers:26:28]
+ 25 │ 
+ 26 │ panic fn on_panic(comptime N: usize) -> ! {
+    ·                            ┬
+    ·                            ╰── a `comptime` parameter
+ 27 │     loop {}
+    ╰────
+  help: the target, C or assembly calls it by its symbol, so it has one signature and one symbol,
+        and no instance could be called; write an ordinary function that calls a generic one (ADR
+        0126)
+resolve::unknown-name
+
+  × cannot find `N` in this scope
+    ╭─[resolve_generic_errors.ers:30:18]
+ 29 │ 
+ 30 │ fn later(a: [u8; N], comptime N: usize) {}
+    ·                  ┬
+    ·                  ╰── not found
+ 31 │ 
+    ╰────
+resolve::unknown-name
+
+  × cannot find `N` in this scope
+    ╭─[resolve_generic_errors.ers:34:9]
+ 33 │ 
+ 34 │ #[align(N)]
+    ·         ┬
+    ·         ╰── not found
+ 35 │ fn aligned(comptime N: usize) {}
+    ╰────
+resolve::unknown-name
+
+  × cannot find `missing` in this scope
+    ╭─[resolve_generic_errors.ers:38:17]
+ 37 │ fn uninstantiated(comptime N: usize) {
+ 38 │     let x: u8 = missing;
+    ·                 ───┬───
+    ·                    ╰── not found
+ 39 │ }
+    ╰────

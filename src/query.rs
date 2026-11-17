@@ -36,7 +36,9 @@ pub(crate) use bit_struct::{bit_count, max_value};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DataSource {
     Const(ConstId),
-    Comptime(ExprId),
+    /// The value of a `comptime` expression in an instance (ADR 0126): the
+    /// same expression has a value of its own in each.
+    Comptime(InstanceId, ExprId),
 }
 
 /// What the `core::PanicInfo` of a check holds, but its message: the
@@ -70,10 +72,11 @@ enum Item {
     Body(InstanceId),
     Const(ConstId),
     Static(StaticId),
-    Comptime(ExprId),
+    Comptime(InstanceId, ExprId),
     /// A `usize` computed at compile time, such as an array length, or an
-    /// end of a bit field's bits, a `u32` (ADR 0059).
-    Value(FnId),
+    /// end of a bit field's bits, a `u32` (ADR 0059), or a type; in the
+    /// instance of the generic function that has it (ADR 0126).
+    Value(InstanceId),
     /// The value of a variant (ADR 0035).
     Discriminant(EnumId, u32),
     Layout(StructId),
@@ -154,10 +157,45 @@ enum State<T> {
     Done(T),
 }
 
-/// The value of a `comptime` argument of an instance (ADR 0126). No function
-/// has a `comptime` parameter yet, so there is no value to hold.
+/// The value of a `comptime` argument of an instance (ADR 0126): what the
+/// instance is compared by. Types are compared as types, integers and `bool`
+/// by value, enum values by variant.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum InstanceArg {}
+pub enum InstanceArg {
+    /// A type, by its number (`Queries::type_value`).
+    Type(u64),
+    /// An integer, by its mathematical value, whatever its type.
+    Int(i128),
+    Bool(bool),
+    /// A variant of an enum without payloads, by index.
+    Enum(EnumId, u32),
+}
+
+/// The deepest an instance may be from a non-generic item, in calls
+/// (ADR 0028, 0126).
+const MAX_INSTANCE_DEPTH: u32 = 64;
+
+/// Which of the reports that lowering records over written types a pass makes
+/// (ADR 0126): those outside generic functions, once, or those inside one
+/// generic function, in each instance of it, since a generic function that is
+/// never instantiated gets name resolution only.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReportScope {
+    Outside,
+    Within(FnId),
+}
+
+/// The call that made an instance of a generic function, the first one met
+/// (ADR 0126): its notes, and its depth.
+#[derive(Clone, Copy, Debug)]
+struct MadeBy {
+    /// The instance whose code holds the call.
+    caller: InstanceId,
+    /// The call.
+    at: Span,
+    /// The number of calls from a non-generic item.
+    depth: u32,
+}
 
 /// A function and the values of its `comptime` arguments, in order: what is
 /// type checked and built into MIR (ADR 0126, "Instances"). A function
@@ -171,7 +209,7 @@ pub struct Instance {
 }
 
 /// An [`Instance`], interned: two equal instances have one id.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct InstanceId(pub u32);
 
 /// A value kept for each instance made, indexed by its [`InstanceId`].
@@ -208,8 +246,22 @@ pub struct Queries<'h> {
     /// functions, so that the instance of a function is found by its id.
     fn_instances: Vec<Instance>,
     fn_instance_ids: HashMap<Instance, InstanceId>,
-    /// The instance of each function itself, without arguments.
+    /// The instance of each function itself, without arguments; none for a
+    /// generic function, nor for a body computed at compile time that is part
+    /// of one, which have instances with arguments only (ADR 0126).
     own_instances: Vec<InstanceId>,
+    /// The call that made each instance with arguments of a generic
+    /// function; none for the others.
+    made_by: PerInstance<Option<MadeBy>>,
+    /// The `comptime` arguments of the code being checked or built, which
+    /// give the types and lengths computed at compile time that are part of
+    /// a generic function their values (ADR 0126). Empty outside an instance.
+    context: Vec<InstanceArg>,
+    /// For each generic function, the indices in `Hir::computed_uses` of the
+    /// types computed from its parameters, which each instance reports.
+    generic_uses: HashMap<FnId, Vec<usize>>,
+    /// The span of each generic function, to tell what is written in one.
+    generic_spans: Vec<(Span, FnId)>,
     /// What type checking found out about the expressions of each instance.
     pub tables: PerInstance<Tables>,
     /// Type checking of each instance: whether it found no errors.
@@ -284,15 +336,15 @@ pub struct Queries<'h> {
     file_names: Vec<StaticRef>,
     /// The index in `byte_strings` of the byte string at each expression.
     byte_string_ids: HashMap<ExprId, usize>,
-    /// The value of each `comptime` expression.
-    comptime: HashMap<ExprId, State<Option<ConstValue>>>,
+    /// The value of each `comptime` expression, in each instance.
+    comptime: HashMap<(InstanceId, ExprId), State<Option<ConstValue>>>,
     /// The value of each array length, repeat count and `#[align]`
     /// argument computed at compile time, and of each end of a bit field's
-    /// bits (ADR 0059).
-    values: HashMap<FnId, Option<u64>>,
+    /// bits (ADR 0059), by the instance of its body.
+    values: HashMap<InstanceId, Option<u64>>,
     /// The type each type computed at compile time denotes, normalized;
-    /// `{error}` if it failed (reported).
-    computed_types: HashMap<FnId, hir::Ty>,
+    /// `{error}` if it failed (reported); by the instance of its body.
+    computed_types: HashMap<InstanceId, hir::Ty>,
     /// Where each type computed at compile time is written (ADR 0125): what
     /// its value may be there.
     computed_positions: HashMap<FnId, hir::UnsizedPosition>,
@@ -328,6 +380,10 @@ impl<'h> Queries<'h> {
             fn_instances: Vec::new(),
             fn_instance_ids: HashMap::new(),
             own_instances: Vec::new(),
+            made_by: PerInstance(Vec::new()),
+            context: Vec::new(),
+            generic_uses: HashMap::new(),
+            generic_spans: Vec::new(),
             tables: PerInstance(Vec::new()),
             checked: PerInstance(Vec::new()),
             layouts: hir.structs.iter().map(|_| State::NotStarted).collect(),
@@ -383,12 +439,29 @@ impl<'h> Queries<'h> {
             linear_arrays: Vec::new(),
             in_progress: Vec::new(),
         };
-        for id in 0..hir.fns.len() {
-            let own = q.intern_instance(Instance {
-                fn_id: FnId(id as u32),
-                args: Vec::new(),
-            });
+        for (id, f) in hir.fns() {
+            // A generic function, and what is computed inside one, exist only
+            // as instances with arguments (ADR 0126).
+            let own = if f.has_instances() {
+                InstanceId(u32::MAX)
+            } else {
+                q.intern_instance(Instance {
+                    fn_id: id,
+                    args: Vec::new(),
+                })
+            };
             q.own_instances.push(own);
+        }
+        q.generic_spans = (hir.fns())
+            .filter(|(_, f)| f.is_generic())
+            .map(|(id, f)| (f.span, id))
+            .collect();
+        for (i, found) in hir.computed_uses.iter().enumerate() {
+            if let hir::Ty::Computed(id) = found.ty
+                && let Some(generic) = hir.fn_(id).generic_of
+            {
+                q.generic_uses.entry(generic).or_default().push(i);
+            }
         }
         // Every file, whether or not it holds a check: that is only known
         // while building MIR (ADR 0032, 0053).
@@ -411,6 +484,7 @@ impl<'h> Queries<'h> {
         self.fn_instances.push(instance.clone());
         self.fn_instance_ids.insert(instance, id);
         self.tables.push(Tables::default());
+        self.made_by.push(None);
         self.checked.push(State::NotStarted);
         self.bodies.push(State::NotStarted);
         id
@@ -451,16 +525,280 @@ impl<'h> Queries<'h> {
 
     /// Every instance made so far, in the order their bodies are numbered
     /// (ADR 0126, "Dumps and the order of bodies"): the functions in the
-    /// order of HIR, and after each its instances with arguments. No
-    /// function has such instances yet, so this is the order of the
-    /// functions.
+    /// order of HIR, and after each its instances with arguments, sorted by
+    /// symbol. A generic function has no instance without arguments, so its
+    /// instances take its place.
     fn canonical_order(&self) -> Vec<InstanceId> {
-        debug_assert_eq!(
-            self.fn_instances.len(),
-            self.hir.fns.len(),
-            "an instance with arguments needs the order of ADR 0126"
+        let mut with_args: Vec<Vec<(String, InstanceId)>> = vec![Vec::new(); self.hir.fns.len()];
+        for (index, instance) in self.fn_instances.iter().enumerate() {
+            if !instance.args.is_empty() {
+                let id = InstanceId(index as u32);
+                with_args[instance.fn_id.0 as usize].push((self.instance_symbol(id), id));
+            }
+        }
+        let mut order = Vec::with_capacity(self.fn_instances.len());
+        for (index, mut instances) in with_args.into_iter().enumerate() {
+            let own = self.own_instances[index];
+            if own.0 != u32::MAX {
+                order.push(own);
+            }
+            instances.sort();
+            order.extend(instances.into_iter().map(|(_, id)| id));
+        }
+        order
+    }
+
+    /// Whether a report that lowering recorded at `span` is made in the
+    /// circumstances `reach` says (ADR 0126).
+    pub fn reaches(&self, span: Span, reach: ReportScope) -> bool {
+        let inside = self
+            .generic_spans
+            .iter()
+            .find(|(within, _)| {
+                within.file == span.file && within.lo <= span.lo && span.hi <= within.hi
+            })
+            .map(|&(_, id)| id);
+        match reach {
+            ReportScope::Outside => inside.is_none(),
+            ReportScope::Within(generic) => inside == Some(generic),
+        }
+    }
+
+    /// The indices in `Hir::computed_uses` of the types that the generic
+    /// function `id` computes from its parameters.
+    pub fn generic_computed_uses(&self, id: FnId) -> &[usize] {
+        self.generic_uses.get(&id).map_or(&[], Vec::as_slice)
+    }
+
+    /// The instances of function `id` that have arguments, sorted by symbol
+    /// (ADR 0126).
+    pub fn instances_with_args(&self, id: FnId) -> Vec<InstanceId> {
+        let mut found: Vec<(String, InstanceId)> = (self.fn_instances.iter().enumerate())
+            .filter(|(_, instance)| instance.fn_id == id && !instance.args.is_empty())
+            .map(|(index, _)| {
+                let instance = InstanceId(index as u32);
+                (self.instance_symbol(instance), instance)
+            })
+            .collect();
+        found.sort();
+        found.into_iter().map(|(_, instance)| instance).collect()
+    }
+
+    /// The symbol of instance `id` (ADR 0126, "Symbols"): its function's,
+    /// then its `comptime` arguments in parentheses, separated by commas with
+    /// no space. A function without arguments has its own.
+    pub fn instance_symbol(&self, id: InstanceId) -> String {
+        let instance = self.instance_def(id);
+        let f = self.hir.fn_(instance.fn_id);
+        let name = f.symbol.clone().unwrap_or_else(|| f.path.clone());
+        if instance.args.is_empty() {
+            return name;
+        }
+        let args: Vec<String> = (instance.args.iter())
+            .map(|arg| self.spell_arg(arg).replace("; ", ";").replace(", ", ","))
+            .collect();
+        format!("{name}({})", args.join(","))
+    }
+
+    /// `instance_symbol` as diagnostics show it, with the path of the
+    /// function and a space after each comma and semicolon: `fill(u8, 16)`
+    /// (ADR 0126).
+    pub fn instance_name(&self, id: InstanceId) -> String {
+        let instance = self.instance_def(id);
+        let f = self.hir.fn_(instance.fn_id);
+        if instance.args.is_empty() {
+            return f.path.clone();
+        }
+        let args: Vec<String> = instance
+            .args
+            .iter()
+            .map(|arg| self.spell_arg(arg))
+            .collect();
+        format!("{}({})", f.path, args.join(", "))
+    }
+
+    /// A `comptime` argument as ADR 0126 spells it: a type as it is shown, an
+    /// integer in decimal, an enum value as the path of its variant.
+    fn spell_arg(&self, arg: &InstanceArg) -> String {
+        match arg {
+            InstanceArg::Type(number) => self.type_of_value(*number).to_string(),
+            InstanceArg::Int(value) => value.to_string(),
+            InstanceArg::Bool(value) => value.to_string(),
+            InstanceArg::Enum(id, variant) => self.enum_def(*id).variant_path(*variant as usize),
+        }
+    }
+
+    /// Runs `f` with the `comptime` arguments `args` as the context of the
+    /// types and values computed at compile time that are part of a generic
+    /// function, and puts the context back (ADR 0126).
+    pub fn with_args<T>(&mut self, args: Vec<InstanceArg>, f: impl FnOnce(&mut Self) -> T) -> T {
+        let saved = std::mem::replace(&mut self.context, args);
+        let result = f(self);
+        self.context = saved;
+        result
+    }
+
+    /// [`Queries::with_args`] for the arguments of instance `id`, whose code
+    /// `f` checks or builds.
+    pub fn in_instance<T>(&mut self, id: InstanceId, f: impl FnOnce(&mut Self) -> T) -> T {
+        let args = self.instance_def(id).args.clone();
+        self.with_args(args, f)
+    }
+
+    /// The `comptime` argument number `index` of the context.
+    pub fn context_arg(&self, index: u32) -> Option<&InstanceArg> {
+        self.context.get(index as usize)
+    }
+
+    /// The instance of the body `f`, a function or a body computed at
+    /// compile time, in the context: its own, or with the context's
+    /// arguments if it is part of a generic function. `None` outside one
+    /// (ADR 0126).
+    fn body_key(&mut self, f: FnId) -> Option<InstanceId> {
+        if self.hir.fn_(f).generic_of.is_none() {
+            return Some(self.own_instance(f));
+        }
+        if self.context.is_empty() {
+            return None;
+        }
+        // The context is the arguments of the generic function `f` is part
+        // of, or the first ones, while a call is being checked.
+        debug_assert!(
+            self.hir
+                .fn_(self.hir.fn_(f).generic_of?)
+                .comptime_params
+                .len()
+                >= self.context.len(),
+            "the context belongs to the generic function the body is part of"
         );
-        self.own_instances.clone()
+        let instance = Instance {
+            fn_id: f,
+            args: self.context.clone(),
+        };
+        Some(self.intern_instance(instance))
+    }
+
+    /// [`Queries::body_key`] if the instance exists already.
+    fn known_body_key(&self, f: FnId) -> Option<InstanceId> {
+        if self.hir.fn_(f).generic_of.is_none() {
+            return Some(self.own_instance(f));
+        }
+        let instance = Instance {
+            fn_id: f,
+            args: self.context.clone(),
+        };
+        self.fn_instance_ids.get(&instance).copied()
+    }
+
+    /// The instance of the generic function that code in instance `id`
+    /// belongs to: `id` itself for a function, the instance of the function
+    /// it is part of for a body computed at compile time. `None` for a body
+    /// computed in a context of the first arguments only.
+    fn generic_instance(&self, id: InstanceId) -> Option<InstanceId> {
+        let instance = self.instance_def(id);
+        match self.hir.fn_(instance.fn_id).generic_of {
+            None => Some(id),
+            Some(generic) => {
+                let whole = Instance {
+                    fn_id: generic,
+                    args: instance.args.clone(),
+                };
+                self.fn_instance_ids.get(&whole).copied()
+            }
+        }
+    }
+
+    /// The number of calls between a non-generic item and instance `id`, as
+    /// far as it is known: that of the first call met that made it.
+    fn instance_depth(&self, id: InstanceId) -> u32 {
+        match self.generic_instance(id) {
+            Some(whole) => self.made_by[whole].map_or(0, |made| made.depth),
+            None => 0,
+        }
+    }
+
+    /// The instance of `callee` with the arguments `args`, made if it is new,
+    /// by a call at `at` in the code of instance `caller` (ADR 0126). `None`
+    /// when it would be more than 64 calls deep, which is reported.
+    pub fn call_instance(
+        &mut self,
+        caller: InstanceId,
+        callee: FnId,
+        args: Vec<InstanceArg>,
+        at: Span,
+    ) -> Option<InstanceId> {
+        let instance = Instance {
+            fn_id: callee,
+            args,
+        };
+        if let Some(&id) = self.fn_instance_ids.get(&instance) {
+            return Some(id);
+        }
+        let depth = self.instance_depth(caller) + 1;
+        if depth > MAX_INSTANCE_DEPTH {
+            let args: Vec<String> = (instance.args.iter())
+                .map(|arg| self.spell_arg(arg))
+                .collect();
+            let name = format!("{}({})", self.hir.fn_(callee).path, args.join(", "));
+            let mut diag = Diagnostic::error(
+                "ty::instantiation-depth",
+                format!("`{name}` is more than {MAX_INSTANCE_DEPTH} instances deep"),
+            )
+            .label(at, format!("this call makes `{name}`"))
+            .help("instances may call others only to a fixed depth, which catches a function that instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }` does (ADR 0028, 0126)");
+            for note in self.chain_notes(caller) {
+                diag = diag.note(note);
+            }
+            self.diags.push(diag.chained());
+            return None;
+        }
+        let id = self.intern_instance(instance);
+        self.made_by[id] = Some(MadeBy { caller, at, depth });
+        Some(id)
+    }
+
+    /// One note per generic instance between a non-generic item and the code
+    /// of instance `id`, innermost first (ADR 0126): the instance, and the
+    /// call that made it, ``in `max(bool)`, called at main.ers:12:18``.
+    pub fn chain_notes(&self, id: InstanceId) -> Vec<String> {
+        let mut notes = Vec::new();
+        let mut at = self.generic_instance(id);
+        while let Some(instance) = at {
+            let Some(made) = self.made_by[instance] else {
+                break;
+            };
+            notes.push(self.call_note(&self.instance_name(instance), made.at));
+            at = self.generic_instance(made.caller);
+        }
+        notes
+    }
+
+    /// The note for a level of a chain: ``in `max(bool)`, called at
+    /// main.ers:12:18``.
+    pub fn call_note(&self, name: &str, at: Span) -> String {
+        let file = &self.hir.files[at.file.index()];
+        let (line, column) = file.line_column(at.lo);
+        format!("in `{name}`, called at {}:{line}:{column}", file.name)
+    }
+
+    /// Adds the notes of the chain of instance `id` to the diagnostics pushed
+    /// since `before` that are located in its function's code: what the
+    /// instance's checking found, reported in the generic function's body
+    /// (ADR 0126). A diagnostic of another instance, already given its
+    /// notes, is left alone.
+    fn annotate(&mut self, before: usize, id: InstanceId) {
+        let notes = self.chain_notes(id);
+        if notes.is_empty() {
+            return;
+        }
+        let span = self.hir.fn_(self.generic_function(id)).span;
+        self.diags.annotate(before, span, &notes);
+    }
+
+    /// The generic function that instance `id` is of, or is part of.
+    fn generic_function(&self, id: InstanceId) -> FnId {
+        let fn_id = self.instance_fn(id);
+        self.hir.fn_(fn_id).generic_of.unwrap_or(fn_id)
     }
 
     /// Whether the panic function takes a parameter, through which the
@@ -478,19 +816,19 @@ impl<'h> Queries<'h> {
         // type without computing anything finds each one computed
         // (`computed_type_if_known`; ADR 0125).
         for (id, f) in hir.fns() {
-            if f.comptime == Some(Comptime::Type) {
+            if f.comptime == Some(Comptime::Type) && f.generic_of.is_none() {
                 self.computed_type(id);
             }
         }
-        ty::report_never_in_memory(self);
-        ty::report_types_in_memory(self);
+        ty::report_never_in_memory(self, ReportScope::Outside);
+        ty::report_types_in_memory(self, ReportScope::Outside);
         ty::report_computed_uses(self);
-        ty::report_unsized_types(self);
-        ty::report_peripherals_by_value(self);
-        ty::report_volatile_peripherals(self);
+        ty::report_unsized_types(self, ReportScope::Outside);
+        ty::report_peripherals_by_value(self, ReportScope::Outside);
+        ty::report_volatile_peripherals(self, ReportScope::Outside);
         ty::report_copy_fields(self);
-        ty::report_linear_arrays(self);
-        ty::report_reference_types(self);
+        ty::report_linear_arrays(self, ReportScope::Outside);
+        ty::report_reference_types(self, ReportScope::Outside);
         ty::report_linear_statics(self);
         for id in 0..hir.structs.len() {
             self.struct_layout(StructId(id as u32));
@@ -500,9 +838,12 @@ impl<'h> Queries<'h> {
                 self.enum_layout(EnumId(id as u32));
             }
         }
-        self.report_too_large_applications();
-        for id in 0..hir.fns.len() {
-            self.typeck_fn(FnId(id as u32));
+        self.report_too_large_applications(ReportScope::Outside);
+        // A generic function is checked in its instances only (ADR 0028, 0126).
+        for (id, f) in hir.fns() {
+            if !f.has_instances() {
+                self.typeck_fn(id);
+            }
         }
         // Every constant and check is evaluated, used or not (ADR 0029).
         for id in 0..hir.consts.len() {
@@ -529,7 +870,7 @@ impl<'h> Queries<'h> {
             self.comptime_block(block);
         }
         for (id, f) in hir.fns() {
-            if f.comptime == Some(Comptime::Value) {
+            if f.comptime == Some(Comptime::Value) && f.generic_of.is_none() {
                 self.array_len(ArrayLen::Comptime(id));
             }
         }
@@ -538,22 +879,41 @@ impl<'h> Queries<'h> {
         self.check_peripherals();
         self.check_bit_structs();
         for (id, f) in hir.fns() {
-            let Some(body) = &f.body else {
-                continue;
-            };
-            let instance = self.own_instance(id);
-            if !self.typeck_instance(instance) || self.needs_missing_layout(instance) {
-                continue;
+            if !f.has_instances() {
+                self.check_comptime_exprs(self.own_instance(id));
             }
-            let mut inner = Vec::new();
-            body.walk(&mut |e| {
-                if let ExprKind::Comptime(value) = &e.kind {
-                    inner.push(&**value);
-                }
-            });
-            for value in inner {
-                self.comptime_value(id, value);
+        }
+        // Every instance made, and those that checking them makes in turn,
+        // is checked and compiled as a function is, used or not (ADR 0126).
+        let mut next = 0;
+        while next < self.fn_instances.len() {
+            let id = InstanceId(next as u32);
+            next += 1;
+            if !self.instance_def(id).args.is_empty() {
+                self.check_comptime_exprs(id);
             }
+        }
+    }
+
+    /// Checks instance `id` and evaluates the `comptime` expressions in it,
+    /// whether or not something else needed them (ADR 0029).
+    fn check_comptime_exprs(&mut self, id: InstanceId) {
+        let hir = self.hir;
+        let f = hir.fn_(self.instance_fn(id));
+        let Some(body) = &f.body else {
+            return;
+        };
+        if !self.typeck_instance(id) || self.in_instance(id, |q| q.needs_missing_layout(id)) {
+            return;
+        }
+        let mut inner = Vec::new();
+        body.walk(&mut |e| {
+            if let ExprKind::Comptime(value) = &e.kind {
+                inner.push(&**value);
+            }
+        });
+        for value in inner {
+            self.comptime_value(id, value);
         }
     }
 
@@ -567,9 +927,15 @@ impl<'h> Queries<'h> {
         if let State::Done(ok) = self.checked[id] {
             return ok;
         }
+        self.in_instance(id, |q| q.check_instance(id))
+    }
+
+    /// `typeck_instance`, in the context of the instance's arguments.
+    fn check_instance(&mut self, id: InstanceId) -> bool {
         let hir = self.hir;
         let f = hir.fn_(self.instance_fn(id));
-        if !self.start(Item::Check(id), f.name_span, describe(self, f)) {
+        let what = self.describe_instance(id);
+        if !self.start(Item::Check(id), f.name_span, what) {
             return false;
         }
         self.checked[id] = State::InProgress;
@@ -585,9 +951,22 @@ impl<'h> Queries<'h> {
             body.walk(&mut |e| poisoned |= self.tables[id].expr_ty(e.id) == hir::Ty::Error);
         }
         let ok = self.diags.len() - before == elsewhere && !poisoned;
+        self.annotate(before, id);
         self.finish(Item::Check(id));
         self.checked[id] = State::Done(ok);
         ok
+    }
+
+    /// How diagnostics name the body of instance `id`: `describe`, with the
+    /// arguments of an instance of a generic function (ADR 0126).
+    fn describe_instance(&self, id: InstanceId) -> String {
+        let f = self.hir.fn_(self.instance_fn(id));
+        match f.comptime {
+            None if !self.instance_def(id).args.is_empty() => {
+                format!("the function `{}`", self.instance_name(id))
+            }
+            _ => describe(self, f),
+        }
     }
 
     /// Marks `item` in progress, or reports a cycle if it already is.
@@ -929,20 +1308,22 @@ impl<'h> Queries<'h> {
     }
 
     /// The value of `comptime expr` (ADR 0029), where `expr` is part of
-    /// function `id`.
-    pub fn comptime_value(&mut self, id: FnId, expr: &hir::Expr) -> Option<ConstValue> {
-        if let Some(State::Done(value)) = self.comptime.get(&expr.id) {
+    /// instance `instance`, which has a value of its own for it.
+    pub fn comptime_value(&mut self, instance: InstanceId, expr: &hir::Expr) -> Option<ConstValue> {
+        if let Some(State::Done(value)) = self.comptime.get(&(instance, expr.id)) {
             return value.clone();
         }
         let what = "this `comptime` expression".to_owned();
-        if !self.start(Item::Comptime(expr.id), expr.span, what.clone()) {
+        if !self.start(Item::Comptime(instance, expr.id), expr.span, what.clone()) {
             return None;
         }
-        self.comptime.insert(expr.id, State::InProgress);
+        self.comptime.insert((instance, expr.id), State::InProgress);
+        let before = self.diags.len();
         // A body the analyses reject is not evaluated (ADR 0099).
-        let instance = self.own_instance(id);
-        let body = mir::build_expr_body(self, instance, expr)
-            .filter(|body| analysis::check_body(body, &mut self.diags));
+        let body = self.in_instance(instance, |q| {
+            mir::build_expr_body(q, instance, expr)
+                .filter(|body| analysis::check_body(body, &mut q.diags))
+        });
         let value = body.and_then(|body| {
             let origin = Origin {
                 what,
@@ -950,9 +1331,45 @@ impl<'h> Queries<'h> {
             };
             eval::evaluate(self, Rc::new(body), origin)
         });
-        self.finish(Item::Comptime(expr.id));
-        self.comptime.insert(expr.id, State::Done(value.clone()));
+        self.annotate(before, instance);
+        self.finish(Item::Comptime(instance, expr.id));
+        self.comptime
+            .insert((instance, expr.id), State::Done(value.clone()));
         value
+    }
+
+    /// The value of the argument `expr` of a `comptime` parameter of type
+    /// `declared` in instance `instance` (ADR 0126), evaluated where the call
+    /// is written; `None` if it failed, which was reported.
+    pub fn comptime_argument(
+        &mut self,
+        instance: InstanceId,
+        expr: &hir::Expr,
+        declared: hir::Ty,
+    ) -> Option<InstanceArg> {
+        let value = self.comptime_value(instance, expr)?;
+        match declared {
+            hir::Ty::Type => Some(InstanceArg::Type(value.int(TYPE_BYTES))),
+            hir::Ty::Bool => Some(InstanceArg::Bool(*value.bytes.first()? != 0)),
+            hir::Ty::Int(int) => {
+                let bits = value.int(int.bytes() as usize);
+                let value = if int.is_signed() {
+                    let shift = 64 - int.bits();
+                    i128::from(((bits << shift) as i64) >> shift)
+                } else {
+                    i128::from(bits)
+                };
+                Some(InstanceArg::Int(value))
+            }
+            hir::Ty::Enum(e) if !e.payloads => {
+                let bits = value.int(e.int.bytes() as usize);
+                let variants = self.enum_def(e.id).variants.len();
+                (0..variants)
+                    .find(|&index| self.discriminant(e.id, index as u32) == Some(bits))
+                    .map(|index| InstanceArg::Enum(e.id, index as u32))
+            }
+            _ => None,
+        }
     }
 
     /// The value of an array length, repeat count, `#[align]` or `#[stack]`
@@ -968,23 +1385,70 @@ impl<'h> Queries<'h> {
             ArrayLen::Known(len) => return Some(len),
             ArrayLen::Comptime(id) => id,
         };
-        if let Some(value) = self.values.get(&id) {
+        // A length that is a `usize` parameter is its argument.
+        if bytes == target::POINTER_BYTES
+            && let Some(value) = self.length_parameter(id)
+        {
+            return Some(value);
+        }
+        // Outside the instance of a generic function a length that is part of
+        // one has no value; nothing asks for it.
+        let key = self.body_key(id)?;
+        if let Some(value) = self.values.get(&key) {
             return *value;
         }
         let f = self.hir.fn_(id);
         let span = f.span;
         let what = describe(self, f);
-        if !self.start(Item::Value(id), span, what.clone()) {
+        if !self.start(Item::Value(key), span, what.clone()) {
             return None;
         }
-        let value = self.mir_body(id).and_then(|body| {
+        let value = self.mir_instance(key).and_then(|body| {
             let origin = Origin { what, span };
             eval::evaluate(self, body, origin)
         });
-        self.finish(Item::Value(id));
+        self.finish(Item::Value(key));
         let value = value.map(|value| value.int(bytes as usize));
-        self.values.insert(id, value);
+        self.values.insert(key, value);
         value
+    }
+
+    /// The parameter that the body `id` reads and nothing else, if it is
+    /// part of a generic function: a type or a length that is a `comptime`
+    /// parameter, the common case, needs no body of its own (ADR 0126).
+    fn parameter_body(&self, id: FnId) -> Option<(hir::Ty, &InstanceArg)> {
+        let f = self.hir.fn_(id);
+        let body = f.body.as_ref()?;
+        if !body.stmts.is_empty() {
+            return None;
+        }
+        let ExprKind::ComptimeParam(index) = body.tail.as_deref()?.kind else {
+            return None;
+        };
+        let generic = self.hir.fn_(f.generic_of?);
+        let declared = generic
+            .local(*generic.comptime_params.get(index as usize)?)
+            .ty;
+        Some((declared, self.context_arg(index)?))
+    }
+
+    /// The value of the length `id` if it is a `usize` parameter.
+    fn length_parameter(&self, id: FnId) -> Option<u64> {
+        match self.parameter_body(id)? {
+            (hir::Ty::Int(hir::IntTy::Usize), InstanceArg::Int(value)) => {
+                u64::try_from(*value).ok()
+            }
+            _ => None,
+        }
+    }
+
+    /// The type that the body `id` computes if it is a parameter of type
+    /// `type`.
+    fn type_parameter(&self, id: FnId) -> Option<hir::Ty> {
+        match self.parameter_body(id)? {
+            (hir::Ty::Type, InstanceArg::Type(number)) => Some(self.type_of_value(*number)),
+            _ => None,
+        }
     }
 
     /// `ty` with every array length known, and every `Option(T)` and
@@ -1059,34 +1523,46 @@ impl<'h> Queries<'h> {
 
     /// The type that the body `id` computes, whatever its position allows.
     pub fn computed_type_raw(&mut self, id: FnId) -> hir::Ty {
-        if let Some(&ty) = self.computed_types.get(&id) {
+        if let Some(ty) = self.type_parameter(id) {
+            return ty;
+        }
+        let Some(key) = self.body_key(id) else {
+            return hir::Ty::Error;
+        };
+        if let Some(&ty) = self.computed_types.get(&key) {
             return ty;
         }
         let f = self.hir.fn_(id);
         let span = f.span;
         let what = describe(self, f);
-        if !self.start(Item::Value(id), span, what.clone()) {
+        if !self.start(Item::Value(key), span, what.clone()) {
             return hir::Ty::Error;
         }
-        let value = self.mir_body(id).and_then(|body| {
+        let value = self.mir_instance(key).and_then(|body| {
             let origin = Origin { what, span };
             eval::evaluate(self, body, origin)
         });
-        self.finish(Item::Value(id));
+        self.finish(Item::Value(key));
         let ty = match value {
             Some(value) => self.type_of_value(value.int(TYPE_BYTES)),
             None => hir::Ty::Error,
         };
-        self.computed_types.insert(id, ty);
+        self.computed_types.insert(key, ty);
         ty
     }
 
     /// The type that the body `id` computes, if it was computed already:
     /// for the checks that read types without computing any (`is_copy`,
     /// `is_linear`). `check_all` computes every one before it checks
-    /// anything.
+    /// anything; those of a generic function are computed by its instances.
     pub fn computed_type_if_known(&self, id: FnId) -> Option<hir::Ty> {
-        let ty = self.computed_types.get(&id).copied()?;
+        let ty = match self.type_parameter(id) {
+            Some(ty) => ty,
+            None => {
+                let key = self.known_body_key(id)?;
+                self.computed_types.get(&key).copied()?
+            }
+        };
         Some(self.fits_position(id, ty))
     }
 
@@ -1298,9 +1774,12 @@ impl<'h> Queries<'h> {
     /// large for the target while its arguments have layouts, where it is
     /// written: it has no declaration (ADR 0045). One whose argument has no
     /// layout reports nothing more, that argument having been reported.
-    fn report_too_large_applications(&mut self) {
+    pub fn report_too_large_applications(&mut self, reach: ReportScope) {
         let hir = self.hir;
         for &(span, ty) in &hir.applications {
+            if !self.reaches(span, reach) {
+                continue;
+            }
             let hir::Ty::Enum(e) = self.normalize(ty) else {
                 continue;
             };
@@ -2025,6 +2504,12 @@ impl<'h> Queries<'h> {
             self.bodies[id] = State::Done(None);
             return None;
         }
+        self.in_instance(id, |q| q.build_instance(id))
+    }
+
+    /// `mir_instance` of an instance that type checked, in the context of its
+    /// arguments.
+    fn build_instance(&mut self, id: InstanceId) -> Option<Rc<mir::Body>> {
         if self.needs_missing_layout(id) {
             self.bodies[id] = State::Done(None);
             return None;
@@ -2034,21 +2519,20 @@ impl<'h> Queries<'h> {
         // which catches its own cycles.
         let f = self.hir.fn_(self.instance_fn(id));
         let tracked = f.comptime.is_none();
-        if tracked
-            && !self.start(
-                Item::Body(id),
-                f.name_span,
-                format!("the function `{}`", f.path),
-            )
-        {
-            return None;
+        if tracked {
+            let what = self.describe_instance(id);
+            if !self.start(Item::Body(id), f.name_span, what) {
+                return None;
+            }
         }
         self.bodies[id] = State::InProgress;
+        let before = self.diags.len();
         // A body the analyses reject is stored as one that failed to build
         // (ADR 0099).
         let body = mir::build_body(self, id)
             .filter(|body| analysis::check_body(body, &mut self.diags))
             .map(Rc::new);
+        self.annotate(before, id);
         if tracked {
             self.finish(Item::Body(id));
         }

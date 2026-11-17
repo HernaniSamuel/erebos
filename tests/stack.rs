@@ -431,13 +431,24 @@ fn functions_of(object: &Path) -> HashSet<String> {
     assert!(output.status.success(), "llvm-readelf failed");
     String::from_utf8_lossy(&output.stdout)
         .lines()
-        .filter_map(|line| {
-            let fields: Vec<&str> = line.split_whitespace().collect();
-            // Num: Value Size Type Bind Vis Ndx Name
-            (fields.len() == 8 && fields[3] == "FUNC" && fields[6] != "UND")
-                .then(|| fields[7].to_owned())
-        })
+        .filter_map(function_symbol)
         .collect()
+}
+
+/// The name of the function that a line of `llvm-readelf --symbols` defines,
+/// whole: the symbol of an instance holds spaces (`fill(*const u8,4)`, ADR
+/// 0126), so it is everything after the seven fields before it.
+fn function_symbol(line: &str) -> Option<String> {
+    // Num: Value Size Type Bind Vis Ndx Name
+    let mut rest = line.trim_start();
+    let mut fields = Vec::new();
+    for _ in 0..7 {
+        let end = rest.find(char::is_whitespace)?;
+        fields.push(&rest[..end]);
+        rest = rest[end..].trim_start();
+    }
+    (fields[3] == "FUNC" && fields[6] != "UND" && !rest.is_empty())
+        .then(|| rest.trim_end().to_owned())
 }
 
 /// The disassembly of an executable's code.
@@ -558,6 +569,65 @@ fn report_of(lines: &[&str]) -> Report {
 
 fn machine_of(text: &str) -> Machine {
     read_machine(text)
+}
+
+/// The symbol of an instance of a generic function holds parentheses, commas,
+/// semicolons and spaces, and the readers take it whole (ADR 0126): the line
+/// of the report, the header and the jumps of the disassembly, and the line
+/// of the symbol table.
+#[test]
+fn the_readers_take_the_symbol_of_an_instance_whole() {
+    let report = report_of(&[
+        "main: frame 16, depth 64; calls max(u32), fill(*const u8,4), fill(*mut [u8;4],4)",
+        "max(u32): frame 0, depth 16",
+        "fill(*const u8,4): frame 16, depth 32; calls pin::Config.get(pin::PinState::High)",
+        "fill(*mut [u8;4],4): frame 16, depth 32",
+        "pin::Config.get(pin::PinState::High): frame 0, depth 16",
+    ]);
+    assert_eq!(
+        report.bodies["main"].calls,
+        ["max(u32)", "fill(*const u8,4)", "fill(*mut [u8;4],4)"]
+    );
+    assert_eq!(
+        report.bodies["fill(*const u8,4)"].calls,
+        ["pin::Config.get(pin::PinState::High)"]
+    );
+    assert_eq!(report.bodies.len(), 5);
+
+    let machine = machine_of(
+        "80000024 <main>:
+80000024: 1141         	addi	sp, sp, -0x10
+8000002a: 000080e7     	jalr	0x2(ra) <fill(*const u8,4)>
+
+80000036 <fill(*const u8,4)>:
+80000036: 00008067     	jalr	0x0(ra) <max(u32)>
+
+8000003a <max(u32)>:
+8000003a: 8082         	ret
+",
+    );
+    assert_eq!(machine.functions, ["main", "fill(*const u8,4)", "max(u32)"]);
+    let pairs: Vec<(&str, &str)> = machine
+        .transfers
+        .iter()
+        .map(|t| (t.from.as_str(), t.to.as_str()))
+        .collect();
+    assert_eq!(
+        pairs,
+        [
+            ("main", "fill(*const u8,4)"),
+            ("fill(*const u8,4)", "max(u32)")
+        ]
+    );
+
+    let line = "    12: 80000036    28 FUNC    GLOBAL DEFAULT     1 fill(*const u8,4)";
+    assert_eq!(function_symbol(line), Some("fill(*const u8,4)".to_owned()));
+    let plain = "     3: 80000024    12 FUNC    GLOBAL DEFAULT     1 main";
+    assert_eq!(function_symbol(plain), Some("main".to_owned()));
+    let undefined = "     4: 00000000     0 FUNC    GLOBAL DEFAULT   UND c_function";
+    assert_eq!(function_symbol(undefined), None);
+    let object = "     5: 80000100     4 OBJECT  GLOBAL DEFAULT     2 counter";
+    assert_eq!(function_symbol(object), None);
 }
 
 const RISCV: &str = "\

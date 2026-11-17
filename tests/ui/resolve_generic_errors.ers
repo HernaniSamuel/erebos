@@ -1,0 +1,39 @@
+// emit: hir
+// What name resolution reports of generic functions (ADR 0126). A function
+// that the target, C or assembly calls by its symbol has no `comptime`
+// parameter. The types of the parameters may name the `comptime` parameters
+// before them, and not those after; the attributes of a function are outside
+// their scope. A generic function that is never instantiated gets name
+// resolution only: its unknown name is reported.
+use core::arch::Vector;
+
+#[export]
+fn exported(comptime N: usize) {}
+
+extern fn external(comptime N: usize);
+
+#[naked]
+fn raw(comptime N: usize) {
+    asm("ret", options(noreturn));
+}
+
+interrupt fn tick(comptime N: usize) at Vector::MachineTimer {}
+
+entry fn main(comptime N: usize) -> ! {
+    loop {}
+}
+
+panic fn on_panic(comptime N: usize) -> ! {
+    loop {}
+}
+
+fn later(a: [u8; N], comptime N: usize) {}
+
+fn after(comptime N: usize, a: [u8; N], comptime M: [u8; N]) {}
+
+#[align(N)]
+fn aligned(comptime N: usize) {}
+
+fn uninstantiated(comptime N: usize) {
+    let x: u8 = missing;
+}

@@ -1,0 +1,21 @@
+// emit: mir
+// The checks of moves run on each instance (ADR 0094, 0126): the function
+// uses its argument twice, which a `u8` allows and a value that is not copy
+// does not; the error is reported in the function, with the instance that
+// found it.
+struct Token {
+    id: u32,
+}
+
+fn twice(comptime T: type, a: T) {
+    let b: T = a;
+    let c: T = a;
+}
+
+fn uses() {
+    twice(u8, 1);
+    twice(Token, Token { id: 1 });
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

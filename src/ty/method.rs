@@ -110,6 +110,9 @@ impl Checker<'_, '_> {
         }
         self.q.tables[self.instance].methods.insert(expr.id, callee);
         self.receiver(f, receiver, &place, through, kind);
+        if target.is_generic() {
+            return self.generic_call(f, expr, callee, 1, args);
+        }
         self.call_args(f, expr, target, 1, args);
         self.norm(target.ret)
     }

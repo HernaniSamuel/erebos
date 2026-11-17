@@ -1,0 +1,133 @@
+// emit: typeck
+// Generic functions (ADR 0124, 0126): a function with `comptime` parameters is
+// checked in its instances, each its own function, listed after the function
+// by symbol. The `comptime` arguments are written at every call and evaluated
+// there; the others are checked against the instance's signature.
+enum PinState: u8 {
+    Low = 0,
+    High = 1,
+}
+
+#[copy]
+struct Pair {
+    a: u8,
+    b: u8,
+}
+
+const Word: type = u32;
+
+fn Reg(wide: bool) -> type {
+    if wide { u32 } else { u16 }
+}
+
+// A type argument, in the types of the parameters and the result, and in the
+// body.
+fn max(comptime T: type, a: T, b: T) -> T {
+    if a > b { a } else { b }
+}
+
+// A type and a length; the length is a `usize` constant of the instance, in
+// a type, a repeat count and a comparison.
+fn fill(comptime T: type, comptime N: usize, buf: &mut [T; N], v: T) {
+    let mut i: usize = 0;
+    while i < N {
+        (*buf)[i] = v;
+        i += 1;
+    }
+}
+
+fn zeros(comptime N: usize) -> [u8; N] {
+    [0; N]
+}
+
+// A length computed from a parameter is a body of its own, evaluated for each
+// instance.
+fn doubled(comptime N: usize) -> [u8; N * 2] {
+    [0; N * 2]
+}
+
+// A `bool` and an enum value as values, read in the body.
+fn scaled(comptime double: bool, x: u32) -> u32 {
+    if double { x * 2 } else { x }
+}
+
+fn level(comptime state: PinState) -> u32 {
+    match state {
+        PinState::Low => 0,
+        PinState::High => 1,
+    }
+}
+
+// A `comptime` parameter whose type is an earlier one.
+fn splat(comptime T: type, comptime v: T) -> T {
+    v
+}
+
+// A type function with a `comptime` parameter, used as a type.
+fn Wide(comptime wide: bool) -> type {
+    if wide { u32 } else { u16 }
+}
+
+// A parameter that is a type, in a type position and in an expression.
+fn size(comptime T: type) -> usize {
+    size_of(T)
+}
+
+fn same(comptime T: type, comptime U: type) -> bool {
+    comptime T == U
+}
+
+// A function of a type, with a `comptime` parameter after the receiver.
+struct Buf {
+    data: [u8; 4],
+}
+
+impl Buf {
+    fn get(&self, comptime I: usize) -> u8 {
+        self.data[I]
+    }
+}
+
+// An instance whose argument is a reference: the result is tied to the one
+// reference parameter.
+fn pick(comptime T: type, p: T) -> T {
+    p
+}
+
+// A returned reference is tied to the one reference parameter.
+fn lend(comptime T: type, a: T, b: &u8) -> &u8 {
+    b
+}
+
+// A generic function calls another with its own parameters.
+fn twice(comptime T: type, a: T, b: T) -> T {
+    max(T, max(T, a, b), b)
+}
+
+fn uses() {
+    let a: u32 = max(u32, 3, 9);
+    let b: u8 = max(u8, 200, 100);
+    let c: u32 = max(Word, 1, 2);
+    let d: Wide(true) = max(Reg(true), 5, 6);
+    let mut buf: [u16; 3] = [0, 0, 0];
+    fill(u16, 3, &mut buf, 7);
+    let mut wide: [u32; 2] = [0, 0];
+    fill(u32, 2, &mut wide, 7);
+    let z: [u8; 4] = zeros(2 + 2);
+    let dd: [u8; 6] = doubled(3);
+    let e: u32 = scaled(true, 4) + scaled(false, 4);
+    let f: u32 = level(PinState::High) + level(PinState::Low);
+    let g: u8 = splat(u8, 9);
+    let h: i32 = splat(i32, 0 - 3);
+    let s: usize = size(Pair) + size(*const u8);
+    let t: bool = same(u8, u8) || same(u8, u16);
+    let k: Buf = Buf { data: [1, 2, 3, 4] };
+    let m: u8 = k.get(3);
+    let n: Pair = pick(Pair, Pair { a: 1, b: 2 });
+    let o: u32 = twice(u32, 1, 2);
+    let r: &u8 = pick(&u8, &g);
+    let l: &u8 = lend(u16, 1, &g);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

@@ -321,6 +321,27 @@ impl Lowerer<'_> {
         local
     }
 
+    /// The number of the `comptime` parameter that the local `local`, found
+    /// in the scope `depth`, is, if it is one: the function's parameters are
+    /// in its first scope (ADR 0126).
+    pub(super) fn comptime_param(&self, local: LocalId, depth: usize) -> Option<u32> {
+        let generic = self.generic.as_ref()?;
+        if depth != 0 {
+            return None;
+        }
+        generic
+            .params
+            .iter()
+            .position(|&param| param == local)
+            .map(|index| index as u32)
+    }
+
+    /// [`Lowerer::comptime_param`] for the name `name` as a path would find it.
+    pub(super) fn comptime_param_named(&self, name: &str) -> Option<u32> {
+        let (local, depth) = self.find_local_scope(name)?;
+        self.comptime_param(local, depth)
+    }
+
     pub(super) fn find_local(&self, name: &str) -> Option<LocalId> {
         self.find_local_scope(name).map(|(local, _)| local)
     }
@@ -341,6 +362,11 @@ impl Lowerer<'_> {
         if let Some(name) = plain_name(path)
             && let Some((local, depth)) = self.find_local_scope(&name.name)
         {
+            // A `comptime` parameter is a constant of the instance, known
+            // wherever the function's code is (ADR 0126).
+            if let Some(index) = self.comptime_param(local, depth) {
+                return Some(ExprKind::ComptimeParam(index));
+            }
             if self.comptime_floor.is_some_and(|floor| depth < floor) {
                 self.diags.push(
                     Diagnostic::error(

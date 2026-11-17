@@ -244,6 +244,14 @@ impl Checker<'_, '_> {
                         .help("`sym` names a function, an `extern fn`, a static or an `extern static`, and the template gets its symbol (ADR 0079)"),
                 );
             }
+            // No instance is named (ADR 0126).
+            AsmOperandKind::Sym(AsmSym::Fn(id)) if self.hir.fn_(*id).is_generic() => {
+                self.q.diags.push(
+                    Diagnostic::error("ty::asm-sym", "`sym` cannot name a generic function")
+                        .label(operand.span, "a function with `comptime` parameters, which has no symbol of its own")
+                        .help("each instance of a generic function has a symbol, and `sym` names none of them; name an ordinary function that calls the instance (ADR 0079, 0126)"),
+                );
+            }
             AsmOperandKind::Sym(_) | AsmOperandKind::ClobberAbi(_) => {}
         }
     }

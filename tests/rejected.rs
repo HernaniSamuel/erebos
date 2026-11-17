@@ -350,6 +350,13 @@ const CATALOG: &[Snippet] = &[
         "fn injected_f(a: u8, a: u8) {}"
     ),
     s!(
+        "resolve::generic-fixed-symbol",
+        Hir,
+        Items,
+        "#[export]
+fn injected_f(comptime injected_n: usize) {}"
+    ),
+    s!(
         "resolve::mut-extern-param",
         Hir,
         Items,
@@ -681,6 +688,27 @@ fn injected_use(injected_t: InjType) {}"
         Mir,
         Statements,
         "let injected_t: type = u8;"
+    ),
+    s!(
+        "ty::comptime-parameter-type",
+        Mir,
+        Items,
+        "struct InjP { a: u8 }
+fn injected_g(comptime injected_p: InjP) {}
+fn injected_use() {
+    injected_g(InjP { a: 1 });
+}"
+    ),
+    s!(
+        "ty::instantiation-depth",
+        Mir,
+        Items,
+        "fn injected_deep(comptime injected_n: usize) {
+    injected_deep(injected_n + 1);
+}
+fn injected_use() {
+    injected_deep(0);
+}"
     ),
     s!(
         "ty::not-a-type",

@@ -6,10 +6,10 @@ use std::collections::HashSet;
 
 use crate::diag::Diagnostic;
 use crate::hir::{
-    ArrayLen, Block, Comptime, Expr, ExprId, ExprKind, Fn, LocalId, NeverPosition, Ty,
-    TypeInMemory, UnsizedPosition,
+    ArrayLen, Block, Comptime, ComputedUse, Expr, ExprId, ExprKind, Fn, FnId, LocalId,
+    NeverPosition, Ty, TypeInMemory, UnsizedPosition,
 };
-use crate::query::Queries;
+use crate::query::{Queries, ReportScope};
 use crate::span::Span;
 
 use super::{Checker, NeverHelp, memory_position, never_in_memory, unsized_ty};
@@ -17,10 +17,13 @@ use super::{Checker, NeverHelp, memory_position, never_in_memory, unsized_ty};
 /// Reports each `type` written where memory would have its type, which HIR
 /// lowering made `{error}`, and each type computed at compile time written
 /// there whose value is `type` (ADR 0125).
-pub fn report_types_in_memory(q: &mut Queries) {
+pub fn report_types_in_memory(q: &mut Queries, reach: ReportScope) {
     let hir = q.hir;
     for found in &hir.types_in_memory {
         let TypeInMemory { span, position } = *found;
+        if !q.reaches(span, reach) {
+            continue;
+        }
         q.diags
             .push(type_in_memory(span, &memory_position(position)));
     }
@@ -33,40 +36,62 @@ pub fn report_types_in_memory(q: &mut Queries) {
 pub fn report_computed_uses(q: &mut Queries) {
     let hir = q.hir;
     for found in &hir.computed_uses {
-        let Ty::Computed(id) = found.ty else {
+        // Those of a generic function are reported by each instance.
+        if let Ty::Computed(id) = found.ty
+            && hir.fn_(id).generic_of.is_some()
+        {
             continue;
-        };
-        let ty = q.computed_type_raw(id);
-        let span = found.span;
-        match (ty, found.position) {
-            (Ty::Type, UnsizedPosition::Memory(position)) if position != NeverPosition::Const => {
-                q.diags
-                    .push(type_in_memory(span, &memory_position(position)));
-            }
-            (Ty::Never, UnsizedPosition::Memory(position)) => {
-                let help = match position {
-                    NeverPosition::Static => NeverHelp::Static,
-                    NeverPosition::Register => NeverHelp::Register,
-                    NeverPosition::BitField => NeverHelp::BitField,
-                    _ => NeverHelp::Unit,
-                };
-                q.diags
-                    .push(never_in_memory(span, &memory_position(position), help));
-            }
-            (
-                Ty::Slice(_),
-                UnsizedPosition::Memory(NeverPosition::Pointee | NeverPosition::Referent),
-            ) => {}
-            (Ty::Slice(_), position) => {
-                let what = super::position(position);
-                q.diags.push(
-                    unsized_ty(ty)
-                        .label(span, format!("`{ty}` as {what}"))
-                        .help("its length is known only at run time, so it exists only behind a pointer, as a slice: `*const [T]` or `*mut [T]` (ADR 0031)"),
-                );
-            }
-            _ => {}
         }
+        report_computed_use(q, found);
+    }
+}
+
+/// [`report_computed_uses`] for the types computed from the parameters of
+/// the generic function `generic`, in the instance being checked
+/// (ADR 0126): `id(type, u8)` has a parameter of type `type`, and `[T; 4]` is
+/// an array of `type` with `T = type`.
+pub fn report_instance_computed_uses(q: &mut Queries, generic: FnId) {
+    let hir = q.hir;
+    let uses = q.generic_computed_uses(generic).to_vec();
+    for index in uses {
+        report_computed_use(q, &hir.computed_uses[index]);
+    }
+}
+
+fn report_computed_use(q: &mut Queries, found: &ComputedUse) {
+    let Ty::Computed(id) = found.ty else {
+        return;
+    };
+    let ty = q.computed_type_raw(id);
+    let span = found.span;
+    match (ty, found.position) {
+        (Ty::Type, UnsizedPosition::Memory(position)) if position != NeverPosition::Const => {
+            q.diags
+                .push(type_in_memory(span, &memory_position(position)));
+        }
+        (Ty::Never, UnsizedPosition::Memory(position)) => {
+            let help = match position {
+                NeverPosition::Static => NeverHelp::Static,
+                NeverPosition::Register => NeverHelp::Register,
+                NeverPosition::BitField => NeverHelp::BitField,
+                _ => NeverHelp::Unit,
+            };
+            q.diags
+                .push(never_in_memory(span, &memory_position(position), help));
+        }
+        (
+            Ty::Slice(_),
+            UnsizedPosition::Memory(NeverPosition::Pointee | NeverPosition::Referent),
+        ) => {}
+        (Ty::Slice(_), position) => {
+            let what = super::position(position);
+            q.diags.push(
+                unsized_ty(ty)
+                    .label(span, format!("`{ty}` as {what}"))
+                    .help("its length is known only at run time, so it exists only behind a pointer, as a slice: `*const [T]` or `*mut [T]` (ADR 0031)"),
+            );
+        }
+        _ => {}
     }
 }
 
@@ -118,6 +143,7 @@ impl Checker<'_, '_> {
             ExprKind::Unit => expected == Some(Ty::Type),
             ExprKind::Const(id) => self.norm(self.hir.const_(*id).ty) == Ty::Type,
             ExprKind::Local(id) => self.local_ty(f, *id) == Ty::Type,
+            ExprKind::ComptimeParam(index) => self.comptime_param_ty(f, *index) == Ty::Type,
             ExprKind::Call { callee, .. } => self.norm(self.hir.fn_(*callee).ret) == Ty::Type,
             ExprKind::Comptime(inner) => self.is_type_expr(f, inner, expected),
             ExprKind::Ref { place: inner, .. } | ExprKind::Repeat(inner, _) => {
@@ -332,6 +358,7 @@ impl Checker<'_, '_> {
         if self.compile_time(f) {
             return;
         }
+        let hir = self.hir;
         let tables = &self.q.tables[self.instance];
         let mut found: Vec<(Span, &str)> = Vec::new();
         let mut skip: HashSet<ExprId> = HashSet::new();
@@ -347,11 +374,16 @@ impl Checker<'_, '_> {
                     "a value of type `type`"
                 }
                 ExprKind::Comptime(_) => "",
+                // The argument of a `comptime` parameter is a place required
+                // at compile time too (ADR 0126).
+                _ if tables.is_comptime_arg(e.id) => "",
                 _ if lets.contains(&e.id) => "",
                 ExprKind::Binary(_, lhs, _, _) if tables.expr_ty(lhs.id) == Ty::Type => {
                     "a comparison of types"
                 }
-                ExprKind::Call { .. } if tables.expr_ty(e.id) == Ty::Type => {
+                ExprKind::Call { callee, .. }
+                    if tables.expr_ty(e.id) == Ty::Type && hir.fn_(*callee).is_type_fn() =>
+                {
                     "a call of a type function"
                 }
                 _ if tables.expr_ty(e.id) == Ty::Type => "a value of type `type`",

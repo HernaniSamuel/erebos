@@ -1,0 +1,110 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_generic_instantiated_errors.ers
+---
+--- errors ---
+ty::mismatched-types
+
+  × mismatched types
+   ╭─[typeck_generic_instantiated_errors.ers:8:19]
+ 7 │ fn unused(comptime N: usize) -> u32 {
+ 8 │     let x: bool = 1;
+   ·                   ┬
+   ·                   ╰── expected `bool`, found an integer
+ 9 │     x
+   ╰────
+
+  in `unused(1)`, called at typeck_generic_instantiated_errors.ers:19:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_generic_instantiated_errors.ers:9:5]
+  8 │     let x: bool = 1;
+  9 │     x
+    ·     ┬
+    ·     ╰── expected `u32`, found `bool`
+ 10 │ }
+    ╰────
+
+  in `unused(1)`, called at typeck_generic_instantiated_errors.ers:19:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_generic_instantiated_errors.ers:13:9]
+ 12 │ fn unused_too(comptime T: type, a: T) -> T {
+ 13 │     a + true
+    ·         ──┬─
+    ·           ╰── expected `u8`, found `bool`
+ 14 │ }
+    ╰────
+
+  in `unused_too(u8)`, called at typeck_generic_instantiated_errors.ers:20:5
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_generic_instantiated_errors.ers:16:35]
+ 15 │ 
+ 16 │ fn written(comptime N: usize, a: [!; 2], b: *const type, c: [u8], d: [&u8; 2]) {}
+    ·                                   ┬
+    ·                                   ╰── `!` as an array element
+ 17 │ 
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+
+  in `written(1)`, called at typeck_generic_instantiated_errors.ers:21:5
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_generic_instantiated_errors.ers:16:52]
+ 15 │ 
+ 16 │ fn written(comptime N: usize, a: [!; 2], b: *const type, c: [u8], d: [&u8; 2]) {}
+    ·                                                    ──┬─
+    ·                                                      ╰── `type` as the pointee of a pointer
+ 17 │ 
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+
+  in `written(1)`, called at typeck_generic_instantiated_errors.ers:21:5
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+    ╭─[typeck_generic_instantiated_errors.ers:16:61]
+ 15 │ 
+ 16 │ fn written(comptime N: usize, a: [!; 2], b: *const type, c: [u8], d: [&u8; 2]) {}
+    ·                                                             ──┬─
+    ·                                                               ╰── `[u8]` as the type of a parameter
+ 17 │ 
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+
+  in `written(1)`, called at typeck_generic_instantiated_errors.ers:21:5
+ty::reference-position
+
+  × a reference cannot be an array element
+    ╭─[typeck_generic_instantiated_errors.ers:16:71]
+ 15 │ 
+ 16 │ fn written(comptime N: usize, a: [!; 2], b: *const type, c: [u8], d: [&u8; 2]) {}
+    ·                                                                       ─┬─
+    ·                                                                        ╰── `&u8` is a reference
+ 17 │ 
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `written(1)`, called at typeck_generic_instantiated_errors.ers:21:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_generic_instantiated_errors.ers:21:25]
+ 20 │     unused_too(u8, 1);
+ 21 │     written(1, 0, 0, 0, 0);
+    ·                         ┬
+    ·                         ╰── expected `[&u8; 2]`, found an integer
+ 22 │ }
+    ╰────

@@ -11,7 +11,7 @@ use std::collections::HashSet;
 
 use crate::diag::Diagnostic;
 use crate::hir::{Block, ExprId, ExprKind, Fn, NeverPosition, ReferencePosition, Ty};
-use crate::query::Queries;
+use crate::query::{Queries, ReportScope};
 use crate::span::Span;
 
 use super::{Checker, memory_position};
@@ -56,9 +56,12 @@ fn diagnostic(what: &str) -> Diagnostic {
 /// Reports each reference type written where none may be, which HIR lowering
 /// recorded at the outermost reference of the type (ADR 0105): the type is
 /// reported once, whatever it holds.
-pub fn report_reference_types(q: &mut Queries) {
+pub fn report_reference_types(q: &mut Queries, reach: ReportScope) {
     let hir = q.hir;
     for found in &hir.reference_types {
+        if !q.reaches(found.span, reach) {
+            continue;
+        }
         let ty = found.ty;
         q.diags.push(
             diagnostic(&describe(found.position))

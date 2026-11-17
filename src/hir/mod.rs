@@ -1181,6 +1181,14 @@ pub struct Fn {
     /// The type a function of a type belongs to, and the form of its
     /// receiver (ADR 0113). `None` for any other function.
     pub owner: Option<FnOwner>,
+    /// The parameters written `comptime`, in order (ADR 0126): the locals
+    /// whose values an instance is given. A function with one is generic.
+    pub comptime_params: Vec<LocalId>,
+    /// For a body run at compile time that is part of a generic function
+    /// (a type computed from its parameters, a length, a value): that
+    /// function. Its instance is that of the function it is part of, and
+    /// has the same arguments (ADR 0126).
+    pub generic_of: Option<FnId>,
 }
 
 /// What makes a function a function of a type (ADR 0113).
@@ -1204,6 +1212,18 @@ impl Fn {
     /// a `comptime` block's, a value's, or a type function's (ADR 0125).
     pub fn is_compile_time(&self) -> bool {
         self.comptime.is_some() || self.is_type_fn()
+    }
+
+    /// Whether the function has `comptime` parameters: it is checked and
+    /// built only in its instances (ADR 0126).
+    pub fn is_generic(&self) -> bool {
+        !self.comptime_params.is_empty()
+    }
+
+    /// Whether the function, or the function it is part of, is generic: its
+    /// instances carry the values of `comptime` arguments.
+    pub fn has_instances(&self) -> bool {
+        self.is_generic() || self.generic_of.is_some()
     }
 
     pub fn local(&self, id: LocalId) -> &Local {
@@ -1530,6 +1550,11 @@ pub enum ExprKind {
     /// `[value; N]`
     Repeat(Box<Expr>, ArrayLen),
     Local(LocalId),
+    /// The value of the `comptime` parameter number `n` (in the order of
+    /// the function's `comptime` parameters) of the instance being checked or
+    /// built (ADR 0126): a constant of the instance, in the generic function
+    /// and in the bodies computed at compile time that are part of it.
+    ComptimeParam(u32),
     Call {
         callee: FnId,
         args: Vec<Expr>,
@@ -1831,6 +1856,7 @@ impl Expr {
             | ExprKind::Variant(_, _, None)
             | ExprKind::ContextVariant(_, _, None)
             | ExprKind::Local(_)
+            | ExprKind::ComptimeParam(_)
             | ExprKind::Continue { .. }
             | ExprKind::Break { value: None, .. }
             | ExprKind::Return(None) => {}

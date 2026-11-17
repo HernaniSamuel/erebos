@@ -1,0 +1,57 @@
+// Generic functions (ADR 0124, 0126), the smallest program: `max` with two
+// integer types, and `fill`, whose instance is named by a pointer type and a
+// length, so that its symbol holds a space, brackets and a comma. Each result
+// is compared with the same call evaluated at compile time.
+// expect-output: 9 200
+// expect-output: 7 7 7 7
+// expect-output: ok
+// expect-exit: 0
+mod board;
+use board::{exit, print_u32, putc};
+
+fn max(comptime T: type, a: T, b: T) -> T {
+    if a > b { a } else { b }
+}
+
+fn fill(comptime P: type, comptime N: usize, p: P, v: u8) {
+    let mut i: usize = 0;
+    while i < N {
+        unsafe {
+            (*p)[i] = v;
+        }
+        i += 1;
+    }
+}
+
+entry fn main() -> ! {
+    let x: u32 = max(u32, 3, 9);
+    let y: u8 = max(u8, 200, 100);
+    print_u32(x);
+    putc(b' ');
+    print_u32(y as u32);
+    putc(b'\n');
+
+    let mut buf: [u8; 4] = [0, 0, 0, 0];
+    fill(*mut [u8; 4], 4, &raw mut buf, 7);
+    let mut i: usize = 0;
+    while i < 4 {
+        if i > 0 {
+            putc(b' ');
+        }
+        print_u32(buf[i] as u32);
+        i += 1;
+    }
+    putc(b'\n');
+
+    if x == (comptime max(u32, 3, 9)) && y == (comptime max(u8, 200, 100)) {
+        putc(b'o');
+        putc(b'k');
+        putc(b'\n');
+    }
+    exit(0)
+}
+
+panic fn on_panic() -> ! {
+    putc(b'p');
+    exit(1)
+}

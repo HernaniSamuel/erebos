@@ -1,0 +1,25 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/parse_comptime_params_errors.ers
+---
+--- errors ---
+parser::unexpected-token
+
+  × expected identifier, found `mut`
+   ╭─[parse_comptime_params_errors.ers:4:21]
+ 3 │ // syntax error (ADR 0126), and `comptime` is a word of its own, not a name.
+ 4 │ fn mutable(comptime mut x: u8) {}
+   ·                     ─┬─
+   ·                      ╰── expected identifier
+ 5 │ 
+   ╰────
+parser::unexpected-token
+
+  × expected identifier, found `:`
+   ╭─[parse_comptime_params_errors.ers:6:18]
+ 5 │ 
+ 6 │ fn named(comptime: u8) {}
+   ·                  ┬
+   ·                  ╰── expected identifier
+   ╰────

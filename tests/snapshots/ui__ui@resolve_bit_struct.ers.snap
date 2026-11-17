@@ -440,6 +440,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "configure",
@@ -592,6 +594,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "main",
@@ -639,6 +643,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "on_panic",
@@ -686,6 +692,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "STOP",
@@ -735,6 +743,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "DLAB",
@@ -784,6 +794,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "NO_PARITY",
@@ -831,6 +843,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "WordLength::Five",
@@ -881,6 +895,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "WordLength::Six",
@@ -931,6 +947,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "WordLength::Seven",
@@ -981,6 +999,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "WordLength::Eight",
@@ -1031,6 +1051,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "default",
@@ -1088,6 +1110,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "bits",
@@ -1138,6 +1162,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "default",
@@ -1184,6 +1210,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "bits",
@@ -1253,6 +1281,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "bits",
@@ -1322,6 +1352,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "default",
@@ -1370,6 +1402,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "bits",
@@ -1420,6 +1454,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
     ],
     consts: [

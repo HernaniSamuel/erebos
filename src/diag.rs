@@ -32,6 +32,9 @@ pub struct Diagnostic {
     /// Facts about the error that are no advice, in the order they were
     /// added, each on its own line after the help.
     pub notes: Vec<String>,
+    /// The notes of an instance's chain were added (ADR 0126): the
+    /// diagnostic is of an instance, and no other instance adds its own.
+    pub chain_noted: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -57,6 +60,7 @@ impl Diagnostic {
             labels: Vec::new(),
             help: None,
             notes: Vec::new(),
+            chain_noted: false,
         }
     }
 
@@ -76,6 +80,13 @@ impl Diagnostic {
     /// Adds a note after the ones already there.
     pub fn note(mut self, note: impl Into<String>) -> Self {
         self.notes.push(note.into());
+        self
+    }
+
+    /// Marks the diagnostic as carrying the notes of its instance's chain
+    /// already (ADR 0126).
+    pub fn chained(mut self) -> Self {
+        self.chain_noted = true;
         self
     }
 }
@@ -108,6 +119,24 @@ impl Diagnostics {
 
     pub fn append(&mut self, other: Diagnostics) {
         self.list.extend(other.list);
+    }
+
+    /// Adds `notes` to the diagnostics from number `from` on whose primary
+    /// label lies within `within` and that carry the notes of no chain yet
+    /// (ADR 0126): what the checking of one instance of a generic function
+    /// found, which it reports in the function's code.
+    pub fn annotate(&mut self, from: usize, within: Span, notes: &[String]) {
+        for diag in &mut self.list[from..] {
+            let inside = diag.labels.first().is_some_and(|label| {
+                label.span.file == within.file
+                    && label.span.lo >= within.lo
+                    && label.span.hi <= within.hi
+            });
+            if inside && !diag.chain_noted {
+                diag.notes.extend(notes.iter().cloned());
+                diag.chain_noted = true;
+            }
+        }
     }
 
     /// The diagnostics in source order: by the position of their primary

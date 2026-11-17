@@ -3,7 +3,7 @@
 
 use crate::diag::Diagnostic;
 use crate::hir::{self, Block, EnumId, Expr, ExprKind, Fn, Stmt, StructId, Ty};
-use crate::query::Queries;
+use crate::query::{Queries, ReportScope};
 
 use super::Checker;
 use super::place::Through;
@@ -202,9 +202,12 @@ const ARRAY_HELP: &str = "no element of an array or a slice is ever moved out (A
 /// (ADR 0101). A type with such an array inside is reported at the array
 /// only: `[[Transfer; 2]; 2]` once. The types are remembered, so that no
 /// expression is reported for making one of them (`report_made_arrays`).
-pub fn report_linear_arrays(q: &mut Queries) {
+pub fn report_linear_arrays(q: &mut Queries, reach: ReportScope) {
     let hir = q.hir;
     for &(span, written) in &hir.array_types {
+        if !q.reaches(span, reach) {
+            continue;
+        }
         // Not normalized before it is known to be an error: evaluating the
         // lengths of every array written would change when, and where, a
         // length that cycles is reported.
@@ -422,6 +425,7 @@ fn operands_of<'a>(expr: &'a Expr, operands: &mut Vec<&'a Expr>, blocks: &mut Ve
         | ExprKind::Variant(_, _, None)
         | ExprKind::ContextVariant(_, _, None)
         | ExprKind::Local(_)
+        | ExprKind::ComptimeParam(_)
         | ExprKind::Continue { .. }
         | ExprKind::Break { value: None, .. }
         | ExprKind::Return(None) => {}

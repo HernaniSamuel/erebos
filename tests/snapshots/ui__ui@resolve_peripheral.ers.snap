@@ -90,6 +90,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "on_panic",
@@ -137,6 +139,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "LSR",
@@ -186,6 +190,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "UART1_BASE",
@@ -235,6 +241,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "offset",
@@ -280,6 +288,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "address",
@@ -325,6 +335,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
     ],
     consts: [

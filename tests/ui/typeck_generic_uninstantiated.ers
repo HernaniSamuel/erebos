@@ -1,0 +1,18 @@
+// emit: typeck
+// A generic function that is never instantiated gets name resolution only
+// (ADR 0028, 0126): its type errors are not reported, nor are the errors of
+// the types written in its signature, and it is not in the dump.
+// `typeck_generic_instantiated_errors.ers` has the same functions called.
+fn unused(comptime N: usize) -> u32 {
+    let x: bool = 1;
+    x
+}
+
+fn unused_too(comptime T: type, a: T) -> T {
+    a + true
+}
+
+fn written(comptime N: usize, a: [!; 2], b: *const type, c: [u8], d: [&u8; 2]) {}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

@@ -18,6 +18,7 @@ File {
                 receiver: None,
                 params: [
                     Param {
+                        comptime: None,
                         mutable: false,
                         name: Ident {
                             name: "a",
@@ -46,6 +47,7 @@ File {
                         },
                     },
                     Param {
+                        comptime: None,
                         mutable: false,
                         name: Ident {
                             name: "b",
@@ -74,6 +76,7 @@ File {
                         },
                     },
                     Param {
+                        comptime: None,
                         mutable: false,
                         name: Ident {
                             name: "c",
@@ -115,6 +118,7 @@ File {
                         },
                     },
                     Param {
+                        comptime: None,
                         mutable: false,
                         name: Ident {
                             name: "d",
@@ -150,6 +154,7 @@ File {
                         },
                     },
                     Param {
+                        comptime: None,
                         mutable: false,
                         name: Ident {
                             name: "e",
@@ -185,6 +190,7 @@ File {
                         },
                     },
                     Param {
+                        comptime: None,
                         mutable: false,
                         name: Ident {
                             name: "f",
@@ -244,6 +250,7 @@ File {
                 receiver: None,
                 params: [
                     Param {
+                        comptime: None,
                         mutable: false,
                         name: Ident {
                             name: "x",
@@ -265,6 +272,7 @@ File {
                         },
                     },
                     Param {
+                        comptime: None,
                         mutable: false,
                         name: Ident {
                             name: "raw",
@@ -286,6 +294,7 @@ File {
                         },
                     },
                     Param {
+                        comptime: None,
                         mutable: true,
                         name: Ident {
                             name: "p",

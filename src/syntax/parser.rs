@@ -1649,6 +1649,7 @@ impl Parser<'_> {
                 .help("a receiver is the first parameter of a function in an `impl` block, as in `fn count(&self) -> usize`; it names the value the function is called on (ADR 0113)"),
             );
             return Ok(Param {
+                comptime: None,
                 mutable: false,
                 name: Ident {
                     name: "self".to_owned(),
@@ -1660,11 +1661,19 @@ impl Parser<'_> {
                 },
             });
         }
-        let mutable = self.eat(TokenKind::Mut).is_some();
+        // `comptime` takes no `mut`: the parameter is a constant of its
+        // instance (ADR 0126), so `mut` there is an unexpected token.
+        let comptime = self.eat(TokenKind::Comptime).map(|token| token.span);
+        let mutable = comptime.is_none() && self.eat(TokenKind::Mut).is_some();
         let name = self.ident()?;
         self.expect(TokenKind::Colon)?;
         let ty = self.ty()?;
-        Ok(Param { mutable, name, ty })
+        Ok(Param {
+            comptime,
+            mutable,
+            name,
+            ty,
+        })
     }
 
     /// Parses `item, item, ...)` after an opening `(`, allowing a trailing

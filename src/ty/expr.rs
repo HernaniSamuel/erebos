@@ -243,6 +243,9 @@ impl Checker<'_, '_> {
     /// Each argument is checked against its parameter's type.
     pub(super) fn call(&mut self, f: &Fn, expr: &Expr, callee: hir::FnId, args: &[Expr]) -> Ty {
         let target = self.hir.fn_(callee);
+        if target.is_generic() {
+            return self.generic_call(f, expr, callee, 0, args);
+        }
         self.call_args(f, expr, target, 0, args);
         self.norm(target.ret)
     }
@@ -260,21 +263,7 @@ impl Checker<'_, '_> {
     ) {
         let params = &target.params()[skip..];
         if args.len() != params.len() {
-            let plural = if params.len() == 1 { "" } else { "s" };
-            self.q.diags.push(
-                Diagnostic::error(
-                    "ty::wrong-arg-count",
-                    format!(
-                        "`{}` takes {} argument{plural}, but {} {} given",
-                        target.path,
-                        params.len(),
-                        args.len(),
-                        if args.len() == 1 { "was" } else { "were" }
-                    ),
-                )
-                .label(expr.span, "in this call")
-                .label(target.name_span, "declared here"),
-            );
+            self.wrong_arg_count(expr, target, params.len(), args.len());
         }
         for (i, arg) in args.iter().enumerate() {
             // Extra arguments were reported above; `{error}` keeps them quiet.
@@ -282,6 +271,24 @@ impl Checker<'_, '_> {
             let expected = self.norm(expected);
             self.check(f, arg, Some(expected));
         }
+    }
+
+    /// `ty::wrong-arg-count`: the call `expr` of `target` gives `given`
+    /// arguments for `takes` parameters.
+    pub(super) fn wrong_arg_count(&mut self, expr: &Expr, target: &Fn, takes: usize, given: usize) {
+        let plural = if takes == 1 { "" } else { "s" };
+        self.q.diags.push(
+            Diagnostic::error(
+                "ty::wrong-arg-count",
+                format!(
+                    "`{}` takes {takes} argument{plural}, but {given} {} given",
+                    target.path,
+                    if given == 1 { "was" } else { "were" }
+                ),
+            )
+            .label(expr.span, "in this call")
+            .label(target.name_span, "declared here"),
+        );
     }
 
     /// `len(s)` takes any slice, or a pointer to an array, which converts

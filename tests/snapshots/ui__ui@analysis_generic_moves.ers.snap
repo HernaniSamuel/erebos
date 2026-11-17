@@ -1,0 +1,22 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/analysis_generic_moves.ers
+---
+--- errors ---
+analysis::use-after-move
+
+  × use of moved value `a`
+    ╭─[analysis_generic_moves.ers:12:16]
+ 10 │ fn twice(comptime T: type, a: T) {
+ 11 │     let b: T = a;
+    ·                ┬
+    ·                ╰── moved here
+ 12 │     let c: T = a;
+    ·                ┬
+    ·                ╰── used here, after it was moved
+ 13 │ }
+    ╰────
+  help: mark `Token` with `#[copy]` if its values may be duplicated (ADR 0097)
+
+  in `twice(Token)`, called at analysis_generic_moves.ers:17:5

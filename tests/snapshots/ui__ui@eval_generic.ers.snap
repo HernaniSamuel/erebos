@@ -1,0 +1,340 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/eval_generic.ers
+---
+--- mir ---
+fn max(u32)(_1: u32, _2: u32) -> u32 {
+    let _0: u32;
+    let _1: u32; // a
+    let _2: u32; // b
+    let _3: bool;
+    let _4: u32;
+
+    bb0: {
+        _3 = Gt(copy _1, copy _2);
+        if copy _3 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _4 = copy _1;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _4 = copy _2;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _4;
+        return;
+    }
+}
+
+fn max(u8)(_1: u8, _2: u8) -> u8 {
+    let _0: u8;
+    let _1: u8; // a
+    let _2: u8; // b
+    let _3: bool;
+    let _4: u8;
+
+    bb0: {
+        _3 = Gt(copy _1, copy _2);
+        if copy _3 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _4 = copy _1;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _4 = copy _2;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _4;
+        return;
+    }
+}
+
+fn sum(4)(_1: u32) -> u32 {
+    let _0: u32;
+    let _1: u32; // v
+    let _2: u32; // total
+    let _3: usize; // i
+    let _4: usize;
+    let _5: bool;
+
+    bb0: {
+        _2 = const 0_u32;
+        _3 = const 0_usize;
+        goto -> bb1;
+    }
+
+    bb1: {
+        _4 = copy _3;
+        _5 = Lt(copy _4, const 4_usize);
+        if copy _5 -> [true: bb2, false: bb3];
+    }
+
+    bb2: {
+        _2 = Add(copy _2, copy _1);
+        _3 = Add(copy _3, const 1_usize);
+        goto -> bb1;
+    }
+
+    bb3: {
+        _0 = copy _2;
+        return;
+    }
+}
+
+fn double(2)() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        _1 = Mul(const 2_usize, const 2_usize);
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Pick(false)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        if const false -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _1 = const type u32;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const type u8;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Pick(true)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _1 = const type u32;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const type u8;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn zeros(3)() -> [u8; 3] {
+    let _0: [u8; 3];
+    let _1: [u8; 3];
+    let _2: usize;
+    let _3: bool;
+
+    bb0: {
+        _2 = const 0_usize;
+        goto -> bb1;
+    }
+
+    bb1: {
+        _3 = Lt(copy _2, const 3_usize);
+        if copy _3 -> [true: bb2, false: bb3];
+    }
+
+    bb2: {
+        _1[_2] = const 0_u8;
+        _2 = Add(copy _2, const 1_usize);
+        goto -> bb1;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn runtime() -> [u8; 3] {
+    let _0: [u8; 3];
+    let _1: [u8; 3];
+
+    bb0: {
+        _1 = call zeros(3)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+comptime fn BIGGEST() -> u32 {
+    let _0: u32;
+    let _1: u32;
+
+    bb0: {
+        _1 = call max(u32)(const 3_u32, const 9_u32);
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn TOTAL() -> u32 {
+    let _0: u32;
+    let _1: u32;
+
+    bb0: {
+        _1 = call sum(4)(const 5_u32);
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Chosen() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Pick(true)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: bool;
+    let _2: bool;
+    let _3: u8;
+    let _4: bool;
+    let _5: bool;
+    let _6: bool;
+    let _7: bool;
+
+    bb0: {
+        _1 = Eq(const 9_u32, const 9_u32);
+        if copy _1 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = Eq(const 20_u32, const 20_u32);
+        if copy _2 -> [true: bb3, false: bb4];
+    }
+
+    bb2: {
+        panic(assertion failed);
+    }
+
+    bb3: {
+        _3 = call max(u8)(const 200_u8, const 100_u8);
+        _4 = Eq(copy _3, const 200_u8);
+        if copy _4 -> [true: bb5, false: bb6];
+    }
+
+    bb4: {
+        panic(assertion failed);
+    }
+
+    bb5: {
+        _5 = Eq(const type u32, const type u32);
+        if copy _5 -> [true: bb7, false: bb8];
+    }
+
+    bb6: {
+        panic(assertion failed);
+    }
+
+    bb7: {
+        _6 = Eq(const 1_usize, const 1_usize);
+        if copy _6 -> [true: bb9, false: bb10];
+    }
+
+    bb8: {
+        panic(assertion failed);
+    }
+
+    bb9: {
+        _7 = Eq(const 4_usize, const 4_usize);
+        if copy _7 -> [true: bb11, false: bb12];
+    }
+
+    bb10: {
+        panic(assertion failed);
+    }
+
+    bb11: {
+        return;
+    }
+
+    bb12: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Pick(false)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn length() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        _1 = call double(2)();
+        _0 = copy _1;
+        return;
+    }
+}

@@ -1,0 +1,352 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_generic_errors.ers
+---
+--- errors ---
+ty::comptime-parameter-type
+
+  × a `comptime` parameter cannot have type `Point`
+    ╭─[typeck_generic_errors.ers:18:26]
+ 17 │ // payloads.
+ 18 │ fn takes_struct(comptime p: Point) {}
+    ·                          ┬
+    ·                          ╰── a `comptime` parameter of type `Point`
+ 19 │ 
+    ╰────
+  help: a `comptime` parameter is a `type`, an integer, a `bool` or an enum without payloads,
+        whose values the compiler compares directly (ADR 0124, 0126)
+
+  in `takes_struct`, called at typeck_generic_errors.ers:28:5
+ty::comptime-parameter-type
+
+  × a `comptime` parameter cannot have type `*const u8`
+    ╭─[typeck_generic_errors.ers:20:27]
+ 19 │ 
+ 20 │ fn takes_pointer(comptime p: *const u8) {}
+    ·                           ┬
+    ·                           ╰── a `comptime` parameter of type `*const u8`
+ 21 │ 
+    ╰────
+  help: a `comptime` parameter is a `type`, an integer, a `bool` or an enum without payloads,
+        whose values the compiler compares directly (ADR 0124, 0126)
+
+  in `takes_pointer`, called at typeck_generic_errors.ers:29:5
+ty::comptime-parameter-type
+
+  × a `comptime` parameter cannot have type `Shape`
+    ╭─[typeck_generic_errors.ers:22:28]
+ 21 │ 
+ 22 │ fn takes_payloads(comptime s: Shape) {}
+    ·                            ┬
+    ·                            ╰── a `comptime` parameter of type `Shape`
+ 23 │ 
+    ╰────
+  help: a `comptime` parameter is a `type`, an integer, a `bool` or an enum without payloads,
+        whose values the compiler compares directly (ADR 0124, 0126)
+
+  in `takes_payloads`, called at typeck_generic_errors.ers:30:5
+ty::comptime-parameter-type
+
+  × a `comptime` parameter cannot have type `Point`
+    ╭─[typeck_generic_errors.ers:25:43]
+ 24 │ // The type of the parameter is the argument before it.
+ 25 │ fn takes_value(comptime T: type, comptime v: T) {}
+    ·                                           ┬
+    ·                                           ╰── a `comptime` parameter of type `Point`
+ 26 │ 
+    ╰────
+  help: a `comptime` parameter is a `type`, an integer, a `bool` or an enum without payloads,
+        whose values the compiler compares directly (ADR 0124, 0126)
+
+  in `takes_value`, called at typeck_generic_errors.ers:31:5
+ty::type-at-run-time
+
+  × a parameter of type `type` must be `comptime`
+    ╭─[typeck_generic_errors.ers:35:25]
+ 34 │ 
+ 35 │ fn id(comptime T: type, x: T) -> T {
+    ·                         ┬
+    ·                         ╰── its value would exist at run time
+ 36 │     x
+    ╰────
+  help: a type is a value only at compile time: make the parameter `comptime`, as in `comptime T:
+        type` (ADR 0125, 0126)
+
+  in `id(type)`, called at typeck_generic_errors.ers:47:5
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_generic_errors.ers:36:5]
+ 35 │ fn id(comptime T: type, x: T) -> T {
+ 36 │     x
+    ·     ┬
+    ·     ╰── a value of type `type`
+ 37 │ }
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+
+  in `id(type)`, called at typeck_generic_errors.ers:47:5
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_generic_errors.ers:42:14]
+ 41 │ fn arrays(comptime T: type) -> usize {
+ 42 │     size_of([T; 4])
+    ·              ┬
+    ·              ╰── `type` as an array element
+ 43 │ }
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+
+  in `arrays(type)`, called at typeck_generic_errors.ers:49:5
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_generic_errors.ers:47:5]
+ 46 │     // A parameter of type `type` that is not `comptime`.
+ 47 │     id(type, u8);
+    ·     ──────┬─────
+    ·           ╰── a value of type `type`
+ 48 │     // An array of `type`.
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_generic_errors.ers:56:14]
+ 55 │     let t: u8 = id(u8, 1);
+ 56 │     only(u8, n);
+    ·              ┬
+    ·              ╰── expected `u8`, found `usize`
+ 57 │     id(u8, 300);
+    ╰────
+  help: integer types never convert implicitly; use `as u8` (ADR 0008)
+ty::literal-out-of-range
+
+  × literal out of range for `u8`
+    ╭─[typeck_generic_errors.ers:57:12]
+ 56 │     only(u8, n);
+ 57 │     id(u8, 300);
+    ·            ─┬─
+    ·             ╰── `300` does not fit in `u8`
+ 58 │     id(n, 1);
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_generic_errors.ers:58:8]
+ 57 │     id(u8, 300);
+ 58 │     id(n, 1);
+    ·        ┬
+    ·        ╰── expected `type`, found `usize`
+ 59 │     id(u8, 1, 2);
+    ╰────
+ty::not-comptime
+
+  × `n` is only known at run time
+    ╭─[typeck_generic_errors.ers:58:8]
+ 57 │     id(u8, 300);
+ 58 │     id(n, 1);
+    ·        ┬
+    ·        ╰── a variable of the running program, used at compile time
+ 59 │     id(u8, 1, 2);
+    ╰────
+  help: the argument of a `comptime` parameter is evaluated where the call is written: it can use
+        constants, literals, the `comptime` parameters of its function and function calls (ADR
+        0029, 0126)
+ty::wrong-arg-count
+
+  × `id` takes 2 arguments, but 3 were given
+    ╭─[typeck_generic_errors.ers:59:5]
+ 34 │ 
+ 35 │ fn id(comptime T: type, x: T) -> T {
+    ·    ─┬
+    ·     ╰── declared here
+ 36 │     x
+ 37 │ }
+ 38 │ 
+ 39 │ fn only(comptime T: type, v: T) {}
+ 40 │ 
+ 41 │ fn arrays(comptime T: type) -> usize {
+ 42 │     size_of([T; 4])
+ 43 │ }
+ 44 │ 
+ 45 │ fn instances() {
+ 46 │     // A parameter of type `type` that is not `comptime`.
+ 47 │     id(type, u8);
+ 48 │     // An array of `type`.
+ 49 │     arrays(type);
+ 50 │ }
+ 51 │ 
+ 52 │ // The arguments are required at compile time and checked against the type
+ 53 │ // the earlier ones give.
+ 54 │ fn variable(n: usize) {
+ 55 │     let t: u8 = id(u8, 1);
+ 56 │     only(u8, n);
+ 57 │     id(u8, 300);
+ 58 │     id(n, 1);
+ 59 │     id(u8, 1, 2);
+    ·     ──────┬─────
+    ·           ╰── in this call
+ 60 │     id(u8);
+    ╰────
+ty::wrong-arg-count
+
+  × `id` takes 2 arguments, but 1 was given
+    ╭─[typeck_generic_errors.ers:60:5]
+ 34 │ 
+ 35 │ fn id(comptime T: type, x: T) -> T {
+    ·    ─┬
+    ·     ╰── declared here
+ 36 │     x
+ 37 │ }
+ 38 │ 
+ 39 │ fn only(comptime T: type, v: T) {}
+ 40 │ 
+ 41 │ fn arrays(comptime T: type) -> usize {
+ 42 │     size_of([T; 4])
+ 43 │ }
+ 44 │ 
+ 45 │ fn instances() {
+ 46 │     // A parameter of type `type` that is not `comptime`.
+ 47 │     id(type, u8);
+ 48 │     // An array of `type`.
+ 49 │     arrays(type);
+ 50 │ }
+ 51 │ 
+ 52 │ // The arguments are required at compile time and checked against the type
+ 53 │ // the earlier ones give.
+ 54 │ fn variable(n: usize) {
+ 55 │     let t: u8 = id(u8, 1);
+ 56 │     only(u8, n);
+ 57 │     id(u8, 300);
+ 58 │     id(n, 1);
+ 59 │     id(u8, 1, 2);
+ 60 │     id(u8);
+    ·     ───┬──
+    ·        ╰── in this call
+ 61 │ }
+    ╰────
+ty::not-comptime
+
+  × `n` is only known at run time
+    ╭─[typeck_generic_errors.ers:68:11]
+ 67 │ fn runtime_argument(n: usize) {
+ 68 │     fixed(n);
+    ·           ┬
+    ·           ╰── a variable of the running program, used at compile time
+ 69 │     fixed(n + 1);
+    ╰────
+  help: the argument of a `comptime` parameter is evaluated where the call is written: it can use
+        constants, literals, the `comptime` parameters of its function and function calls (ADR
+        0029, 0126)
+ty::not-comptime
+
+  × `n` is only known at run time
+    ╭─[typeck_generic_errors.ers:69:11]
+ 68 │     fixed(n);
+ 69 │     fixed(n + 1);
+    ·           ┬
+    ·           ╰── a variable of the running program, used at compile time
+ 70 │     fixed({ let k: usize = 1; k });
+    ╰────
+  help: the argument of a `comptime` parameter is evaluated where the call is written: it can use
+        constants, literals, the `comptime` parameters of its function and function calls (ADR
+        0029, 0126)
+ty::not-assignable
+
+  × cannot assign to this expression
+    ╭─[typeck_generic_errors.ers:76:5]
+ 75 │ fn constant(comptime N: usize) -> usize {
+ 76 │     N = 3;
+    ·     ┬
+    ·     ╰── not a variable, `*pointer` or `a[index]`
+ 77 │     let p: *mut usize = &raw mut N;
+    ╰────
+
+  in `constant(1)`, called at typeck_generic_errors.ers:83:5
+ty::address-of-immutable
+
+  × cannot take a `*mut` address of `N`, a `comptime` parameter
+    ╭─[typeck_generic_errors.ers:77:34]
+ 76 │     N = 3;
+ 77 │     let p: *mut usize = &raw mut N;
+    ·                                  ┬
+    ·                                  ╰── address taken here
+ 78 │     let r: &mut usize = &mut N;
+    ╰────
+  help: a `comptime` parameter is a constant of its instance and has no address; copy it into a
+        `let mut` first (ADR 0126)
+
+  in `constant(1)`, called at typeck_generic_errors.ers:83:5
+ty::mut-borrow-of-immutable
+
+  × cannot borrow a temporary value as `&mut`
+    ╭─[typeck_generic_errors.ers:78:30]
+ 77 │     let p: *mut usize = &raw mut N;
+ 78 │     let r: &mut usize = &mut N;
+    ·                              ┬
+    ·                              ╰── this value lives in no variable
+ 79 │     N
+    ╰────
+  help: a write through the reference would reach nothing the program can read; store it in a `let
+        mut` first and borrow that (ADR 0105)
+
+  in `constant(1)`, called at typeck_generic_errors.ers:83:5
+ty::invalid-operand
+
+  × `/` needs an integer, found `bool`
+    ╭─[typeck_generic_errors.ers:88:5]
+ 87 │ fn halve(comptime T: type, a: T) -> T {
+ 88 │     a / 2
+    ·     ──┬──
+    ·       ╰── has type `bool`
+ 89 │ }
+    ╰────
+
+  in `halve(bool)`, called at typeck_generic_errors.ers:93:19
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_generic_errors.ers:88:9]
+ 87 │ fn halve(comptime T: type, a: T) -> T {
+ 88 │     a / 2
+    ·         ┬
+    ·         ╰── expected `bool`, found an integer
+ 89 │ }
+    ╰────
+
+  in `halve(bool)`, called at typeck_generic_errors.ers:93:19
+ty::reference-return
+
+  × cannot return a reference when 2 parameters are references
+    ╭─[typeck_generic_errors.ers:98:44]
+ 97 │ // as the type argument there are two parameters to tie the result to.
+ 98 │ fn lend(comptime T: type, a: T, b: &u8) -> &u8 {
+    ·                           ┬     ┬          ─┬─
+    ·                           │     │           ╰── returns `&u8`, tied to which one?
+    ·                           │     ╰── `&u8` is a reference parameter
+    ·                           ╰── `&u8` is a reference parameter
+ 99 │     b
+    ╰────
+  help: a returned reference is tied to the one reference parameter: pass one reference, or return
+        an index or a copy
+
+  in `lend(&u8)`, called at typeck_generic_errors.ers:104:18
+ty::asm-sym
+
+  × `sym` cannot name a generic function
+     ╭─[typeck_generic_errors.ers:111:29]
+ 110 │ fn symbol() {
+ 111 │     unsafe { asm("call {}", sym named, clobber_abi("C")); }
+     ·                             ────┬────
+     ·                                 ╰── a function with `comptime` parameters, which has no symbol of its own
+ 112 │ }
+     ╰────
+  help: each instance of a generic function has a symbol, and `sym` names none of them; name an
+        ordinary function that calls the instance (ADR 0079, 0126)

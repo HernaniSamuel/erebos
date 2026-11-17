@@ -1,0 +1,16 @@
+// emit: mir
+// What fails when an instance runs at compile time (ADR 0126): an `assert`
+// in a generic function that holds for one argument and not another fails
+// only in the call that gives it that argument, and is reported where it is
+// written, with the call. (The note of the instance's chain comes with the
+// final pass of step 5.)
+fn check(comptime N: usize) -> usize {
+    assert(N > 2);
+    N
+}
+
+const OK: usize = check(3);
+const BAD: usize = check(1);
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

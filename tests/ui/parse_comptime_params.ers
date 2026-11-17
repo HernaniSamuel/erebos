@@ -1,0 +1,31 @@
+// emit: ast
+// `comptime` parameters (ADR 0126): first in the list, between others, last,
+// several in a row, after `self` in a function of a type, and in a function
+// that returns `type`.
+fn max(comptime T: type, a: T, b: T) -> T {
+    if a > b { a } else { b }
+}
+
+fn fill(comptime T: type, comptime N: usize, buf: &mut [T; N], v: T) {}
+
+fn between(a: u8, comptime N: usize, b: u8) -> u8 {
+    a
+}
+
+fn last(a: u8, comptime flag: bool) {}
+
+struct Buf {
+    data: [u8; 4],
+}
+
+impl Buf {
+    fn get(&self, comptime I: usize) -> u8 {
+        self.data[I]
+    }
+
+    fn take(mut self, comptime I: usize, v: u8) {}
+}
+
+fn Pair(comptime A: type, comptime B: type) -> type {
+    A
+}

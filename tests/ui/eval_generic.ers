@@ -1,0 +1,50 @@
+// emit: mir
+// Generic functions at compile time (ADR 0126): a constant and a `comptime`
+// block call instances, which the evaluator runs as it runs any body; the
+// array length is one given by a `comptime` parameter; a type function with a
+// `comptime` parameter chooses a type; the assertions on the results hold.
+fn max(comptime T: type, a: T, b: T) -> T {
+    if a > b { a } else { b }
+}
+
+fn sum(comptime N: usize, v: u32) -> u32 {
+    let mut total: u32 = 0;
+    let mut i: usize = 0;
+    while i < N {
+        total += v;
+        i += 1;
+    }
+    total
+}
+
+fn double(comptime N: usize) -> usize {
+    N * 2
+}
+
+fn Pick(comptime wide: bool) -> type {
+    if wide { u32 } else { u8 }
+}
+
+fn zeros(comptime N: usize) -> [u8; N] {
+    [0; N]
+}
+
+const BIGGEST: u32 = max(u32, 3, 9);
+const TOTAL: u32 = sum(4, 5);
+const Chosen: type = Pick(true);
+
+comptime {
+    assert(BIGGEST == 9);
+    assert(TOTAL == 20);
+    assert(max(u8, 200, 100) == 200);
+    assert(Chosen == u32);
+    assert(size_of(Pick(false)) == 1);
+    assert(size_of([u8; double(2)]) == 4);
+}
+
+fn runtime() -> [u8; 3] {
+    zeros(3)
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

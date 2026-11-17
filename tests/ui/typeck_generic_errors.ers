@@ -1,0 +1,115 @@
+// emit: typeck
+// What the type checker rejects of generic functions (ADR 0126). The check of
+// a signature that needs the arguments runs in each instance and is reported
+// in the generic function, with one note per level of the chain that made the
+// instance; a `comptime` parameter of a type that has no values leaves no
+// instance to make.
+struct Point {
+    x: u8,
+}
+
+enum Shape: u8 {
+    Round = 0,
+    Boxed(u8) = 1,
+}
+
+// A parameter that is not `type`, an integer, `bool` or an enum without
+// payloads.
+fn takes_struct(comptime p: Point) {}
+
+fn takes_pointer(comptime p: *const u8) {}
+
+fn takes_payloads(comptime s: Shape) {}
+
+// The type of the parameter is the argument before it.
+fn takes_value(comptime T: type, comptime v: T) {}
+
+fn bad_types() {
+    takes_struct(Point { x: 1 });
+    takes_pointer(0 as *const u8);
+    takes_payloads(Shape::Round);
+    takes_value(Point, Point { x: 1 });
+    takes_value(u8, 1);
+}
+
+fn id(comptime T: type, x: T) -> T {
+    x
+}
+
+fn only(comptime T: type, v: T) {}
+
+fn arrays(comptime T: type) -> usize {
+    size_of([T; 4])
+}
+
+fn instances() {
+    // A parameter of type `type` that is not `comptime`.
+    id(type, u8);
+    // An array of `type`.
+    arrays(type);
+}
+
+// The arguments are required at compile time and checked against the type
+// the earlier ones give.
+fn variable(n: usize) {
+    let t: u8 = id(u8, 1);
+    only(u8, n);
+    id(u8, 300);
+    id(n, 1);
+    id(u8, 1, 2);
+    id(u8);
+}
+
+fn fixed(comptime N: usize) -> usize {
+    N
+}
+
+fn runtime_argument(n: usize) {
+    fixed(n);
+    fixed(n + 1);
+    fixed({ let k: usize = 1; k });
+}
+
+// A `comptime` parameter is a constant of its instance: it is not assigned,
+// nor is its address taken.
+fn constant(comptime N: usize) -> usize {
+    N = 3;
+    let p: *mut usize = &raw mut N;
+    let r: &mut usize = &mut N;
+    N
+}
+
+fn call_constant() {
+    constant(1);
+}
+
+// Found by one instance and not by another.
+fn halve(comptime T: type, a: T) -> T {
+    a / 2
+}
+
+fn halves(b: bool) {
+    let x: u8 = halve(u8, 7);
+    let y: bool = halve(bool, true);
+}
+
+// The rule of a returned reference holds in each instance: with a reference
+// as the type argument there are two parameters to tie the result to.
+fn lend(comptime T: type, a: T, b: &u8) -> &u8 {
+    b
+}
+
+fn lends(x: &u8) {
+    let r: &u8 = lend(u8, 1, x);
+    let s: &u8 = lend(&u8, x, x);
+}
+
+// A generic function has no symbol to name.
+fn named(comptime N: usize) {}
+
+fn symbol() {
+    unsafe { asm("call {}", sym named, clobber_abi("C")); }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

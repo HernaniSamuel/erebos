@@ -1,0 +1,18 @@
+// emit: mir
+// Instances of one function are separate bodies: `outer(u8)` and `outer(u16)`
+// reach `shared(u32)`, one instance of another generic function, and nothing
+// is recursive (ADR 0120, 0126).
+fn shared(comptime T: type, x: T) -> T {
+    x
+}
+
+fn outer(comptime T: type, x: u32) -> u32 {
+    shared(u32, x)
+}
+
+fn calls() -> u32 {
+    outer(u8, 1) + outer(u16, 2)
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

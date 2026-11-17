@@ -1,0 +1,25 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/eval_generic_errors.ers
+---
+--- errors ---
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[eval_generic_errors.ers:8:5]
+  7 │ fn check(comptime N: usize) -> usize {
+  8 │     assert(N > 2);
+    ·     ──────┬──────
+    ·           ╰── assertion failed
+  9 │     N
+ 10 │ }
+ 11 │ 
+ 12 │ const OK: usize = check(3);
+ 13 │ const BAD: usize = check(1);
+    ·       ─┬─          ────┬───
+    ·        │               ╰── called here
+    ·        ╰── while evaluating the constant `BAD`
+ 14 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)

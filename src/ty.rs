@@ -18,7 +18,7 @@ use crate::hir::{
     PatternId, PeripheralTypeId, Ptr, Ref, StaticId, Stmt, Ty, UnsizedPosition,
 };
 use crate::layout;
-use crate::query::{InstanceId, Queries};
+use crate::query::{InstanceId, Queries, ReportScope};
 use crate::span::Span;
 
 pub use asm::{AsmChecked, AsmPiece};
@@ -28,12 +28,16 @@ pub use linear::{has_linear_elements, is_linear, report_linear_arrays, report_li
 use place::{Unmovable, is_place};
 use reference::is_reference;
 pub use reference::report_reference_types;
-pub use types::{MadeTypeFailure, made_type_failure, report_computed_uses, report_types_in_memory};
+pub use types::{
+    MadeTypeFailure, made_type_failure, report_computed_uses, report_instance_computed_uses,
+    report_types_in_memory,
+};
 
 mod asm;
 mod copy;
 mod dump;
 mod expr;
+mod generic;
 mod linear;
 mod method;
 mod pattern;
@@ -80,9 +84,26 @@ pub struct Tables {
     /// The template and the registers of each `asm` expression, checked
     /// (ADR 0079).
     asms: HashMap<ExprId, AsmChecked>,
+    /// The instance each call of a generic function calls, by the call or
+    /// method call expression (ADR 0126). A call of any other function is
+    /// not here: it calls the function's own instance.
+    call_instances: HashMap<ExprId, InstanceId>,
+    /// The arguments of `comptime` parameters: values required at compile
+    /// time, evaluated where the call is written (ADR 0126).
+    comptime_args: HashSet<ExprId>,
 }
 
 impl Tables {
+    /// The instance that the call `id` calls, if the function is generic.
+    pub fn call_instance(&self, id: ExprId) -> Option<InstanceId> {
+        self.call_instances.get(&id).copied()
+    }
+
+    /// Whether `id` is the argument of a `comptime` parameter.
+    pub fn is_comptime_arg(&self, id: ExprId) -> bool {
+        self.comptime_args.contains(&id)
+    }
+
     /// The type of the expression `id`; `{error}` for one not checked.
     pub fn expr_ty(&self, id: ExprId) -> Ty {
         self.expr_types.get(&id).copied().unwrap_or(Ty::Error)
@@ -154,11 +175,30 @@ impl Tables {
     }
 }
 
+/// Reports, in the instance of the generic function `generic` being checked,
+/// what lowering recorded over the types written in it (ADR 0126): the same
+/// reports as for any function, made when an instance exists, since a generic
+/// function never instantiated gets name resolution only.
+pub fn report_instance_written_types(q: &mut Queries, generic: hir::FnId) {
+    let reach = ReportScope::Within(generic);
+    report_never_in_memory(q, reach);
+    report_types_in_memory(q, reach);
+    report_unsized_types(q, reach);
+    report_peripherals_by_value(q, reach);
+    report_volatile_peripherals(q, reach);
+    report_linear_arrays(q, reach);
+    report_reference_types(q, reach);
+    q.report_too_large_applications(reach);
+}
+
 /// Reports each `!` written where memory would have its type, which HIR
 /// lowering made `{error}` (ADR 0034).
-pub fn report_never_in_memory(q: &mut Queries) {
+pub fn report_never_in_memory(q: &mut Queries, reach: ReportScope) {
     let hir = q.hir;
     for never in &hir.never_in_memory {
+        if !q.reaches(never.span, reach) {
+            continue;
+        }
         let help = match never.position {
             NeverPosition::Static => NeverHelp::Static,
             NeverPosition::Register => NeverHelp::Register,
@@ -175,9 +215,12 @@ pub fn report_never_in_memory(q: &mut Queries) {
 
 /// Reports each `[T]` written where a size is needed, which HIR lowering
 /// made `{error}` (ADR 0031).
-pub fn report_unsized_types(q: &mut Queries) {
+pub fn report_unsized_types(q: &mut Queries, reach: ReportScope) {
     let hir = q.hir;
     for found in &hir.unsized_types {
+        if !q.reaches(found.span, reach) {
+            continue;
+        }
         let what = position(found.position);
         // A length that failed was reported; the type shows it as `_`.
         let ty = match q.normalize(found.ty) {
@@ -194,9 +237,12 @@ pub fn report_unsized_types(q: &mut Queries) {
 
 /// Reports each peripheral type written where a value would have it, which
 /// HIR lowering made `{error}` (ADR 0058).
-pub fn report_peripherals_by_value(q: &mut Queries) {
+pub fn report_peripherals_by_value(q: &mut Queries, reach: ReportScope) {
     let hir = q.hir;
     for found in &hir.peripherals_by_value {
+        if !q.reaches(found.span, reach) {
+            continue;
+        }
         let ty = found.ty;
         q.diags.push(
             peripheral_by_value(ty)
@@ -211,9 +257,12 @@ pub fn report_peripherals_by_value(q: &mut Queries) {
 /// Reports each pointer or reference to a peripheral type written `volatile`,
 /// which HIR lowering made the pointer or reference without it (ADR 0058,
 /// 0110).
-pub fn report_volatile_peripherals(q: &mut Queries) {
+pub fn report_volatile_peripherals(q: &mut Queries, reach: ReportScope) {
     let hir = q.hir;
     for found in &hir.volatile_peripherals {
+        if !q.reaches(found.span, reach) {
+            continue;
+        }
         let (what, pointee, adr) = match found.ty {
             Ty::Ptr(ptr) => ("pointer", ptr.pointee, "ADR 0058"),
             Ty::Ref(r) => ("reference", r.referent, "ADR 0058, 0110"),
@@ -695,6 +744,13 @@ impl Checker<'_, '_> {
             self.type_result_of_extern(f.ret_span.unwrap_or(f.name_span));
         }
         self.params(f);
+        // What an instance's arguments make of the types written in the
+        // function (ADR 0125, 0126).
+        if f.is_generic() {
+            let generic = self.q.instance_fn(self.instance);
+            report_instance_computed_uses(self.q, generic);
+            report_instance_written_types(self.q, generic);
+        }
         self.reference_return(f);
         if let FnKind::Interrupt(vector) = f.kind {
             self.interrupt_vector(vector);
@@ -799,9 +855,11 @@ impl Checker<'_, '_> {
                 .help("the hardware gives a handler nothing: it reads what it needs from the device and from statics (ADR 0084)"),
             );
         }
-        for param in f.params() {
+        for (index, param) in f.params().iter().enumerate() {
             // A parameter of type `type` is `comptime` (ADR 0125, 0126).
-            if self.norm(param.ty) == Ty::Type {
+            if self.norm(param.ty) == Ty::Type
+                && !f.comptime_params.contains(&LocalId(index as u32))
+            {
                 self.type_param(param.span);
             }
             let param_ty = self.norm(param.ty);
@@ -1141,6 +1199,7 @@ impl Checker<'_, '_> {
                 }
             }
             ExprKind::Local(local) => self.local_ty(f, *local),
+            ExprKind::ComptimeParam(index) => self.comptime_param_ty(f, *index),
             // A constant of a reference type was reported at its type; its
             // uses report nothing more (ADR 0105).
             ExprKind::Const(id) => match self.norm(self.hir.const_(*id).ty) {

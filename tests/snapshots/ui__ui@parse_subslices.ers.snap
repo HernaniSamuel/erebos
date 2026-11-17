@@ -18,6 +18,7 @@ File {
                 receiver: None,
                 params: [
                     Param {
+                        comptime: None,
                         mutable: false,
                         name: Ident {
                             name: "buf",
@@ -52,6 +53,7 @@ File {
                         },
                     },
                     Param {
+                        comptime: None,
                         mutable: false,
                         name: Ident {
                             name: "n",
@@ -73,6 +75,7 @@ File {
                         },
                     },
                     Param {
+                        comptime: None,
                         mutable: false,
                         name: Ident {
                             name: "m",
@@ -94,6 +97,7 @@ File {
                         },
                     },
                     Param {
+                        comptime: None,
                         mutable: false,
                         name: Ident {
                             name: "s",
@@ -127,6 +131,7 @@ File {
                         },
                     },
                     Param {
+                        comptime: None,
                         mutable: false,
                         name: Ident {
                             name: "r",
@@ -160,6 +165,7 @@ File {
                         },
                     },
                     Param {
+                        comptime: None,
                         mutable: false,
                         name: Ident {
                             name: "pair",
@@ -1407,6 +1413,7 @@ File {
                 receiver: None,
                 params: [
                     Param {
+                        comptime: None,
                         mutable: false,
                         name: Ident {
                             name: "buf",
@@ -1441,6 +1448,7 @@ File {
                         },
                     },
                     Param {
+                        comptime: None,
                         mutable: false,
                         name: Ident {
                             name: "a",
@@ -1462,6 +1470,7 @@ File {
                         },
                     },
                     Param {
+                        comptime: None,
                         mutable: false,
                         name: Ident {
                             name: "b",
@@ -1483,6 +1492,7 @@ File {
                         },
                     },
                     Param {
+                        comptime: None,
                         mutable: false,
                         name: Ident {
                             name: "c",

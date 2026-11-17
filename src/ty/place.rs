@@ -1078,6 +1078,9 @@ impl Checker<'_, '_> {
     /// `&raw const place` or `&raw mut place` (ADR 0021). The address of a
     /// place is taken without accessing it.
     pub(super) fn addr_of(&mut self, f: &Fn, mutable: bool, place: &Expr) -> Ty {
+        if mutable && let ExprKind::ComptimeParam(index) = place.kind {
+            return self.comptime_param_address(f, place, index);
+        }
         let not_a_place = Diagnostic::error("ty::not-a-place", "`&raw` needs a place in memory")
             .label(place.span, "a value, not a place")
             .help("take the address of a variable, `*pointer` or `a[index]`; to point at a value, store it in a `let` first");

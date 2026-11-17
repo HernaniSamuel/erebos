@@ -231,6 +231,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "locals",
@@ -359,6 +361,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "values",
@@ -409,6 +413,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "main",
@@ -456,6 +462,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "on_panic",
@@ -503,6 +511,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "Byte",
@@ -552,6 +562,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "Ptr",
@@ -611,6 +623,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "Table",
@@ -673,6 +687,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "type",
@@ -716,6 +732,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "type",
@@ -770,6 +788,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "type",
@@ -813,6 +833,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "type",
@@ -856,6 +878,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "type",
@@ -899,6 +923,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "type",
@@ -953,6 +979,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "type",
@@ -996,6 +1024,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "length",
@@ -1058,6 +1088,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
     ],
     consts: [

@@ -463,9 +463,12 @@ impl ReceiverKind {
     }
 }
 
-/// `[mut] name: Type`
+/// `[mut] name: Type`, or `comptime name: Type` (ADR 0126).
 #[derive(Debug)]
 pub struct Param {
+    /// The span of the `comptime` before the name: the argument is a value
+    /// required at compile time, and the function is generic.
+    pub comptime: Option<Span>,
     pub mutable: bool,
     pub name: Ident,
     pub ty: Ty,

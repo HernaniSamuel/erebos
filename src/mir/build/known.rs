@@ -10,6 +10,7 @@ use crate::diag::Diagnostic;
 use crate::eval;
 use crate::hir::{self, LogicalOp};
 use crate::mir::{BinOp, Ty, UnOp};
+use crate::query::InstanceArg;
 use crate::target;
 
 use super::Builder;
@@ -73,6 +74,19 @@ impl Builder<'_, '_> {
                 let value = self.comptime_value(inner);
                 scalar(ty, value)
             }
+            // A constant of the instance (ADR 0126), as a constant is.
+            hir::ExprKind::ComptimeParam(index) => match self.q.context_arg(*index) {
+                Some(InstanceArg::Int(value)) => Known::Value((*value as u64) & mask),
+                Some(InstanceArg::Bool(value)) => Known::Value(u64::from(*value)),
+                Some(InstanceArg::Enum(id, variant)) => {
+                    let (id, variant) = (*id, *variant);
+                    match self.discriminant(id, variant) {
+                        Some(value) => Known::Value(value & mask),
+                        None => Known::Failed,
+                    }
+                }
+                _ => Known::Unknown,
+            },
             // Only a variant of an enum without payloads, an integer; no
             // value of an enum with payloads is known (ADR 0039), and its
             // type is not one checked here.

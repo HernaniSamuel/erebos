@@ -1,0 +1,6 @@
+// emit: ast
+// A `comptime` parameter is a constant of its instance: `comptime mut` is a
+// syntax error (ADR 0126), and `comptime` is a word of its own, not a name.
+fn mutable(comptime mut x: u8) {}
+
+fn named(comptime: u8) {}

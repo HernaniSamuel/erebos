@@ -1,0 +1,18 @@
+// emit: typeck
+// A block of a generic function that one instance does not use is not
+// `ty::unused-unsafe` (ADR 0127): `first(&u8, ..)` reads through a reference,
+// which needs no `unsafe`, and `first(*const u8, ..)` reads through a raw
+// pointer. Until the instances are joined, no block of a generic function is
+// reported unused.
+fn first(comptime P: type, p: P) -> u8 {
+    unsafe { *p }
+}
+
+fn uses() {
+    let x: u8 = 3;
+    let a: u8 = first(&u8, &x);
+    let b: u8 = first(*const u8, &raw const x);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

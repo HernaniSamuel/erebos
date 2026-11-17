@@ -13,7 +13,7 @@ use crate::hir::{
 use crate::span::Span;
 use crate::syntax::ast;
 
-use super::{Def, Lowerer, Named, Owner, last_segment, visibility, written};
+use super::{Def, GenericScope, Lowerer, Named, Owner, last_segment, visibility, written};
 
 /// The attributes of a struct, as `struct_attrs` found them.
 struct StructAttrs {
@@ -581,6 +581,8 @@ impl Lowerer<'_> {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: Vec::new(),
+            generic_of: None,
         };
         (def, Some(body))
     }
@@ -628,6 +630,8 @@ impl Lowerer<'_> {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: Vec::new(),
+            generic_of: None,
         };
         (def, body)
     }
@@ -717,6 +721,8 @@ impl Lowerer<'_> {
                 align: None,
                 stack: None,
                 owner: None,
+                comptime_params: Vec::new(),
+                generic_of: None,
             });
         }
         let def = EnumDef {
@@ -771,6 +777,8 @@ impl Lowerer<'_> {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: Vec::new(),
+            generic_of: None,
         }
     }
 
@@ -870,6 +878,8 @@ impl Lowerer<'_> {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: Vec::new(),
+            generic_of: self.generic.as_ref().map(|generic| generic.fn_id),
         });
         id
     }
@@ -1008,11 +1018,21 @@ impl Lowerer<'_> {
         self.locals.clear();
         self.scopes.clear();
         self.loops.clear();
-        let ret = decl
-            .ret
-            .as_ref()
-            .map_or(Ty::Unit, |ty| self.ty(ty, UnsizedPosition::Return));
+        // The return type of a generic function may name its `comptime`
+        // parameters, so it is lowered after them (ADR 0126).
+        let generic = decl.params.iter().any(|param| param.comptime.is_some());
+        let early_ret = (!generic).then(|| {
+            decl.ret
+                .as_ref()
+                .map_or(Ty::Unit, |ty| self.ty(ty, UnsizedPosition::Return))
+        });
         self.scopes.push(HashMap::new());
+        if generic {
+            self.generic = Some(GenericScope {
+                fn_id: self.current_fn,
+                params: Vec::new(),
+            });
+        }
         if let (Some(receiver), Some(def)) = (&decl.receiver, def) {
             self.receiver_param(receiver, def);
         }
@@ -1042,9 +1062,25 @@ impl Lowerer<'_> {
                     .help("remove `mut` (ADR 0026)"),
                 );
             }
+            if param.comptime.is_some() {
+                self.fixed_symbol_param(param, &decl.kind, external, export, naked);
+            }
             let ty = self.binding_ty(&param.ty, UnsizedPosition::Parameter, param.mutable);
-            self.declare(&param.name, ty, param.mutable);
+            let local = self.declare(&param.name, ty, param.mutable);
+            // Visible to the types of the parameters after it (ADR 0126).
+            if param.comptime.is_some()
+                && let Some(generic) = &mut self.generic
+            {
+                generic.params.push(local);
+            }
         }
+        let ret = match early_ret {
+            Some(ret) => ret,
+            None => decl
+                .ret
+                .as_ref()
+                .map_or(Ty::Unit, |ty| self.ty(ty, UnsizedPosition::Return)),
+        };
         let body = decl.body.as_ref().map(|body| self.block(body));
         self.scopes.pop();
         let kind = match &decl.kind {
@@ -1078,6 +1114,11 @@ impl Lowerer<'_> {
             receiver: decl.receiver.map(|receiver| receiver.kind),
         });
         self.self_ty = None;
+        let comptime_params = self
+            .generic
+            .take()
+            .map(|generic| generic.params)
+            .unwrap_or_default();
         Fn {
             name: decl.name.name.clone(),
             path,
@@ -1098,7 +1139,39 @@ impl Lowerer<'_> {
             align,
             stack,
             owner,
+            comptime_params,
+            generic_of: None,
         }
+    }
+
+    /// `resolve::generic-fixed-symbol` for the `comptime` parameter `param` of
+    /// a function that the target, C or assembly calls by its symbol: it has
+    /// one signature and one symbol, so no instance could be called (ADR 0126).
+    fn fixed_symbol_param(
+        &mut self,
+        param: &ast::Param,
+        kind: &ast::FnKind,
+        external: bool,
+        export: bool,
+        naked: bool,
+    ) {
+        let what = match kind {
+            ast::FnKind::Entry => "the entry function",
+            ast::FnKind::Panic => "the panic function",
+            ast::FnKind::Interrupt(_) => "an interrupt handler",
+            ast::FnKind::Plain if external => "an `extern fn`",
+            ast::FnKind::Plain if export => "an `#[export]` function",
+            ast::FnKind::Plain if naked => "a `#[naked]` function",
+            ast::FnKind::Plain => return,
+        };
+        self.diags.push(
+            Diagnostic::error(
+                "resolve::generic-fixed-symbol",
+                format!("{what} cannot have a `comptime` parameter"),
+            )
+            .label(param.name.span, "a `comptime` parameter")
+            .help("the target, C or assembly calls it by its symbol, so it has one signature and one symbol, and no instance could be called; write an ordinary function that calls a generic one (ADR 0126)"),
+        );
     }
 
     /// The receiver of a function of the type `def`, declared as its first
@@ -1158,6 +1231,8 @@ impl Lowerer<'_> {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: Vec::new(),
+            generic_of: None,
         }
     }
 }

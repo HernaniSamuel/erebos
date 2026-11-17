@@ -1,0 +1,33 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_generic_unsafe.ers
+---
+--- typeck ---
+fn first(&u8)(p: &u8) -> u8
+    expr 1 unsafe 384..397: u8
+    expr 2 deref 393..395: u8
+    expr 3 local p 394..395: &u8
+fn first(*const u8)(p: *const u8) -> u8
+    expr 1 unsafe 384..397: u8
+    expr 2 deref 393..395: u8
+    expr 3 local p 394..395: *const u8
+fn uses() -> ()
+    let x: u8
+    let a: u8
+    let b: u8
+    expr 4 int 3 429..430: u8
+    expr 5 call 448..462: u8
+    expr 6 & 454..457: type
+    expr 7 type u8 455..457: type
+    expr 8 & 459..461: &u8
+    expr 9 local x 460..461: u8
+    expr 10 call 480..510: u8
+    expr 11 type *const 486..495: type
+    expr 12 type u8 493..495: type
+    expr 13 &raw const 497..509: *const u8
+    expr 14 local x 508..509: u8
+entry fn main() -> !
+    expr 15 loop 538..545: !
+panic fn on_panic() -> !
+    expr 16 loop 575..582: !

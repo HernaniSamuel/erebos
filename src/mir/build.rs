@@ -10,7 +10,7 @@ use crate::mir::{
     PanicCause, PanicInfoAt, PanicSite, Place, PlaceElem, Ptr, Ref, Rvalue, Statement, StaticRef,
     Terminator, Ty, TypeForm, UnOp,
 };
-use crate::query::{DataSource, InstanceId, Queries, TYPE_BYTES};
+use crate::query::{DataSource, InstanceArg, InstanceId, Queries, TYPE_BYTES};
 use crate::span::Span;
 
 use known::Known;
@@ -25,6 +25,14 @@ mod known;
 pub fn build_body(q: &mut Queries, instance: InstanceId) -> Option<Body> {
     let hir = q.hir;
     let f = hir.fn_(q.instance_fn(instance));
+    // In the context of the instance's arguments, which give the types of
+    // a generic function their values (ADR 0126).
+    q.in_instance(instance, |q| build_instance_body(q, instance, f))
+}
+
+/// `build_body`, in the context of the arguments of `instance`, an
+/// instance of `f` or of the function `f` is part of.
+fn build_instance_body(q: &mut Queries, instance: InstanceId, f: &hir::Fn) -> Option<Body> {
     let ret = q.mir_ty(f.ret);
     let mut builder = Builder::new(q, instance, ret);
     if let Some(body) = &f.body {
@@ -45,13 +53,16 @@ pub fn build_body(q: &mut Queries, instance: InstanceId) -> Option<Body> {
     // computes (ADR 0049, 0051).
     // A type function is a compile-time body too, but takes its parameters
     // (ADR 0125).
+    // The parameters of an instance are those that are not `comptime`
+    // (ADR 0126).
     let param_count = if f.comptime.is_some() {
         0
     } else {
-        f.param_count
+        f.param_count - f.comptime_params.len()
     };
+    let name = builder.q.instance_symbol(instance);
     builder.finish(
-        f.symbol.clone().unwrap_or_else(|| f.path.clone()),
+        name,
         f.span,
         f.is_compile_time(),
         param_count,
@@ -63,6 +74,11 @@ pub fn build_body(q: &mut Queries, instance: InstanceId) -> Option<Body> {
 /// A body that computes `expr`, part of instance `instance`, alone: the MIR
 /// that `comptime expr` runs (ADR 0029).
 pub fn build_expr_body(q: &mut Queries, instance: InstanceId, expr: &hir::Expr) -> Option<Body> {
+    q.in_instance(instance, |q| build_expr_in_instance(q, instance, expr))
+}
+
+/// `build_expr_body`, in the context of the arguments of `instance`.
+fn build_expr_in_instance(q: &mut Queries, instance: InstanceId, expr: &hir::Expr) -> Option<Body> {
     // Its value is converted where it is, if it is (ADR 0031).
     let tables = &q.tables[instance];
     let ty = tables
@@ -221,8 +237,14 @@ impl<'a, 'h> Builder<'a, 'h> {
             criticals: Vec::new(),
             moves: Vec::new(),
         };
-        // HIR locals become MIR locals `_1..`, in declaration order.
-        for local in &f.locals {
+        // HIR locals become MIR locals `_1..`, in declaration order. A
+        // `comptime` parameter is a constant of the instance, not a local
+        // (ADR 0126): nothing reads the place it would have.
+        for (index, local) in f.locals.iter().enumerate() {
+            if f.comptime_params.contains(&hir::LocalId(index as u32)) {
+                builder.hir_locals.push(Local::RETURN);
+                continue;
+            }
             let ty = builder.q.mir_ty(local.ty);
             let mir_local = builder.new_local(ty, Some(local.name.clone()));
             builder.hir_locals.push(mir_local);
@@ -442,6 +464,10 @@ impl Builder<'_, '_> {
         match &expr.kind {
             hir::ExprKind::Unit => Some(self.type_const(hir::Ty::Unit)),
             hir::ExprKind::TypeValue(ty) => Some(self.type_const(*ty)),
+            hir::ExprKind::ComptimeParam(index) => match self.q.context_arg(*index).cloned() {
+                Some(InstanceArg::Type(number)) => Some(self.type_operand(number)),
+                _ => None,
+            },
             hir::ExprKind::PtrTy {
                 mutable,
                 volatile,
@@ -823,8 +849,9 @@ impl Builder<'_, '_> {
             }
             hir::ExprKind::Comptime(inner) => {
                 let value = self.comptime_value(inner);
-                self.const_operand(ty, DataSource::Comptime(inner.id), value)
+                self.const_operand(ty, DataSource::Comptime(self.instance, inner.id), value)
             }
+            hir::ExprKind::ComptimeParam(index) => self.comptime_param(ty, *index),
             hir::ExprKind::Variant(id, index, args) => self.variant(ty, *id, *index, args),
             // A device is read one register at a time: the type checker
             // rejects reading one whole (ADR 0058), and its registers are
@@ -912,9 +939,9 @@ impl Builder<'_, '_> {
                 self.read(place)
             }
             hir::ExprKind::Call { callee, args } => {
-                let args = self.operands(args);
+                let (callee, runtime) = self.callee_of(expr, *callee, 0, args);
+                let args = self.operands_of(&runtime);
                 let dest = self.result_place(ty);
-                let callee = self.q.fn_body_id(*callee);
                 self.call(dest, callee, args);
                 self.read_result(dest)
             }
@@ -926,11 +953,11 @@ impl Builder<'_, '_> {
                     self.expr(receiver);
                     return Operand::Const(Const::Unit);
                 }
-                let callee = self.q.tables[self.instance].method(expr.id);
-                let receiver = self.receiver(receiver, callee);
-                let args = self.method_operands(receiver, args);
+                let function = self.q.tables[self.instance].method(expr.id);
+                let receiver = self.receiver(receiver, function);
+                let (callee, runtime) = self.callee_of(expr, function, 1, args);
+                let args = self.method_operands(receiver, &runtime);
                 let dest = self.result_place(ty);
-                let callee = self.q.fn_body_id(callee);
                 self.call(dest, callee, args);
                 self.read_result(dest)
             }
@@ -2155,8 +2182,14 @@ impl Builder<'_, '_> {
     /// reference, so it is never lent there). A deferred local read is taken
     /// before any later expression that could assign it.
     fn operands(&mut self, exprs: &[hir::Expr]) -> Vec<Operand> {
+        let exprs: Vec<&hir::Expr> = exprs.iter().collect();
+        self.operands_of(&exprs)
+    }
+
+    /// [`Builder::operands`] for expressions chosen out of a list.
+    fn operands_of(&mut self, exprs: &[&hir::Expr]) -> Vec<Operand> {
         let mut operands = Vec::with_capacity(exprs.len());
-        for (i, expr) in exprs.iter().enumerate() {
+        for (i, &expr) in exprs.iter().enumerate() {
             let mut operand = self.argument(expr);
             // A borrow made for the call is a temporary no one else writes.
             if operand.place().is_some()
@@ -2223,7 +2256,7 @@ impl Builder<'_, '_> {
     /// `operands` for a method call: the operand of the receiver, then the
     /// arguments, left to right. As in any call, a deferred read is taken
     /// before a later argument that could assign it.
-    fn method_operands(&mut self, receiver: Operand, args: &[hir::Expr]) -> Vec<Operand> {
+    fn method_operands(&mut self, receiver: Operand, args: &[&hir::Expr]) -> Vec<Operand> {
         let mut first = receiver;
         if first.place().is_some()
             && !args
@@ -2233,8 +2266,62 @@ impl Builder<'_, '_> {
             first = self.spill(first);
         }
         let mut operands = vec![first];
-        operands.extend(self.operands(args));
+        operands.extend(self.operands_of(args));
         operands
+    }
+
+    /// The body that the call `call` of `function` calls, and the arguments
+    /// that body takes: the instance the type checker recorded for a generic
+    /// function, which takes the arguments of its parameters that are not
+    /// `comptime` (ADR 0126); `skip` parameters come before `args`, a method
+    /// call's receiver.
+    fn callee_of<'e>(
+        &mut self,
+        call: &hir::Expr,
+        function: hir::FnId,
+        skip: usize,
+        args: &'e [hir::Expr],
+    ) -> (BodyId, Vec<&'e hir::Expr>) {
+        let f = self.q.hir.fn_(function);
+        let body = match self.q.tables[self.instance].call_instance(call.id) {
+            Some(instance) => self.q.body_id(instance),
+            None => self.q.fn_body_id(function),
+        };
+        let runtime = (args.iter().enumerate())
+            .filter(|(i, _)| !f.comptime_params.contains(&hir::LocalId((skip + i) as u32)))
+            .map(|(_, arg)| arg)
+            .collect();
+        (body, runtime)
+    }
+
+    /// The value of the `comptime` parameter number `index` of the instance,
+    /// of type `ty`, as a constant (ADR 0126).
+    fn comptime_param(&mut self, ty: Ty, index: u32) -> Operand {
+        let arg = self.q.context_arg(index).cloned();
+        match (arg, ty) {
+            (Some(InstanceArg::Int(value)), Ty::Int(int)) => {
+                Operand::Const(Const::Int((value as u64) & int.mask(), int))
+            }
+            (Some(InstanceArg::Bool(value)), Ty::Bool) => Operand::Const(Const::Bool(value)),
+            // An enum without payloads is its integer type.
+            (Some(InstanceArg::Enum(id, variant)), Ty::Int(int)) => {
+                match self.discriminant(id, variant) {
+                    Some(value) => Operand::Const(Const::Int(value, int)),
+                    None => {
+                        self.failed = true;
+                        Operand::Const(Const::Int(0, int))
+                    }
+                }
+            }
+            (Some(InstanceArg::Type(number)), Ty::Type) => self.type_operand(number),
+            _ => {
+                // The type checker gave the instance an argument of the
+                // parameter's type.
+                debug_assert!(false, "a `comptime` parameter has an argument of its type");
+                self.failed = true;
+                Operand::Const(Const::Unit)
+            }
+        }
     }
 
     /// `a && b` is `if a { b } else { false }`; `a || b` is
@@ -2438,7 +2525,7 @@ impl Builder<'_, '_> {
         if let Some(value) = self.comptime_values.get(&inner.id) {
             return value.clone();
         }
-        let value = self.q.comptime_value(self.fn_id, inner);
+        let value = self.q.comptime_value(self.instance, inner);
         self.comptime_values.insert(inner.id, value.clone());
         value
     }

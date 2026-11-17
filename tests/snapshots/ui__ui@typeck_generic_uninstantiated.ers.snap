@@ -1,0 +1,10 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_generic_uninstantiated.ers
+---
+--- typeck ---
+entry fn main() -> !
+    expr 7 loop 544..551: !
+panic fn on_panic() -> !
+    expr 8 loop 581..588: !

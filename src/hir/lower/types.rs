@@ -354,6 +354,14 @@ impl Lowerer<'_> {
     /// function or a static is `resolve::unknown-type`, where a type computed
     /// at compile time (ADR 0125) has no place: the type of a peripheral.
     pub(super) fn named_ty_in(&mut self, path: &ast::Path, computed: bool) -> Ty {
+        // A `comptime` parameter of type `type` is the type it is given: type
+        // checking finds out whether it is one (ADR 0125, 0126).
+        if computed
+            && let Some(name) = plain_name(path)
+            && let Some(index) = self.comptime_param_named(&name.name)
+        {
+            return self.computed_path(path, ExprKind::ComptimeParam(index));
+        }
         if let Some(name) = plain_name(path) {
             if name.name == "bool" {
                 return Ty::Bool;

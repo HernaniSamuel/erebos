@@ -1,0 +1,267 @@
+//! Generic functions (ADR 0126): the `comptime` parameters of the function
+//! being checked, and the calls of generic functions, which evaluate their
+//! `comptime` arguments and name the instance they call.
+
+use std::collections::HashSet;
+
+use crate::diag::Diagnostic;
+use crate::hir::{Expr, ExprId, ExprKind, Fn, FnId, LocalId, Pattern, PatternKind, Stmt, Ty};
+use crate::query::InstanceArg;
+use crate::span::Span;
+
+use super::{Checker, coerces};
+
+/// Whether a `comptime` parameter may have type `ty`: `type`, an integer,
+/// `bool` or an enum without payloads, whose values the compiler compares
+/// directly (ADR 0124, 0126).
+fn comptime_type_allowed(ty: Ty) -> bool {
+    matches!(ty, Ty::Type | Ty::Int(_) | Ty::Bool) || matches!(ty, Ty::Enum(e) if !e.payloads)
+}
+
+impl Checker<'_, '_> {
+    /// The type of the `comptime` parameter number `index` of the generic
+    /// function that `f` is, or is part of, in the instance being checked
+    /// (ADR 0126).
+    pub(super) fn comptime_param_ty(&mut self, f: &Fn, index: u32) -> Ty {
+        let generic = f
+            .generic_of
+            .unwrap_or_else(|| self.q.instance_fn(self.instance));
+        let generic = self.hir.fn_(generic);
+        match generic.comptime_params.get(index as usize) {
+            Some(&local) => self.norm(generic.local(local).ty),
+            None => Ty::Error,
+        }
+    }
+
+    /// `&raw mut` of a `comptime` parameter, which is a constant of its
+    /// instance and has no address (ADR 0126).
+    pub(super) fn comptime_param_address(&mut self, f: &Fn, place: &Expr, index: u32) -> Ty {
+        self.check(f, place, None);
+        let generic = f
+            .generic_of
+            .unwrap_or_else(|| self.q.instance_fn(self.instance));
+        let generic = self.hir.fn_(generic);
+        let name = generic
+            .comptime_params
+            .get(index as usize)
+            .map_or("", |&local| generic.local(local).name.as_str());
+        self.q.diags.push(
+            Diagnostic::error(
+                "ty::address-of-immutable",
+                format!("cannot take a `*mut` address of `{name}`, a `comptime` parameter"),
+            )
+            .label(place.span, "address taken here")
+            .help("a `comptime` parameter is a constant of its instance and has no address; copy it into a `let mut` first (ADR 0126)"),
+        );
+        Ty::Error
+    }
+
+    /// A call of the generic function `callee`, whose parameters after the
+    /// first `skip` (a method call's receiver) the arguments `args` fill
+    /// (ADR 0126). The arguments of `comptime` parameters are evaluated here,
+    /// each checked against the parameter's type with the earlier ones
+    /// substituted; the others are checked against the instance's signature.
+    /// The call is recorded as a call of the instance, whose result type is
+    /// returned. `{error}` when an argument or a parameter is wrong, which is
+    /// reported, and no instance is made.
+    pub(super) fn generic_call(
+        &mut self,
+        f: &Fn,
+        expr: &Expr,
+        callee: FnId,
+        skip: usize,
+        args: &[Expr],
+    ) -> Ty {
+        let target = self.hir.fn_(callee);
+        let params = &target.params()[skip..];
+        if args.len() != params.len() {
+            self.wrong_arg_count(expr, target, params.len(), args.len());
+            for (index, arg) in args.iter().enumerate() {
+                let local = LocalId((skip + index) as u32);
+                if target.comptime_params.contains(&local) {
+                    self.comptime_argument(f, arg, Ty::Error);
+                } else {
+                    self.check(f, arg, Some(Ty::Error));
+                }
+            }
+            return Ty::Error;
+        }
+        let mut values: Vec<InstanceArg> = Vec::new();
+        let mut failed = false;
+        for (index, (param, arg)) in params.iter().zip(args).enumerate() {
+            let local = LocalId((skip + index) as u32);
+            let comptime = target.comptime_params.contains(&local);
+            // After a failure the types that need its value are `{error}`,
+            // which keeps their arguments quiet.
+            let declared = if failed {
+                Ty::Error
+            } else {
+                self.q.with_args(values.clone(), |q| q.normalize(param.ty))
+            };
+            if !comptime {
+                self.check(f, arg, Some(declared));
+                continue;
+            }
+            if declared != Ty::Error && !comptime_type_allowed(declared) {
+                self.comptime_parameter_type(expr, target, param.span, declared);
+                failed = true;
+            }
+            if failed {
+                self.comptime_argument(f, arg, Ty::Error);
+                continue;
+            }
+            match self.comptime_argument(f, arg, declared) {
+                Some(value) => values.push(value),
+                None => failed = true,
+            }
+        }
+        if failed {
+            return Ty::Error;
+        }
+        let Some(instance) = self
+            .q
+            .call_instance(self.instance, callee, values, expr.span)
+        else {
+            return Ty::Error;
+        };
+        self.q.tables[self.instance]
+            .call_instances
+            .insert(expr.id, instance);
+        self.q.in_instance(instance, |q| q.normalize(target.ret))
+    }
+
+    /// `ty::comptime-parameter-type`: the `comptime` parameter at `param` of
+    /// `target` has the type `declared`, which has no value to make an
+    /// instance from. It is reported in the generic function, with the chain
+    /// of the code that calls it and the call itself as its notes.
+    fn comptime_parameter_type(&mut self, call: &Expr, target: &Fn, param: Span, declared: Ty) {
+        let mut diag = Diagnostic::error(
+            "ty::comptime-parameter-type",
+            format!("a `comptime` parameter cannot have type `{declared}`"),
+        )
+        .label(param, format!("a `comptime` parameter of type `{declared}`"))
+        .help("a `comptime` parameter is a `type`, an integer, a `bool` or an enum without payloads, whose values the compiler compares directly (ADR 0124, 0126)")
+        .note(self.q.call_note(&target.path, call.span));
+        for note in self.q.chain_notes(self.instance) {
+            diag = diag.note(note);
+        }
+        self.q.diags.push(diag.chained());
+    }
+
+    /// The value of the argument `arg` of a `comptime` parameter of type
+    /// `declared` (ADR 0126): checked, required at compile time and
+    /// evaluated. `None` when it failed, which was reported.
+    fn comptime_argument(&mut self, f: &Fn, arg: &Expr, declared: Ty) -> Option<InstanceArg> {
+        self.q.tables[self.instance].comptime_args.insert(arg.id);
+        self.comptime_depth += 1;
+        let ty = self.check(f, arg, Some(declared));
+        self.comptime_depth -= 1;
+        let runtime = self.require_comptime(f, arg);
+        // With no type to give it a value, as after an error, it is only
+        // checked.
+        if runtime
+            || declared == Ty::Error
+            || matches!(ty, Ty::Error | Ty::Never)
+            || !coerces(ty, declared)
+        {
+            return None;
+        }
+        self.q.comptime_argument(self.instance, arg, declared)
+    }
+
+    /// Reports each use in `arg` of something only known at run time:
+    /// `ty::not-comptime`, as the same names are where HIR lowering finds them
+    /// in `comptime` (ADR 0029, 0126). A variable declared inside `arg` is its
+    /// own. Returns whether something was reported.
+    fn require_comptime(&mut self, f: &Fn, arg: &Expr) -> bool {
+        let mut own: HashSet<LocalId> = HashSet::new();
+        let mut loops: HashSet<ExprId> = HashSet::new();
+        arg.walk(&mut |e| match &e.kind {
+            ExprKind::Block(block) | ExprKind::Critical(block) | ExprKind::Unsafe(block) => {
+                declared_in(&block.stmts, &mut own);
+            }
+            ExprKind::Loop(block) => {
+                loops.insert(e.id);
+                declared_in(&block.stmts, &mut own);
+            }
+            ExprKind::While { body, .. } => {
+                loops.insert(e.id);
+                declared_in(&body.stmts, &mut own);
+            }
+            ExprKind::If { then, .. } => declared_in(&then.stmts, &mut own),
+            ExprKind::Match { arms, .. } => {
+                for arm in arms {
+                    bound_in(&arm.pattern, &mut own);
+                }
+            }
+            _ => {}
+        });
+        let mut found: Vec<(Span, String, &str)> = Vec::new();
+        arg.walk(&mut |e| match &e.kind {
+            ExprKind::Local(local) if !own.contains(local) => found.push((
+                e.span,
+                format!("`{}` is only known at run time", f.local(*local).name),
+                "a variable of the running program, used at compile time",
+            )),
+            ExprKind::Return(_) => found.push((
+                e.span,
+                "`return` cannot leave code that runs at compile time".to_owned(),
+                "no function to return from",
+            )),
+            ExprKind::Try(..) => found.push((
+                e.span,
+                "`?` cannot leave code that runs at compile time".to_owned(),
+                "returns on a failure, with no function to return from",
+            )),
+            ExprKind::Break { target, .. } | ExprKind::Continue { target }
+                if !loops.contains(target) =>
+            {
+                found.push((
+                    e.span,
+                    "`break` and `continue` cannot leave code that runs at compile time".to_owned(),
+                    "no loop to leave",
+                ));
+            }
+            _ => {}
+        });
+        let reported = !found.is_empty();
+        for (span, message, label) in found {
+            self.q.diags.push(
+                Diagnostic::error("ty::not-comptime", message)
+                    .label(span, label)
+                    .help("the argument of a `comptime` parameter is evaluated where the call is written: it can use constants, literals, the `comptime` parameters of its function and function calls (ADR 0029, 0126)"),
+            );
+        }
+        reported
+    }
+}
+
+/// The variables that `stmts` declare.
+fn declared_in(stmts: &[Stmt], own: &mut HashSet<LocalId>) {
+    for stmt in stmts {
+        if let Stmt::Let { local, .. } = stmt {
+            own.insert(*local);
+        }
+    }
+}
+
+/// The variables that `pattern` binds.
+fn bound_in(pattern: &Pattern, own: &mut HashSet<LocalId>) {
+    match &pattern.kind {
+        PatternKind::Binding { local, .. } => {
+            own.insert(*local);
+        }
+        PatternKind::Or(alternatives) => {
+            for alternative in alternatives {
+                bound_in(alternative, own);
+            }
+        }
+        PatternKind::Variant(_, _, Some(subs))
+        | PatternKind::ContextVariant(_, _, _, Some(subs)) => {
+            for sub in subs {
+                bound_in(sub, own);
+            }
+        }
+        _ => {}
+    }
+}

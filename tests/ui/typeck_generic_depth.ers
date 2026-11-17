@@ -1,0 +1,15 @@
+// emit: typeck
+// An instance that makes another with a new argument, for ever, stops at the
+// depth of 64 calls from a function that is not generic: the error names the
+// call that makes the instance past the limit and has one note per level of
+// the chain (ADR 0028, 0126).
+fn deep(comptime N: usize) {
+    deep(N + 1);
+}
+
+fn start() {
+    deep(0);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

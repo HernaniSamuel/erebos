@@ -64,6 +64,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "idle",
@@ -123,6 +125,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
         Fn {
             name: "on_panic",
@@ -170,6 +174,8 @@ Hir {
             align: None,
             stack: None,
             owner: None,
+            comptime_params: [],
+            generic_of: None,
         },
     ],
     consts: [],

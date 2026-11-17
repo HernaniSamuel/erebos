@@ -246,7 +246,24 @@ pub fn dump(q: &mut Queries) -> String {
         .unwrap();
     }
     for (fn_id, f) in hir.fns().filter(|(_, f)| !hir.in_core(f.module)) {
-        let instance = q.own_instance(fn_id);
+        // A generic function is checked in its instances, which follow it,
+        // sorted by symbol (ADR 0126).
+        if !f.has_instances() {
+            let instance = q.own_instance(fn_id);
+            dump_fn(q, &mut out, instance, f);
+        }
+        for instance in q.instances_with_args(fn_id) {
+            dump_fn(q, &mut out, instance, f);
+        }
+    }
+    out
+}
+
+/// The header, the locals and the expression types of instance `instance` of
+/// the function `f`, or of the one `f` is part of.
+fn dump_fn(q: &mut Queries, out: &mut String, instance: InstanceId, f: &Fn) {
+    let hir = q.hir;
+    q.in_instance(instance, |q| {
         let kind = match f.kind {
             FnKind::Plain => "",
             FnKind::Entry => "entry ",
@@ -258,10 +275,13 @@ pub fn dump(q: &mut Queries) -> String {
             FnKind::Interrupt(vector) => format!(" at {}", hir.vector_path(vector)),
             _ => String::new(),
         };
+        // The parameters of an instance are those that are not `comptime`.
         let params: Vec<String> = f
             .params()
             .iter()
-            .map(|p| format!("{}: {}", p.name, q.normalize(p.ty)))
+            .enumerate()
+            .filter(|(index, _)| !f.comptime_params.contains(&hir::LocalId(*index as u32)))
+            .map(|(_, p)| format!("{}: {}", p.name, q.normalize(p.ty)))
             .collect();
         let external = if f.body.is_none() { "extern " } else { "" };
         let external = if f.comptime.is_some() {
@@ -272,7 +292,7 @@ pub fn dump(q: &mut Queries) -> String {
         writeln!(
             out,
             "{external}{kind}fn {}({}) -> {}{at}",
-            f.path,
+            q.instance_name(instance),
             params.join(", "),
             q.normalize(f.ret)
         )
@@ -283,7 +303,7 @@ pub fn dump(q: &mut Queries) -> String {
             writeln!(out, "    let {mutable}{}: {ty}", local.name).unwrap();
         }
         let Some(body) = &f.body else {
-            continue;
+            return;
         };
         body.walk(&mut |e| {
             let ty = q.tables[instance].expr_ty(e.id);
@@ -303,8 +323,7 @@ pub fn dump(q: &mut Queries) -> String {
             )
             .unwrap();
         });
-    }
-    out
+    });
 }
 
 /// A read effect as written (ADR 0060): "read clears".
@@ -359,6 +378,13 @@ fn expr_label(q: &Queries, instance: InstanceId, f: &Fn, expr: &Expr) -> String 
         ExprKind::ByteString(bytes) => format!("byte string b\"{}\"", bytes.escape_ascii()),
         ExprKind::Unit => "unit".to_owned(),
         ExprKind::Const(id) => format!("const {}", hir.const_(*id).path),
+        ExprKind::ComptimeParam(index) => {
+            let generic = hir.fn_(f.generic_of.unwrap_or(q.instance_fn(instance)));
+            format!(
+                "comptime param {}",
+                generic.local(generic.comptime_params[*index as usize]).name
+            )
+        }
         ExprKind::Static(id) => format!("static {}", hir.static_(*id).path),
         ExprKind::Peripheral(id) => format!("peripheral {}", hir.peripheral(*id).path),
         ExprKind::Variant(id, index, _) => {

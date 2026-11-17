@@ -52,6 +52,7 @@ File {
                 receiver: None,
                 params: [
                     Param {
+                        comptime: None,
                         mutable: false,
                         name: Ident {
                             name: "x",
@@ -73,6 +74,7 @@ File {
                         },
                     },
                     Param {
+                        comptime: None,
                         mutable: false,
                         name: Ident {
                             name: "a",
@@ -94,6 +96,7 @@ File {
                         },
                     },
                     Param {
+                        comptime: None,
                         mutable: false,
                         name: Ident {
                             name: "p",

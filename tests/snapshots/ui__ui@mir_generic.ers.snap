@@ -1,0 +1,441 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/mir_generic.ers
+---
+--- mir ---
+struct pin::Config { 0 speed: u8 at 0 } // size 1, align 1
+struct Point { 0 x: u8 at 0 } // size 1, align 1
+struct Buf { 0 data: [u8; 4] at 0 } // size 4, align 1
+struct Flags: u8 { low: u8 at 0..=3 }
+enum pin::PinState: u8 { Low = 0, High = 1 }
+enum Mode: u8 { Run = 0, Stop = 1 }
+enum Option(u8): u8 { 0 None = 0, 1 Some(0 u8 at 1) = 1 } // size 2, align 1
+enum Result(u8, Point): u8 { 0 Ok(0 u8 at 1) = 0, 1 Err(0 Point at 1) = 1 } // size 2, align 1
+
+peripheral Uart { 0 rbr: u8 at 0x0 } // extent 1, align 1
+
+fn Buf.get(2)(_1: &Buf) -> u8 {
+    let _0: u8;
+    let _1: &Buf; // self
+    let _2: &Buf;
+    let _3: usize;
+    let _4: bool;
+    let _5: u8;
+
+    bb0: {
+        _2 = copy _1;
+        _3 = const 2_usize;
+        _4 = Lt(copy _3, const 4_usize);
+        if copy _4 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _5 = copy (*_2).0[_3];
+        _0 = copy _5;
+        return;
+    }
+
+    bb2: {
+        panic(index out of bounds);
+    }
+}
+
+fn int(-3)() -> i32 {
+    let _0: i32;
+
+    bb0: {
+        _0 = const -3_i32;
+        return;
+    }
+}
+
+fn int(16)() -> i32 {
+    let _0: i32;
+
+    bb0: {
+        _0 = const 16_i32;
+        return;
+    }
+}
+
+fn flag(false)(_1: u8) -> u8 {
+    let _0: u8;
+    let _1: u8; // x
+    let _2: u8;
+
+    bb0: {
+        if const false -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = copy _1;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _2 = const 0_u8;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _2;
+        return;
+    }
+}
+
+fn flag(true)(_1: u8) -> u8 {
+    let _0: u8;
+    let _1: u8; // x
+    let _2: u8;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = copy _1;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _2 = const 0_u8;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _2;
+        return;
+    }
+}
+
+fn mode(pin::PinState::High)() -> u8 {
+    let _0: u8;
+    let _1: u8;
+
+    bb0: {
+        switch const 1_u8 -> [0_u8: bb1, 1_u8: bb2, otherwise: bb3];
+    }
+
+    bb1: {
+        _1 = const 0_u8;
+        goto -> bb4;
+    }
+
+    bb2: {
+        _1 = const 1_u8;
+        goto -> bb4;
+    }
+
+    bb3: {
+        panic(enum value is no variant);
+    }
+
+    bb4: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn kind(!)() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn kind(&mut u8)() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn kind(&mut volatile u8)() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn kind(&u8)() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn kind(&volatile u8)() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn kind(())() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn kind(*const u8)() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn kind(*const volatile u8)() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn kind(*mut u8)() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn kind(*mut volatile u8)() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn kind(Flags)() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn kind(Mode)() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn kind(Option(u8))() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn kind(Point)() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn kind(Result(u8,Point))() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn kind(Uart)() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn kind([u8;4])() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn kind([u8])() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn kind(bool)() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn kind(pin::Config)() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn kind(type)() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn kind(u8)() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn fill(*const u8,4)(_1: *const u8) -> () {
+    let _0: ();
+    let _1: *const u8; // p
+
+    bb0: {
+        return;
+    }
+}
+
+fn calls() -> () {
+    let _0: ();
+    let _1: u8; // byte
+    let _2: Buf; // buf
+    let _3: i32;
+    let _4: i32;
+    let _5: u8;
+    let _6: u8;
+    let _7: u8;
+    let _8: *const u8;
+    let _9: Buf;
+    let _10: [u8; 4];
+    let _11: &Buf;
+    let _12: u8;
+
+    bb0: {
+        _3 = call int(16)();
+        _4 = call int(-3)();
+        _5 = call flag(true)(const 1_u8);
+        _6 = call flag(false)(const 2_u8);
+        _7 = call mode(pin::PinState::High)();
+        call kind(u8)();
+        call kind(bool)();
+        call kind(())();
+        call kind(!)();
+        call kind(type)();
+        call kind(Point)();
+        call kind(pin::Config)();
+        call kind(Flags)();
+        call kind(Mode)();
+        call kind(Uart)();
+        call kind(*const u8)();
+        call kind(*mut u8)();
+        call kind(*const volatile u8)();
+        call kind(*mut volatile u8)();
+        call kind(&u8)();
+        call kind(&mut u8)();
+        call kind(&volatile u8)();
+        call kind(&mut volatile u8)();
+        call kind([u8;4])();
+        call kind([u8])();
+        call kind(Option(u8))();
+        call kind(Result(u8,Point))();
+        _1 = const 0_u8;
+        _8 = &raw const _1;
+        call fill(*const u8,4)(copy _8);
+        _10[0] = const 1_u8;
+        _10[1] = const 2_u8;
+        _10[2] = const 3_u8;
+        _10[3] = const 4_u8;
+        _9.0 = copy _10;
+        _2 = move _9;
+        _11 = &_2;
+        _12 = call Buf.get(2)(copy _11);
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+comptime fn pin::PinState::Low() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+comptime fn pin::PinState::High() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 1_u8;
+        return;
+    }
+}
+
+comptime fn Mode::Run() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+comptime fn Mode::Stop() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 1_u8;
+        return;
+    }
+}

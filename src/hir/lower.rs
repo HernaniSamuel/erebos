@@ -287,6 +287,8 @@ pub fn lower(
         values: Vec::new(),
         comptime_floor: None,
         in_comptime: false,
+        generic: None,
+        current_fn: FnId(0),
         struct_tys,
         struct_decls: &struct_decls,
         bit_struct_tys,
@@ -375,6 +377,7 @@ pub fn lower(
         }
         for (i, &(decl, module)) in fn_decls.iter().enumerate().take(to.fns).skip(from.fns) {
             lowerer.module = module;
+            lowerer.current_fn = FnId(fns.len() as u32);
             let mut f = lowerer.fn_decl(decl, fn_owners[i]);
             // LLVM must not turn the loops of `core` into calls to `core`
             // (ADR 0020).
@@ -1684,6 +1687,15 @@ struct Later<'b> {
     first: &'b [Bound],
 }
 
+/// The `comptime` parameters of the generic function being lowered
+/// (ADR 0126): in the scope of the function's parameters, they are constants
+/// of its instance, visible to the bodies computed at compile time inside it.
+struct GenericScope {
+    fn_id: FnId,
+    /// The locals of its `comptime` parameters declared so far, in order.
+    params: Vec<LocalId>,
+}
+
 struct Lowerer<'a> {
     /// The module tree (ADR 0049).
     modules: Vec<ModuleDef>,
@@ -1713,6 +1725,11 @@ struct Lowerer<'a> {
     /// Lowering code that runs at compile time, where `return` has no
     /// function to leave.
     in_comptime: bool,
+    /// The generic function being lowered, if it is one: what its bodies
+    /// computed at compile time are part of (ADR 0126).
+    generic: Option<GenericScope>,
+    /// The id of the function `fn_decl` is lowering.
+    current_fn: FnId,
     /// The id of the first body of a value computed at compile time, and
     /// those bodies.
     value_base: u32,
