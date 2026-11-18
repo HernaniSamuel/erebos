@@ -1,6 +1,6 @@
 # 0125. Types as values
 
-- Status: Accepted
+- Status: Accepted; amended by 0128 (a type made at compile time nests at most 64 levels)
 - Date: 2026-11-17
 - Amends: 0095 (MIR gains the type `type`; the rule Y1), 0096 (`type` is a
   copy type)

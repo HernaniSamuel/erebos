@@ -154,6 +154,7 @@ Do not write one for local implementation details that the code already explains
 | 0122 | [`#[stack(N)]`: stack the compiler cannot measure](0122-stack-attribute.md) | Accepted |
 | 0123 | [The stack bound](0123-the-stack-bound.md) | Accepted |
 | 0124 | [Generics in the Zig model: the plan for M6](0124-generics-in-the-zig-model.md) | Accepted |
-| 0125 | [Types as values](0125-types-as-values.md) | Accepted |
+| 0125 | [Types as values](0125-types-as-values.md) | Accepted, amended by 0128 |
 | 0126 | [`comptime` parameters and instances](0126-comptime-parameters-and-instances.md) | Accepted |
 | 0127 | [`unsafe` in generic bodies](0127-unsafe-in-generic-bodies.md) | Accepted |
+| 0128 | [Depth of the types built at compile time](0128-depth-of-the-types-built-at-compile-time.md) | Accepted |

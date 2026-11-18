@@ -333,6 +333,29 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   with `get(at).copied().unwrap_or(0)`, so a slice of the wrong length would
   print frame 0 instead of failing; `bound` indexes the same slices.
   (M5.11, step 7)
+- A deep type written in the source overflows the compiler's stack instead of
+  being a diagnostic (ADR 0128 bounds only the types built at compile time).
+  Reproducers, files of repeated text built with `erebos build f.ers
+  --emit=llvm-ir`, the debug build (the release build reaches about four times
+  as far): `static X: *const ... u8 = 0 as *const ... u8;` with 300
+  `*const` (type grammar); `const T: type = *const ... u8;` with 70 (expression
+  grammar), a `*const (*const (...))` with 37 and `Option(Option(...))` with 50.
+  Cause: `expr_bp` frames of about 20 KB in the debug build and the recursion of
+  `ty` and `block`; a guard with a nesting counter in the parser (a `parser::`
+  code) and smaller frames are a later ADR. (M6.1)
+- Nested expressions that are not types overflow the stack too: 60 nested
+  parentheses, `const X: u32 = ((((1))))`, in the debug build (300 in the
+  release build). Blocks, calls and array literals were not measured and are
+  expected to behave alike. Same cause and same later ADR as the finding above.
+  (M6.1)
+- A chain of structs, each holding the previous one, overflows the layout's
+  recursion at `size_of` of the last: 1000 structs in the debug build (500
+  build), 4000 in the release build. (M6.1)
+- A type function that calls itself by recursion with an ever deeper type,
+  `fn W(comptime T: type, n: u32) -> type { if n == 0 { T } else { W(*const T,
+  n - 1) } }`, meets both limits, `ty::type-depth` (ADR 0128) and
+  `ty::instantiation-depth` (ADR 0126), at 64; which is reported, first or at
+  all, is not decided and not tested. (M6.1)
 
 ## Tests
 
