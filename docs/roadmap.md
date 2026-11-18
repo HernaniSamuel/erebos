@@ -1799,19 +1799,32 @@ Documentation owed:
   unchanged. The rules are in `docs/reference.md`, "Types as values and generic
   functions". Where ADR 0126 was revised while building (a held instance that a
   compile-time evaluation forces is checked and keeps its diagnostics), the ADR
-  says so. Left open, for the planner: the evaluator has no budget that stops a
-  type function that builds ever deeper types (`*const *const ..` in a loop)
-  before the stack of the compiler overflows, found by `tests/fuzz.rs` on a
-  mutation of `tests/ui/eval_type_values.ers`, and present since the types as
-  values of step 2; a reference is accepted as a `comptime T: type` argument
-  (ADR 0127's `first(&u8, r)`), against the wording of ADR 0105 that forbids it,
+  says so. Fixed during the milestone: the evaluator had no budget that stopped
+  a type function that built ever deeper types (`*const *const ..` in a
+  loop) before the stack of the compiler overflowed, found by `tests/fuzz.rs`
+  on a mutation of `tests/ui/eval_type_values.ers` and present since the types
+  as values of step 2; ADR 0128 (amending ADR 0125) bounds a type made at
+  compile time to 64 levels (`ty::type-depth`), commits 5d2c3de and 5bd31be.
+  The crashes it does not cover (deep types written in the source, nested
+  expressions, a chain of structs under `size_of`, and the order of
+  `ty::type-depth` and `ty::instantiation-depth` on one recursion) are entries
+  of `docs/open-findings.md`. Left open, for the planner: a reference is
+  accepted as a `comptime T: type` argument
+  (ADR 0127's `first(&u8, r)`), against the wording of ADR 0105 that forbids it
+  (to be decided in M6.2),
   and the positions of "Where a reference may be" are checked on an instance's
   expressions but not on the types written with `T` (`let mut m: T`, `[T; 2]`),
   which an instance with `T = &u8` accepts; `ty::unused-unsafe` is not reported
   for a block of a function with an instance that was never checked, nor after
   `ty::too-many-instances`, which ADR 0127 does not say; "two instances of one
   function calling each other without a cycle" cannot be tested before
-  `if comptime` (M6.4), since a branch does not prune the instances; and
+  `if comptime` (M6.4), since a branch does not prune the instances;
+  `Result(T, T)` nested about 30 levels (`fn R(comptime T: type) -> type {
+  Result(T, T) }`, `R(R(R(.. u8)))`) aborts the compiler with a failed
+  allocation of 12 GB, since the name of the enum instance doubles at each level
+  while the layout stays tiny and the depth is far below ADR 0128's limit (an
+  entry of `docs/open-findings.md`; the user settles it in M6.2 with the other
+  recursion limits); and
   generic functions are not in the generated programs of ADR 0068 nor in more of
   the snippets of `tests/rejected.rs` than the catalog's entries for the new codes.
 - **Next: M6.2** (types made by functions: `struct { ... }` and `enum: u8 { ... }`

@@ -357,6 +357,29 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   `ty::instantiation-depth` (ADR 0126), at 64; which is reported, first or at
   all, is not decided and not tested. (M6.1)
 
+- A compiler abort on user input: `Result(T, T)` nested about 30 levels
+  aborts with `memory allocation of 12884901866 bytes failed`. Reproducers: `fn
+  R(comptime T: type) -> type { Result(T, T) }` with `const X: type =
+  R(R(R(.. u8)))`, or a loop `t = Result(t, t)` in a type function. The name
+  string of the enum instance (`BuiltinEnum::def`, `src/hir/mod.rs` around line
+  1069, formatted from `Ty::to_string` of the arguments, then cloned and
+  leaked, reached through `Queries::make_type`, `type_value`, `normalize` and
+  `Queries::instance`, `src/query.rs` around lines 1864 and 1933) doubles at
+  each level (L(n) = 2*L(n-1) + 10). The layout is tiny, so `ty::too-large`
+  does not apply, and the depth is only 30, so ADR 0128 does not fire; `[t; 2]`
+  and `Option(t)` are fine. Options considered: a second limit on the number of
+  nodes of the expanded type (new code, amends ADR 0128); reusing
+  `ty::type-depth` with repeated operands counted (contradicts ADR 0128); a
+  lazy, truncated name (amends ADR 0045). To be settled in M6.2 together with
+  the other recursion limits (found 2026-11-18). (M6.1, final review)
+- `Queries::generic_symbol_named` scans every instance on each evaluation
+  failure, so it costs O(instances), up to 10,000 of them. (M6.1, step 5)
+- `release_held` and `conclude_instances` each recompute `shortest_paths` over
+  all the edges, cloning the call-site vectors; it is quadratic only in an
+  adversarial chain that releases one instance per round. (M6.1, step 5)
+- `type_value` trusts its callers about `depth`: nothing (no `debug_assert`)
+  checks that `type_const` passes leaves only. (M6.1, step 6)
+
 ## Tests
 
 - The `bss` check of `tests/e2e/memory_map.ers` and `memory_map_ram.ers`
@@ -617,6 +640,23 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   says "the same program"; rejecting `stack_measured_*` with a stack just
   below its reported bound would tie the two. (M5.11, final review)
 
+- `typeck_generic_ring_short_before` and `_after` never exercise
+  `release_held`: the ring never goes over 64 instances there, and only
+  `typeck_generic_ring_forced` covers the release. Their header comments should
+  claim no more than "accepted". (M6.1, step 5)
+- A failed instance's uses and the `stopped` rule of `report_unused_unsafe` are
+  tested only through `typeck_generic_depth` and `typeck_generic_too_many`;
+  that is enough today, but there is no file of their own. (M6.1, step 6)
+- At `-O` the run-time calls of `tests/e2e/generic_functions.ers` have literal
+  arguments and the optimizer may fold them; the instances run for real at
+  `-O0`. The same holds for `generic_functions_min.ers`. (M6.1, step 7)
+- The header comment of `tests/e2e/generic_functions.ers` about the `unsafe`
+  block of `first` reads awkwardly; suggested: "the block is used by the
+  `*const u8` instance". (M6.1, step 7)
+- `tests/e2e/generic_functions.ers` uses `bool` and enum `comptime` values only
+  as values, not in array lengths as ADR 0126's e2e list words it; the integer
+  case covers the array length. (M6.1, final review)
+
 ## Docs
 
 - `docs/reference.md`: two paragraphs of the M3.4a text are wrapped wider
@@ -812,3 +852,12 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   two numbers clashing. ADR 0077's list of what the boards offer lacks
   `print_u32` and `print_u64`. Both are the user's to change (accepted ADRs).
   (M5.10, final review)
+- `docs/reference.md`, around line 1709: "not valid syntax: an enum with
+  parameters needs M6" should say M6.2 and M6.3. (M6.1, step 8)
+- `docs/roadmap.md`, the "M6.1 done" status entry has a stray sentence,
+  "`Diagnostic` holds several notes.", to merge into the sentence that says
+  where the code is, or drop. (M6.1, step 8)
+- ADR 0128's conformance wording says `&mut` (a reference cannot be a type
+  argument, ADR 0118; the tests use `*mut`) and, for `Up(Wrap(64))`, "one
+  label" without the instance trailer that the compiler adds; loose wording of
+  an accepted ADR, the user's to change. (M6.1, final review)
