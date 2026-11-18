@@ -1,0 +1,31 @@
+// emit: typeck
+// A program whose diagnostics come from instances, with its items in two orders
+// (`tests/ui/typeck_generic_order_b.ers` is this program with the constant
+// moved): the instance `shared(1)` is made by the constant `K`, evaluated when
+// `uses_k` is checked, and by `runs`, and the instances `ring(1)` and `ring(2)`
+// report different messages at one position. The output of the two programs is
+// the same but for the lines of the calls in the notes (`tests/ui.rs` compares
+// them).
+fn shared(comptime N: usize) -> usize {
+    let flag: bool = N;
+    N
+}
+
+fn ring(comptime T: type, x: T) -> T {
+    x + true
+}
+
+const K: usize = shared(1);
+
+fn uses_k() {
+    let buf: [u8; K] = [0; K];
+}
+
+fn runs() {
+    ring(u16, 1);
+    shared(1);
+    ring(u8, 1);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

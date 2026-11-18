@@ -1,0 +1,14 @@
+// emit: typeck
+// A ring of 100 instances: `ring(N)` makes `ring(N + 1)`, and `ring(99)` makes
+// `ring(0)` again, so the instances are finite, but the shortest chain to
+// `ring(64)` from the constant is 65 calls long. Only that instance is past the
+// limit (ADR 0028, 0126): checking stops there, the instances after it are not
+// made, and the error has one note for each level of the chain.
+fn ring(comptime N: usize, n: u32) -> u32 {
+    if n == 0 { 0 } else { ring((N + 1) % 100, n - 1) }
+}
+
+const FROM_ZERO: u32 = ring(0, 1);
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

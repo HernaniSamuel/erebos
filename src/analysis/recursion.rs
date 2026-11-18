@@ -96,6 +96,10 @@ pub fn check(mir: &Mir, diags: &mut Diagnostics) {
             [] => continue,
         };
         let mut diag = Diagnostic::error(RECURSION, message);
+        // Found in the body of the first call, where the first label is.
+        if let Some(&(first, _)) = path.first() {
+            diag = diag.in_instance(&mir.body(first).name);
+        }
         for &(body, call) in &path {
             let label = if call.callee.0 == body.0 {
                 format!("{} calls itself here", name(body))

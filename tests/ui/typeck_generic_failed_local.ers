@@ -1,0 +1,16 @@
+// emit: typeck
+// A `comptime` argument is evaluated while its function is being checked, and
+// the function may have a local whose type failed (here, an array length that
+// does not evaluate): the failure is reported once, where it happened, and the
+// argument is left unevaluated and silent (ADR 0126).
+const BAD: usize = 1 / 0;
+
+fn note(comptime N: usize, comptime T: type) {}
+
+fn broken() {
+    let buf: [u8; BAD] = [0; BAD];
+    note(1, u8);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

@@ -43,7 +43,7 @@ fn over(bodies: &[Body], diags: &mut Diagnostics) {
     // What each callee reaches, searched once however many calls lend it a
     // borrow.
     let mut reaches: HashMap<u32, Reach> = HashMap::new();
-    for facts_of_body in &facts {
+    for (caller, facts_of_body) in facts.iter().enumerate() {
         for used in &facts_of_body.calls {
             let reach = reaches
                 .entry(used.callee.0)
@@ -53,7 +53,8 @@ fn over(bodies: &[Body], diags: &mut Diagnostics) {
                     continue;
                 };
                 let path = reach.path(&calls, at);
-                diags.push(error(bodies, used.callee, used.span, held, &path, touch));
+                let found = error(bodies, used.callee, used.span, held, &path, touch);
+                diags.push(found.in_instance(&bodies[caller].name));
             }
         }
     }

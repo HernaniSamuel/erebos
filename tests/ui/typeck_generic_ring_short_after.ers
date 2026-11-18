@@ -1,0 +1,22 @@
+// emit: linker-script
+// The same, with the constant that enters the ring at `ring(50)` written after
+// the one that enters at `ring(0)`: accepted too, whichever is written first
+// (ADR 0126). (Both entries are made before any instance is checked, so no
+// instance is held here; `typeck_generic_ring_forced.ers` has one.)
+fn ring(comptime N: usize, n: u32) -> u32 {
+    if n == 0 { 0 } else { ring((N + 1) % 100, n - 1) }
+}
+
+const FROM_ZERO: u32 = ring(0, 1);
+const FROM_FIFTY: u32 = ring(50, 1);
+
+memory {
+    region FLASH { origin: 0x0800_0000, size: 0x1_0000 }
+    region RAM { origin: 0x2000_0000, size: 0x4000 }
+    code in FLASH;
+    data in RAM;
+    stack in RAM { size: 0x800 }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

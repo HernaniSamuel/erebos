@@ -1,0 +1,31 @@
+// emit: typeck
+// `tests/ui/typeck_generic_order_a.ers` with the constant `K` written after the
+// functions that use it, and `runs` before `uses_k`: the schedule of the
+// checks differs (here `runs` makes `shared(1)` first, there the constant
+// does), and so do the lines of the calls in the notes, and nothing else
+// differs in the output. The comment has as many lines as that of the other
+// program, so that the generic functions below are on the same lines.
+//
+fn shared(comptime N: usize) -> usize {
+    let flag: bool = N;
+    N
+}
+
+fn ring(comptime T: type, x: T) -> T {
+    x + true
+}
+
+fn runs() {
+    ring(u16, 1);
+    shared(1);
+    ring(u8, 1);
+}
+
+fn uses_k() {
+    let buf: [u8; K] = [0; K];
+}
+
+const K: usize = shared(1);
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

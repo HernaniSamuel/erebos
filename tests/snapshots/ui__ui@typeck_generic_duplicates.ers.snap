@@ -1,0 +1,54 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_generic_duplicates.ers
+---
+--- errors ---
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_generic_duplicates.ers:10:22]
+  9 │ fn same(comptime T: type, x: T) -> u32 {
+ 10 │     let flag: bool = 1;
+    ·                      ┬
+    ·                      ╰── expected `bool`, found an integer
+ 11 │     0
+    ╰────
+
+  in `same(u8)`, called at typeck_generic_duplicates.ers:27:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_generic_duplicates.ers:15:9]
+ 14 │ fn differ(comptime T: type, x: T) -> T {
+ 15 │     x + true
+    ·         ──┬─
+    ·           ╰── expected `u16`, found `bool`
+ 16 │ }
+    ╰────
+
+  in `differ(u16)`, called at typeck_generic_duplicates.ers:25:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_generic_duplicates.ers:15:9]
+ 14 │ fn differ(comptime T: type, x: T) -> T {
+ 15 │     x + true
+    ·         ──┬─
+    ·           ╰── expected `u8`, found `bool`
+ 16 │ }
+    ╰────
+
+  in `differ(u8)`, called at typeck_generic_duplicates.ers:26:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_generic_duplicates.ers:19:22]
+ 18 │ fn shared(comptime N: usize) {
+ 19 │     let flag: bool = N;
+    ·                      ┬
+    ·                      ╰── expected `bool`, found `usize`
+ 20 │ }
+    ╰────
+
+  in `shared(7)`, called at typeck_generic_duplicates.ers:34:5

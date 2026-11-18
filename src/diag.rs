@@ -3,7 +3,10 @@
 //! Layers push [`Diagnostic`]s into a [`Diagnostics`] sink and keep going
 //! where they can, so one run reports as many errors as possible.
 
+use std::cmp::Ordering;
+use std::collections::HashMap;
 use std::fmt;
+use std::sync::Arc;
 
 use miette::{
     GraphicalReportHandler, GraphicalTheme, LabeledSpan, MietteError, MietteSpanContents,
@@ -28,16 +31,28 @@ pub struct Diagnostic {
     pub message: String,
     /// The first label is the primary one.
     pub labels: Vec<Label>,
-    pub help: Option<String>,
+    pub help: Option<Box<str>>,
     /// Facts about the error that are no advice, in the order they were
     /// added, each on its own line after the help.
     pub notes: Vec<String>,
-    /// The notes of an instance's chain were added (ADR 0126): the
-    /// diagnostic is of an instance, and no other instance adds its own.
-    pub chain_noted: bool,
+    /// Where the diagnostic comes from in a generic function, if it does
+    /// (ADR 0126). Boxed, so that a diagnostic stays small: most have none.
+    pub chained: Option<Box<Chained>>,
 }
 
-#[derive(Clone, Debug)]
+/// The instance of a generic function a diagnostic was found in, and the call
+/// it is reported at, if any: what the final pass of [`Diagnostics::into_vec`]
+/// gives it the notes of a chain for (ADR 0126).
+#[derive(Clone, Debug, Default)]
+pub struct Chained {
+    /// The symbol of the instance; the notes of its chain are added.
+    pub instance: Option<String>,
+    /// For a diagnostic reported in a generic function at the call that
+    /// would make an instance, that call: the last level of its chain.
+    pub through: Option<Span>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Label {
     pub span: Span,
     pub message: String,
@@ -60,7 +75,7 @@ impl Diagnostic {
             labels: Vec::new(),
             help: None,
             notes: Vec::new(),
-            chain_noted: false,
+            chained: None,
         }
     }
 
@@ -73,7 +88,7 @@ impl Diagnostic {
     }
 
     pub fn help(mut self, help: impl Into<String>) -> Self {
-        self.help = Some(help.into());
+        self.help = Some(help.into().into_boxed_str());
         self
     }
 
@@ -83,17 +98,84 @@ impl Diagnostic {
         self
     }
 
-    /// Marks the diagnostic as carrying the notes of its instance's chain
-    /// already (ADR 0126).
-    pub fn chained(mut self) -> Self {
-        self.chain_noted = true;
+    /// Says that the diagnostic was found in the instance whose symbol is
+    /// `symbol` (ADR 0126). A symbol that names no instance of a generic
+    /// function, as a plain function's, has no chain and changes nothing.
+    pub fn in_instance(mut self, symbol: impl Into<String>) -> Self {
+        self.chained.get_or_insert_with(Box::default).instance = Some(symbol.into());
         self
     }
+
+    /// Says that the diagnostic is reported in a generic function at the call
+    /// at `call`, which would make an instance: `note` names that call, and
+    /// the call is the last level of the chain of the diagnostic (ADR 0126).
+    pub fn through(mut self, call: Span, note: impl Into<String>) -> Self {
+        self.chained.get_or_insert_with(Box::default).through = Some(call);
+        self.notes.push(note.into());
+        self
+    }
+
+    /// Whether the diagnostic belongs to an instance already: a pass that
+    /// finds the diagnostics of an instance leaves it alone.
+    pub fn has_chain(&self) -> bool {
+        self.chained.is_some()
+    }
+
+    /// The symbol of the instance the diagnostic was found in, if it says.
+    pub fn instance(&self) -> Option<&str> {
+        self.chained.as_ref()?.instance.as_deref()
+    }
+
+    /// The call the diagnostic is reported at, if it is one that would make
+    /// an instance.
+    pub fn through_call(&self) -> Option<Span> {
+        self.chained.as_ref()?.through
+    }
+}
+
+/// The chain of calls that made an instance of a generic function (ADR 0126).
+#[derive(Clone, Debug)]
+pub struct Chain {
+    /// One note per level, innermost first: ``in `max(bool)`, called at
+    /// main.ers:12:18``.
+    notes: Vec<Arc<str>>,
+    /// The call sites of the levels, outermost first.
+    sites: Vec<Span>,
+}
+
+impl Chain {
+    pub fn new(notes: Vec<Arc<str>>, sites: Vec<Span>) -> Self {
+        Chain { notes, sites }
+    }
+}
+
+/// The chain of every instance, by symbol. Chains exist only once nothing is
+/// left to check, and the diagnostics of an instance are found before, so they
+/// wait in [`Diagnostics`] for the final pass (ADR 0126).
+#[derive(Clone, Debug, Default)]
+pub struct Chains {
+    by_symbol: HashMap<String, Chain>,
+}
+
+impl Chains {
+    pub fn insert(&mut self, symbol: String, chain: Chain) {
+        self.by_symbol.insert(symbol, chain);
+    }
+}
+
+/// Orders two lists of call sites, outermost first, by file in the order the
+/// compiler numbers files, then by offset; a list that is a prefix of the
+/// other comes first (ADR 0126).
+pub fn cmp_sites(a: &[Span], b: &[Span]) -> Ordering {
+    let key = |site: &Span| (site.file, site.lo);
+    a.iter().map(key).cmp(b.iter().map(key))
 }
 
 #[derive(Default, Debug)]
 pub struct Diagnostics {
     list: Vec<Diagnostic>,
+    /// The chains of the instances, once known (ADR 0126).
+    chains: Option<Chains>,
 }
 
 impl Diagnostics {
@@ -119,40 +201,116 @@ impl Diagnostics {
 
     pub fn append(&mut self, other: Diagnostics) {
         self.list.extend(other.list);
+        if other.chains.is_some() {
+            self.chains = other.chains;
+        }
     }
 
-    /// Adds `notes` to the diagnostics from number `from` on whose primary
-    /// label lies within `within` and that carry the notes of no chain yet
-    /// (ADR 0126): what the checking of one instance of a generic function
-    /// found, which it reports in the function's code.
-    pub fn annotate(&mut self, from: usize, within: Span, notes: &[String]) {
+    /// Makes `chains` the chains of the instances, for the final pass of
+    /// [`Diagnostics::into_vec`] (ADR 0126).
+    pub fn set_chains(&mut self, chains: Chains) {
+        self.chains = Some(chains);
+    }
+
+    /// Says that the diagnostics from number `from` on whose primary label
+    /// lies within `within` and that belong to no instance yet were found in
+    /// the instance with the symbol `symbol` (ADR 0126): what the checking of
+    /// one instance of a generic function found, which it reports in the
+    /// function's code.
+    pub fn tag(&mut self, from: usize, within: Span, symbol: &str) {
         for diag in &mut self.list[from..] {
             let inside = diag.labels.first().is_some_and(|label| {
                 label.span.file == within.file
                     && label.span.lo >= within.lo
                     && label.span.hi <= within.hi
             });
-            if inside && !diag.chain_noted {
-                diag.notes.extend(notes.iter().cloned());
-                diag.chain_noted = true;
+            if inside && !diag.has_chain() {
+                diag.chained.get_or_insert_with(Box::default).instance = Some(symbol.to_owned());
             }
         }
     }
 
-    /// The diagnostics in source order: by the position of their primary
-    /// label, in order of emission at the same position, unlabeled ones
-    /// last. Layers run on demand (ADR 0028), so emission order depends
-    /// on the schedule; this order does not.
-    pub fn into_vec(mut self) -> Vec<Diagnostic> {
-        self.list.sort_by_key(|diag| {
-            let at = diag
-                .labels
-                .first()
-                .map(|label| (label.span.file, label.span.lo));
+    /// The diagnostics as they are shown (ADR 0028, 0126): the final pass.
+    /// It adds to each diagnostic of an instance the notes of the instance's
+    /// chain; it removes a diagnostic that another instance found alike (same
+    /// code, message and labels), keeping the one whose chain comes first;
+    /// and it orders them by the position of their primary label, unlabeled
+    /// ones last. Diagnostics of non-generic code at one position keep their
+    /// order of emission; those of instances come after them, ordered by
+    /// chain, then by message. Layers run on demand, so the order of
+    /// emission depends on the schedule; this order does not.
+    pub fn into_vec(self) -> Vec<Diagnostic> {
+        let chains = self.chains.unwrap_or_default();
+        // Each diagnostic with, if it is an instance's, its chain's call
+        // sites, outermost first.
+        let mut entries: Vec<(Diagnostic, Option<Vec<Span>>)> = Vec::new();
+        let mut kept: HashMap<(&'static str, bool, String, Vec<Label>), usize> = HashMap::new();
+        for mut diag in self.list {
+            let chain = (diag.instance()).and_then(|symbol| chains.by_symbol.get(symbol));
+            if chain.is_none() && diag.through_call().is_none() {
+                entries.push((diag, None));
+                continue;
+            }
+            let mut sites = Vec::new();
+            if let Some(chain) = chain {
+                diag.notes
+                    .extend(chain.notes.iter().map(|note| note.to_string()));
+                sites.extend(chain.sites.iter().copied());
+            }
+            sites.extend(diag.through_call());
+            let same = (
+                diag.code,
+                diag.severity == Severity::Error,
+                diag.message.clone(),
+                diag.labels.clone(),
+            );
+            match kept.get(&same) {
+                Some(&first) => {
+                    let first_sites = entries[first].1.as_deref().unwrap_or_default();
+                    if cmp_sites(&sites, first_sites) == Ordering::Less {
+                        entries[first] = (diag, Some(sites));
+                    }
+                }
+                None => {
+                    kept.insert(same, entries.len());
+                    entries.push((diag, Some(sites)));
+                }
+            }
+        }
+        let at = |diag: &Diagnostic| {
+            let at = (diag.labels.first()).map(|label| (label.span.file, label.span.lo));
             (at.is_none(), at)
+        };
+        entries.sort_by(|(a, a_sites), (b, b_sites)| {
+            at(a)
+                .cmp(&at(b))
+                .then(a_sites.is_some().cmp(&b_sites.is_some()))
+                .then_with(|| match (a_sites, b_sites) {
+                    (Some(x), Some(y)) => cmp_sites(x, y)
+                        .then_with(|| a.message.cmp(&b.message))
+                        .then_with(|| cmp_rest(a, b)),
+                    _ => Ordering::Equal,
+                })
         });
-        self.list
+        entries.into_iter().map(|(diag, _)| diag).collect()
     }
+}
+
+/// What orders two diagnostics of instances with the same chain and message,
+/// so that no tie falls back to the order of emission, which follows the
+/// schedule (ADR 0126): the other labels (file, offset, end, message), then the
+/// code, the help and the notes.
+fn cmp_rest(a: &Diagnostic, b: &Diagnostic) -> Ordering {
+    let labels = |d: &Diagnostic| {
+        (d.labels.iter().skip(1))
+            .map(|l| (l.span.file, l.span.lo, l.span.hi, l.message.clone()))
+            .collect::<Vec<_>>()
+    };
+    labels(a)
+        .cmp(&labels(b))
+        .then_with(|| a.code.cmp(b.code))
+        .then_with(|| a.help.cmp(&b.help))
+        .then_with(|| a.notes.cmp(&b.notes))
 }
 
 /// Renders diagnostics as text. `color: false` gives stable output for tests.
@@ -412,6 +570,235 @@ mod tests {
         let on = |text: &str| lines.iter().position(|l| l.contains(text)).unwrap();
         assert_eq!(on("second note"), on("first note") + 1, "{out}");
         assert_eq!(out.matches("first note").count(), 1, "{out}");
+    }
+
+    /// A file with 30 bytes and the chains of two instances, `f(1)` called
+    /// at byte 20 and `f(2)` called at byte 10 (ADR 0126).
+    fn two_instances() -> (Span, Span, Span, Chains) {
+        let mut sources = SourceMap::default();
+        let file = sources.add("test.ers", "0123456789012345678901234567890");
+        let (error, first, second) = (
+            Span::new(file, 1, 2),
+            Span::new(file, 20, 21),
+            Span::new(file, 10, 11),
+        );
+        let mut chains = Chains::default();
+        let note = |text: &str| -> Arc<str> { Arc::from(text) };
+        chains.insert(
+            "f(1)".to_owned(),
+            Chain::new(vec![note("in `f(1)`, called at 20")], vec![first]),
+        );
+        chains.insert(
+            "f(2)".to_owned(),
+            Chain::new(vec![note("in `f(2)`, called at 10")], vec![second]),
+        );
+        (error, first, second, chains)
+    }
+
+    /// The final pass adds the notes of the chain of the instance a
+    /// diagnostic was found in, after the notes it has.
+    #[test]
+    fn the_final_pass_adds_the_notes_of_the_chain() {
+        let (error, _, _, chains) = two_instances();
+        let mut diags = Diagnostics::default();
+        diags.set_chains(chains);
+        diags.push(
+            Diagnostic::error("test::a", "wrong")
+                .label(error, "here")
+                .note("its own note")
+                .in_instance("f(1)"),
+        );
+        // Another symbol has no chain and nothing is added.
+        diags.push(
+            Diagnostic::error("test::b", "wrong too")
+                .label(error, "here")
+                .in_instance("g"),
+        );
+
+        let found = diags.into_vec();
+
+        // The one without a chain comes first at a position.
+        assert!(found[0].notes.is_empty());
+        assert_eq!(found[1].notes, ["its own note", "in `f(1)`, called at 20"]);
+    }
+
+    /// Two instances that find the same diagnostic report it once, with the
+    /// chain that comes first, whichever was found first.
+    #[test]
+    fn the_same_diagnostic_of_two_instances_is_reported_once_with_the_first_chain() {
+        for flipped in [false, true] {
+            let (error, _, _, chains) = two_instances();
+            let mut diags = Diagnostics::default();
+            diags.set_chains(chains);
+            let mut found = vec![
+                Diagnostic::error("test::a", "wrong")
+                    .label(error, "here")
+                    .in_instance("f(1)"),
+                Diagnostic::error("test::a", "wrong")
+                    .label(error, "here")
+                    .in_instance("f(2)"),
+            ];
+            if flipped {
+                found.reverse();
+            }
+            for diag in found {
+                diags.push(diag);
+            }
+
+            let found = diags.into_vec();
+
+            assert_eq!(found.len(), 1);
+            assert_eq!(found[0].notes, ["in `f(2)`, called at 10"]);
+        }
+    }
+
+    /// Diagnostics that differ in message or label are kept, and ones of no
+    /// instance are never merged.
+    #[test]
+    fn only_identical_diagnostics_of_instances_are_merged() {
+        let (error, first, _, chains) = two_instances();
+        let mut diags = Diagnostics::default();
+        diags.set_chains(chains);
+        for message in ["wrong", "wrong"] {
+            diags.push(Diagnostic::error("test::plain", message).label(error, "here"));
+        }
+        diags.push(
+            Diagnostic::error("test::a", "wrong")
+                .label(error, "here")
+                .in_instance("f(1)"),
+        );
+        diags.push(
+            Diagnostic::error("test::a", "wrong")
+                .label(error, "there")
+                .in_instance("f(2)"),
+        );
+        diags.push(
+            Diagnostic::error("test::a", "other")
+                .label(error, "here")
+                .in_instance("f(2)"),
+        );
+        // Identical to the first of them, though reported at a call: merged
+        // with it, keeping the chain that comes first, which is the call's.
+        diags.push(
+            Diagnostic::error("test::a", "wrong")
+                .label(error, "here")
+                .through(first, "at the call"),
+        );
+
+        assert_eq!(diags.into_vec().len(), 5);
+    }
+
+    /// At one position the diagnostics of non-generic code keep their order of
+    /// emission and come first; those of instances follow, ordered by chain,
+    /// then by message, whatever order they were found in.
+    #[test]
+    fn at_one_position_instances_are_ordered_by_chain_then_message() {
+        let (error, first, _, chains) = two_instances();
+        for flipped in [false, true] {
+            let mut diags = Diagnostics::default();
+            diags.set_chains(chains.clone());
+            let mut found = vec![
+                // Chain `[20]`.
+                Diagnostic::error("test::i", "a message that sorts first")
+                    .label(error, "")
+                    .in_instance("f(1)"),
+                // Chain `[10]`, which comes first.
+                Diagnostic::error("test::i", "z message that sorts last")
+                    .label(error, "")
+                    .in_instance("f(2)"),
+                // Chain `[10]` too, from the same instance: by message.
+                Diagnostic::error("test::i", "a message that sorts before the other")
+                    .label(error, "")
+                    .in_instance("f(2)"),
+                // At a call: chain `[20]` as `f(1)`'s, by message.
+                Diagnostic::error("test::i", "b call")
+                    .label(error, "")
+                    .through(first, "at the call"),
+            ];
+            if flipped {
+                found.reverse();
+            }
+            diags.push(Diagnostic::error("test::plain", "plain 1").label(error, ""));
+            for diag in found {
+                diags.push(diag);
+            }
+            diags.push(Diagnostic::error("test::plain", "plain 2").label(error, ""));
+
+            let messages: Vec<String> = diags.into_vec().into_iter().map(|d| d.message).collect();
+
+            assert_eq!(
+                messages,
+                [
+                    "plain 1",
+                    "plain 2",
+                    "a message that sorts before the other",
+                    "z message that sorts last",
+                    "a message that sorts first",
+                    "b call",
+                ]
+            );
+        }
+    }
+
+    /// Chains are compared call site by call site from the outermost, by file
+    /// and offset; a chain that is a prefix of another comes first.
+    #[test]
+    fn call_sites_are_compared_from_the_outermost() {
+        let mut sources = SourceMap::default();
+        let a = sources.add("a.ers", "0123456789");
+        let b = sources.add("b.ers", "0123456789");
+        let at = |file, lo| Span::new(file, lo, lo + 1);
+        assert_eq!(cmp_sites(&[at(a, 5)], &[at(b, 1)]), Ordering::Less);
+        assert_eq!(
+            cmp_sites(&[at(a, 2), at(a, 9)], &[at(a, 3)]),
+            Ordering::Less
+        );
+        assert_eq!(
+            cmp_sites(&[at(a, 2)], &[at(a, 2), at(a, 1)]),
+            Ordering::Less
+        );
+        assert_eq!(cmp_sites(&[at(a, 2)], &[at(a, 2)]), Ordering::Equal);
+    }
+
+    /// `tag` marks the diagnostics from a point on that lie in a function's
+    /// code and have no instance yet; `append` keeps the chains.
+    #[test]
+    fn tag_marks_what_lies_in_the_function_and_has_no_instance_yet() {
+        let (error, _, _, chains) = two_instances();
+        let mut sources = SourceMap::default();
+        let file = sources.add("test.ers", "0123456789012345678901234567890");
+        assert_eq!(file, error.file);
+        let mut diags = Diagnostics::default();
+        diags.push(Diagnostic::error("test::before", "x").label(error, ""));
+        diags.push(Diagnostic::error("test::in", "x").label(error, ""));
+        diags.push(Diagnostic::error("test::outside", "x").label(Span::new(file, 25, 26), ""));
+        diags.push(
+            Diagnostic::error("test::other", "x")
+                .label(error, "")
+                .in_instance("g"),
+        );
+
+        diags.tag(1, Span::new(file, 0, 10), "f(1)");
+
+        let mut all = Diagnostics::default();
+        let mut with_chains = Diagnostics::default();
+        with_chains.set_chains(chains);
+        all.append(diags);
+        all.append(with_chains);
+        let found = all.into_vec();
+        let instance = |code: &str| {
+            found
+                .iter()
+                .find(|d| d.code == code)
+                .and_then(|d| d.instance().map(str::to_owned))
+        };
+        assert_eq!(instance("test::before"), None);
+        assert_eq!(instance("test::in").as_deref(), Some("f(1)"));
+        assert_eq!(instance("test::outside"), None);
+        assert_eq!(instance("test::other").as_deref(), Some("g"));
+        // The chains arrived with `append`: the notes were added.
+        let tagged = found.iter().find(|d| d.code == "test::in").unwrap();
+        assert_eq!(tagged.notes, ["in `f(1)`, called at 20"]);
     }
 
     #[test]

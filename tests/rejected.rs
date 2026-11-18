@@ -711,6 +711,18 @@ fn injected_use() {
 }"
     ),
     s!(
+        "ty::too-many-instances",
+        Mir,
+        Items,
+        "fn injected_tree(comptime injected_n: u64) {
+    injected_tree(injected_n * 2);
+    injected_tree(injected_n * 2 + 1);
+}
+fn injected_use() {
+    injected_tree(1);
+}"
+    ),
+    s!(
         "ty::not-a-type",
         Mir,
         Items,

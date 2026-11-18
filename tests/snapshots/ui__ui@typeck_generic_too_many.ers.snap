@@ -1,0 +1,12 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_generic_too_many.ers
+---
+--- errors ---
+ty::too-many-instances
+
+  × the program makes more than 10000 instances of generic functions; `tree` has the most, 9999
+  help: a generic function that calls itself with new arguments in two places makes a tree of
+        instances whose size doubles with the depth, as `fn f(comptime N: u64) { f(N * 2); f(N * 2
+        + 1); }` does; the number of instances is limited so that compiling ends (ADR 0126)

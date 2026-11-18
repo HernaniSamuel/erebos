@@ -1,0 +1,19 @@
+// emit: typeck
+// The ring of `typeck_generic_ring_forced.ers` without the way in at
+// `ring(50)`: the evaluation of `LONG` needs the bodies of `ring(64)` and
+// `ring(65)`, so they are checked although they are held, and the instance they
+// make past them is held and not checked. Every instance that is still held
+// when nothing is left to check is `ty::instantiation-depth`, the ones that
+// were checked on demand too (ADR 0126).
+fn ring(comptime N: usize, n: u32) -> u32 {
+    if n == 0 { 0 } else { ring((N + 1) % 100, n - 1) }
+}
+
+const LONG: usize = ring(0, 65) as usize;
+
+fn uses_long() {
+    let buf: [u8; LONG] = [0; LONG];
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

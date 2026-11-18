@@ -69,3 +69,30 @@ fn compile(path: &Path) -> String {
     }
     output
 }
+
+/// Moving items changes no verdict and no output (ADR 0126): the programs
+/// `typeck_generic_order_a.ers` and `typeck_generic_order_b.ers` hold the same
+/// items in two orders, with a constant that makes an instance written before
+/// and after the function that makes it at run time. What their instances
+/// report is the same, in the same order, but for the file name and the lines
+/// and columns of the calls in the notes.
+#[test]
+fn the_order_of_items_changes_no_diagnostic_of_an_instance() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ui");
+    let read = |name: &str| {
+        let output = compile(&dir.join(format!("typeck_generic_order_{name}.ers")));
+        output
+            .replace(
+                &format!("typeck_generic_order_{name}"),
+                "typeck_generic_order",
+            )
+            .lines()
+            .map(|line| line.find("called at ").map_or(line, |at| &line[..at]))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let (a, b) = (read("a"), read("b"));
+    assert!(a.contains("--- errors ---"), "{a}");
+    assert!(a.matches("in `shared(1)`").count() == 1, "{a}");
+    assert_eq!(a, b);
+}

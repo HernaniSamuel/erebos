@@ -1,0 +1,42 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_generic_order_a.ers
+---
+--- errors ---
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_generic_order_a.ers:10:22]
+  9 │ fn shared(comptime N: usize) -> usize {
+ 10 │     let flag: bool = N;
+    ·                      ┬
+    ·                      ╰── expected `bool`, found `usize`
+ 11 │     N
+    ╰────
+
+  in `shared(1)`, called at typeck_generic_order_a.ers:18:18
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_generic_order_a.ers:15:9]
+ 14 │ fn ring(comptime T: type, x: T) -> T {
+ 15 │     x + true
+    ·         ──┬─
+    ·           ╰── expected `u16`, found `bool`
+ 16 │ }
+    ╰────
+
+  in `ring(u16)`, called at typeck_generic_order_a.ers:25:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_generic_order_a.ers:15:9]
+ 14 │ fn ring(comptime T: type, x: T) -> T {
+ 15 │     x + true
+    ·         ──┬─
+    ·           ╰── expected `u8`, found `bool`
+ 16 │ }
+    ╰────
+
+  in `ring(u8)`, called at typeck_generic_order_a.ers:27:5

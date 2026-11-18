@@ -1,0 +1,19 @@
+// emit: typeck
+// A tree of instances: `tree(N)` makes `tree(N * 2)` and `tree(N * 2 + 1)`, so
+// the instances are within 64 calls of `start` but their number doubles with
+// each level. The program that makes more than 10,000 is reported once, with
+// no label, naming the function with the most instances (ADR 0126).
+fn tree(comptime N: u64) {
+    tree(N * 2);
+    tree(N * 2 + 1);
+}
+
+fn other(comptime N: u64) {}
+
+fn start() {
+    tree(1);
+    other(1);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

@@ -2,8 +2,8 @@
 // What fails when an instance runs at compile time (ADR 0126): an `assert`
 // in a generic function that holds for one argument and not another fails
 // only in the call that gives it that argument, and is reported where it is
-// written, with the call. (The note of the instance's chain comes with the
-// final pass of step 5.)
+// written, with the call and the note of the instance's chain (the final pass
+// over the diagnostics adds it, ADR 0126).
 fn check(comptime N: usize) -> usize {
     assert(N > 2);
     N

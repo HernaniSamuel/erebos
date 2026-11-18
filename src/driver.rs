@@ -660,6 +660,10 @@ fn front_end(
         return FrontEnd::Failed;
     }
 
+    // Nothing is left of what type checking found but the chains of the
+    // instances, for the final pass over what the analyses of the whole
+    // program report (ADR 0126).
+    diags.append(std::mem::take(&mut queries.diags));
     let core = queries.core_parts();
     let mut mir = queries.into_mir();
     // The first MIR analysis (ADR 0093), over the program with `core`.

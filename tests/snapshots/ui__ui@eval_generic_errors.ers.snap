@@ -23,3 +23,5 @@ eval::assertion-failed
  14 │ 
     ╰────
   help: this code runs at compile time (ADR 0027)
+
+  in `check(1)`, called at eval_generic_errors.ers:13:20

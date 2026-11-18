@@ -141,11 +141,11 @@ impl Checker<'_, '_> {
         )
         .label(param, format!("a `comptime` parameter of type `{declared}`"))
         .help("a `comptime` parameter is a `type`, an integer, a `bool` or an enum without payloads, whose values the compiler compares directly (ADR 0124, 0126)")
-        .note(self.q.call_note(&target.path, call.span));
-        for note in self.q.chain_notes(self.instance) {
-            diag = diag.note(note);
+        .through(call.span, self.q.call_note(&target.path, call.span));
+        if let Some(symbol) = self.q.generic_symbol(self.instance) {
+            diag = diag.in_instance(symbol);
         }
-        self.q.diags.push(diag.chained());
+        self.q.diags.push(diag);
     }
 
     /// The value of the argument `arg` of a `comptime` parameter of type

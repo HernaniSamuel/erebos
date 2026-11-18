@@ -5,10 +5,11 @@
 
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::sync::OnceLock;
 
 use crate::analysis;
-use crate::diag::{Diagnostic, Diagnostics};
+use crate::diag::{Chain, Chains, Diagnostic, Diagnostics, cmp_sites};
 use crate::eval::{self, ConstValue, Origin};
 use crate::hir::{
     self, ArrayLen, BitStructId, BuiltinEnum, Comptime, ConstId, EnumDef, EnumId, ExprId, ExprKind,
@@ -185,16 +186,28 @@ pub enum ReportScope {
     Within(FnId),
 }
 
-/// The call that made an instance of a generic function, the first one met
-/// (ADR 0126): its notes, and its depth.
+/// The most instances of generic functions a program may make (ADR 0126).
+const MAX_INSTANCES: usize = 10_000;
+
+/// A call edge (ADR 0126, "Depth, and the chain of an instance"): a call in a
+/// checked body that names an instance.
 #[derive(Clone, Copy, Debug)]
-struct MadeBy {
-    /// The instance whose code holds the call.
-    caller: InstanceId,
+struct Edge {
+    /// The instance of a generic function whose code holds the call, or
+    /// `None` for a non-generic item's code.
+    from: Option<InstanceId>,
+    /// The instance the call names.
+    to: InstanceId,
     /// The call.
     at: Span,
-    /// The number of calls from a non-generic item.
-    depth: u32,
+}
+
+/// The shortest path to an instance from a non-generic item: its last edge,
+/// and the call sites of the whole path, outermost first.
+struct Path {
+    from: Option<InstanceId>,
+    at: Span,
+    sites: Vec<Span>,
 }
 
 /// A function and the values of its `comptime` arguments, in order: what is
@@ -250,9 +263,24 @@ pub struct Queries<'h> {
     /// generic function, nor for a body computed at compile time that is part
     /// of one, which have instances with arguments only (ADR 0126).
     own_instances: Vec<InstanceId>,
-    /// The call that made each instance with arguments of a generic
-    /// function; none for the others.
-    made_by: PerInstance<Option<MadeBy>>,
+    /// The number of calls from a non-generic item of the first path met to
+    /// each instance of a generic function: never less than its depth, and a
+    /// length that depends on the schedule (ADR 0126); 0 for the others.
+    provisional: PerInstance<u32>,
+    /// Whether each instance is held: its provisional depth is over the
+    /// limit, so its body is not checked until the depths computed from all
+    /// the edges release it (ADR 0126).
+    held: PerInstance<bool>,
+    /// Every call of a checked body that names an instance of a generic
+    /// function.
+    edges: Vec<Edge>,
+    /// The instances of generic functions made so far, in total and by
+    /// function.
+    made: usize,
+    made_of: HashMap<FnId, usize>,
+    /// The limit on instances was reached: nothing more is made, checked or
+    /// released.
+    stopped: bool,
     /// The `comptime` arguments of the code being checked or built, which
     /// give the types and lengths computed at compile time that are part of
     /// a generic function their values (ADR 0126). Empty outside an instance.
@@ -380,7 +408,12 @@ impl<'h> Queries<'h> {
             fn_instances: Vec::new(),
             fn_instance_ids: HashMap::new(),
             own_instances: Vec::new(),
-            made_by: PerInstance(Vec::new()),
+            provisional: PerInstance(Vec::new()),
+            held: PerInstance(Vec::new()),
+            edges: Vec::new(),
+            made: 0,
+            made_of: HashMap::new(),
+            stopped: false,
             context: Vec::new(),
             generic_uses: HashMap::new(),
             generic_spans: Vec::new(),
@@ -484,7 +517,8 @@ impl<'h> Queries<'h> {
         self.fn_instances.push(instance.clone());
         self.fn_instance_ids.insert(instance, id);
         self.tables.push(Tables::default());
-        self.made_by.push(None);
+        self.provisional.push(0);
+        self.held.push(false);
         self.checked.push(State::NotStarted);
         self.bodies.push(State::NotStarted);
         id
@@ -708,18 +742,36 @@ impl<'h> Queries<'h> {
         }
     }
 
-    /// The number of calls between a non-generic item and instance `id`, as
-    /// far as it is known: that of the first call met that made it.
-    fn instance_depth(&self, id: InstanceId) -> u32 {
-        match self.generic_instance(id) {
-            Some(whole) => self.made_by[whole].map_or(0, |made| made.depth),
-            None => 0,
-        }
+    /// The instance of a generic function whose code instance `id` is, or is
+    /// part of; `None` for the code of a non-generic item.
+    fn chain_node(&self, id: InstanceId) -> Option<InstanceId> {
+        self.generic_instance(id)
+            .filter(|&whole| !self.instance_def(whole).args.is_empty())
+    }
+
+    /// The symbol of the instance of a generic function whose code instance
+    /// `id` is, or is part of: what a diagnostic found there is tagged with
+    /// (ADR 0126). `None` for the code of a non-generic item.
+    pub fn generic_symbol(&self, id: InstanceId) -> Option<String> {
+        self.chain_node(id).map(|node| self.instance_symbol(node))
+    }
+
+    /// `symbol` if it is the symbol of an instance of a generic function: a
+    /// symbol is never shared (ADR 0126). What the evaluator tags the
+    /// diagnostics of a body by.
+    pub fn generic_symbol_named(&self, symbol: &str) -> Option<String> {
+        let found = (self.fn_instances.iter().enumerate()).any(|(index, instance)| {
+            !instance.args.is_empty()
+                && self.hir.fn_(instance.fn_id).generic_of.is_none()
+                && self.instance_symbol(InstanceId(index as u32)) == symbol
+        });
+        found.then(|| symbol.to_owned())
     }
 
     /// The instance of `callee` with the arguments `args`, made if it is new,
-    /// by a call at `at` in the code of instance `caller` (ADR 0126). `None`
-    /// when it would be more than 64 calls deep, which is reported.
+    /// by a call at `at` in the code of instance `caller` (ADR 0126). The
+    /// call is an edge of the graph that depths and chains come from. `None`
+    /// when the limit on instances is reached, which is reported.
     pub fn call_instance(
         &mut self,
         caller: InstanceId,
@@ -727,50 +779,201 @@ impl<'h> Queries<'h> {
         args: Vec<InstanceArg>,
         at: Span,
     ) -> Option<InstanceId> {
+        let from = self.chain_node(caller);
         let instance = Instance {
             fn_id: callee,
             args,
         };
-        if let Some(&id) = self.fn_instance_ids.get(&instance) {
-            return Some(id);
+        let id = match self.fn_instance_ids.get(&instance) {
+            Some(&id) => id,
+            None => {
+                if self.stopped {
+                    return None;
+                }
+                if self.made >= MAX_INSTANCES {
+                    self.report_too_many_instances();
+                    return None;
+                }
+                let depth = from.map_or(0, |from| self.provisional[from]) + 1;
+                let id = self.intern_instance(instance);
+                self.provisional[id] = depth;
+                self.held[id] = depth > MAX_INSTANCE_DEPTH;
+                self.made += 1;
+                *self.made_of.entry(callee).or_default() += 1;
+                id
+            }
+        };
+        self.edges.push(Edge { from, to: id, at });
+        Some(id)
+    }
+
+    /// `ty::too-many-instances`, once: a program that makes more than
+    /// `MAX_INSTANCES` instances. It names the generic function with the most
+    /// (the first of them in the program, if several), and stops the making,
+    /// the checking and the release of instances (ADR 0126).
+    fn report_too_many_instances(&mut self) {
+        self.stopped = true;
+        let most = (self.made_of.iter())
+            .max_by_key(|&(f, count)| (*count, std::cmp::Reverse(f.0)))
+            .map(|(&f, &count)| (f, count));
+        let named = most.map_or(String::new(), |(f, count)| {
+            format!("; `{}` has the most, {count}", self.hir.fn_(f).path)
+        });
+        self.diags.push(
+            Diagnostic::error(
+                "ty::too-many-instances",
+                format!("the program makes more than {MAX_INSTANCES} instances of generic functions{named}"),
+            )
+            .help("a generic function that calls itself with new arguments in two places makes a tree of instances whose size doubles with the depth, as `fn f(comptime N: u64) { f(N * 2); f(N * 2 + 1); }` does; the number of instances is limited so that compiling ends (ADR 0126)"),
+        );
+    }
+
+    /// The shortest path to each instance of a generic function from a
+    /// non-generic item, found breadth first from all the call edges known
+    /// (ADR 0126). Among the edges into an instance from the level before,
+    /// the path takes the one whose call site comes first, then the one whose
+    /// source has the path that comes first, so that no tie depends on the
+    /// order the edges were met in. `None` for an instance no edge reaches.
+    fn shortest_paths(&self) -> Vec<Option<Path>> {
+        let mut paths: Vec<Option<Path>> = self.fn_instances.iter().map(|_| None).collect();
+        let mut leaving: Vec<Vec<usize>> = vec![Vec::new(); self.fn_instances.len()];
+        let mut level: Vec<usize> = Vec::new();
+        for (index, edge) in self.edges.iter().enumerate() {
+            match edge.from {
+                Some(from) => leaving[from.0 as usize].push(index),
+                None => level.push(index),
+            }
         }
-        let depth = self.instance_depth(caller) + 1;
-        if depth > MAX_INSTANCE_DEPTH {
-            let args: Vec<String> = (instance.args.iter())
-                .map(|arg| self.spell_arg(arg))
+        while !level.is_empty() {
+            let mut best: HashMap<InstanceId, usize> = HashMap::new();
+            for &index in &level {
+                let to = self.edges[index].to;
+                if paths[to.0 as usize].is_some() {
+                    continue;
+                }
+                let better = best
+                    .get(&to)
+                    .is_none_or(|&other| self.edge_precedes(&paths, index, other));
+                if better {
+                    best.insert(to, index);
+                }
+            }
+            let mut reached = Vec::new();
+            for (to, index) in best {
+                let edge = self.edges[index];
+                let mut sites = edge
+                    .from
+                    .and_then(|from| paths[from.0 as usize].as_ref())
+                    .map_or_else(Vec::new, |path| path.sites.clone());
+                sites.push(edge.at);
+                paths[to.0 as usize] = Some(Path {
+                    from: edge.from,
+                    at: edge.at,
+                    sites,
+                });
+                reached.push(to);
+            }
+            level = (reached.iter())
+                .flat_map(|to| leaving[to.0 as usize].iter().copied())
                 .collect();
-            let name = format!("{}({})", self.hir.fn_(callee).path, args.join(", "));
+        }
+        paths
+    }
+
+    /// Whether edge `a` is a better last edge of a shortest path than `b`,
+    /// both into the same instance from the same level.
+    fn edge_precedes(&self, paths: &[Option<Path>], a: usize, b: usize) -> bool {
+        let (a, b) = (self.edges[a], self.edges[b]);
+        let sites = |edge: Edge| -> &[Span] {
+            (edge.from)
+                .and_then(|from| paths[from.0 as usize].as_ref())
+                .map_or(&[], |path| path.sites.as_slice())
+        };
+        (a.at.file, a.at.lo)
+            .cmp(&(b.at.file, b.at.lo))
+            .then_with(|| cmp_sites(sites(a), sites(b)))
+            .is_lt()
+    }
+
+    /// Releases the held instances whose depth, from all the edges known, is
+    /// within the limit: they are checked from now on. Their provisional depth
+    /// becomes their depth, the length of a real path (ADR 0126).
+    fn release_held(&mut self) -> Vec<InstanceId> {
+        let paths = self.shortest_paths();
+        let mut released = Vec::new();
+        for (index, path) in paths.iter().enumerate() {
+            let id = InstanceId(index as u32);
+            let Some(path) = path else { continue };
+            if self.held[id] && path.sites.len() as u32 <= MAX_INSTANCE_DEPTH {
+                self.held[id] = false;
+                self.provisional[id] = path.sites.len() as u32;
+                released.push(id);
+            }
+        }
+        released
+    }
+
+    /// What is left to do when nothing is left to check (ADR 0126): the
+    /// instances still held are `ty::instantiation-depth`; those never
+    /// checked, held or cut off by the limit, count as having failed; and the
+    /// chains of the instances are given to the diagnostics, whose final pass
+    /// adds them and orders the diagnostics of instances.
+    fn conclude_instances(&mut self) {
+        let paths = self.shortest_paths();
+        for (index, path) in paths.iter().enumerate() {
+            let id = InstanceId(index as u32);
+            let Some(path) = path else { continue };
+            if !self.held[id] {
+                continue;
+            }
+            let name = self.instance_name(id);
             let mut diag = Diagnostic::error(
                 "ty::instantiation-depth",
                 format!("`{name}` is more than {MAX_INSTANCE_DEPTH} instances deep"),
             )
-            .label(at, format!("this call makes `{name}`"))
+            .label(path.at, format!("this call makes `{name}`"))
             .help("instances may call others only to a fixed depth, which catches a function that instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }` does (ADR 0028, 0126)");
-            for note in self.chain_notes(caller) {
-                diag = diag.note(note);
+            if let Some(from) = path.from {
+                diag = diag.in_instance(self.instance_symbol(from));
             }
-            self.diags.push(diag.chained());
-            return None;
+            self.diags.push(diag);
         }
-        let id = self.intern_instance(instance);
-        self.made_by[id] = Some(MadeBy { caller, at, depth });
-        Some(id)
-    }
-
-    /// One note per generic instance between a non-generic item and the code
-    /// of instance `id`, innermost first (ADR 0126): the instance, and the
-    /// call that made it, ``in `max(bool)`, called at main.ers:12:18``.
-    pub fn chain_notes(&self, id: InstanceId) -> Vec<String> {
-        let mut notes = Vec::new();
-        let mut at = self.generic_instance(id);
-        while let Some(instance) = at {
-            let Some(made) = self.made_by[instance] else {
-                break;
-            };
-            notes.push(self.call_note(&self.instance_name(instance), made.at));
-            at = self.generic_instance(made.caller);
+        for index in 0..self.fn_instances.len() {
+            let id = InstanceId(index as u32);
+            if self.instance_def(id).args.is_empty() {
+                continue;
+            }
+            if let State::NotStarted = self.checked[id] {
+                self.checked[id] = State::Done(false);
+                self.bodies[id] = State::Done(None);
+            }
         }
-        notes
+        // One note for each instance of a chain, made once.
+        let levels: Vec<Option<Arc<str>>> = (paths.iter().enumerate())
+            .map(|(index, path)| {
+                let path = path.as_ref()?;
+                let name = self.instance_name(InstanceId(index as u32));
+                Some(Arc::from(self.call_note(&name, path.at)))
+            })
+            .collect();
+        let mut chains = Chains::default();
+        for (index, path) in paths.iter().enumerate() {
+            let Some(path) = path else { continue };
+            let mut notes = Vec::new();
+            let mut at = Some(InstanceId(index as u32));
+            while let Some(level) = at {
+                let Some(own) = &paths[level.0 as usize] else {
+                    break;
+                };
+                notes.extend(levels[level.0 as usize].clone());
+                at = own.from;
+            }
+            chains.insert(
+                self.instance_symbol(InstanceId(index as u32)),
+                Chain::new(notes, path.sites.clone()),
+            );
+        }
+        self.diags.set_chains(chains);
     }
 
     /// The note for a level of a chain: ``in `max(bool)`, called at
@@ -781,18 +984,19 @@ impl<'h> Queries<'h> {
         format!("in `{name}`, called at {}:{line}:{column}", file.name)
     }
 
-    /// Adds the notes of the chain of instance `id` to the diagnostics pushed
-    /// since `before` that are located in its function's code: what the
-    /// instance's checking found, reported in the generic function's body
-    /// (ADR 0126). A diagnostic of another instance, already given its
-    /// notes, is left alone.
+    /// Says that the diagnostics pushed since `before` that are located in
+    /// the code of the generic function instance `id` is, or is part of, were
+    /// found in that instance (ADR 0126). A diagnostic of another instance,
+    /// already tagged, is left alone.
     fn annotate(&mut self, before: usize, id: InstanceId) {
-        let notes = self.chain_notes(id);
-        if notes.is_empty() {
+        if self.diags.len() == before {
             return;
         }
+        let Some(symbol) = self.generic_symbol(id) else {
+            return;
+        };
         let span = self.hir.fn_(self.generic_function(id)).span;
-        self.diags.annotate(before, span, &notes);
+        self.diags.tag(before, span, &symbol);
     }
 
     /// The generic function that instance `id` is of, or is part of.
@@ -885,14 +1089,31 @@ impl<'h> Queries<'h> {
         }
         // Every instance made, and those that checking them makes in turn,
         // is checked and compiled as a function is, used or not (ADR 0126).
+        // An instance whose provisional depth is over the limit is held. When
+        // nothing is left to check, the depths computed from all the edges
+        // release the held instances that are within the limit, which are
+        // checked in turn; the rounds repeat until none is released.
         let mut next = 0;
-        while next < self.fn_instances.len() {
-            let id = InstanceId(next as u32);
-            next += 1;
-            if !self.instance_def(id).args.is_empty() {
-                self.check_comptime_exprs(id);
+        let mut released: Vec<InstanceId> = Vec::new();
+        loop {
+            while !self.stopped && (next < self.fn_instances.len() || !released.is_empty()) {
+                let id = released.pop().unwrap_or_else(|| {
+                    next += 1;
+                    InstanceId(next as u32 - 1)
+                });
+                if !self.instance_def(id).args.is_empty() && !self.held[id] {
+                    self.check_comptime_exprs(id);
+                }
+            }
+            if self.stopped {
+                break;
+            }
+            released = self.release_held();
+            if released.is_empty() {
+                break;
             }
         }
+        self.conclude_instances();
     }
 
     /// Checks instance `id` and evaluates the `comptime` expressions in it,
@@ -1347,6 +1568,18 @@ impl<'h> Queries<'h> {
         expr: &hir::Expr,
         declared: hir::Ty,
     ) -> Option<InstanceArg> {
+        // The body of the argument maps every local of the code around it,
+        // which a type that failed (reported) cannot be.
+        let locals: Vec<hir::Ty> = (self.hir.fn_(self.instance_fn(instance)).locals.iter())
+            .map(|local| local.ty)
+            .collect();
+        let mut seen = Vec::new();
+        let failed = self.in_instance(instance, |q| {
+            (locals.into_iter()).any(|ty| q.lacks_layout(ty, &mut seen, PeripheralFailures::All))
+        });
+        if failed {
+            return None;
+        }
         let value = self.comptime_value(instance, expr)?;
         match declared {
             hir::Ty::Type => Some(InstanceArg::Type(value.int(TYPE_BYTES))),

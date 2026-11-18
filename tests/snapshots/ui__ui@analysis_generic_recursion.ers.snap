@@ -19,3 +19,4 @@ analysis::recursion
         stack
 
   the cycle: `count(1)` → `count(1)`
+  in `count(1)`, called at analysis_generic_recursion.ers:23:34

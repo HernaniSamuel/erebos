@@ -1,0 +1,104 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/analysis_generic_chains.ers
+---
+--- errors ---
+analysis::unprotected-static
+
+  × `COUNT` is reached outside `critical` in the thread context, and a handler reaches it too
+    ╭─[analysis_generic_chains.ers:27:5]
+ 17 │ interrupt fn tick() at Vector::MachineTimer {
+ 18 │     COUNT += 1;
+    ·     ─────┬────
+    ·          ╰── the handler `tick` reaches it here
+ 19 │ }
+ 20 │ 
+ 21 │ fn writes(r: &mut u32) {
+ 22 │     TOTAL = 1;
+ 23 │     *r += 1;
+ 24 │ }
+ 25 │ 
+ 26 │ fn racy(comptime N: usize) {
+ 27 │     COUNT = N as u32;
+    ·     ────────┬───────
+    ·             ╰── reached here, outside `critical`
+ 28 │ }
+ 29 │ 
+ 30 │ fn lends(comptime N: usize) {
+ 31 │     writes(&mut TOTAL);
+ 32 │ }
+ 33 │ 
+ 34 │ fn again(comptime N: usize, n: u32) {
+ 35 │     if n > 0 {
+ 36 │         again(N, n - 1);
+ 37 │     }
+ 38 │ }
+ 39 │ 
+ 40 │ entry fn main() -> ! {
+ 41 │     racy(1);
+    ·     ───┬───
+    ·        ╰── called here, outside `critical`
+ 42 │     critical {
+    ╰────
+  help: put the access, or one call on the path to it, in a `critical` block
+
+  in `racy(1)`, called at analysis_generic_chains.ers:41:5
+analysis::borrow-conflict-in-call
+
+  × `TOTAL` is borrowed during this call, and the callee writes it
+    ╭─[analysis_generic_chains.ers:31:5]
+ 21 │ fn writes(r: &mut u32) {
+ 22 │     TOTAL = 1;
+    ·     ────┬────
+    ·         ╰── `TOTAL` is written here
+ 23 │     *r += 1;
+ 24 │ }
+ 25 │ 
+ 26 │ fn racy(comptime N: usize) {
+ 27 │     COUNT = N as u32;
+ 28 │ }
+ 29 │ 
+ 30 │ fn lends(comptime N: usize) {
+ 31 │     writes(&mut TOTAL);
+    ·     ─────────┬────────┬
+    ·              │        ╰── `TOTAL` is borrowed `&mut` here
+    ·              ╰── `writes` reaches `TOTAL` while it is borrowed
+ 32 │ }
+    ╰────
+  help: pass the reference on instead of naming `TOTAL` in the callee, or end the borrow before
+        the call
+
+  in `lends(2)`, called at analysis_generic_chains.ers:45:5
+analysis::recursion
+
+  × `again(3)` calls itself
+    ╭─[analysis_generic_chains.ers:36:9]
+ 35 │     if n > 0 {
+ 36 │         again(N, n - 1);
+    ·         ───────┬───────
+    ·                ╰── `again(3)` calls itself here
+ 37 │     }
+    ╰────
+  help: a function that runs on the target may not reach itself, so that its stack has a bound;
+        write the recursion as a loop, keeping what it needs in a fixed-size array if it needs a
+        stack
+
+  the cycle: `again(3)` → `again(3)`
+  in `again(3)`, called at analysis_generic_chains.ers:46:5
+analysis::recursion
+
+  × `again(7)` calls itself
+    ╭─[analysis_generic_chains.ers:36:9]
+ 35 │     if n > 0 {
+ 36 │         again(N, n - 1);
+    ·         ───────┬───────
+    ·                ╰── `again(7)` calls itself here
+ 37 │     }
+    ╰────
+  help: a function that runs on the target may not reach itself, so that its stack has a bound;
+        write the recursion as a loop, keeping what it needs in a fixed-size array if it needs a
+        stack
+
+  the cycle: `again(7)` → `again(7)`
+  in `again(7)`, called at analysis_generic_chains.ers:47:5

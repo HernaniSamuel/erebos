@@ -2,6 +2,9 @@
 
 - Status: Accepted
 - Date: 2026-11-17
+- Revised: 2026-11-18, while building step 5 of the M6.1 plan: a held instance
+  that a compile-time evaluation forces is checked and keeps its diagnostics
+  ("Depth, and the chain of an instance"); decided with the user.
 - Amends: 0028 (the depth of an instance is its shortest chain; diagnostics of
   instances at one position are ordered by chain and message; a limit on the
   number of instances), 0120 (type functions and their instances are
@@ -143,16 +146,25 @@ order and must change no verdict and no output.
 - The **depth** of an instance is the number of edges of the shortest path to it
   from a non-generic item, which is at depth 0. It is a property of the
   program, not of the schedule. An instance at depth more than 64 is
-  `ty::instantiation-depth` (ADR 0028), its body is not checked, and nothing it
-  would call is made. `fn f(comptime N: usize) { f(N + 1); }` stops there.
+  `ty::instantiation-depth` (ADR 0028), its body is not checked by the loop
+  over instances, and nothing it would call is made, unless a compile-time
+  evaluation forces it (below). `fn f(comptime N: usize) { f(N + 1); }` stops
+  there.
 - The compiler finds it in two parts, so that no verdict rests on the order of
   checking:
   1. **While checking**, each instance gets a provisional depth: that of the
      body whose call made it, plus one. A provisional depth is the length of
      a real path, so it is never less than the depth. An instance whose
-     provisional depth is more than 64 is **held**: its body is not checked
-     yet, and nothing it would call is made. Bodies are checked on demand, as
-     today, compile-time evaluation forcing a body when it needs one.
+     provisional depth is more than 64 is **held**: the loop over instances
+     does not check its body yet, and nothing it would call is made by that
+     loop. Bodies are checked on demand, as today, compile-time evaluation
+     forcing a body when it needs one. A held instance that an evaluation
+     calls is forced like any other: its body is checked, it keeps its own
+     diagnostics, and it may make instances, held or not by the same rule. If
+     it is still held when nothing is left to check, it is
+     `ty::instantiation-depth` all the same, its diagnostics staying. This
+     does not depend on the schedule: the evaluation of a program forces the
+     same bodies whatever the order of its items.
   2. **When nothing is left to check**, the depths are computed from all the
      call edges, breadth first from the non-generic items. A held instance whose
      depth is 64 or less is released and checked, which may add edges and

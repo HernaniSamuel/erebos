@@ -189,6 +189,9 @@ struct EvalError {
     span: Span,
     /// The call sites on the way, innermost first.
     calls: Vec<Span>,
+    /// The name of the body the failure happened in: the symbol of an
+    /// instance, if it is one's.
+    body: Option<Box<str>>,
 }
 
 type EvalResult<T> = Result<T, Failure>;
@@ -275,6 +278,10 @@ impl Interp<'_, '_> {
                 .rev()
                 .map(|f| f.call_span)
                 .collect(),
+            body: self
+                .frames
+                .last()
+                .map(|frame| frame.body.name.as_str().into()),
         })
     }
 
@@ -283,6 +290,12 @@ impl Interp<'_, '_> {
     fn diagnostic(&self, error: EvalError, origin: &Origin) -> Diagnostic {
         let mut diag =
             Diagnostic::error(error.code, error.message).label(error.span, error.label.as_str());
+        // A failure in the body of an instance of a generic function is that
+        // instance's, whoever called it (ADR 0126).
+        let instance = (error.body.as_deref()).and_then(|name| self.q.generic_symbol_named(name));
+        if let Some(symbol) = instance {
+            diag = diag.in_instance(symbol);
+        }
         // Recursion calls from one place many times; one label is enough.
         let mut seen = vec![error.span];
         for span in &error.calls {

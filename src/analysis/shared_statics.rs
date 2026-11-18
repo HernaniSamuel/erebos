@@ -387,6 +387,7 @@ fn unprotected(
                      and a handler reaches it too"
                 ),
             );
+            diag = diag.in_instance(&mir.body(id).name);
             let same = (other, q) == (id, p);
             diag = if same {
                 diag.label(
@@ -454,6 +455,7 @@ fn unprotected_peripherals(
                      and a handler reaches {reaches}"
                 ),
             );
+            diag = diag.in_instance(&mir.body(id).name);
             let same = (other, q) == (id, p);
             diag = if same {
                 diag.label(
@@ -582,6 +584,7 @@ fn unmaskable_statics(
                     other.name
                 ),
             );
+            diag = diag.in_instance(&mir.body(id).name);
             let same = other.place == (id, p);
             diag = if same {
                 diag.label(
@@ -658,6 +661,7 @@ fn unmaskable_peripherals(
                     other.name
                 ),
             );
+            diag = diag.in_instance(&mir.body(id).name);
             let same = other.place == (id, p);
             diag = if same {
                 diag.label(

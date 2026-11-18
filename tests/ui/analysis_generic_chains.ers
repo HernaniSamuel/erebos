@@ -1,0 +1,53 @@
+// emit: mir
+// What the analyses of the whole program find in an instance of a generic
+// function gets the notes of its chain, as what type checking finds does
+// (ADR 0126): the rule of shared statics (a write outside `critical` that a
+// handler reaches too), the conflict of a borrow with what the callee reaches,
+// and recursion. The instance that finds each is named in the notes; the
+// other instance of `racy`, `racy(5)`, is called inside `critical` and
+// reports nothing. A branch on `N` does not prune the other instances until
+// `if comptime` (M6.4), so an instance of `lends` or `again` is at fault
+// whichever arguments it has: `again(3)` and `again(7)` are two instances at
+// fault, each with its own chain.
+use core::arch::Vector;
+
+static mut COUNT: u32 = 0;
+static mut TOTAL: u32 = 0;
+
+interrupt fn tick() at Vector::MachineTimer {
+    COUNT += 1;
+}
+
+fn writes(r: &mut u32) {
+    TOTAL = 1;
+    *r += 1;
+}
+
+fn racy(comptime N: usize) {
+    COUNT = N as u32;
+}
+
+fn lends(comptime N: usize) {
+    writes(&mut TOTAL);
+}
+
+fn again(comptime N: usize, n: u32) {
+    if n > 0 {
+        again(N, n - 1);
+    }
+}
+
+entry fn main() -> ! {
+    racy(1);
+    critical {
+        racy(5);
+    }
+    lends(2);
+    again(3, 4);
+    again(7, 4);
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

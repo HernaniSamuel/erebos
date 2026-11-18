@@ -436,8 +436,8 @@ impl Lowerer<'_> {
                         name.name
                     );
                     diag.help = Some(match diag.help.take() {
-                        Some(parent) => format!("{binding}; {parent}"),
-                        None => binding,
+                        Some(parent) => format!("{binding}; {parent}").into(),
+                        None => binding.into(),
                     });
                     diag
                 }

@@ -1,0 +1,243 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_generic_ring_forced_deep.ers
+---
+--- errors ---
+ty::instantiation-depth
+
+  × `ring(64)` is more than 64 instances deep
+    ╭─[typeck_generic_ring_forced_deep.ers:9:28]
+  8 │ fn ring(comptime N: usize, n: u32) -> u32 {
+  9 │     if n == 0 { 0 } else { ring((N + 1) % 100, n - 1) }
+    ·                            ─────────────┬────────────
+    ·                                         ╰── this call makes `ring(64)`
+ 10 │ }
+    ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `ring(63)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(62)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(61)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(60)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(59)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(58)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(57)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(56)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(55)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(54)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(53)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(52)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(51)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(50)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(49)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(48)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(47)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(46)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(45)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(44)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(43)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(42)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(41)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(40)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(39)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(38)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(37)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(36)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(35)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(34)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(33)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(32)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(31)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(30)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(29)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(28)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(27)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(26)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(25)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(24)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(23)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(22)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(21)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(20)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(19)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(18)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(17)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(16)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(15)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(14)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(13)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(12)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(11)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(10)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(9)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(8)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(7)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(6)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(5)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(4)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(3)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(2)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(1)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(0)`, called at typeck_generic_ring_forced_deep.ers:12:21
+ty::instantiation-depth
+
+  × `ring(65)` is more than 64 instances deep
+    ╭─[typeck_generic_ring_forced_deep.ers:9:28]
+  8 │ fn ring(comptime N: usize, n: u32) -> u32 {
+  9 │     if n == 0 { 0 } else { ring((N + 1) % 100, n - 1) }
+    ·                            ─────────────┬────────────
+    ·                                         ╰── this call makes `ring(65)`
+ 10 │ }
+    ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `ring(64)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(63)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(62)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(61)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(60)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(59)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(58)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(57)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(56)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(55)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(54)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(53)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(52)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(51)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(50)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(49)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(48)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(47)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(46)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(45)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(44)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(43)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(42)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(41)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(40)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(39)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(38)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(37)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(36)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(35)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(34)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(33)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(32)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(31)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(30)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(29)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(28)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(27)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(26)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(25)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(24)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(23)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(22)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(21)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(20)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(19)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(18)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(17)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(16)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(15)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(14)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(13)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(12)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(11)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(10)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(9)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(8)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(7)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(6)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(5)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(4)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(3)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(2)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(1)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(0)`, called at typeck_generic_ring_forced_deep.ers:12:21
+ty::instantiation-depth
+
+  × `ring(66)` is more than 64 instances deep
+    ╭─[typeck_generic_ring_forced_deep.ers:9:28]
+  8 │ fn ring(comptime N: usize, n: u32) -> u32 {
+  9 │     if n == 0 { 0 } else { ring((N + 1) % 100, n - 1) }
+    ·                            ─────────────┬────────────
+    ·                                         ╰── this call makes `ring(66)`
+ 10 │ }
+    ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `ring(65)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(64)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(63)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(62)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(61)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(60)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(59)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(58)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(57)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(56)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(55)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(54)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(53)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(52)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(51)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(50)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(49)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(48)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(47)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(46)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(45)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(44)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(43)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(42)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(41)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(40)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(39)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(38)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(37)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(36)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(35)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(34)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(33)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(32)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(31)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(30)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(29)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(28)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(27)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(26)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(25)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(24)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(23)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(22)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(21)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(20)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(19)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(18)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(17)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(16)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(15)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(14)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(13)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(12)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(11)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(10)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(9)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(8)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(7)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(6)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(5)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(4)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(3)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(2)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(1)`, called at typeck_generic_ring_forced_deep.ers:9:28
+  in `ring(0)`, called at typeck_generic_ring_forced_deep.ers:12:21

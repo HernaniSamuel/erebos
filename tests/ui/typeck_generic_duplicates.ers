@@ -1,0 +1,49 @@
+// emit: typeck
+// What an instance reports (ADR 0126). The same error found by two instances
+// is reported once, with the chain that comes first. Two instances that
+// report different messages at one position are ordered by their chains (the
+// call sites, outermost first), not by message and not by the order the
+// instances were checked in. An instance reached from two callers names the
+// first call site in the source, though the constant `LEN` makes `late`'s
+// call be met before `early`'s.
+fn same(comptime T: type, x: T) -> u32 {
+    let flag: bool = 1;
+    0
+}
+
+fn differ(comptime T: type, x: T) -> T {
+    x + true
+}
+
+fn shared(comptime N: usize) {
+    let flag: bool = N;
+}
+
+fn callers() {
+    // `u16`'s call comes first in the source: its message follows `u8`'s
+    // alphabetically, and its chain comes first.
+    differ(u16, 1);
+    differ(u8, 1);
+    same(u8, 1);
+    same(u16, 2);
+    same(bool, true);
+}
+
+fn early() {
+    let buf: [u8; LEN] = [0; LEN];
+    shared(7);
+}
+
+// The call is never executed, so the constant is evaluated although `shared(7)`
+// has errors.
+fn late(n: usize) -> usize {
+    if n > 0 {
+        shared(7);
+    }
+    1
+}
+
+const LEN: usize = late(0);
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }
