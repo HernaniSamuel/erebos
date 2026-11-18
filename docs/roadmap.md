@@ -11,7 +11,7 @@ and ends with a program running on QEMU, verified by an automated test.
 | **M3** ✅ | `memory { ... }` blocks generating the linker script; `peripheral` blocks with native MMIO. The UART is declared in the language. |
 | **M4** ✅ | Interrupt handlers, vector tables, inline `asm`, compiler and hardware fences (ADR 0023), in the steps below. |
 | **M5** (M5.1 to M5.11 ✅) | Moves/ownership, then references and borrow checking (ADR 0009); methods (`impl`, `self`, `&self`, `&mut self`, `x.f()`); references returned when tied to the one reference parameter (ADR 0118); `unsafe` for what the checks do not cover (ADR 0119); no recursion in code that runs on the target (ADR 0120); the stack bound (ADR 0121 to 0123). |
-| **M6** | Types as values and `comptime` parameters: generics in the Zig model, monomorphized (ADR 0027, 0124), in the steps below. |
+| **M6** (M6.1 ✅) | Types as values and `comptime` parameters: generics in the Zig model, monomorphized (ADR 0027, 0124), in the steps below. |
 
 ## M2 steps
 
@@ -210,7 +210,7 @@ updated, and a program on QEMU. The model they share is ADR 0124.
 
 | Step | Delivers | Program on QEMU |
 |------|----------|-----------------|
-| **M6.1** Generic functions | `type` and types written as expressions, constants of type `type`, type functions returning types that exist (ADR 0125); `comptime` parameters, instances checked and compiled per set of arguments, their symbols, notes with the chain of instantiations, `ty::instantiation-depth` (ADR 0126); `unsafe` in generic bodies (ADR 0127) | generic functions over integers, structs, references and raw pointers, with `comptime` lengths and type aliases, each instance compared with the same call at compile time, on both targets |
+| **M6.1** ✅ Generic functions | `type` and types written as expressions, constants of type `type`, type functions returning types that exist (ADR 0125); `comptime` parameters, instances checked and compiled per set of arguments, their symbols, notes with the chain of instantiations, `ty::instantiation-depth` (ADR 0126); `unsafe` in generic bodies (ADR 0127) | generic functions over integers, structs, references and raw pointers, with `comptime` lengths and type aliases, each instance compared with the same call at compile time, on both targets |
 | **M6.2** Types made by functions | `struct { ... }` and `enum: u8 { ... }` as expressions in a function returning `type`; the same arguments, the same type; functions of such a type written inside it, `Self`; `#[copy(cond)]` and `is_copy`; pointers to types reaching a failed value (ADR 0048) | a generic ring buffer `Ring(T, N)` used with several element types, and pins in typestate `Pin(comptime state: PinState)` |
 | **M6.3** `Option` and `Result` in `core` | both become functions of `core` returning enums, with the layout, variants and syntax of ADR 0045; `?` on their instances; `!` as a type argument; `Option(u32)::...` paths | the e2e programs unchanged, the same output, and a driver generic over its error type with an infallible instance `Result(T, !)` |
 | **M6.4** Branches at compile time | `if comptime cond` checks only the taken branch; `compile_error` (ADR 0031); queries on types (`is_integer`, `is_copy`, ...) | a generic function with a branch per kind of type, and instances rejected by `compile_error` as ui tests |
@@ -1767,11 +1767,58 @@ Documentation owed:
   the machine's calls that default handlers make, which the oracle does not
   compare as edges because they are in no line of the report (the fault programs
   exercise that path at run time); and unsafe attributes (ADR 0119).
-- **Next: M6.1** (generic functions: types as values, `comptime` parameters
-  and instances, `unsafe` in generic bodies; ADR 0124 to 0127, Accepted),
-  the first step of M6 (types as values and `comptime` parameters: generics in
-  the Zig model, monomorphized, ADR 0027), after M5 (moves, ownership,
-  references, returned references, methods, `unsafe`, no recursion and the
-  stack bound). The steps of M6 and their model are under "M6 steps"; what
-  each step must settle is listed under "M6" in the pending decisions. Its
-  plan is `.claude/plans/M6.1.md`.
+- **M6.1 done: generic functions.** `type` is a keyword and a copy type, and a
+  type is an expression where a value is expected (`*const u8`, `&T`, `[T; N]`,
+  `Option(T)`, a call of a function returning `type`); a constant of type `type`
+  is a type alias and a function returning `type` is a type function that runs
+  only in the evaluator (ADR 0125). A parameter written `comptime name: T`, of
+  type `type`, an integer type, `bool` or an enum without payloads, makes a
+  function generic: each distinct set of arguments is an instance, type checked,
+  analysed and compiled like an ordinary function, with a symbol such as
+  `fill(u8,16)`; arguments are never inferred (ADR 0126). Diagnostics of an
+  instance are reported in the generic body with one note per level of the
+  chain of calls that made it; the depth of an instance is its shortest chain
+  (at most 64), a program makes at most 10,000 instances, and no verdict or
+  output depends on the order of the items, which a final pass over the
+  diagnostics and held instances released in rounds guarantee. An `unsafe`
+  block of a generic function is used when one of its instances uses it
+  (ADR 0127).
+  `Diagnostic` holds several notes. The code is in `src/syntax/` (the forms of
+  types as expressions), `src/hir/` (type values, computed types and
+  `comptime` parameters), `src/ty/` (`types.rs`, `generic.rs`, `unsafety.rs`),
+  `src/query.rs` (instances, edges, held instances, the limits), `src/eval.rs`
+  (a value of type `type`), `src/mir/` (the type `type`, the rule Y1, instance
+  bodies) and `src/diag.rs` (notes, the final pass). The program on QEMU,
+  `tests/e2e/generic_functions.ers`, calls `max` with each of the ten integer
+  types, `pick` with a moved and a copied struct, `fill` and `sum` with two
+  lengths, `scaled` and `level` with a `bool` and an enum, `first` with a raw
+  pointer and a reference, a type alias, a type function and a method with a
+  `comptime` parameter, comparing each result with the same call at compile time,
+  on both targets at both levels; the stack oracles of `tests/stack.rs` and the
+  mechanical removal of `unsafe` of `tests/rejected.rs` run over it. `PANICS` is
+  unchanged. The rules are in `docs/reference.md`, "Types as values and generic
+  functions". Where ADR 0126 was revised while building (a held instance that a
+  compile-time evaluation forces is checked and keeps its diagnostics), the ADR
+  says so. Left open, for the planner: the evaluator has no budget that stops a
+  type function that builds ever deeper types (`*const *const ..` in a loop)
+  before the stack of the compiler overflows, found by `tests/fuzz.rs` on a
+  mutation of `tests/ui/eval_type_values.ers`, and present since the types as
+  values of step 2; a reference is accepted as a `comptime T: type` argument
+  (ADR 0127's `first(&u8, r)`), against the wording of ADR 0105 that forbids it,
+  and the positions of "Where a reference may be" are checked on an instance's
+  expressions but not on the types written with `T` (`let mut m: T`, `[T; 2]`),
+  which an instance with `T = &u8` accepts; `ty::unused-unsafe` is not reported
+  for a block of a function with an instance that was never checked, nor after
+  `ty::too-many-instances`, which ADR 0127 does not say; "two instances of one
+  function calling each other without a cycle" cannot be tested before
+  `if comptime` (M6.4), since a branch does not prune the instances; and
+  generic functions are not in the generated programs of ADR 0068 nor in more of
+  the snippets of `tests/rejected.rs` than the catalog's entries for the new codes.
+- **Next: M6.2** (types made by functions: `struct { ... }` and `enum: u8 { ... }`
+  as expressions, the same arguments giving the same type, functions of such a
+  type written inside it, `#[copy(cond)]` and `is_copy`, pointers to types that
+  reach a failed value; ADR 0124, whose own ADRs for the step are still to be
+  written), the second step of M6 (types as values and `comptime` parameters:
+  generics in the Zig model, monomorphized, ADR 0027). The steps of M6 and their
+  model are under "M6 steps"; what each step must settle is listed under "M6" in
+  the pending decisions.

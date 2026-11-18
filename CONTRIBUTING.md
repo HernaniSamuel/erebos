@@ -69,7 +69,10 @@ instead of applying it; agents are held to it when they finish
   with a `main.ers` is a program of several files: `main.ers` is its root
   file, with the headers, and its module files sit beside it and below
   (ADR 0049); it is snapshotted as `<name>`. Review new snapshots with
-  `cargo insta review`.
+  `cargo insta review`. `typeck_generic_order_a.ers` and `_b.ers` are a pair,
+  the same items in two orders, whose output `tests/ui.rs` also requires to be
+  the same but for the file name and the lines of the calls (ADR 0126); a test
+  of that kind compares two programs, not one with its snapshot.
 - **End-to-end tests** (`tests/e2e/*.ers`) compile an Erebos program and boot
   it on QEMU, on every target it runs on (riscv32 on `virt`, thumbv7m on
   `mps2-an385`). They need `qemu-system-riscv32` on `PATH` (or
