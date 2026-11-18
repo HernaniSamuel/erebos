@@ -382,6 +382,9 @@ pub struct Queries<'h> {
     /// The types that values of type `type` name, normalized: the number of
     /// a type is its index (ADR 0125). A type is there once.
     type_values: Vec<hir::Ty>,
+    /// The depth of each type of `type_values`, at the same index: the
+    /// constructors on its longest path (ADR 0128).
+    type_depths: Vec<u32>,
     /// Read-only data computed at compile time, and what it came from.
     data: Vec<ConstData>,
     data_ids: HashMap<DataSource, DataId>,
@@ -470,6 +473,7 @@ impl<'h> Queries<'h> {
                 })
                 .collect(),
             type_values: Vec::new(),
+            type_depths: Vec::new(),
             data: Vec::new(),
             data_ids: HashMap::new(),
             vector_table: None,
@@ -1831,12 +1835,17 @@ impl<'h> Queries<'h> {
 
     /// The number that a value of type `type` holds for `ty`, normalized
     /// first: two types that are the same type have one number (ADR 0125).
-    pub fn type_value(&mut self, ty: hir::Ty) -> u64 {
+    /// `depth` is the type's depth (ADR 0128): 0 for a leaf, which is what
+    /// the callers that write a type name pass; `make_type` passes the depth
+    /// it computed. Two ways to one type give one depth, so a type that is
+    /// numbered already keeps its own.
+    pub fn type_value(&mut self, ty: hir::Ty, depth: u32) -> u64 {
         let ty = self.normalize(ty);
         match self.type_values.iter().position(|&known| known == ty) {
             Some(index) => index as u64,
             None => {
                 self.type_values.push(ty);
+                self.type_depths.push(depth);
                 self.type_values.len() as u64 - 1
             }
         }
@@ -1870,6 +1879,16 @@ impl<'h> Queries<'h> {
                 _ => {}
             }
         }
+        // One more than the deepest operand (ADR 0128): a number's depth was
+        // given with the number, so no type is walked here.
+        let depth = 1 + operands
+            .iter()
+            .map(|&operand| self.type_depths[operand as usize])
+            .max()
+            .unwrap_or(0);
+        if depth > ty::MAX_TYPE_DEPTH {
+            return Err(ty::MadeTypeFailure::TooDeep);
+        }
         let arg = |q: &Self, i: usize| q.type_of_value(operands[i]);
         let ty = match form {
             mir::TypeForm::Ptr { mutable, volatile } => {
@@ -1885,7 +1904,7 @@ impl<'h> Queries<'h> {
                 hir::Ty::applied(BuiltinEnum::Result, vec![arg(self, 0), arg(self, 1)])
             }
         };
-        Ok(self.type_value(ty))
+        Ok(self.type_value(ty, depth))
     }
 
     /// Reports why `form` could make no type of its operands, at `span`,

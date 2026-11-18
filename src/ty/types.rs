@@ -106,7 +106,14 @@ pub enum MadeTypeFailure {
     Unsized(Ty),
     /// A part failed, which was reported.
     Failed,
+    /// The type would nest more than [`MAX_TYPE_DEPTH`] levels (ADR 0128).
+    TooDeep,
 }
+
+/// How many levels a type made at compile time may nest (ADR 0128): the
+/// constructors on its longest path, an `Option` or a `Result` counting as
+/// one, a named type as none.
+pub const MAX_TYPE_DEPTH: u32 = 64;
 
 /// The diagnostic for `failure` of a type made at `span` with the part
 /// `what` (such as "the pointee of a pointer") (ADR 0125); none for a part
@@ -121,7 +128,23 @@ pub fn made_type_failure(failure: MadeTypeFailure, what: &str, span: Span) -> Op
                 .help("its length is known only at run time, so it exists only behind a pointer, as a slice: `*const [T]` or `*mut [T]` (ADR 0031)"),
         ),
         MadeTypeFailure::Failed => None,
+        MadeTypeFailure::TooDeep => Some(type_depth(span)),
     }
+}
+
+/// `ty::type-depth` for a type made at `span` that would nest more than
+/// [`MAX_TYPE_DEPTH`] levels (ADR 0128). A type that fails is always one
+/// level past the limit, so the diagnostic carries no depth.
+fn type_depth(span: Span) -> Diagnostic {
+    Diagnostic::error(
+        "ty::type-depth",
+        format!("a type nested more than {MAX_TYPE_DEPTH} levels"),
+    )
+    .label(
+        span,
+        format!("this type is more than {MAX_TYPE_DEPTH} levels deep"),
+    )
+    .help("a type nests to a fixed depth, which catches a type function that wraps a type without end, as `t = *const t` in a loop does; a struct holding the type is a name and starts again at 0 (ADR 0128)")
 }
 
 /// `ty::type-in-memory` for a type written at `span` as `what`.

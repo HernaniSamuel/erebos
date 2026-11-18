@@ -1,0 +1,56 @@
+// The deepest types that are accepted (ADR 0128): a type made at compile time
+// nests at most 64 levels. Each case is at the limit or one below it, through
+// the evaluator (a loop, a call) or through the MIR builder, which folds a
+// type of constants and a `comptime T: type` of an instance. A struct is a
+// leaf, so what it holds does not count.
+fn Wrap(depth: u32) -> type {
+    let mut t: type = u8;
+    let mut i: u32 = 0;
+    while i < depth {
+        t = *const t;
+        i += 1;
+    }
+    t
+}
+
+fn WrapStruct(depth: u32) -> type {
+    let mut t: type = Holder;
+    let mut i: u32 = 0;
+    while i < depth {
+        t = *const t;
+        i += 1;
+    }
+    t
+}
+
+fn Up(comptime T: type) -> type {
+    *const T
+}
+
+// A struct with a field of 64 levels is a leaf, wrapped 64 more times below.
+struct Holder { f: Wrap(64) }
+
+// The chain through constants: 20, 40 and 60 levels, folded by the builder.
+const A: type = *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const u8;
+const B: type = *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const A;
+const C: type = *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const B;
+
+comptime {
+    // 64 levels by the evaluator.
+    assert(size_of(Wrap(64)) == size_of(usize));
+    // 64 by either argument of a Result.
+    assert(size_of(Result(Wrap(63), u8)) > 0);
+    assert(size_of(Result(u8, Wrap(63))) > 0);
+    // A mixed type: 62 levels, then exactly 64.
+    assert(size_of([Option(*mut Wrap(59)); 2]) > 0);
+    assert(size_of([Option(*mut Wrap(61)); 2]) > 0);
+    // The chain through constants, 60 levels.
+    assert(size_of(C) == size_of(usize));
+    // An instance whose T is 63 levels and whose body makes 64.
+    assert(size_of(Up(Wrap(63))) == size_of(usize));
+    // The struct is a leaf: 64 levels again on top of it.
+    assert(size_of(WrapStruct(64)) == size_of(usize));
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

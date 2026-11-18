@@ -1,0 +1,121 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/eval_type_depth_errors.ers
+---
+--- errors ---
+ty::type-depth
+
+  × a type nested more than 64 levels
+    ╭─[eval_type_depth_errors.ers:13:13]
+ 12 │     while i < depth {
+ 13 │         t = *const t;
+    ·             ────┬───
+    ·                 ╰── this type is more than 64 levels deep
+ 14 │         i += 1;
+    ╰────
+  help: a type nests to a fixed depth, which catches a type function that wraps a type without
+        end, as `t = *const t` in a loop does; a struct holding the type is a name and starts
+        again at 0 (ADR 0128)
+ty::type-depth
+
+  × a type nested more than 64 levels
+    ╭─[eval_type_depth_errors.ers:20:5]
+ 19 │ fn Up(comptime T: type) -> type {
+ 20 │     *const T
+    ·     ────┬───
+    ·         ╰── this type is more than 64 levels deep
+ 21 │ }
+    ╰────
+  help: a type nests to a fixed depth, which catches a type function that wraps a type without
+        end, as `t = *const t` in a loop does; a struct holding the type is a name and starts
+        again at 0 (ADR 0128)
+
+  in `Up(*const *const *const *const *const *const *const *const *const *const *const *const
+  *const *const *const *const *const *const *const *const *const *const *const *const *const
+  *const *const *const *const *const *const *const *const *const *const *const *const *const
+  *const *const *const *const *const *const *const *const *const *const *const *const *const
+  *const *const *const *const *const *const *const *const *const *const *const *const *const u8)`,
+  called at eval_type_depth_errors.ers:33:23
+ty::type-depth
+
+  × a type nested more than 64 levels
+    ╭─[eval_type_depth_errors.ers:28:23]
+ 27 │ const Plain: type = Wrap(65);
+ 28 │ const ByFirst: type = Result(Wrap(64), u8);
+    ·                       ──────────┬─────────
+    ·                                 ╰── this type is more than 64 levels deep
+ 29 │ const BySecond: type = Result(u8, Wrap(64));
+    ╰────
+  help: a type nests to a fixed depth, which catches a type function that wraps a type without
+        end, as `t = *const t` in a loop does; a struct holding the type is a name and starts
+        again at 0 (ADR 0128)
+ty::type-depth
+
+  × a type nested more than 64 levels
+    ╭─[eval_type_depth_errors.ers:29:24]
+ 28 │ const ByFirst: type = Result(Wrap(64), u8);
+ 29 │ const BySecond: type = Result(u8, Wrap(64));
+    ·                        ──────────┬─────────
+    ·                                  ╰── this type is more than 64 levels deep
+ 30 │ const Maybe: type = Option(Wrap(64));
+    ╰────
+  help: a type nests to a fixed depth, which catches a type function that wraps a type without
+        end, as `t = *const t` in a loop does; a struct holding the type is a name and starts
+        again at 0 (ADR 0128)
+ty::type-depth
+
+  × a type nested more than 64 levels
+    ╭─[eval_type_depth_errors.ers:30:21]
+ 29 │ const BySecond: type = Result(u8, Wrap(64));
+ 30 │ const Maybe: type = Option(Wrap(64));
+    ·                     ────────┬───────
+    ·                             ╰── this type is more than 64 levels deep
+ 31 │ const Mixed: type = [Option(*mut Wrap(62)); 2];
+    ╰────
+  help: a type nests to a fixed depth, which catches a type function that wraps a type without
+        end, as `t = *const t` in a loop does; a struct holding the type is a name and starts
+        again at 0 (ADR 0128)
+ty::type-depth
+
+  × a type nested more than 64 levels
+    ╭─[eval_type_depth_errors.ers:31:21]
+ 30 │ const Maybe: type = Option(Wrap(64));
+ 31 │ const Mixed: type = [Option(*mut Wrap(62)); 2];
+    ·                     ─────────────┬────────────
+    ·                                  ╰── this type is more than 64 levels deep
+ 32 │ const Chain: type = *const *const *const *const *const C;
+    ╰────
+  help: a type nests to a fixed depth, which catches a type function that wraps a type without
+        end, as `t = *const t` in a loop does; a struct holding the type is a name and starts
+        again at 0 (ADR 0128)
+ty::type-depth
+
+  × a type nested more than 64 levels
+    ╭─[eval_type_depth_errors.ers:32:21]
+ 31 │ const Mixed: type = [Option(*mut Wrap(62)); 2];
+ 32 │ const Chain: type = *const *const *const *const *const C;
+    ·                     ──────────────────┬─────────────────
+    ·                                       ╰── this type is more than 64 levels deep
+ 33 │ const Generic: type = Up(Wrap(64));
+    ╰────
+  help: a type nests to a fixed depth, which catches a type function that wraps a type without
+        end, as `t = *const t` in a loop does; a struct holding the type is a name and starts
+        again at 0 (ADR 0128)
+ty::unsized
+
+  × `[*const *const *const *const *const *const *const *const *const *const *const *const *const
+  │ *const *const *const *const *const *const *const *const *const *const *const *const *const
+  │ *const *const *const *const *const *const *const *const *const *const *const *const *const
+  │ *const *const *const *const *const *const *const *const *const *const *const *const *const
+  │ *const *const *const *const *const *const *const *const *const *const *const u8]` has no size
+  │ known at compile time
+    ╭─[eval_type_depth_errors.ers:34:23]
+ 33 │ const Generic: type = Up(Wrap(64));
+ 34 │ const Ordered: type = [[Wrap(63)]; 2];
+    ·                       ───────┬───────
+    ·                              ╰── `[*const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const u8]` as an array element
+ 35 │ 
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)

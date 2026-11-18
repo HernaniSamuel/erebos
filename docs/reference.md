@@ -4842,6 +4842,33 @@ to nor from `type`: a type as the operand of `as` is `ty::invalid-cast`, and
 number, like a pointer into an object: reading its bytes as an integer, through a
 pointer cast, is `eval::pointer-to-int`, with a message that says it is a type.
 
+### How deep a type made at compile time may be (ADR 0128)
+
+A type made at compile time nests at most 64 levels. The depth counts the
+constructors on the longest path: `u8`, a struct, an enum and the other named
+types are 0 (a struct is a name, whatever its fields hold), `*const T`, `*mut
+T`, `&T`, `&mut T`, `[T; N]` and `[T]` are 1 plus the depth of `T`, `Option(T)`
+is 1 plus the depth of `T`, and `Result(T, E)` 1 plus the larger of the depths
+of `T` and `E`. `*const *const u8` is 2. Making a type of 65 levels is
+`ty::type-depth`, at the expression that makes it (in a type function, the
+`*const t` of the loop), and the type is then `{error}`, which every type
+accepts, so nothing else is reported about it. The limit catches a type
+function that wraps a type without end:
+
+```
+fn Wrap() -> type {
+    let mut t: type = u8;
+    while true {
+        t = *const t;   // ty::type-depth
+    }
+    t
+}
+```
+
+The limit is for types made at compile time. A type written out in the source
+nests as deep as the parser can read it, and a deep one still overflows the
+stack of the compiler (see `docs/open-findings.md`).
+
 ### `comptime` parameters (ADR 0126)
 
 `comptime name: T` declares a `comptime` parameter, anywhere in a function's
@@ -9678,6 +9705,7 @@ Every error has a stable code, shown with the message.
 | `ty::end-private-field` | `end(e)` of a `#[linear]` struct with a field that is not visible where `end` is written (ADR 0050); the first such field is labeled |
 | `ty::never-in-memory` | `!` as a pointee, slice element, field, payload type, type argument of `Option` or `Result`, array element, register type, the type of a static, `extern static`, `const` or `comptime` value, a layout query operand, the referent of a reference, or under `&raw`, `&` or `&mut` |
 | `ty::type-in-memory` | `type` as the type of a field, an array or slice element, a payload, a pointee or referent, a type argument of `Option` or `Result`, a register, a bit field, a `static` or `extern static`, the operand of `size_of`, `align_of` or `offset_of`, or the target of `as`; several types in an array literal; a type computed at compile time that is `type`, written in such a position |
+| `ty::type-depth` | a type made at compile time, by a type function, a constant or an instance, that nests more than 64 levels, reported at the expression that makes it, with the type then `{error}` and nothing more reported about it (ADR 0128) |
 | `ty::type-at-run-time` | a parameter of type `type` that is not `comptime`, in any function, and in an instance whose type argument is `type` (`id(type, u8)`, ADR 0126); in a body compiled for the target, a variable of type `type`, a call of a type function, a comparison of types and any other value of type `type`, outside a place required at compile time |
 | `ty::not-a-type` | a type position naming a constant of a type other than `type`, a function or a static, or a call of a function that does not return `type`; an operand of a pointer, array, slice or reference type, or of `Option` or `Result`, that is not a type; `&volatile e` and `&mut volatile e` with `e` not a type |
 | `ty::invalid-align` | `#[align(N)]` on a struct, static or function with `N` not a power of two, too large or below the natural alignment |

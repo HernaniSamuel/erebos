@@ -1,0 +1,19 @@
+// emit: mir
+// A type function that wraps a type without end (ADR 0128): `Wrap` of
+// `eval_type_values.ers` without the `i += 1;`. Each turn of the loop makes a
+// type one level deeper, and the 65th is `ty::type-depth` at the `*const t`,
+// not a stack overflow of the compiler. The evaluation is poisoned there, so
+// nothing else is reported.
+fn Wrap(depth: u32) -> type {
+    let mut t: type = u8;
+    let mut i: u32 = 0;
+    while i < depth {
+        t = *const t;
+    }
+    t
+}
+
+const Many: usize = size_of(Wrap(5));
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

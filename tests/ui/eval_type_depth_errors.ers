@@ -1,0 +1,37 @@
+// emit: mir
+// A type made at compile time that nests more than 64 levels is
+// `ty::type-depth`, one diagnostic for each constant that makes one (ADR
+// 0128). The evaluator's path: `Wrap(65)`, a Result or an Option one level
+// past the limit, a mixed type. The builder's path: a chain of constants one
+// step further, an instance of a generic function. The last constant checks
+// the order: an array of a slice is `ty::unsized` first, though it would also
+// be 65 levels deep.
+fn Wrap(depth: u32) -> type {
+    let mut t: type = u8;
+    let mut i: u32 = 0;
+    while i < depth {
+        t = *const t;
+        i += 1;
+    }
+    t
+}
+
+fn Up(comptime T: type) -> type {
+    *const T
+}
+
+const A: type = *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const u8;
+const B: type = *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const A;
+const C: type = *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const *const B;
+
+const Plain: type = Wrap(65);
+const ByFirst: type = Result(Wrap(64), u8);
+const BySecond: type = Result(u8, Wrap(64));
+const Maybe: type = Option(Wrap(64));
+const Mixed: type = [Option(*mut Wrap(62)); 2];
+const Chain: type = *const *const *const *const *const C;
+const Generic: type = Up(Wrap(64));
+const Ordered: type = [[Wrap(63)]; 2];
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

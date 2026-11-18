@@ -727,6 +727,21 @@ fn injected_use() {
 }"
     ),
     s!(
+        "ty::type-depth",
+        Mir,
+        Items,
+        "fn injected_wrap() -> type {
+    let mut injected_t: type = u8;
+    let mut injected_i: u32 = 0;
+    while injected_i < 100 {
+        injected_t = *const injected_t;
+        injected_i += 1;
+    }
+    injected_t
+}
+const INJ_DEEP: type = injected_wrap();"
+    ),
+    s!(
         "ty::not-a-type",
         Mir,
         Items,

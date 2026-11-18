@@ -1,0 +1,24 @@
+// emit: mir
+// After `ty::type-depth` the type is `{error}`, which every type accepts, so
+// the uses of the constant report nothing more (ADR 0128, 0034): one
+// diagnostic in all.
+fn Wrap(depth: u32) -> type {
+    let mut t: type = u8;
+    let mut i: u32 = 0;
+    while i < depth {
+        t = *const t;
+        i += 1;
+    }
+    t
+}
+
+const T: type = Wrap(65);
+
+static X: T = 0;
+
+fn f(x: T) { }
+
+const Size: usize = size_of(T);
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

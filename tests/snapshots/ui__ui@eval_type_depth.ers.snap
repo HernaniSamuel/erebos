@@ -1,0 +1,19 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/eval_type_depth.ers
+---
+--- errors ---
+ty::type-depth
+
+  × a type nested more than 64 levels
+    ╭─[eval_type_depth.ers:11:13]
+ 10 │     while i < depth {
+ 11 │         t = *const t;
+    ·             ────┬───
+    ·                 ╰── this type is more than 64 levels deep
+ 12 │     }
+    ╰────
+  help: a type nests to a fixed depth, which catches a type function that wraps a type without
+        end, as `t = *const t` in a loop does; a struct holding the type is a name and starts
+        again at 0 (ADR 0128)
