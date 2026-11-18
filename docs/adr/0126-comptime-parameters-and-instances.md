@@ -1,6 +1,6 @@
 # 0126. `comptime` parameters and instances
 
-- Status: Accepted
+- Status: Accepted; amended by 0129 (a symbol spelling for made types), 0130 (instances of functions of a made type)
 - Date: 2026-11-17
 - Revised: 2026-11-18, while building step 5 of the M6.1 plan: a held instance
   that a compile-time evaluation forces is checked and keeps its diagnostics

@@ -825,23 +825,17 @@ ADRs:
     parameter). ADR 0124 settles the return syntax: `-> T`, not ADR 0027's
     Zig-style `fn max(comptime T: type, a: T, b: T) T`, since by ADR 0015 a
     function without `->` returns `()`. Its plan is `.claude/plans/M6.1.md`.
-  - M6.1 leaves to M6.2 whether a `comptime` expression inside a function, or
-    an array length, exempts what it calls from ADR 0120 (the user's decision
-    of 2026-11-16 that M6 may reopen): ADR 0126 only adds type
-    functions to the compile-time bodies.
-  - M6.2: whether a pointer to a type that reaches a failed length or
-    alignment stays usable where its pointee is not reached (ADR 0048).
-    Today it makes the code that mentions it erroneous, so a length of
-    `S` computed by a `comptime` function that only takes a `*const S`
-    is a false `ty::cycle`; `comptime` functions over self-referential
-    types make this common.
-  - M6.2: the details of `#[copy(cond)]` (ADR 0124 decides the form: a `bool`
-    computed at compile time, with `is_copy(T)`; ADR 0094 left the question),
-    the identity of a type made by a function across modules, and how such a
-    type is named in diagnostics and symbols (`Ring(u8, 64)`). ADR 0125 lets a
-    type function take plain parameters of types other than `type` (`fn
-    Reg(wide: bool) -> type`); whether those count for the identity of a type
-    it makes, as `comptime` ones do, or must be `comptime` when it makes one.
+  - M6.2: settled by ADR 0129 (types made by functions: one per function, its
+    final expression, every parameter `comptime`, the type is the instance,
+    named `Ring(u8, 64)`, members computed after it is made), 0130 (functions
+    of a made type, made on demand; paths through type values), 0131
+    (`#[copy(cond)]` and `is_copy`), 0132 (a reference as a `comptime` type
+    argument, the question ADR 0127's example left against ADR 0105), 0133
+    (the size of a type built at compile time, which closes the `Result(T, T)`
+    abort found while closing M6.1), 0134 (pointers to types that reach a
+    failed value stay erroneous, ADR 0048 kept) and 0135 (a `comptime`
+    expression or array length in a run-time body exempts nothing from ADR
+    0120, the question M6.1 left). Its plan is `.claude/plans/M6.2.md`.
   - M6.3: `!` as a type argument, such as `Result(T, !)` for generic code
     (ADR 0045); ADR 0124 decides it is allowed, a variant whose payload is `!`
     having no value; M6.3 settles `match` coverage, `?` and layout. How `?`
@@ -849,6 +843,13 @@ ADRs:
     reserved and seen from every module once they are items of `core`.
   - M6.4: `compile_error` (ADR 0031), under `if comptime` (ADR 0124); which
     queries on types exist and what they answer.
+  - M6.4: whether a finite chain of made types whose members force each
+    other's (`[u8; size_of(Ring(T, N + 1))]` stopped by `if comptime`) may be
+    accepted or rejected by the 64-deep nesting limit of ADR 0129 depending on
+    which type is asked first. In M6.2 a chain through one maker is endless,
+    and the only order-dependent case is a finite chain through more than 64
+    makers, which ADR 0129 accepts as a known exception (deferred from the M6.2
+    plan review).
   - M6.5: requirements on type arguments (ADR 0027). The direction discussed,
     which ADR 0124 keeps: a requirement is a `comptime` function returning
     `bool`, named in the signature (as `where is_bus(B)`) and checked at each
@@ -1811,7 +1812,7 @@ Documentation owed:
   of `docs/open-findings.md`. Left open, for the planner: a reference is
   accepted as a `comptime T: type` argument
   (ADR 0127's `first(&u8, r)`), against the wording of ADR 0105 that forbids it
-  (to be decided in M6.2),
+  (settled in M6.2 by ADR 0132, which also checks those positions per instance),
   and the positions of "Where a reference may be" are checked on an instance's
   expressions but not on the types written with `T` (`let mut m: T`, `[T; 2]`),
   which an instance with `T = &u8` accepts; `ty::unused-unsafe` is not reported
@@ -1823,15 +1824,15 @@ Documentation owed:
   Result(T, T) }`, `R(R(R(.. u8)))`) aborts the compiler with a failed
   allocation of 12 GB, since the name of the enum instance doubles at each level
   while the layout stays tiny and the depth is far below ADR 0128's limit (an
-  entry of `docs/open-findings.md`; the user settles it in M6.2 with the other
-  recursion limits); and
+  entry of `docs/open-findings.md`; settled in M6.2 by ADR 0133, a limit on the
+  size of a type); and
   generic functions are not in the generated programs of ADR 0068 nor in more of
   the snippets of `tests/rejected.rs` than the catalog's entries for the new codes.
 - **Next: M6.2** (types made by functions: `struct { ... }` and `enum: u8 { ... }`
   as expressions, the same arguments giving the same type, functions of such a
   type written inside it, `#[copy(cond)]` and `is_copy`, pointers to types that
-  reach a failed value; ADR 0124, whose own ADRs for the step are still to be
-  written), the second step of M6 (types as values and `comptime` parameters:
+  reach a failed value; ADR 0124, and the step's own ADRs 0129 to 0135, accepted
+  on 2026-11-18, with the plan `.claude/plans/M6.2.md`), the second step of M6 (types as values and `comptime` parameters:
   generics in the Zig model, monomorphized, ADR 0027). The steps of M6 and their
   model are under "M6 steps"; what each step must settle is listed under "M6" in
   the pending decisions.

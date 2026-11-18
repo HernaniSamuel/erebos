@@ -1,6 +1,6 @@
 # 0128. Depth of the types built at compile time
 
-- Status: Accepted
+- Status: Accepted; amended by 0129 (the depth of a made type), 0133 (a limit on the size of a type)
 - Date: 2026-11-18
 - Amends: 0125 (a type made at compile time nests at most 64 levels). ADR
   0125's status line and the index say "amended by 0128"; no other ADR
