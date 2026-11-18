@@ -1,0 +1,57 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_generic_unsafe_unused.ers
+---
+--- errors ---
+ty::unused-unsafe
+
+  × this `unsafe` block holds no unsafe operation
+    ╭─[typeck_generic_unsafe_unused.ers:14:5]
+ 13 │ fn first(comptime P: type, p: P) -> u8 {
+ 14 │     unsafe { *p }
+    ·     ───┬──
+    ·        ╰── nothing in it needs `unsafe`
+ 15 │ }
+    ╰────
+  help: an `unsafe` block marks where the program relies on its own reasoning: remove it, or move
+        into it what needs it (ADR 0119)
+ty::unused-unsafe
+
+  × this `unsafe` block holds no unsafe operation
+    ╭─[typeck_generic_unsafe_unused.ers:18:5]
+ 17 │ fn twice(comptime N: usize) -> usize {
+ 18 │     unsafe { N + 1 }
+    ·     ───┬──
+    ·        ╰── nothing in it needs `unsafe`
+ 19 │ }
+    ╰────
+  help: an `unsafe` block marks where the program relies on its own reasoning: remove it, or move
+        into it what needs it (ADR 0119)
+ty::unused-unsafe
+
+  × this `unsafe` block holds no unsafe operation
+    ╭─[typeck_generic_unsafe_unused.ers:22:17]
+ 21 │ fn sized(comptime N: usize) -> usize {
+ 22 │     let a: [u8; unsafe { N }] = [0; N];
+    ·                 ───┬──
+    ·                    ╰── nothing in it needs `unsafe`
+ 23 │     N
+    ╰────
+  help: an `unsafe` block marks where the program relies on its own reasoning: remove it, or move
+        into it what needs it (ADR 0119)
+ty::unused-unsafe
+
+  × this `unsafe` block holds no unsafe operation
+    ╭─[typeck_generic_unsafe_unused.ers:36:25]
+ 34 │ fn nested(comptime P: type, p: P) -> u8 {
+ 35 │     unsafe {
+    ·     ───┬──
+    ·        ╰── inside this `unsafe` block
+ 36 │         let inner: u8 = unsafe { 0 };
+    ·                         ───┬──
+    ·                            ╰── nothing in it needs `unsafe`
+ 37 │         *p + inner
+    ╰────
+  help: an `unsafe` block marks where the program relies on its own reasoning: remove it, or move
+        into it what needs it (ADR 0119)

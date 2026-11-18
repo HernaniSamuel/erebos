@@ -1,0 +1,59 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_generic_unsafe_required.ers
+---
+--- errors ---
+ty::unsafe-required
+
+  × reading through a raw pointer needs an `unsafe` block
+    ╭─[typeck_generic_unsafe_required.ers:24:5]
+ 23 │ fn bare(comptime P: type, p: P) -> u8 {
+ 24 │     *p
+    ·     ─┬
+    ·      ╰── this dereferences a raw pointer
+ 25 │ }
+    ╰────
+  help: the compiler cannot check that a raw pointer is valid, aligned and in bounds: access
+        through it inside an `unsafe { }` block, after checking that it is; `&raw` of the place,
+        `len`, `slice` and casts need no block (ADR 0119)
+
+  in `bare(*const u8)`, called at typeck_generic_unsafe_required.ers:38:5
+ty::unsafe-required
+
+  × calling `unsafe fn raw` needs an `unsafe` block
+    ╭─[typeck_generic_unsafe_required.ers:28:5]
+ 27 │ fn caller(comptime N: usize) -> usize {
+ 28 │     raw(N)
+    ·     ───┬──
+    ·        ╰── this calls `unsafe fn raw`
+ 29 │ }
+    ╰────
+  help: the caller vouches for the contract of an `unsafe fn`: call it inside an `unsafe { }`
+        block, after checking that its contract holds (ADR 0119)
+
+  in `caller(3)`, called at typeck_generic_unsafe_required.ers:42:5
+ty::unsafe-required
+
+  × calling `unsafe fn raw` needs an `unsafe` block
+    ╭─[typeck_generic_unsafe_required.ers:40:5]
+ 39 │     bare(*mut u8, &raw mut x);
+ 40 │     raw(1);
+    ·     ───┬──
+    ·        ╰── this calls `unsafe fn raw`
+ 41 │     unsafe { raw(2) };
+    ╰────
+  help: the caller vouches for the contract of an `unsafe fn`: call it inside an `unsafe { }`
+        block, after checking that its contract holds (ADR 0119)
+ty::unsafe-required
+
+  × calling `unsafe fn Counter::bump` needs an `unsafe` block
+    ╭─[typeck_generic_unsafe_required.ers:45:7]
+ 44 │     covered(5);
+ 45 │     c.bump(6);
+    ·       ──┬─
+    ·         ╰── this calls `unsafe fn Counter::bump`
+ 46 │     unsafe { c.bump(7) };
+    ╰────
+  help: the caller vouches for the contract of an `unsafe fn`: call it inside an `unsafe { }`
+        block, after checking that its contract holds (ADR 0119)

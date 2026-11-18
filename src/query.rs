@@ -3,7 +3,7 @@
 //! and protected against cycles; the driver then asks for every item, so
 //! the whole program is still compiled.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::OnceLock;
@@ -290,6 +290,9 @@ pub struct Queries<'h> {
     generic_uses: HashMap<FnId, Vec<usize>>,
     /// The span of each generic function, to tell what is written in one.
     generic_spans: Vec<(Span, FnId)>,
+    /// The `unsafe` blocks of generic functions, with whether some instance
+    /// uses each (ADR 0127).
+    pub unsafe_blocks: ty::UnsafeBlocks,
     /// What type checking found out about the expressions of each instance.
     pub tables: PerInstance<Tables>,
     /// Type checking of each instance: whether it found no errors.
@@ -417,6 +420,7 @@ impl<'h> Queries<'h> {
             context: Vec::new(),
             generic_uses: HashMap::new(),
             generic_spans: Vec::new(),
+            unsafe_blocks: ty::UnsafeBlocks::default(),
             tables: PerInstance(Vec::new()),
             checked: PerInstance(Vec::new()),
             layouts: hir.structs.iter().map(|_| State::NotStarted).collect(),
@@ -1000,7 +1004,7 @@ impl<'h> Queries<'h> {
     }
 
     /// The generic function that instance `id` is of, or is part of.
-    fn generic_function(&self, id: InstanceId) -> FnId {
+    pub fn generic_function(&self, id: InstanceId) -> FnId {
         let fn_id = self.instance_fn(id);
         self.hir.fn_(fn_id).generic_of.unwrap_or(fn_id)
     }
@@ -1113,7 +1117,33 @@ impl<'h> Queries<'h> {
                 break;
             }
         }
+        self.report_unused_unsafe();
         self.conclude_instances();
+    }
+
+    /// `ty::unused-unsafe` for the blocks of generic functions that no
+    /// instance uses, now that every instance has been checked (ADR 0127). An
+    /// instance that was never checked has unknown uses, and a block it would
+    /// use would be reported on a guess: an instance held for good is
+    /// reported as `ty::instantiation-depth`, and the blocks of its function
+    /// are left out. When the limit was reached (`ty::too-many-instances`),
+    /// instances were not made either, so no function's uses are known and
+    /// nothing is said of any block.
+    fn report_unused_unsafe(&mut self) {
+        if self.stopped {
+            return;
+        }
+        let unknown: HashSet<FnId> = (0..self.fn_instances.len())
+            .map(|index| InstanceId(index as u32))
+            .filter(|&id| {
+                !self.instance_def(id).args.is_empty()
+                    && matches!(self.checked[id], State::NotStarted)
+            })
+            .map(|id| self.generic_function(id))
+            .collect();
+        for diag in self.unsafe_blocks.unused(&unknown) {
+            self.diags.push(diag);
+        }
     }
 
     /// Checks instance `id` and evaluates the `comptime` expressions in it,
@@ -2777,9 +2807,17 @@ impl<'h> Queries<'h> {
     /// values known at compile time (ADR 0032), whatever errors other
     /// functions have.
     pub fn lower_all(&mut self) {
+        let instances = self.fn_instances.len();
         for id in self.canonical_order() {
             self.mir_instance(id);
         }
+        // Instances are made by type checking alone, which has joined the
+        // uses of the `unsafe` blocks of each generic function (ADR 0127).
+        debug_assert_eq!(
+            instances,
+            self.fn_instances.len(),
+            "lowering made an instance after type checking joined the `unsafe` blocks"
+        );
         // The table's byte strings follow every other one, and must exist
         // before `core_parts`, whose mask covers the byte strings made so far.
         if !self.diags.has_errors() {

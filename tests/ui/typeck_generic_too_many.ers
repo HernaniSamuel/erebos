@@ -10,9 +10,17 @@ fn tree(comptime N: u64) {
 
 fn other(comptime N: u64) {}
 
+// Instances were left unmade, so no `unsafe` block is reported unused, though
+// this one is (ADR 0127).
+fn first(comptime P: type, p: P) -> u8 {
+    unsafe { *p }
+}
+
 fn start() {
     tree(1);
     other(1);
+    let x: u8 = 3;
+    first(&u8, &x);
 }
 
 entry fn main() -> ! { loop {} }

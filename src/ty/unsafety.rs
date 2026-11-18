@@ -6,9 +6,11 @@
 //! method call resolves to, and the blocks are the structure of HIR, which
 //! MIR does not keep. Nothing after type checking sees `unsafe`.
 
+use std::collections::{HashMap, HashSet};
+
 use crate::diag::Diagnostic;
 use crate::hir::{
-    Asm, AsmOperandKind, Block, Expr, ExprKind, Fn, FnKind, ReceiverKind, StaticId, Stmt, Ty,
+    Asm, AsmOperandKind, Block, Expr, ExprKind, Fn, FnId, FnKind, ReceiverKind, StaticId, Stmt, Ty,
 };
 use crate::query::{InstanceId, Queries};
 use crate::span::Span;
@@ -138,6 +140,55 @@ struct Open {
     used: bool,
 }
 
+/// The `unsafe` blocks of the generic functions, with whether any instance
+/// checked so far uses each (ADR 0127). A block is added when an instance's
+/// body is visited, so a generic function with no checked instance has none
+/// here and reports nothing.
+#[derive(Default)]
+pub struct UnsafeBlocks {
+    blocks: Vec<JoinedBlock>,
+    /// The index in `blocks` of the block whose `unsafe` keyword is at the
+    /// span.
+    index: HashMap<Span, usize>,
+}
+
+struct JoinedBlock {
+    /// The generic function the block is in, or is part of.
+    owner: FnId,
+    keyword: Span,
+    /// The `unsafe` keyword of the block around it, if any.
+    outer: Option<Span>,
+    /// Some instance has an unsafe operation directly inside it.
+    used: bool,
+}
+
+impl UnsafeBlocks {
+    /// Notes that an instance visited the block, and whether it used it.
+    fn record(&mut self, owner: FnId, keyword: Span, outer: Option<Span>, used: bool) {
+        let at = *self.index.entry(keyword).or_insert_with(|| {
+            self.blocks.push(JoinedBlock {
+                owner,
+                keyword,
+                outer,
+                used: false,
+            });
+            self.blocks.len() - 1
+        });
+        self.blocks[at].used |= used;
+    }
+
+    /// `ty::unused-unsafe` for each block no instance used, once, with no
+    /// note of an instance (ADR 0127), in the order the blocks were first
+    /// visited. The blocks of the functions in `unknown` are left out: an
+    /// instance of theirs was not checked, so their uses are not all known.
+    pub fn unused(&self, unknown: &HashSet<FnId>) -> Vec<Diagnostic> {
+        (self.blocks.iter())
+            .filter(|block| !block.used && !unknown.contains(&block.owner))
+            .map(|block| unused_diagnostic(block.keyword, block.outer))
+            .collect()
+    }
+}
+
 struct Unsafety<'a, 'h> {
     q: &'a mut Queries<'h>,
     /// The instance whose body is checked, whose tables hold its types.
@@ -148,9 +199,10 @@ struct Unsafety<'a, 'h> {
     /// The body is the body of an `unsafe fn`, which is not an `unsafe`
     /// block (ADR 0119).
     in_unsafe_fn: bool,
-    /// The body is a generic function's: a block no operation of this
-    /// instance uses may be used by another, so `ty::unused-unsafe` is not
-    /// reported until the instances are joined (ADR 0127).
+    /// The body is a generic function's, or a body computed inside one: a
+    /// block no operation of this instance uses may be used by another, so
+    /// the blocks are joined across the instances and `ty::unused-unsafe` is
+    /// reported when all have been checked (ADR 0127).
     generic: bool,
 }
 
@@ -166,7 +218,7 @@ pub(super) fn check(q: &mut Queries, instance: InstanceId, f: &Fn, body: &Block)
         instance,
         open: Vec::new(),
         in_unsafe_fn: f.is_unsafe,
-        generic: f.is_generic(),
+        generic: f.has_instances(),
     };
     if f.kind == FnKind::Naked {
         // The `asm` that is the body of a naked function is the one `asm`
@@ -222,11 +274,16 @@ impl Unsafety<'_, '_> {
                     used: false,
                 });
                 self.block(block);
-                if let Some(closed) = self.open.pop()
-                    && !closed.used
-                    && !self.generic
-                {
-                    self.unused(closed.keyword);
+                if let Some(closed) = self.open.pop() {
+                    if self.generic {
+                        let outer = self.open.last().map(|outer| outer.keyword);
+                        let owner = self.q.generic_function(self.instance);
+                        self.q
+                            .unsafe_blocks
+                            .record(owner, closed.keyword, outer, closed.used);
+                    } else if !closed.used {
+                        self.unused(closed.keyword);
+                    }
                 }
             }
             ExprKind::Static(id) => self.static_(expr, *id, access),
@@ -479,20 +536,25 @@ impl Unsafety<'_, '_> {
     /// `ty::unused-unsafe` for the block just closed, whose `unsafe` keyword
     /// is `keyword`: a nested one also points at the block around it.
     fn unused(&mut self, keyword: Span) {
-        let mut diag = Diagnostic::error(
-            "ty::unused-unsafe",
-            "this `unsafe` block holds no unsafe operation",
-        )
-        .label(keyword, "nothing in it needs `unsafe`");
-        if let Some(outer) = self.open.last() {
-            diag = diag.label(outer.keyword, "inside this `unsafe` block");
-        }
-        self.q.diags.push(
-            diag.help(
-                "an `unsafe` block marks where the program relies on its own reasoning: remove it, or move into it what needs it (ADR 0119)",
-            ),
-        );
+        let outer = self.open.last().map(|outer| outer.keyword);
+        self.q.diags.push(unused_diagnostic(keyword, outer));
     }
+}
+
+/// `ty::unused-unsafe` for the block whose `unsafe` keyword is `keyword`,
+/// inside the block whose keyword is `outer`, if any.
+fn unused_diagnostic(keyword: Span, outer: Option<Span>) -> Diagnostic {
+    let mut diag = Diagnostic::error(
+        "ty::unused-unsafe",
+        "this `unsafe` block holds no unsafe operation",
+    )
+    .label(keyword, "nothing in it needs `unsafe`");
+    if let Some(outer) = outer {
+        diag = diag.label(outer, "inside this `unsafe` block");
+    }
+    diag.help(
+        "an `unsafe` block marks where the program relies on its own reasoning: remove it, or move into it what needs it (ADR 0119)",
+    )
 }
 
 /// The unsafe operation a call to `callee` is, if it is one: the function is

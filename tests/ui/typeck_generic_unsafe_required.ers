@@ -1,0 +1,50 @@
+// emit: typeck
+// An unsafe operation outside an `unsafe` block is `ty::unsafe-required` in the
+// instance that has it, in the generic body with the chain of the instance,
+// once for the instances that report the same (ADR 0127): `bare` reads through
+// `*const u8` and `*mut u8` without a block, which is one report with the
+// first chain, and is safe for `&u8`. A call to any instance of a generic
+// `unsafe fn` is an unsafe operation, from a plain function, from a generic
+// one (with the chain) and as a method.
+unsafe fn raw(comptime N: usize) -> usize {
+    N
+}
+
+struct Counter {
+    n: usize,
+}
+
+impl Counter {
+    unsafe fn bump(&mut self, comptime N: usize) {
+        self.n += N;
+    }
+}
+
+fn bare(comptime P: type, p: P) -> u8 {
+    *p
+}
+
+fn caller(comptime N: usize) -> usize {
+    raw(N)
+}
+
+fn covered(comptime N: usize) -> usize {
+    unsafe { raw(N) }
+}
+
+fn uses(c: &mut Counter) {
+    let mut x: u8 = 3;
+    bare(&u8, &x);
+    bare(*const u8, &raw const x);
+    bare(*mut u8, &raw mut x);
+    raw(1);
+    unsafe { raw(2) };
+    caller(3);
+    caller(4);
+    covered(5);
+    c.bump(6);
+    unsafe { c.bump(7) };
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

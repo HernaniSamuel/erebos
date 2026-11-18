@@ -32,6 +32,7 @@ pub use types::{
     MadeTypeFailure, made_type_failure, report_computed_uses, report_instance_computed_uses,
     report_types_in_memory,
 };
+pub use unsafety::UnsafeBlocks;
 
 mod asm;
 mod copy;

@@ -1,0 +1,56 @@
+// emit: typeck
+// A block of a generic function that no instance of the program uses is
+// `ty::unused-unsafe`, once, at its `unsafe` keyword and with no note of an
+// instance (ADR 0127): `first` has `&u8` as its only instance, `twice` is
+// called with two arguments, and so is `sized`, whose block is in the length
+// of an array, a body computed at compile time that is part of the function.
+// The blocks that some instance uses (`mixed`, `all`) are not reported, and
+// the inner block of `nested` is, with the outer one it is inside.
+unsafe fn danger() -> u8 {
+    1
+}
+
+fn first(comptime P: type, p: P) -> u8 {
+    unsafe { *p }
+}
+
+fn twice(comptime N: usize) -> usize {
+    unsafe { N + 1 }
+}
+
+fn sized(comptime N: usize) -> usize {
+    let a: [u8; unsafe { N }] = [0; N];
+    N
+}
+
+fn mixed(comptime P: type, p: P) -> u8 {
+    unsafe { *p }
+}
+
+fn all(comptime N: usize) -> u8 {
+    unsafe { danger() }
+}
+
+fn nested(comptime P: type, p: P) -> u8 {
+    unsafe {
+        let inner: u8 = unsafe { 0 };
+        *p + inner
+    }
+}
+
+fn uses() {
+    let x: u8 = 3;
+    first(&u8, &x);
+    twice(1);
+    twice(2);
+    sized(1);
+    sized(2);
+    mixed(&u8, &x);
+    mixed(*const u8, &raw const x);
+    all(1);
+    all(2);
+    nested(*const u8, &raw const x);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

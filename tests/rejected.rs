@@ -683,11 +683,15 @@ fn injected_use(injected_h: InjHolder) {}"
         "struct InjType { a: type }
 fn injected_use(injected_t: InjType) {}"
     ),
+    // An item, not a statement: a statement could land in a type function,
+    // where a `type` local is allowed.
     s!(
         "ty::type-at-run-time",
         Mir,
-        Statements,
-        "let injected_t: type = u8;"
+        Items,
+        "fn injected_run() {
+    let injected_t: type = u8;
+}"
     ),
     s!(
         "ty::comptime-parameter-type",

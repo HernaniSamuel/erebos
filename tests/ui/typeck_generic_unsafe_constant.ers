@@ -1,0 +1,25 @@
+// emit: typeck
+// The uses of a block are joined across every instance the program makes, those
+// made by the evaluation of a constant included (ADR 0127): `first(&u8, ..)`
+// is called from a function and `first(*const u8, ..)` only by the constant
+// `A`, whose instance uses the block. A generic function that is never called
+// has no checked body, so its unused block is not reported.
+fn first(comptime P: type, p: P) -> u8 {
+    unsafe { *p }
+}
+
+fn never(comptime N: usize) -> usize {
+    unsafe { N }
+}
+
+static X: u8 = 3;
+
+const A: u8 = first(*const u8, &raw const X);
+
+fn uses() {
+    let x: u8 = 3;
+    first(&u8, &x);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

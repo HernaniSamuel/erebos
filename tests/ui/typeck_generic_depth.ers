@@ -2,13 +2,23 @@
 // An instance that makes another with a new argument, for ever, stops at the
 // depth of 64 calls from a function that is not generic: the error names the
 // call that makes the instance past the limit and has one note per level of
-// the chain (ADR 0028, 0126).
+// the chain (ADR 0028, 0126). The `unsafe` blocks of `deep`, an instance of
+// which is held for good and so never checked, are not reported unused, as its
+// uses are not all known; those of `first`, every instance of which is
+// checked, are (ADR 0127).
 fn deep(comptime N: usize) {
+    unsafe { N };
     deep(N + 1);
+}
+
+fn first(comptime P: type, p: P) -> u8 {
+    unsafe { *p }
 }
 
 fn start() {
     deep(0);
+    let x: u8 = 3;
+    first(&u8, &x);
 }
 
 entry fn main() -> ! { loop {} }
