@@ -1,0 +1,339 @@
+// Generic functions (ADR 0124, 0126, 0127): functions with `comptime`
+// parameters, each instance a function of its own. The program calls
+// - `max` with each of the ten integer types,
+// - `pick` with a struct that is moved and with a `#[copy]` one,
+// - `fill` and `sum` with two array lengths,
+// - `scaled` with both values of a `bool` and `level` with two variants of an
+//   enum,
+// - `first`, which reads `unsafe { *p }` through a raw pointer in one instance
+//   and through a reference in the other (the block is used by the first),
+// - a type alias and a type function as the types of locals, of a field and in
+//   `size_of`,
+// - a function of a type with a `comptime` parameter, `buf.get(3)`.
+// Every result is printed and compared with the same call evaluated at
+// compile time. For `first`, only `first(&u8, ..)` is evaluated at compile
+// time (through a reference to a constant); the argument of
+// `first(*const u8, ..)` is the address of a local, which is not known then.
+// A struct that is not copy cannot be the value of a `comptime` expression, so
+// the fields of the result of `pick` are compared.
+// expect-output: 200 60000 9 5000000000 12
+// expect-output: -3 20000 -7 -5000000000 -1
+// expect-output: 7 1 9 2
+// expect-output: 10 20 3 4
+// expect-output: 5 5 5 9 9 9 9 9
+// expect-output: 6 15
+// expect-output: 10 5 1 0
+// expect-output: 42 42 42
+// expect-output: 70000 65535 4 2 8
+// expect-output: 4 1
+// expect-output: ok
+// expect-exit: 0
+mod board;
+use board::{exit, print_u32, print_u64, putc};
+
+enum PinState: u8 {
+    Low = 0,
+    High = 1,
+}
+
+// A struct that is moved, not copied, by `pick`.
+struct Token {
+    id: u32,
+    tag: u8,
+}
+
+#[copy]
+struct Pair {
+    a: u16,
+    b: u16,
+}
+
+#[copy]
+struct Buf {
+    data: [u8; 4],
+}
+
+const Word: type = u32;
+
+fn Reg(wide: bool) -> type {
+    if wide { u32 } else { u16 }
+}
+
+struct Regs {
+    ctl: Word,
+    flags: Reg(false),
+}
+
+const BYTE: u8 = 42;
+const THREE: [u32; 3] = [1, 2, 3];
+const FIVE: [u32; 5] = [1, 2, 3, 4, 5];
+const BUF: Buf = Buf { data: [4, 3, 2, 1] };
+
+fn max(comptime T: type, a: T, b: T) -> T {
+    if a > b { a } else { b }
+}
+
+fn pick(comptime T: type, first: bool, a: T, b: T) -> T {
+    if first { a } else { b }
+}
+
+fn fill(comptime T: type, comptime N: usize, buf: &mut [T; N], v: T) {
+    let mut i: usize = 0;
+    while i < N {
+        (*buf)[i] = v;
+        i += 1;
+    }
+}
+
+fn sum(comptime N: usize, buf: &[u32; N]) -> u32 {
+    let mut total: u32 = 0;
+    let mut i: usize = 0;
+    while i < N {
+        total += (*buf)[i];
+        i += 1;
+    }
+    total
+}
+
+fn scaled(comptime double: bool, x: u32) -> u32 {
+    if double { x * 2 } else { x }
+}
+
+fn level(comptime state: PinState) -> u32 {
+    match state {
+        PinState::Low => 0,
+        PinState::High => 1,
+    }
+}
+
+// The block is needed by the instance with a raw pointer and by no other.
+fn first(comptime P: type, p: P) -> u8 {
+    unsafe { *p }
+}
+
+impl Buf {
+    fn get(&self, comptime I: usize) -> u8 {
+        self.data[I]
+    }
+}
+
+// A comparison with the same call evaluated at compile time failed.
+fn check(same: bool) {
+    if !same {
+        putc(b'X');
+        putc(b'\n');
+        exit(1);
+    }
+}
+
+fn print_i64(v: i64) {
+    if v < 0 {
+        putc(b'-');
+        print_u64((0 - v) as u64);
+    } else {
+        print_u64(v as u64);
+    }
+}
+
+fn space() {
+    putc(b' ');
+}
+
+fn line() {
+    putc(b'\n');
+}
+
+entry fn main() -> ! {
+    // The ten integer types.
+    let a: u8 = max(u8, 200, 100);
+    let b: u16 = max(u16, 60000, 5);
+    let c: u32 = max(u32, 3, 9);
+    let d: u64 = max(u64, 5_000_000_000, 7);
+    let e: usize = max(usize, 4, 12);
+    print_u32(a as u32);
+    space();
+    print_u32(b as u32);
+    space();
+    print_u32(c);
+    space();
+    print_u64(d);
+    space();
+    print_u32(e as u32);
+    line();
+    check(a == (comptime max(u8, 200, 100)));
+    check(b == (comptime max(u16, 60000, 5)));
+    check(c == (comptime max(u32, 3, 9)));
+    check(d == (comptime max(u64, 5_000_000_000, 7)));
+    check(e == (comptime max(usize, 4, 12)));
+
+    let f: i8 = max(i8, -100, -3);
+    let g: i16 = max(i16, -30000, 20000);
+    let h: i32 = max(i32, -7, -9);
+    let i: i64 = max(i64, -5_000_000_000, -6_000_000_000);
+    let j: isize = max(isize, -1, -2);
+    print_i64(f as i64);
+    space();
+    print_i64(g as i64);
+    space();
+    print_i64(h as i64);
+    space();
+    print_i64(i);
+    space();
+    print_i64(j as i64);
+    line();
+    check(f == (comptime max(i8, -100, -3)));
+    check(g == (comptime max(i16, -30000, 20000)));
+    check(h == (comptime max(i32, -7, -9)));
+    check(i == (comptime max(i64, -5_000_000_000, -6_000_000_000)));
+    check(j == (comptime max(isize, -1, -2)));
+
+    // A struct that is moved and a struct that is copied.
+    let t1: Token = pick(Token, true, Token { id: 7, tag: 1 }, Token { id: 8, tag: 2 });
+    let t2: Token = pick(Token, false, Token { id: 7, tag: 1 }, Token { id: 9, tag: 2 });
+    print_u32(t1.id);
+    space();
+    print_u32(t1.tag as u32);
+    space();
+    print_u32(t2.id);
+    space();
+    print_u32(t2.tag as u32);
+    line();
+    // A `Token` is not copy, so it cannot be the value of a `comptime`
+    // expression: its fields are.
+    check(t1.id == (comptime { pick(Token, true, Token { id: 7, tag: 1 }, Token { id: 8, tag: 2 }).id }));
+    check(t1.tag == (comptime { pick(Token, true, Token { id: 7, tag: 1 }, Token { id: 8, tag: 2 }).tag }));
+    check(t2.id == (comptime { pick(Token, false, Token { id: 7, tag: 1 }, Token { id: 9, tag: 2 }).id }));
+    check(t2.tag == (comptime { pick(Token, false, Token { id: 7, tag: 1 }, Token { id: 9, tag: 2 }).tag }));
+
+    let p: Pair = Pair { a: 10, b: 20 };
+    let q: Pair = Pair { a: 30, b: 40 };
+    let r: Pair = pick(Pair, true, p, q);
+    let s: Pair = pick(Pair, false, p, q);
+    print_u32(r.a as u32);
+    space();
+    print_u32(p.b as u32);
+    space();
+    print_u32((s.a / 10) as u32);
+    space();
+    print_u32((s.b / 10) as u32);
+    line();
+    let picked_first: Pair = comptime pick(Pair, true, Pair { a: 10, b: 20 }, Pair { a: 30, b: 40 });
+    let picked_second: Pair = comptime pick(Pair, false, Pair { a: 10, b: 20 }, Pair { a: 30, b: 40 });
+    check(r.a == picked_first.a && r.b == picked_first.b && s.a == picked_second.a && s.b == picked_second.b);
+
+    // Types and lengths.
+    let mut three: [u8; 3] = [0, 0, 0];
+    fill(u8, 3, &mut three, 5);
+    let mut five: [u16; 5] = [0, 0, 0, 0, 0];
+    fill(u16, 5, &mut five, 9);
+    let mut k: usize = 0;
+    while k < 3 {
+        print_u32(three[k] as u32);
+        space();
+        k += 1;
+    }
+    k = 0;
+    while k < 5 {
+        print_u32(five[k] as u32);
+        if k < 4 {
+            space();
+        }
+        k += 1;
+    }
+    line();
+    let three_filled: [u8; 3] = comptime {
+        let mut buf: [u8; 3] = [0, 0, 0];
+        fill(u8, 3, &mut buf, 5);
+        buf
+    };
+    let five_filled: [u16; 5] = comptime {
+        let mut buf: [u16; 5] = [0, 0, 0, 0, 0];
+        fill(u16, 5, &mut buf, 9);
+        buf
+    };
+    k = 0;
+    while k < 3 {
+        check(three[k] == three_filled[k]);
+        k += 1;
+    }
+    k = 0;
+    while k < 5 {
+        check(five[k] == five_filled[k]);
+        k += 1;
+    }
+
+    let sum3: u32 = sum(3, &THREE);
+    let sum5: u32 = sum(5, &FIVE);
+    print_u32(sum3);
+    space();
+    print_u32(sum5);
+    line();
+    check(sum3 == (comptime sum(3, &THREE)));
+    check(sum5 == (comptime sum(5, &FIVE)));
+
+    // A `bool` and an enum as `comptime` values.
+    let x2: u32 = scaled(true, 5);
+    let x1: u32 = scaled(false, 5);
+    let high: u32 = level(PinState::High);
+    let low: u32 = level(PinState::Low);
+    print_u32(x2);
+    space();
+    print_u32(x1);
+    space();
+    print_u32(high);
+    space();
+    print_u32(low);
+    line();
+    check(x2 == (comptime scaled(true, 5)) && x1 == (comptime scaled(false, 5)));
+    check(high == (comptime level(PinState::High)) && low == (comptime level(PinState::Low)));
+
+    // The block of `first` is used by the raw pointer, not by the reference.
+    let byte: u8 = BYTE;
+    let through_pointer: u8 = first(*const u8, &raw const byte);
+    let through_reference: u8 = first(&u8, &byte);
+    let at_compile_time: u8 = comptime first(&u8, &BYTE);
+    print_u32(through_pointer as u32);
+    space();
+    print_u32(through_reference as u32);
+    space();
+    print_u32(at_compile_time as u32);
+    line();
+    check(through_reference == at_compile_time && through_pointer == at_compile_time);
+
+    // A type alias and a type function.
+    let word: Word = 70000;
+    let narrow: Reg(false) = 65535;
+    let regs: Regs = Regs { ctl: word, flags: narrow };
+    print_u32(regs.ctl);
+    space();
+    print_u32(regs.flags as u32);
+    space();
+    print_u32(size_of(Word) as u32);
+    space();
+    print_u32(size_of(Reg(false)) as u32);
+    space();
+    print_u32(size_of(Regs) as u32);
+    line();
+    check(size_of(Regs) == (comptime size_of(Regs)));
+    check(size_of(Reg(true)) == size_of(Word));
+
+    // A function of a type with a `comptime` parameter.
+    let buf: Buf = Buf { data: [4, 3, 2, 1] };
+    let at3: u8 = buf.get(3);
+    let at0: u8 = buf.get(0);
+    print_u32(at0 as u32);
+    space();
+    print_u32(at3 as u32);
+    line();
+    check(at3 == (comptime BUF.get(3)) && at0 == (comptime BUF.get(0)));
+
+    putc(b'o');
+    putc(b'k');
+    line();
+    exit(0)
+}
+
+panic fn on_panic() -> ! {
+    putc(b'p');
+    exit(1)
+}
