@@ -1,0 +1,115 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/eval_type_size.ers
+---
+--- errors ---
+ty::type-size
+
+  × a type written with more than 1024 names
+    ╭─[eval_type_size.ers:13:13]
+ 12 │     while i < levels {
+ 13 │         t = Result(t, t);
+    ·             ──────┬─────
+    ·                   ╰── this type has more than 1024 names written out in full
+ 14 │         i += 1;
+    ╰────
+  help: a type whose arguments repeat a type, as `Result(t, t)` built again and again, doubles at
+        each level; the limit keeps its name and symbols small (ADR 0133)
+ty::type-depth
+
+  × a type nested more than 64 levels
+    ╭─[eval_type_size.ers:57:5]
+ 56 │     }
+ 57 │     Result(t, t)
+    ·     ──────┬─────
+    ·           ╰── this type is more than 64 levels deep
+ 58 │ }
+    ╰────
+  help: a type nests to a fixed depth, which catches a type function that wraps a type without
+        end, as `t = *const t` in a loop does; a struct holding the type is a name and starts
+        again at 0 (ADR 0128)
+ty::type-size
+
+  × a type written with more than 1024 names
+    ╭─[eval_type_size.ers:63:5]
+ 62 │ fn R(comptime T: type) -> type {
+ 63 │     Result(T, T)
+    ·     ──────┬─────
+    ·           ╰── this type has more than 1024 names written out in full
+ 64 │ }
+    ╰────
+  help: a type whose arguments repeat a type, as `Result(t, t)` built again and again, doubles at
+        each level; the limit keeps its name and symbols small (ADR 0133)
+
+  in `R(Result(Result(Result(Result(Result(Result(Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8))), Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8)))), Result(Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8))), Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8))))), Result(Result(Result(Result(Result(u8, u8),
+  Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8))), Result(Result(Result(u8, u8),
+  Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8)))), Result(Result(Result(Result(u8, u8),
+  Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8))), Result(Result(Result(u8, u8),
+  Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8)))))),
+  Result(Result(Result(Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8),
+  Result(u8, u8))), Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8),
+  Result(u8, u8)))), Result(Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8),
+  Result(u8, u8))), Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8),
+  Result(u8, u8))))), Result(Result(Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8))), Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8)))), Result(Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8))), Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8))))))),
+  Result(Result(Result(Result(Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8,
+  u8), Result(u8, u8))), Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8),
+  Result(u8, u8)))), Result(Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8),
+  Result(u8, u8))), Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8),
+  Result(u8, u8))))), Result(Result(Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8))), Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8)))), Result(Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8))), Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8)))))), Result(Result(Result(Result(Result(Result(u8, u8),
+  Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8))), Result(Result(Result(u8, u8),
+  Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8)))), Result(Result(Result(Result(u8, u8),
+  Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8))), Result(Result(Result(u8, u8),
+  Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8))))),
+  Result(Result(Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8), Result(u8,
+  u8))), Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8)))),
+  Result(Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8))),
+  Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8)))))))),
+  Result(Result(Result(Result(Result(Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8))), Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8)))), Result(Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8))), Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8))))), Result(Result(Result(Result(Result(u8, u8),
+  Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8))), Result(Result(Result(u8, u8),
+  Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8)))), Result(Result(Result(Result(u8, u8),
+  Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8))), Result(Result(Result(u8, u8),
+  Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8)))))),
+  Result(Result(Result(Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8),
+  Result(u8, u8))), Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8),
+  Result(u8, u8)))), Result(Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8),
+  Result(u8, u8))), Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8),
+  Result(u8, u8))))), Result(Result(Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8))), Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8)))), Result(Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8))), Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8))))))),
+  Result(Result(Result(Result(Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8,
+  u8), Result(u8, u8))), Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8),
+  Result(u8, u8)))), Result(Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8),
+  Result(u8, u8))), Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8),
+  Result(u8, u8))))), Result(Result(Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8))), Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8)))), Result(Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8))), Result(Result(Result(u8, u8), Result(u8, u8)),
+  Result(Result(u8, u8), Result(u8, u8)))))), Result(Result(Result(Result(Result(Result(u8, u8),
+  Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8))), Result(Result(Result(u8, u8),
+  Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8)))), Result(Result(Result(Result(u8, u8),
+  Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8))), Result(Result(Result(u8, u8),
+  Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8))))),
+  Result(Result(Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8), Result(u8,
+  u8))), Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8)))),
+  Result(Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8))),
+  Result(Result(Result(u8, u8), Result(u8, u8)), Result(Result(u8, u8), Result(u8, u8))))))))))`,
+  called at eval_type_size.ers:75:19

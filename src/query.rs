@@ -386,6 +386,9 @@ pub struct Queries<'h> {
     /// The depth of each type of `type_values`, at the same index: the
     /// constructors on its longest path (ADR 0128).
     type_depths: Vec<u32>,
+    /// The size of each type of `type_values`, at the same index: the names
+    /// in it written out in full (ADR 0133).
+    type_sizes: Vec<u32>,
     /// Read-only data computed at compile time, and what it came from.
     data: Vec<ConstData>,
     data_ids: HashMap<DataSource, DataId>,
@@ -477,6 +480,7 @@ impl<'h> Queries<'h> {
                 .collect(),
             type_values: Vec::new(),
             type_depths: Vec::new(),
+            type_sizes: Vec::new(),
             data: Vec::new(),
             data_ids: HashMap::new(),
             vector_table: None,
@@ -1840,15 +1844,17 @@ impl<'h> Queries<'h> {
     /// first: two types that are the same type have one number (ADR 0125).
     /// `depth` is the type's depth (ADR 0128): 0 for a leaf, which is what
     /// the callers that write a type name pass; `make_type` passes the depth
-    /// it computed. Two ways to one type give one depth, so a type that is
+    /// it computed. `size` is its size (ADR 0133): 1 for a leaf, likewise.
+    /// Two ways to one type give one depth and one size, so a type that is
     /// numbered already keeps its own.
-    pub fn type_value(&mut self, ty: hir::Ty, depth: u32) -> u64 {
+    pub fn type_value(&mut self, ty: hir::Ty, depth: u32, size: u32) -> u64 {
         let ty = self.normalize(ty);
         match self.type_values.iter().position(|&known| known == ty) {
             Some(index) => index as u64,
             None => {
                 self.type_values.push(ty);
                 self.type_depths.push(depth);
+                self.type_sizes.push(size);
                 self.type_values.len() as u64 - 1
             }
         }
@@ -1892,6 +1898,16 @@ impl<'h> Queries<'h> {
         if depth > ty::MAX_TYPE_DEPTH {
             return Err(ty::MadeTypeFailure::TooDeep);
         }
+        // One more than the sum of the operands' sizes (ADR 0133), kept with
+        // the numbers like the depths. Every number's size is at most
+        // `MAX_TYPE_SIZE`, so the sum cannot overflow.
+        let size = 1 + operands
+            .iter()
+            .map(|&operand| self.type_sizes[operand as usize])
+            .sum::<u32>();
+        if size > ty::MAX_TYPE_SIZE {
+            return Err(ty::MadeTypeFailure::TooLarge);
+        }
         let arg = |q: &Self, i: usize| q.type_of_value(operands[i]);
         let ty = match form {
             mir::TypeForm::Ptr { mutable, volatile } => {
@@ -1907,7 +1923,7 @@ impl<'h> Queries<'h> {
                 hir::Ty::applied(BuiltinEnum::Result, vec![arg(self, 0), arg(self, 1)])
             }
         };
-        Ok(self.type_value(ty, depth))
+        Ok(self.type_value(ty, depth, size))
     }
 
     /// Reports why `form` could make no type of its operands, at `span`,

@@ -29,7 +29,7 @@ use place::{Unmovable, is_place};
 use reference::is_reference;
 pub use reference::report_reference_types;
 pub use types::{
-    MAX_TYPE_DEPTH, MadeTypeFailure, made_type_failure, report_computed_uses,
+    MAX_TYPE_DEPTH, MAX_TYPE_SIZE, MadeTypeFailure, made_type_failure, report_computed_uses,
     report_instance_computed_uses, report_types_in_memory,
 };
 pub use unsafety::UnsafeBlocks;

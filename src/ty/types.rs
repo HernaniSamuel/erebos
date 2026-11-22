@@ -108,12 +108,21 @@ pub enum MadeTypeFailure {
     Failed,
     /// The type would nest more than [`MAX_TYPE_DEPTH`] levels (ADR 0128).
     TooDeep,
+    /// The type would be written with more than [`MAX_TYPE_SIZE`] names
+    /// (ADR 0133).
+    TooLarge,
 }
 
 /// How many levels a type made at compile time may nest (ADR 0128): the
 /// constructors on its longest path, an `Option` or a `Result` counting as
 /// one, a named type as none.
 pub const MAX_TYPE_DEPTH: u32 = 64;
+
+/// How many names a type made at compile time may have when written out in
+/// full (ADR 0133): one for a leaf, one more than its operands' for a type
+/// made of others. It bounds a type whose arguments repeat a type, as
+/// `Result(t, t)`, which doubles at each level.
+pub const MAX_TYPE_SIZE: u32 = 1024;
 
 /// The diagnostic for `failure` of a type made at `span` with the part
 /// `what` (such as "the pointee of a pointer") (ADR 0125); none for a part
@@ -129,7 +138,23 @@ pub fn made_type_failure(failure: MadeTypeFailure, what: &str, span: Span) -> Op
         ),
         MadeTypeFailure::Failed => None,
         MadeTypeFailure::TooDeep => Some(type_depth(span)),
+        MadeTypeFailure::TooLarge => Some(type_size(span)),
     }
+}
+
+/// `ty::type-size` for a type made at `span` that would be written with more
+/// than [`MAX_TYPE_SIZE`] names (ADR 0133). As for the depth, a type that
+/// fails is always past the limit, so the diagnostic carries no size.
+fn type_size(span: Span) -> Diagnostic {
+    Diagnostic::error(
+        "ty::type-size",
+        format!("a type written with more than {MAX_TYPE_SIZE} names"),
+    )
+    .label(
+        span,
+        format!("this type has more than {MAX_TYPE_SIZE} names written out in full"),
+    )
+    .help("a type whose arguments repeat a type, as `Result(t, t)` built again and again, doubles at each level; the limit keeps its name and symbols small (ADR 0133)")
 }
 
 /// `ty::type-depth` for a type made at `span` that would nest more than

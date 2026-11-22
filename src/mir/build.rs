@@ -429,8 +429,9 @@ impl Builder<'_, '_> {
 
     /// The constant that names the type `ty`.
     fn type_const(&mut self, ty: hir::Ty) -> Operand {
-        // Every type written as a name is a leaf (ADR 0128).
-        let number = self.q.type_value(ty, 0);
+        // Every type written as a name is a leaf: depth 0 (ADR 0128), size 1
+        // (ADR 0133).
+        let number = self.q.type_value(ty, 0, 1);
         self.type_operand(number)
     }
 

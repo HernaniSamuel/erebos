@@ -742,6 +742,21 @@ fn injected_use() {
 const INJ_DEEP: type = injected_wrap();"
     ),
     s!(
+        "ty::type-size",
+        Mir,
+        Items,
+        "fn injected_double() -> type {
+    let mut injected_t: type = u8;
+    let mut injected_i: u32 = 0;
+    while injected_i < 20 {
+        injected_t = Result(injected_t, injected_t);
+        injected_i += 1;
+    }
+    injected_t
+}
+const INJ_BIG: type = injected_double();"
+    ),
+    s!(
         "ty::not-a-type",
         Mir,
         Items,

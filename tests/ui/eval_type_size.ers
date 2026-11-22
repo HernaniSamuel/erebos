@@ -1,0 +1,94 @@
+// emit: mir
+// The size of a type made at compile time (ADR 0133): the names in it written
+// out in full, at most 1024. `Result(t, t)` doubles at each level, so it
+// reaches the limit at the tenth (the size at level k is 2^(k+1) - 1).
+//
+// The evaluator's path: `Doubling(20)` is `ty::type-size` at the `Result(t, t)`
+// of the tenth turn, not an allocation of gigabytes, and the constant that
+// uses it reports nothing more.
+fn Doubling(levels: u32) -> type {
+    let mut t: type = u8;
+    let mut i: u32 = 0;
+    while i < levels {
+        t = Result(t, t);
+        i += 1;
+    }
+    t
+}
+
+// An array or an option adds one name at each level, so 60 levels (below the
+// depth limit of 64) are 61 names.
+fn Arrays(levels: u32) -> type {
+    let mut t: type = u8;
+    let mut i: u32 = 0;
+    while i < levels {
+        t = [t; 2];
+        i += 1;
+    }
+    t
+}
+
+fn Options(levels: u32) -> type {
+    let mut t: type = u8;
+    let mut i: u32 = 0;
+    while i < levels {
+        t = Option(t);
+        i += 1;
+    }
+    t
+}
+
+// Too deep and too large at once: 8 levels of `Result(t, t)` (511 names),
+// wrapped 56 times (567 names, 64 levels deep), then `Result(t, t)` once more:
+// 65 levels and 1135 names. The depth is checked first, so it is the only
+// diagnostic.
+fn Both() -> type {
+    let mut t: type = u8;
+    let mut i: u32 = 0;
+    while i < 8 {
+        t = Result(t, t);
+        i += 1;
+    }
+    i = 0;
+    while i < 56 {
+        t = *const t;
+        i += 1;
+    }
+    Result(t, t)
+}
+
+// The builder's path: a function of a type that repeats it, applied through a
+// chain of constants. `R1` is 3 names, `R9` is 1023 and `R10` is 2047.
+fn R(comptime T: type) -> type {
+    Result(T, T)
+}
+
+const R1: type = R(u8);
+const R2: type = R(R1);
+const R3: type = R(R2);
+const R4: type = R(R3);
+const R5: type = R(R4);
+const R6: type = R(R5);
+const R7: type = R(R6);
+const R8: type = R(R7);
+const R9: type = R(R8);
+const R10: type = R(R9);
+const R11: type = R(R10);
+const R12: type = R(R11);
+
+const TooLarge: type = Doubling(20);
+const UsesIt: type = *const TooLarge;
+const TooDeepAndLarge: type = Both();
+// 60 levels of an array are 61 names: accepted (its layout is never asked).
+const ArrayChain: type = Arrays(60);
+
+comptime {
+    // Nine levels are 1023 names: accepted.
+    assert(size_of(Doubling(9)) > 0);
+    assert(size_of(R9) > 0);
+    // 60 levels of an option: accepted.
+    assert(size_of(Options(60)) > 0);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

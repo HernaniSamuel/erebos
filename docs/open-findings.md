@@ -356,29 +356,15 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   n - 1) } }`, meets both limits, `ty::type-depth` (ADR 0128) and
   `ty::instantiation-depth` (ADR 0126), at 64; which is reported, first or at
   all, is not decided and not tested. (M6.1)
-
-- A compiler abort on user input: `Result(T, T)` nested about 30 levels
-  aborts with `memory allocation of 12884901866 bytes failed`. Reproducers: `fn
-  R(comptime T: type) -> type { Result(T, T) }` with `const X: type =
-  R(R(R(.. u8)))`, or a loop `t = Result(t, t)` in a type function. The name
-  string of the enum instance (`BuiltinEnum::def`, `src/hir/mod.rs` around line
-  1069, formatted from `Ty::to_string` of the arguments, then cloned and
-  leaked, reached through `Queries::make_type`, `type_value`, `normalize` and
-  `Queries::instance`, `src/query.rs` around lines 1864 and 1933) doubles at
-  each level (L(n) = 2*L(n-1) + 10). The layout is tiny, so `ty::too-large`
-  does not apply, and the depth is only 30, so ADR 0128 does not fire; `[t; 2]`
-  and `Option(t)` are fine. Options considered: a second limit on the number of
-  nodes of the expanded type (new code, amends ADR 0128); reusing
-  `ty::type-depth` with repeated operands counted (contradicts ADR 0128); a
-  lazy, truncated name (amends ADR 0045). To be settled in M6.2 together with
-  the other recursion limits (found 2026-11-18). (M6.1, final review)
 - `Queries::generic_symbol_named` scans every instance on each evaluation
   failure, so it costs O(instances), up to 10,000 of them. (M6.1, step 5)
 - `release_held` and `conclude_instances` each recompute `shortest_paths` over
   all the edges, cloning the call-site vectors; it is quadratic only in an
   adversarial chain that releases one instance per round. (M6.1, step 5)
-- `type_value` trusts its callers about `depth`: nothing (no `debug_assert`)
-  checks that `type_const` passes leaves only. (M6.1, step 6)
+- `type_value` trusts its callers about `depth` and `size`: nothing (no
+  `debug_assert`) checks that `type_const` passes leaves only (depth 0, size
+  1); a wrong caller would silently weaken both bounds (ADR 0128, 0133).
+  (M6.1, step 6; M6.2, step 2)
 - Functions of `core` that a program never calls stay in its executable:
   `rt/builtins.ers` and the rest of `core` are compiled into every program
   (ADR 0020, 0052), and `ld.lld` is run with no `--gc-sections` (ADR 0051 and
