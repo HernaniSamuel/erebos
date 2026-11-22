@@ -348,9 +348,17 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   release build). Blocks, calls and array literals were not measured and are
   expected to behave alike. Same cause and same later ADR as the finding above.
   (M6.1)
-- A chain of structs, each holding the previous one, overflows the layout's
-  recursion at `size_of` of the last: 1000 structs in the debug build (500
-  build), 4000 in the release build. (M6.1)
+- A chain of structs, each holding the previous one, used by value at run time
+  (a parameter and a `let` of the last, passed on to a call) overflows the
+  stack while MIR is built: `Queries::mir_struct` and `mir_ty` recurse from a
+  struct to the one it holds, at between 320 and 325 structs in the debug
+  build (measured with a generated chain; the release build was not
+  measured), at `--emit=mir` and after it. Found by reading, not reached
+  yet: the walks of `mir::Ty` (`is_linear_in`, `linear_parts_in`) and of the
+  evaluator (`contains_slice`, `slice_at`) recurse across structs too; code
+  generation does not (an aggregate is bytes there). The layout, the walks of
+  ADR 0048 and the derivation of linear no longer do: a chain of 4000 structs
+  is accepted where only its size is asked. (M6.1; narrowed in M6.2, step 4)
 - A type function that calls itself by recursion with an ever deeper type,
   `fn W(comptime T: type, n: u32) -> type { if n == 0 { T } else { W(*const T,
   n - 1) } }`, meets both limits, `ty::type-depth` (ADR 0128) and

@@ -1,6 +1,8 @@
 //! Which types are linear (ADR 0094, 0101), and where a linear value may not
 //! be held: a static, an array or slice, a place reached through a pointer.
 
+use std::collections::HashSet;
+
 use crate::diag::Diagnostic;
 use crate::hir::{self, Block, EnumId, Expr, ExprKind, Fn, Stmt, StructId, Ty};
 use crate::query::{Queries, ReportScope};
@@ -22,7 +24,7 @@ pub fn is_linear(q: &Queries, ty: Ty) -> bool {
     Walk {
         q,
         arrays: true,
-        open: Vec::new(),
+        seen: HashSet::new(),
     }
     .linear(ty)
 }
@@ -36,13 +38,13 @@ fn is_linear_outside_arrays(q: &Queries, ty: Ty) -> bool {
     Walk {
         q,
         arrays: false,
-        open: Vec::new(),
+        seen: HashSet::new(),
     }
     .linear(ty)
 }
 
-/// A struct or an enum whose parts are being looked into.
-#[derive(PartialEq)]
+/// A struct or an enum whose parts are being looked into, or were.
+#[derive(PartialEq, Eq, Hash)]
 enum Open {
     Struct(StructId),
     Enum(EnumId),
@@ -52,56 +54,56 @@ struct Walk<'q, 'h> {
     q: &'q Queries<'h>,
     /// Whether an array or a slice of a linear type is linear.
     arrays: bool,
-    open: Vec<Open>,
+    /// The structs and enums looked into already, each once.
+    seen: HashSet<Open>,
 }
 
 impl Walk<'_, '_> {
+    /// Whether a `#[linear]` struct is reached from `ty` by value. The
+    /// types to look at are on a list of their own, not one call of Rust
+    /// for each, so a chain of structs holding structs is walked in the
+    /// stack of one call (ADR 0129).
     fn linear(&mut self, ty: Ty) -> bool {
-        match ty {
-            Ty::Struct(s) => {
-                let def = self.q.struct_def(s.id);
-                if def.linear.is_some() {
-                    return true;
+        let mut todo = vec![ty];
+        while let Some(ty) = todo.pop() {
+            match ty {
+                Ty::Struct(s) => {
+                    let def = self.q.struct_def(s.id);
+                    if def.linear.is_some() {
+                        return true;
+                    }
+                    if self.seen.insert(Open::Struct(s.id)) {
+                        todo.extend(def.fields.iter().map(|field| field.ty));
+                    }
                 }
-                let this = Open::Struct(s.id);
-                if self.open.contains(&this) {
-                    return false;
+                Ty::Enum(e) if e.payloads => {
+                    if self.seen.insert(Open::Enum(e.id)) {
+                        let def = self.q.enum_def(e.id);
+                        let payloads = def.variants.iter().flat_map(|variant| &variant.payload);
+                        todo.extend(payloads.map(|payload| payload.ty));
+                    }
                 }
-                self.open.push(this);
-                let found = def.fields.iter().any(|field| self.linear(field.ty));
-                self.open.pop();
-                found
+                Ty::Applied(applied) => todo.extend(applied.args.iter().copied()),
+                Ty::Computed(id) => todo.extend(self.q.computed_type_if_known(id)),
+                Ty::Array(elem, _) | Ty::Slice(elem) => {
+                    if self.arrays {
+                        todo.push(*elem);
+                    }
+                }
+                Ty::Unit
+                | Ty::Never
+                | Ty::Bool
+                | Ty::Int(_)
+                | Ty::Ptr(_)
+                | Ty::Ref(_)
+                | Ty::BitStruct(_)
+                | Ty::Enum(_)
+                | Ty::Peripheral(_)
+                | Ty::Type
+                | Ty::Error => {}
             }
-            Ty::Enum(e) if e.payloads => {
-                let this = Open::Enum(e.id);
-                if self.open.contains(&this) {
-                    return false;
-                }
-                self.open.push(this);
-                let found = (self.q.enum_def(e.id).variants.iter())
-                    .flat_map(|variant| variant.payload.iter())
-                    .any(|payload| self.linear(payload.ty));
-                self.open.pop();
-                found
-            }
-            Ty::Applied(applied) => applied.args.iter().any(|&arg| self.linear(arg)),
-            Ty::Computed(id) => match self.q.computed_type_if_known(id) {
-                Some(computed) => self.linear(computed),
-                None => false,
-            },
-            Ty::Array(elem, _) | Ty::Slice(elem) => self.arrays && self.linear(*elem),
-            Ty::Unit
-            | Ty::Never
-            | Ty::Bool
-            | Ty::Int(_)
-            | Ty::Ptr(_)
-            | Ty::Ref(_)
-            | Ty::BitStruct(_)
-            | Ty::Enum(_)
-            | Ty::Peripheral(_)
-            | Ty::Type
-            | Ty::Error => false,
         }
+        false
     }
 }
 
@@ -128,7 +130,7 @@ pub fn has_linear_elements(q: &Queries, ty: Ty) -> bool {
 fn arrays_reached(q: &mut Queries, ty: Ty, out: &mut Vec<Ty>) {
     Reach {
         q,
-        open: Vec::new(),
+        seen: HashSet::new(),
         out,
     }
     .visit(ty);
@@ -136,51 +138,56 @@ fn arrays_reached(q: &mut Queries, ty: Ty, out: &mut Vec<Ty>) {
 
 struct Reach<'q, 'h, 'o> {
     q: &'q mut Queries<'h>,
-    open: Vec<Open>,
+    /// The structs and enums looked into already, each once: what they
+    /// reach is in `out` after the first time.
+    seen: HashSet<Open>,
     out: &'o mut Vec<Ty>,
 }
 
+/// What `Reach::visit` has still to do.
+enum Reached {
+    /// Look into a type.
+    Visit(Ty),
+    /// An array or a slice, once its element was looked into: it is in `out`
+    /// after the arrays it holds.
+    Array(Ty),
+}
+
 impl Reach<'_, '_, '_> {
+    /// The types to look into are on a list of their own, not one call of
+    /// Rust for each, so a chain of structs holding structs is walked in the
+    /// stack of one call (ADR 0129); their parts are pushed in reverse, so
+    /// that `out` is in the order a call for each would give.
     fn visit(&mut self, ty: Ty) {
-        let ty = self.q.normalize(ty);
-        match ty {
-            Ty::Array(elem, _) | Ty::Slice(elem) => {
-                self.visit(*elem);
-                if linear_elements(self.q, ty).is_some() && !self.out.contains(&ty) {
-                    self.out.push(ty);
+        let mut todo = vec![Reached::Visit(ty)];
+        while let Some(next) = todo.pop() {
+            let ty = match next {
+                Reached::Visit(ty) => self.q.normalize(ty),
+                Reached::Array(ty) => {
+                    if linear_elements(self.q, ty).is_some() && !self.out.contains(&ty) {
+                        self.out.push(ty);
+                    }
+                    continue;
                 }
+            };
+            match ty {
+                Ty::Array(elem, _) | Ty::Slice(elem) => {
+                    todo.push(Reached::Array(ty));
+                    todo.push(Reached::Visit(*elem));
+                }
+                Ty::Ptr(ptr) => todo.push(Reached::Visit(*ptr.pointee)),
+                Ty::Struct(s) if self.seen.insert(Open::Struct(s.id)) => {
+                    let fields = &self.q.struct_def(s.id).fields;
+                    todo.extend(fields.iter().rev().map(|field| Reached::Visit(field.ty)));
+                }
+                Ty::Enum(e) if e.payloads && self.seen.insert(Open::Enum(e.id)) => {
+                    let variants = &self.q.enum_def(e.id).variants;
+                    let payloads = variants.iter().flat_map(|variant| &variant.payload);
+                    let payloads: Vec<_> = payloads.collect();
+                    todo.extend(payloads.iter().rev().map(|p| Reached::Visit(p.ty)));
+                }
+                _ => {}
             }
-            Ty::Ptr(ptr) => self.visit(*ptr.pointee),
-            Ty::Struct(s) => {
-                let this = Open::Struct(s.id);
-                if self.open.contains(&this) {
-                    return;
-                }
-                self.open.push(this);
-                let fields: Vec<Ty> = (self.q.struct_def(s.id).fields.iter())
-                    .map(|field| field.ty)
-                    .collect();
-                for field in fields {
-                    self.visit(field);
-                }
-                self.open.pop();
-            }
-            Ty::Enum(e) if e.payloads => {
-                let this = Open::Enum(e.id);
-                if self.open.contains(&this) {
-                    return;
-                }
-                self.open.push(this);
-                let payloads: Vec<Ty> = (self.q.enum_def(e.id).variants.iter())
-                    .flat_map(|variant| variant.payload.iter())
-                    .map(|payload| payload.ty)
-                    .collect();
-                for payload in payloads {
-                    self.visit(payload);
-                }
-                self.open.pop();
-            }
-            _ => {}
         }
     }
 }
@@ -739,5 +746,39 @@ panic fn on_panic() -> ! { loop {} }
         let transfer = struct_ty(&hir, "Transfer");
         let found = reached(&mut q, struct_ty(&hir, "Chain"));
         assert_eq!(found, [Ty::array(transfer, 4)]);
+    }
+
+    /// A chain of structs each holding the previous one, with an array of
+    /// linear elements at its start, is walked from its end without a call
+    /// of Rust for each link (ADR 0129).
+    #[test]
+    fn a_long_chain_of_structs_is_walked() {
+        const LINKS: usize = 4000;
+        let mut source = String::from(
+            "#[linear]
+struct Transfer { channel: u32 }
+",
+        );
+        source += "struct S0 { slots: [Transfer; 2] }
+";
+        for i in 1..LINKS {
+            source += &format!(
+                "struct S{i} {{ inner: S{}, tag: u8 }}
+",
+                i - 1
+            );
+        }
+        source += "entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }
+";
+        let hir = crate::driver::hir_of(Box::leak(source.into_boxed_str()))
+            .expect("the program is well formed");
+        let mut q = Queries::new(&hir, DEFAULT);
+        let last = struct_ty(&hir, &format!("S{}", LINKS - 1));
+        let transfer = struct_ty(&hir, "Transfer");
+        // It holds an array of linear values, which is linear only counting arrays.
+        assert!(is_linear(&q, last));
+        assert!(!is_linear_outside_arrays(&q, last));
+        assert_eq!(reached(&mut q, last), [Ty::array(transfer, 2)]);
     }
 }

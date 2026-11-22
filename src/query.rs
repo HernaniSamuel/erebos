@@ -30,6 +30,7 @@ use crate::target::{self, Arch, Target};
 use crate::ty::{self, Tables};
 
 mod bit_struct;
+mod composite;
 mod hardware;
 
 pub(crate) use bit_struct::{bit_count, max_value};
@@ -104,6 +105,19 @@ enum PeripheralFailures {
     Explained,
     /// None: whether a type is in error without a peripheral type.
     Ignored,
+}
+
+/// A type `lacks_layout` still has to look at.
+#[derive(Clone, Copy)]
+enum LayoutVisit {
+    /// A type as the walk began at it, or as a normalized one is.
+    Whole(hir::Ty),
+    /// A pointee, a referent, an element, a field or a payload value: a
+    /// reference there is no layout (ADR 0105, 0107, rule R1).
+    Part(hir::Ty),
+    /// An array or a slice, once its element was looked at: its length, and
+    /// whether its elements are linear.
+    Elements(hir::Ty),
 }
 
 /// The bytes of a value of type `type` in the evaluator (ADR 0125).
@@ -2145,209 +2159,6 @@ impl<'h> Queries<'h> {
         })
     }
 
-    /// The layout of a struct or an enum with payloads; `None` if it has
-    /// none, reported.
-    fn composite_layout(&mut self, composite: Composite) -> Option<Layout> {
-        match composite {
-            Composite::Struct(id) => self.struct_layout(id).map(|s| s.layout),
-            Composite::Enum(id) => self.enum_layout(id).map(|e| e.layout),
-        }
-    }
-
-    /// Lays out a struct with C rules (ADR 0022), reporting structs that
-    /// contain themselves, too large ones, and misused attributes. A struct
-    /// whose `#[align(N)]` failed is laid out without it, and marked so.
-    pub fn struct_layout(&mut self, id: StructId) -> Option<StructLayout> {
-        if let State::Done(layout) = &self.layouts[id.0 as usize] {
-            return layout.clone();
-        }
-        let def = self.struct_def(id);
-        let what = format!("the layout of `{}`", def.name);
-        if !self.start(Item::Layout(id), def.name_span, what) {
-            return None;
-        }
-        self.layouts[id.0 as usize] = State::InProgress;
-
-        // Fields in declaration order, each at the next offset aligned for
-        // it; the size is rounded up to the alignment. `#[packed]` drops
-        // the padding and the alignment.
-        let mut offsets = Vec::with_capacity(def.fields.len());
-        let mut end = Some(0);
-        let mut align = 1;
-        let mut complete = true;
-        let mut over_aligned = def.align.is_some();
-        for field in &def.fields {
-            let field_ty = self.normalize(field.ty);
-            let mut inner_failed = false;
-            let field_layout = layout::of(field_ty, &mut |composite| {
-                let inner = self.composite_layout(composite);
-                inner_failed |= inner.is_none();
-                inner
-            });
-            let Some(field_layout) = field_layout else {
-                // A type inside without a layout was reported; otherwise the
-                // field alone is too large.
-                if !inner_failed {
-                    self.diags.push(
-                        Diagnostic::error("ty::too-large", format!("`{field_ty}` is too large"))
-                            .label(field.span, "this field does not fit in the address space")
-                            .help(format!(
-                                "objects are limited to {MAX_SIZE} bytes on this target"
-                            )),
-                    );
-                }
-                complete = false;
-                continue;
-            };
-            if self.over_aligned(field_ty) {
-                over_aligned = true;
-                if def.packed {
-                    self.diags.push(
-                        Diagnostic::error(
-                            "ty::aligned-in-packed",
-                            format!("a packed struct cannot contain `{}`", field.ty),
-                        )
-                        .label(field.span, "asks for an alignment through `#[align]`")
-                        .label(def.name_span, "packed: alignment 1")
-                        .help("the alignment it asks for could not be kept (ADR 0022)"),
-                    );
-                }
-            }
-            let field_align = if def.packed { 1 } else { field_layout.align };
-            align = align.max(field_align);
-            let offset = end.and_then(|end| layout::align_up(end, field_align));
-            offsets.push(offset.unwrap_or(0));
-            end = offset.and_then(|offset| offset.checked_add(field_layout.size));
-        }
-        // An alignment in error, whatever the error, leaves the natural one,
-        // which `#[align(N)]` could only have raised: what is computed from
-        // it holds whatever `N` would have been (ADR 0048).
-        let mut align_failed = false;
-        if let Some((len, span)) = def.align {
-            let subject = format!("`{}`", def.name);
-            match self
-                .array_len(len)
-                .and_then(|wanted| self.checked_align(wanted, span, align, &subject))
-            {
-                Some(wanted) => align = wanted,
-                None => align_failed = true,
-            }
-        }
-        let size = end.and_then(|end| layout::align_up(end, align));
-
-        self.finish(Item::Layout(id));
-        let layout = match (complete, size) {
-            (true, Some(size)) if size <= MAX_SIZE => Some(StructLayout {
-                layout: Layout { size, align },
-                offsets,
-                over_aligned,
-                align_failed,
-            }),
-            (true, _) => {
-                self.diags.push(
-                    Diagnostic::error("ty::too-large", format!("`{}` is too large", def.name))
-                        .label(def.name_span, "does not fit in the address space")
-                        .help(format!(
-                            "objects are limited to {MAX_SIZE} bytes on this target"
-                        )),
-                );
-                None
-            }
-            // A field without a layout was reported where it was found.
-            (false, _) => None,
-        };
-        self.layouts[id.0 as usize] = State::Done(layout.clone());
-        layout
-    }
-
-    /// Lays out an enum with payloads (ADR 0039), each variant as a struct
-    /// of its tag and payload values, reporting payload types too large and
-    /// enums that contain themselves or are too large. An `Option(T)` or
-    /// `Result(T, E)` too large while its arguments have layouts is
-    /// recorded instead, to be reported where it is written (ADR 0045).
-    pub fn enum_layout(&mut self, id: EnumId) -> Option<EnumLayout> {
-        if let State::Done(layout) = &self.enum_layouts[id.0 as usize] {
-            return layout.clone();
-        }
-        let def = self.enum_def(id);
-        let what = format!("the layout of `{}`", def.name);
-        if !self.start_at(Item::EnumLayout(id), def.name_span, what) {
-            return None;
-        }
-        self.enum_layouts[id.0 as usize] = State::InProgress;
-
-        let mut variants = Vec::with_capacity(def.variants.len());
-        let mut complete = true;
-        // A payload value without a layout of its own, reported.
-        let mut inner_failed_any = false;
-        let mut over_aligned = false;
-        for variant in &def.variants {
-            let mut payload = Vec::with_capacity(variant.payload.len());
-            for value in &variant.payload {
-                let ty = self.normalize(value.ty);
-                let mut inner_failed = false;
-                let value_layout = layout::of(ty, &mut |composite| {
-                    let inner = self.composite_layout(composite);
-                    inner_failed |= inner.is_none();
-                    inner
-                });
-                let Some(value_layout) = value_layout else {
-                    // A type inside without a layout was reported; otherwise
-                    // the payload value alone is too large.
-                    inner_failed_any |= inner_failed;
-                    if !inner_failed && let Some(span) = value.span {
-                        self.diags.push(
-                            Diagnostic::error("ty::too-large", format!("`{ty}` is too large"))
-                                .label(span, "this payload value does not fit in the address space")
-                                .help(format!(
-                                    "objects are limited to {MAX_SIZE} bytes on this target"
-                                )),
-                        );
-                    }
-                    complete = false;
-                    continue;
-                };
-                over_aligned |= self.over_aligned(ty);
-                payload.push(value_layout);
-            }
-            variants.push(payload);
-        }
-        let tag = Layout {
-            size: def.ty.int.bytes(),
-            align: def.ty.int.bytes(),
-        };
-        let laid_out = layout::enum_layout(tag, &variants);
-
-        self.finish(Item::EnumLayout(id));
-        let layout = match (complete, laid_out, def.name_span) {
-            (true, Some((layout, offsets)), _) => Some(EnumLayout {
-                layout,
-                offsets,
-                over_aligned,
-            }),
-            // Too large on its own: its arguments have layouts (ADR 0045).
-            (_, _, None) if !inner_failed_any => {
-                self.too_large_instances.push(id);
-                None
-            }
-            (true, None, Some(name_span)) => {
-                self.diags.push(
-                    Diagnostic::error("ty::too-large", format!("`{}` is too large", def.name))
-                        .label(name_span, "does not fit in the address space")
-                        .help(format!(
-                            "objects are limited to {MAX_SIZE} bytes on this target; an enum is as large as its largest variant, with its tag, rounded up to its alignment (ADR 0039)"
-                        )),
-                );
-                None
-            }
-            // A payload value without a layout was reported where it was
-            // found.
-            _ => None,
-        };
-        self.enum_layouts[id.0 as usize] = State::Done(layout.clone());
-        layout
-    }
-
     /// Whether `ty` contains a struct with `#[align(N)]`, among the structs
     /// and enums with payloads already laid out.
     fn over_aligned(&self, ty: hir::Ty) -> bool {
@@ -2890,7 +2701,7 @@ impl<'h> Queries<'h> {
         // A reference held by a constant or a static, bound `mut` or asked
         // the layout of was reported at its type (ADR 0105): MIR holds none
         // (rules R1, R5). The type of a function's result is not one at its
-        // top (ADR 0118); below it, `lacks_layout_in` finds it.
+        // top (ADR 0118); below it, `lacks_layout` finds it.
         let mut references = (f.comptime.is_some() && matches!(f.ret, hir::Ty::Ref(_)))
             || (f.locals.iter()).any(|local| local.mutable && matches!(local.ty, hir::Ty::Ref(_)));
         let mut peripherals = Vec::new();
@@ -2926,7 +2737,7 @@ impl<'h> Queries<'h> {
 
     /// Whether the MIR type of `ty` needs a struct or an enum with payloads
     /// without a layout, or a type that failed, or a reference below its top
-    /// (`lacks_layout_in`); the types in `seen` were
+    /// (a part is looked at as such); the types in `seen` were
     /// looked at already. The types of fields and payload values are not
     /// normalized, so an array length that failed is found here: `ty` is
     /// in error wherever `normalize` would make it `{error}`. So is a
@@ -2939,20 +2750,54 @@ impl<'h> Queries<'h> {
         seen: &mut Vec<Composite>,
         peripherals: PeripheralFailures,
     ) -> bool {
+        // The types still to look at, the next one on top: a struct holding a
+        // struct holding a struct is walked from this list, not by one call
+        // of Rust for each (ADR 0129). Each type's parts are pushed in
+        // reverse, so that they are looked at in order, as a call for each
+        // would, and the walk ends at the first that lacks a layout.
+        let mut todo = vec![LayoutVisit::Whole(ty)];
+        while let Some(next) = todo.pop() {
+            let found = match next {
+                LayoutVisit::Whole(ty) => self.lacks_layout_of(ty, seen, peripherals, &mut todo),
+                // A reference there was reported where it is written or made,
+                // and MIR has none (ADR 0105, 0107, rule R1).
+                LayoutVisit::Part(ty) => {
+                    matches!(ty, hir::Ty::Ref(_))
+                        || self.lacks_layout_of(ty, seen, peripherals, &mut todo)
+                }
+                LayoutVisit::Elements(ty) => match ty {
+                    hir::Ty::Array(_, len) => {
+                        self.array_len(len).is_none() || ty::has_linear_elements(self, ty)
+                    }
+                    _ => ty::has_linear_elements(self, ty),
+                },
+            };
+            if found {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// `lacks_layout` for one type: whether it lacks a layout itself, and
+    /// the parts it needs looked at after it, pushed on `todo`.
+    fn lacks_layout_of(
+        &mut self,
+        ty: hir::Ty,
+        seen: &mut Vec<Composite>,
+        peripherals: PeripheralFailures,
+        todo: &mut Vec<LayoutVisit>,
+    ) -> bool {
         match ty {
-            hir::Ty::Ptr(ptr) => self.lacks_layout_in(*ptr.pointee, seen, peripherals),
-            hir::Ty::Ref(r) => self.lacks_layout_in(*r.referent, seen, peripherals),
+            hir::Ty::Ptr(ptr) => todo.push(LayoutVisit::Part(*ptr.pointee)),
+            hir::Ty::Ref(r) => todo.push(LayoutVisit::Part(*r.referent)),
             // A struct or enum lays out a field whose length failed as
             // empty, keeping its own layout (see `layout::of`), so a
             // length is checked wherever it is reached, behind pointers
-            // too.
-            hir::Ty::Array(elem, len) => {
-                self.lacks_layout_in(*elem, seen, peripherals)
-                    || self.array_len(len).is_none()
-                    || ty::has_linear_elements(self, ty)
-            }
-            hir::Ty::Slice(elem) => {
-                self.lacks_layout_in(*elem, seen, peripherals) || ty::has_linear_elements(self, ty)
+            // too. The element comes first, then the length.
+            hir::Ty::Array(elem, _) | hir::Ty::Slice(elem) => {
+                todo.push(LayoutVisit::Elements(ty));
+                todo.push(LayoutVisit::Part(*elem));
             }
             hir::Ty::Struct(s) => {
                 if seen.contains(&Composite::Struct(s.id)) {
@@ -2973,9 +2818,7 @@ impl<'h> Queries<'h> {
                 if ty::copy_declaration_fails(self, def.copy.is_some(), fields) {
                     return true;
                 }
-                def.fields
-                    .iter()
-                    .any(|field| self.lacks_layout_in(field.ty, seen, peripherals))
+                (def.fields.iter().rev()).for_each(|field| todo.push(LayoutVisit::Part(field.ty)));
             }
             hir::Ty::Enum(e) if e.payloads => {
                 if seen.contains(&Composite::Enum(e.id)) {
@@ -2994,37 +2837,25 @@ impl<'h> Queries<'h> {
                 if ty::copy_declaration_fails(self, def.copy.is_some(), values.clone()) {
                     return true;
                 }
-                values
-                    .into_iter()
-                    .any(|value| self.lacks_layout_in(value, seen, peripherals))
+                (values.into_iter().rev()).for_each(|value| todo.push(LayoutVisit::Part(value)));
             }
             hir::Ty::Applied(_) | hir::Ty::Computed(_) => {
                 let ty = self.normalize(ty);
-                self.lacks_layout(ty, seen, peripherals)
+                todo.push(LayoutVisit::Whole(ty));
             }
-            hir::Ty::Peripheral(p) => match peripherals {
-                PeripheralFailures::All => self.peripheral_type_failed(p.id),
-                PeripheralFailures::Explained => self.peripheral_explained(p.id),
-                PeripheralFailures::Ignored => false,
-            },
-            hir::Ty::BitStruct(s) => self.bit_struct_failed(s.id),
+            hir::Ty::Peripheral(p) => {
+                return match peripherals {
+                    PeripheralFailures::All => self.peripheral_type_failed(p.id),
+                    PeripheralFailures::Explained => self.peripheral_explained(p.id),
+                    PeripheralFailures::Ignored => false,
+                };
+            }
+            hir::Ty::BitStruct(s) => return self.bit_struct_failed(s.id),
             // Reported, such as a field of type `!` (ADR 0034).
-            hir::Ty::Error => true,
-            _ => false,
+            hir::Ty::Error => return true,
+            _ => {}
         }
-    }
-
-    /// `lacks_layout` for `ty` as a part of another type: a pointee, a
-    /// referent, an element, a field or a payload value. A reference there
-    /// was reported where it is written or made, and MIR has none (ADR 0105,
-    /// 0107, rule R1).
-    fn lacks_layout_in(
-        &mut self,
-        ty: hir::Ty,
-        seen: &mut Vec<Composite>,
-        peripherals: PeripheralFailures,
-    ) -> bool {
-        matches!(ty, hir::Ty::Ref(_)) || self.lacks_layout(ty, seen, peripherals)
+        false
     }
 
     /// What dumps leave out of the MIR that `into_mir` makes: the bodies,

@@ -96,3 +96,163 @@ fn the_order_of_items_changes_no_diagnostic_of_an_instance() {
     assert!(a.matches("in `shared(1)`").count() == 1, "{a}");
     assert_eq!(a, b);
 }
+
+/// A chain of structs, each holding the previous one, is laid out, looked
+/// through and reported on without one call of Rust for each struct (ADR
+/// 0129, "When its members are computed"): the layout of the last, the
+/// walks of ADR 0048 and the derivation of linear. The chains are generated:
+/// their dumps would be thousands of lines. Each is a program of `CHAIN`
+/// structs, `S0` holding no struct and `S{n}` holding `S{n - 1}`.
+const CHAIN: usize = 4000;
+
+/// The program: `first`, which declares `S0`, the structs `S1` to
+/// `S{CHAIN - 1}`, then `rest`. Written backwards, the layout of the first
+/// struct declared is the one of the last link: each layout is asked for
+/// before the layouts it needs, the whole chain deep.
+fn chain_program(first: &str, rest: &str, backwards: bool) -> String {
+    let mut structs: Vec<String> = (1..CHAIN)
+        .map(|i| {
+            format!(
+                "struct S{i} {{ inner: S{}, tag: u8 }}
+",
+                i - 1
+            )
+        })
+        .collect();
+    let mut items = vec![format!(
+        "{first}
+"
+    )];
+    if backwards {
+        structs.reverse();
+        items.splice(0..0, structs);
+    } else {
+        items.extend(structs);
+    }
+    items.concat()
+        + rest
+        + "
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }
+"
+}
+
+fn chain_dump(text: &str, stage: Stage) -> Result<String, String> {
+    let path = Path::new("typeck_struct_chain.ers");
+    driver::dump(
+        path,
+        text,
+        stage,
+        driver::DEFAULT_TARGET,
+        OptLevel::None,
+        false,
+    )
+}
+
+/// The bytes of the chain of `u32` and a byte at each link, padded to 4.
+const CHAIN_SIZE: usize = 4 * CHAIN;
+
+/// The chain accepted, in source order: `size_of` of the last struct in a
+/// constant, through MIR, where the structs are made one after the other.
+#[test]
+fn a_chain_of_structs_is_laid_out() {
+    let text = chain_program(
+        "struct S0 { v: u32 }",
+        &format!("const SIZE: usize = size_of(S{});", CHAIN - 1),
+        false,
+    );
+    let mir = chain_dump(&text, Stage::Mir).unwrap();
+    assert!(
+        mir.contains(&format!("_0 = const {CHAIN_SIZE}_usize;")),
+        "{mir}"
+    );
+}
+
+/// The chain accepted, written backwards: the layout of the first struct
+/// declared is the layout of the whole chain, from the last link to the first.
+#[test]
+fn a_chain_of_structs_is_laid_out_from_its_last_link() {
+    let text = chain_program(
+        "struct S0 { v: u32 }",
+        &format!("const SIZE: usize = size_of(S{});", CHAIN - 1),
+        true,
+    );
+    let typeck = chain_dump(&text, Stage::Typeck).unwrap();
+    let last = format!(
+        "struct S{} {{ inner: S{} at 0, tag: u8 at ",
+        CHAIN - 1,
+        CHAIN - 2
+    );
+    assert!(typeck.contains(&last), "{typeck}");
+    assert!(
+        typeck.contains(&format!("size {CHAIN_SIZE}, align 4")),
+        "{typeck}"
+    );
+}
+
+/// Structs and enums with payloads one inside the other, written backwards:
+/// each struct holds an enum whose payload is the previous struct. The
+/// size is 4 for `S0` and 8 more for each pair.
+#[test]
+fn a_chain_of_structs_and_enums_is_laid_out() {
+    let pairs = CHAIN / 2;
+    let mut items: Vec<String> = (1..pairs)
+        .map(|i| {
+            format!(
+                "enum E{i}: u8 {{ Inner(S{}) = 0, Empty = 1 }}
+struct S{i} {{ e: E{i}, tag: u8 }}
+",
+                i - 1
+            )
+        })
+        .collect();
+    items.reverse();
+    let text = items.concat()
+        + &format!(
+            "struct S0 {{ v: u32 }}
+const SIZE: usize = size_of(S{});
+",
+            pairs - 1
+        )
+        + "entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }
+";
+    let typeck = chain_dump(&text, Stage::Typeck).unwrap();
+    let size = 4 + 8 * (pairs - 1);
+    assert!(
+        typeck.contains(&format!("size {size}, align 4")),
+        "{typeck}"
+    );
+}
+
+/// The same chain, backwards, with a field of the first struct whose length
+/// failed: the division by zero is reported once, where it is, and no
+/// struct of the chain reports more.
+#[test]
+fn a_chain_of_structs_reports_a_failed_length_once() {
+    let text = chain_program(
+        "const N: usize = 1 / 0;
+struct S0 { v: [u8; N] }",
+        &format!("const SIZE: usize = size_of(S{});", CHAIN - 1),
+        true,
+    );
+    let errors = chain_dump(&text, Stage::Mir).unwrap_err();
+    assert_eq!(errors.matches("ty::").count(), 1, "{errors}");
+    assert!(errors.contains("ty::division-by-zero"), "{errors}");
+}
+
+/// The same chain with a linear struct at its start, whose last struct is
+/// held by a static: the derivation of linear walks the chain and finds it,
+/// and the static is reported once.
+#[test]
+fn a_chain_of_structs_with_a_linear_start_is_linear() {
+    let text = chain_program(
+        "#[linear]
+struct S0 { v: u32 }",
+        &format!("extern static CHAIN: S{};", CHAIN - 1),
+        true,
+    );
+    let errors = chain_dump(&text, Stage::Mir).unwrap_err();
+    assert_eq!(errors.matches("ty::").count(), 1, "{errors}");
+    assert!(errors.contains("ty::linear-static"), "{errors}");
+}
