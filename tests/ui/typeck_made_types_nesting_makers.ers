@@ -1,0 +1,299 @@
+// emit: typeck
+// The known exception of ADR 0129: 70 makers, each with a length that is the
+// size of the next one's type. The checker computes the types written in the
+// functions first, in source order, so the first it computes is `F2()`, in
+// `F1`'s member, and the members nest from `F2`: the 65th level, `F66`, is
+// refused, at the member of `F65` that asked for it, and every maker that
+// needs it fails with them. Had `F35` been asked first, the chain would be
+// 36 deep and every maker would pass. The chain is finite, but whether it is
+// accepted depends on which maker was asked first, which ADR 0129 accepts for
+// M6.2 and M6.4 revisits.
+fn F1() -> type {
+    struct { bytes: [u8; size_of(F2())] }
+}
+
+fn F2() -> type {
+    struct { bytes: [u8; size_of(F3())] }
+}
+
+fn F3() -> type {
+    struct { bytes: [u8; size_of(F4())] }
+}
+
+fn F4() -> type {
+    struct { bytes: [u8; size_of(F5())] }
+}
+
+fn F5() -> type {
+    struct { bytes: [u8; size_of(F6())] }
+}
+
+fn F6() -> type {
+    struct { bytes: [u8; size_of(F7())] }
+}
+
+fn F7() -> type {
+    struct { bytes: [u8; size_of(F8())] }
+}
+
+fn F8() -> type {
+    struct { bytes: [u8; size_of(F9())] }
+}
+
+fn F9() -> type {
+    struct { bytes: [u8; size_of(F10())] }
+}
+
+fn F10() -> type {
+    struct { bytes: [u8; size_of(F11())] }
+}
+
+fn F11() -> type {
+    struct { bytes: [u8; size_of(F12())] }
+}
+
+fn F12() -> type {
+    struct { bytes: [u8; size_of(F13())] }
+}
+
+fn F13() -> type {
+    struct { bytes: [u8; size_of(F14())] }
+}
+
+fn F14() -> type {
+    struct { bytes: [u8; size_of(F15())] }
+}
+
+fn F15() -> type {
+    struct { bytes: [u8; size_of(F16())] }
+}
+
+fn F16() -> type {
+    struct { bytes: [u8; size_of(F17())] }
+}
+
+fn F17() -> type {
+    struct { bytes: [u8; size_of(F18())] }
+}
+
+fn F18() -> type {
+    struct { bytes: [u8; size_of(F19())] }
+}
+
+fn F19() -> type {
+    struct { bytes: [u8; size_of(F20())] }
+}
+
+fn F20() -> type {
+    struct { bytes: [u8; size_of(F21())] }
+}
+
+fn F21() -> type {
+    struct { bytes: [u8; size_of(F22())] }
+}
+
+fn F22() -> type {
+    struct { bytes: [u8; size_of(F23())] }
+}
+
+fn F23() -> type {
+    struct { bytes: [u8; size_of(F24())] }
+}
+
+fn F24() -> type {
+    struct { bytes: [u8; size_of(F25())] }
+}
+
+fn F25() -> type {
+    struct { bytes: [u8; size_of(F26())] }
+}
+
+fn F26() -> type {
+    struct { bytes: [u8; size_of(F27())] }
+}
+
+fn F27() -> type {
+    struct { bytes: [u8; size_of(F28())] }
+}
+
+fn F28() -> type {
+    struct { bytes: [u8; size_of(F29())] }
+}
+
+fn F29() -> type {
+    struct { bytes: [u8; size_of(F30())] }
+}
+
+fn F30() -> type {
+    struct { bytes: [u8; size_of(F31())] }
+}
+
+fn F31() -> type {
+    struct { bytes: [u8; size_of(F32())] }
+}
+
+fn F32() -> type {
+    struct { bytes: [u8; size_of(F33())] }
+}
+
+fn F33() -> type {
+    struct { bytes: [u8; size_of(F34())] }
+}
+
+fn F34() -> type {
+    struct { bytes: [u8; size_of(F35())] }
+}
+
+fn F35() -> type {
+    struct { bytes: [u8; size_of(F36())] }
+}
+
+fn F36() -> type {
+    struct { bytes: [u8; size_of(F37())] }
+}
+
+fn F37() -> type {
+    struct { bytes: [u8; size_of(F38())] }
+}
+
+fn F38() -> type {
+    struct { bytes: [u8; size_of(F39())] }
+}
+
+fn F39() -> type {
+    struct { bytes: [u8; size_of(F40())] }
+}
+
+fn F40() -> type {
+    struct { bytes: [u8; size_of(F41())] }
+}
+
+fn F41() -> type {
+    struct { bytes: [u8; size_of(F42())] }
+}
+
+fn F42() -> type {
+    struct { bytes: [u8; size_of(F43())] }
+}
+
+fn F43() -> type {
+    struct { bytes: [u8; size_of(F44())] }
+}
+
+fn F44() -> type {
+    struct { bytes: [u8; size_of(F45())] }
+}
+
+fn F45() -> type {
+    struct { bytes: [u8; size_of(F46())] }
+}
+
+fn F46() -> type {
+    struct { bytes: [u8; size_of(F47())] }
+}
+
+fn F47() -> type {
+    struct { bytes: [u8; size_of(F48())] }
+}
+
+fn F48() -> type {
+    struct { bytes: [u8; size_of(F49())] }
+}
+
+fn F49() -> type {
+    struct { bytes: [u8; size_of(F50())] }
+}
+
+fn F50() -> type {
+    struct { bytes: [u8; size_of(F51())] }
+}
+
+fn F51() -> type {
+    struct { bytes: [u8; size_of(F52())] }
+}
+
+fn F52() -> type {
+    struct { bytes: [u8; size_of(F53())] }
+}
+
+fn F53() -> type {
+    struct { bytes: [u8; size_of(F54())] }
+}
+
+fn F54() -> type {
+    struct { bytes: [u8; size_of(F55())] }
+}
+
+fn F55() -> type {
+    struct { bytes: [u8; size_of(F56())] }
+}
+
+fn F56() -> type {
+    struct { bytes: [u8; size_of(F57())] }
+}
+
+fn F57() -> type {
+    struct { bytes: [u8; size_of(F58())] }
+}
+
+fn F58() -> type {
+    struct { bytes: [u8; size_of(F59())] }
+}
+
+fn F59() -> type {
+    struct { bytes: [u8; size_of(F60())] }
+}
+
+fn F60() -> type {
+    struct { bytes: [u8; size_of(F61())] }
+}
+
+fn F61() -> type {
+    struct { bytes: [u8; size_of(F62())] }
+}
+
+fn F62() -> type {
+    struct { bytes: [u8; size_of(F63())] }
+}
+
+fn F63() -> type {
+    struct { bytes: [u8; size_of(F64())] }
+}
+
+fn F64() -> type {
+    struct { bytes: [u8; size_of(F65())] }
+}
+
+fn F65() -> type {
+    struct { bytes: [u8; size_of(F66())] }
+}
+
+fn F66() -> type {
+    struct { bytes: [u8; size_of(F67())] }
+}
+
+fn F67() -> type {
+    struct { bytes: [u8; size_of(F68())] }
+}
+
+fn F68() -> type {
+    struct { bytes: [u8; size_of(F69())] }
+}
+
+fn F69() -> type {
+    struct { bytes: [u8; size_of(F70())] }
+}
+
+fn F70() -> type {
+    struct { last: u8 }
+}
+
+const Asked: usize = size_of(F1());
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

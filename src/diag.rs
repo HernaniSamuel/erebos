@@ -106,6 +106,15 @@ impl Diagnostic {
         self
     }
 
+    /// Says that the diagnostic belongs to no instance although it is written
+    /// in a generic function's code, so that `Diagnostics::tag` leaves it
+    /// alone and it gets no chain: one found in whichever instance happened to
+    /// reach a limit, which no instance is named for (ADR 0129).
+    pub fn unchained(mut self) -> Self {
+        self.chained.get_or_insert_with(Box::default);
+        self
+    }
+
     /// Says that the diagnostic is reported in a generic function at the call
     /// at `call`, which would make an instance: `note` names that call, and
     /// the call is the last level of the chain of the diagnostic (ADR 0126).
@@ -777,6 +786,12 @@ mod tests {
                 .label(error, "")
                 .in_instance("g"),
         );
+        // Written in the function, but of no instance.
+        diags.push(
+            Diagnostic::error("test::unchained", "x")
+                .label(error, "")
+                .unchained(),
+        );
 
         diags.tag(1, Span::new(file, 0, 10), "f(1)");
 
@@ -796,6 +811,7 @@ mod tests {
         assert_eq!(instance("test::in").as_deref(), Some("f(1)"));
         assert_eq!(instance("test::outside"), None);
         assert_eq!(instance("test::other").as_deref(), Some("g"));
+        assert_eq!(instance("test::unchained"), None);
         // The chains arrived with `append`: the notes were added.
         let tagged = found.iter().find(|d| d.code == "test::in").unwrap();
         assert_eq!(tagged.notes, ["in `f(1)`, called at 20"]);

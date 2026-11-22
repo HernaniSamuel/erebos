@@ -730,6 +730,17 @@ fn injected_use() {
     injected_deep(0);
 }"
     ),
+    // The other report under the code: members of made types computed too far
+    // inside each other (ADR 0129), at the member that asked, with no instance.
+    s!(
+        "ty::instantiation-depth",
+        Mir,
+        Items,
+        "fn injected_ring(comptime injected_n: usize) -> type {
+    struct { injected_len: [u8; size_of(injected_ring(injected_n + 1))] }
+}
+const injected_size: usize = size_of(injected_ring(0));"
+    ),
     s!(
         "ty::too-many-instances",
         Mir,

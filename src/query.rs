@@ -360,6 +360,13 @@ pub struct Queries<'h> {
     /// The index in `made_structs` of the struct made by each instance of a
     /// function that makes one.
     made_struct_ids: HashMap<InstanceId, usize>,
+    /// The computations of members in progress (ADR 0129), outermost first,
+    /// each with the span of the member it is computing: the member that asks
+    /// is the last. Their number is what the limit on nesting counts.
+    members_nesting: Vec<Span>,
+    /// The members that asked for a computation past the limit, each told
+    /// once.
+    nesting_reported: Vec<Span>,
 
     /// The MIR type of each struct.
     mir_structs: Vec<Option<StructRef>>,
@@ -484,6 +491,8 @@ impl<'h> Queries<'h> {
             too_large_instances: Vec::new(),
             made_structs: Vec::new(),
             made_struct_ids: HashMap::new(),
+            members_nesting: Vec::new(),
+            nesting_reported: Vec::new(),
 
             mir_structs: vec![None; hir.structs.len()], // the declared ones, as `layouts`
             mir_enums: vec![None; hir.enums.len()],
@@ -1161,15 +1170,27 @@ impl<'h> Queries<'h> {
         // An instance whose provisional depth is over the limit is held. When
         // nothing is left to check, the depths computed from all the edges
         // release the held instances that are within the limit, which are
-        // checked in turn; the rounds repeat until none is released.
+        // checked in turn; the rounds repeat until none is released. The types
+        // that instances made have their members computed as well, those of
+        // the instances not held (ADR 0129); computing them makes instances.
         let mut next = 0;
+        let mut next_made = 0;
         let mut released: Vec<InstanceId> = Vec::new();
         loop {
-            while !self.stopped && (next < self.fn_instances.len() || !released.is_empty()) {
-                let id = released.pop().unwrap_or_else(|| {
-                    next += 1;
-                    InstanceId(next as u32 - 1)
-                });
+            while !self.stopped {
+                let id = match released.pop() {
+                    Some(id) => id,
+                    None if next < self.fn_instances.len() => {
+                        next += 1;
+                        InstanceId(next as u32 - 1)
+                    }
+                    None => {
+                        if self.compute_pending_members(&mut next_made) {
+                            continue;
+                        }
+                        break;
+                    }
+                };
                 if !self.instance_def(id).args.is_empty() && !self.held[id] {
                     self.check_comptime_exprs(id);
                 }
@@ -1181,9 +1202,29 @@ impl<'h> Queries<'h> {
             if released.is_empty() {
                 break;
             }
+            // A type whose instance was held when the cursor passed it is
+            // met again.
+            next_made = 0;
         }
         self.report_unused_unsafe();
         self.conclude_instances();
+    }
+
+    /// Computes the members of the first made struct from number `*from` on
+    /// that has none and whose instance is not held, and moves `*from` past
+    /// it; `false` if there is none (ADR 0129: the loop over instances
+    /// computes the members of every type its instances made, used or not).
+    fn compute_pending_members(&mut self, from: &mut usize) -> bool {
+        while *from < self.made_structs.len() {
+            let index = *from;
+            *from += 1;
+            let made = &self.made_structs[index];
+            if matches!(made.members, State::NotStarted) && !self.held[made.instance] {
+                self.compute_members(index);
+                return true;
+            }
+        }
+        false
     }
 
     /// `ty::unused-unsafe` for the blocks of generic functions that no
@@ -1656,7 +1697,10 @@ impl<'h> Queries<'h> {
 
     /// The value of the argument `expr` of a `comptime` parameter of type
     /// `declared` in instance `instance` (ADR 0126), evaluated where the call
-    /// is written; `None` if it failed, which was reported.
+    /// is written; `None` if it failed, which was reported, or if the type it
+    /// gave could not have its members: one past the limit on nesting is
+    /// reported, one of a held instance is reported when the instances are
+    /// concluded (`force_members_in`).
     pub fn comptime_argument(
         &mut self,
         instance: InstanceId,
@@ -1679,7 +1723,9 @@ impl<'h> Queries<'h> {
         match declared {
             hir::Ty::Type => {
                 let number = value.int(TYPE_BYTES);
-                self.force_members_in(self.type_of_value(number));
+                if !self.force_members_in(self.type_of_value(number)) {
+                    return None;
+                }
                 Some(InstanceArg::Type(number))
             }
             hir::Ty::Bool => Some(InstanceArg::Bool(*value.bytes.first()? != 0)),
@@ -1861,7 +1907,9 @@ impl<'h> Queries<'h> {
     /// The type that the body `id` computes, whatever its position allows.
     pub fn computed_type_raw(&mut self, id: FnId) -> hir::Ty {
         if let Some(ty) = self.type_parameter(id) {
-            self.force_members_in(ty);
+            if !self.force_members_in(ty) {
+                return hir::Ty::Error;
+            }
             return ty;
         }
         // `Self` in the members of a made type is that type, which exists
@@ -1890,11 +1938,16 @@ impl<'h> Queries<'h> {
             Some(value) => self.type_of_value(value.int(TYPE_BYTES)),
             None => hir::Ty::Error,
         };
-        self.computed_types.insert(key, ty);
         // The members of the made types in it, now that it is out of the
-        // evaluation that may have made them (ADR 0129).
-        self.force_members_in(ty);
-        ty
+        // evaluation that may have made them (ADR 0129). One that cannot be
+        // had makes the type a failed value, kept as it is: a type is never
+        // handed on with a made struct that has no members.
+        self.computed_types.insert(key, ty);
+        if self.force_members_in(ty) {
+            return ty;
+        }
+        self.computed_types.insert(key, hir::Ty::Error);
+        hir::Ty::Error
     }
 
     /// The type that the body `id` computes, if it was computed already:
@@ -2218,10 +2271,7 @@ impl<'h> Queries<'h> {
         };
         match self.made_structs[index].members {
             State::Done(()) => true,
-            State::NotStarted => {
-                self.compute_members(index);
-                true
-            }
+            State::NotStarted => self.try_compute_members(index),
             State::InProgress => {
                 let (made, def) = (self.made_structs[index].made, self.made_structs[index].def);
                 let span = self.hir.made_types[made.0 as usize].keyword;
@@ -2234,12 +2284,14 @@ impl<'h> Queries<'h> {
 
     /// `struct_members`, for a type that is only being handed on: those being
     /// computed are left alone, as the type may be one of their own parts
-    /// (`*const Self`).
-    fn force_struct_members(&mut self, id: StructId) {
-        if let Some(index) = self.made_index(id)
-            && let State::NotStarted = self.made_structs[index].members
-        {
-            self.compute_members(index);
+    /// (`*const Self`). `false` if the members of a struct are wanted and
+    /// cannot be had (`try_compute_members`).
+    fn force_struct_members(&mut self, id: StructId) -> bool {
+        match self.made_index(id) {
+            Some(index) if matches!(self.made_structs[index].members, State::NotStarted) => {
+                self.try_compute_members(index)
+            }
+            _ => true,
         }
     }
 
@@ -2248,10 +2300,11 @@ impl<'h> Queries<'h> {
     /// `comptime_argument`): a made struct is numbered when its function
     /// evaluates the expression, never with members, and what receives the
     /// type reads them. A struct is not looked into: its own fields were
-    /// computed with it.
-    fn force_members_in(&mut self, ty: hir::Ty) {
+    /// computed with it. `false` if some could not be computed: the type is
+    /// then a failed value, and no reader gets a struct without members.
+    fn force_members_in(&mut self, ty: hir::Ty) -> bool {
         if self.made_structs.is_empty() {
-            return;
+            return true;
         }
         match ty {
             hir::Ty::Struct(s) => self.force_struct_members(s.id),
@@ -2264,17 +2317,63 @@ impl<'h> Queries<'h> {
                     .flat_map(|variant| &variant.payload)
                     .map(|value| value.ty)
                     .collect();
-                for part in parts {
-                    self.force_members_in(part);
-                }
+                parts.into_iter().all(|part| self.force_members_in(part))
             }
-            _ => {}
+            _ => true,
         }
     }
 
     /// Computes the members of the made struct number `index`, which has not
+    /// been, if it may be now (ADR 0129). Not when 64 computations of members
+    /// are in progress, each forced from inside the one before: that is
+    /// `ty::instantiation-depth`, told once for the member that asked, which
+    /// is a failed value. Not when the instance that made the struct is held
+    /// (ADR 0126): the depth that instances may have bounds the members too,
+    /// the instance is reported by `conclude_instances`, and the loop over
+    /// instances computes the members if the instance is released. Which
+    /// instance meets either limit depends on where a chain was entered; no
+    /// verdict does, as the chain of one maker is endless.
+    fn try_compute_members(&mut self, index: usize) -> bool {
+        if self.members_nesting.len() >= MAX_INSTANCE_DEPTH as usize {
+            self.report_members_nesting();
+            return false;
+        }
+        if self.held[self.made_structs[index].instance] {
+            return false;
+        }
+        self.compute_members(index);
+        true
+    }
+
+    /// `ty::instantiation-depth` of the members of made types computed too far
+    /// inside each other (ADR 0129): at the member that asked, which names no
+    /// instance, since which one reaches the limit depends on where the chain
+    /// was entered, and has no chain.
+    fn report_members_nesting(&mut self) {
+        let Some(&at) = self.members_nesting.last() else {
+            return;
+        };
+        if self.nesting_reported.contains(&at) {
+            return;
+        }
+        self.nesting_reported.push(at);
+        self.diags.push(
+            Diagnostic::error(
+                "ty::instantiation-depth",
+                format!(
+                    "members of made types computed more than {MAX_INSTANCE_DEPTH} levels inside each other"
+                ),
+            )
+            .label(at, "this member needs the members of another made type")
+            .help("the members of a made type that need those of another, which need those of a third, are limited to a fixed depth so that compiling ends, as a chain of calls is (ADR 0126, 0129)")
+            .unchained(),
+        );
+    }
+
+    /// Computes the members of the made struct number `index`, which has not
     /// been. Evaluating a field type may need other made types' members,
-    /// which are computed inside this one (ADR 0129, step 7 bounds that).
+    /// which are computed inside this one, up to a limit
+    /// (`try_compute_members`).
     fn compute_members(&mut self, index: usize) {
         let hir = self.hir;
         let id = StructId((hir.structs.len() + index) as u32);
@@ -2292,14 +2391,21 @@ impl<'h> Queries<'h> {
         self.made_structs[index].members = State::InProgress;
         let args = self.instance_def(instance).args.clone();
         let before = self.diags.len();
+        self.members_nesting.push(definition.keyword);
         let normalized: Vec<hir::FieldDef> = self.with_args(args.clone(), |q| {
             fields
                 .iter()
-                .map(|field| hir::FieldDef {
-                    name: field.name.clone(),
-                    span: field.span,
-                    vis: field.vis,
-                    ty: q.normalize(field.ty),
+                .map(|field| {
+                    // The member that asks for another type's members.
+                    if let Some(asking) = q.members_nesting.last_mut() {
+                        *asking = field.span;
+                    }
+                    hir::FieldDef {
+                        name: field.name.clone(),
+                        span: field.span,
+                        vis: field.vis,
+                        ty: q.normalize(field.ty),
+                    }
                 })
                 .collect()
         });
@@ -2311,6 +2417,7 @@ impl<'h> Queries<'h> {
         // which would have to evaluate the type it makes (`*const Ring(T,
         // N)`).
         self.with_args(args, |q| ty::report_member_types(q, made));
+        self.members_nesting.pop();
         self.annotate(before, instance);
     }
 

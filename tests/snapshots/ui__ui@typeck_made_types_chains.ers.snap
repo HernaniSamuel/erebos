@@ -1,0 +1,292 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_made_types_chains.ers
+---
+--- errors ---
+ty::instantiation-depth
+
+  × members of made types computed more than 64 levels inside each other
+    ╭─[typeck_made_types_chains.ers:12:27]
+ 11 │ fn ByPointer(comptime T: type, comptime N: usize) -> type {
+ 12 │     struct { head: usize, next: *const ByPointer(T, N + 1) }
+    ·                           ──┬─
+    ·                             ╰── this member needs the members of another made type
+ 13 │ }
+    ╰────
+  help: the members of a made type that need those of another, which need those of a third, are
+        limited to a fixed depth so that compiling ends, as a chain of calls is (ADR 0126, 0129)
+ty::instantiation-depth
+
+  × `ByPointer(u8, 68)` is more than 64 instances deep
+    ╭─[typeck_made_types_chains.ers:12:40]
+ 11 │ fn ByPointer(comptime T: type, comptime N: usize) -> type {
+ 12 │     struct { head: usize, next: *const ByPointer(T, N + 1) }
+    ·                                        ─────────┬─────────
+    ·                                                 ╰── this call makes `ByPointer(u8, 68)`
+ 13 │ }
+    ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `ByPointer(u8, 67)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 66)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 65)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 64)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 63)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 62)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 61)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 60)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 59)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 58)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 57)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 56)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 55)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 54)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 53)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 52)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 51)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 50)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 49)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 48)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 47)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 46)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 45)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 44)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 43)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 42)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 41)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 40)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 39)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 38)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 37)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 36)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 35)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 34)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 33)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 32)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 31)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 30)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 29)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 28)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 27)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 26)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 25)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 24)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 23)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 22)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 21)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 20)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 19)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 18)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 17)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 16)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 15)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 14)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 13)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 12)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 11)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 10)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 9)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 8)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 7)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 6)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 5)`, called at typeck_made_types_chains.ers:12:40
+  in `ByPointer(u8, 4)`, called at typeck_made_types_chains.ers:23:24
+ty::instantiation-depth
+
+  × members of made types computed more than 64 levels inside each other
+    ╭─[typeck_made_types_chains.ers:16:27]
+ 15 │ fn ByValue(comptime T: type, comptime N: usize) -> type {
+ 16 │     struct { head: usize, inner: ByValue(T, N + 1) }
+    ·                           ──┬──
+    ·                             ╰── this member needs the members of another made type
+ 17 │ }
+    ╰────
+  help: the members of a made type that need those of another, which need those of a third, are
+        limited to a fixed depth so that compiling ends, as a chain of calls is (ADR 0126, 0129)
+ty::instantiation-depth
+
+  × `ByValue(u8, 68)` is more than 64 instances deep
+    ╭─[typeck_made_types_chains.ers:16:34]
+ 15 │ fn ByValue(comptime T: type, comptime N: usize) -> type {
+ 16 │     struct { head: usize, inner: ByValue(T, N + 1) }
+    ·                                  ────────┬────────
+    ·                                          ╰── this call makes `ByValue(u8, 68)`
+ 17 │ }
+    ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `ByValue(u8, 67)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 66)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 65)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 64)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 63)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 62)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 61)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 60)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 59)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 58)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 57)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 56)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 55)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 54)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 53)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 52)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 51)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 50)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 49)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 48)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 47)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 46)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 45)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 44)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 43)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 42)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 41)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 40)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 39)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 38)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 37)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 36)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 35)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 34)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 33)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 32)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 31)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 30)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 29)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 28)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 27)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 26)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 25)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 24)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 23)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 22)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 21)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 20)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 19)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 18)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 17)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 16)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 15)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 14)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 13)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 12)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 11)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 10)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 9)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 8)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 7)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 6)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 5)`, called at typeck_made_types_chains.ers:16:34
+  in `ByValue(u8, 4)`, called at typeck_made_types_chains.ers:24:22
+ty::instantiation-depth
+
+  × members of made types computed more than 64 levels inside each other
+    ╭─[typeck_made_types_chains.ers:20:14]
+ 19 │ fn ByLength(comptime T: type, comptime N: usize) -> type {
+ 20 │     struct { bytes: [u8; size_of(ByLength(T, N + 1))] }
+    ·              ──┬──
+    ·                ╰── this member needs the members of another made type
+ 21 │ }
+    ╰────
+  help: the members of a made type that need those of another, which need those of a third, are
+        limited to a fixed depth so that compiling ends, as a chain of calls is (ADR 0126, 0129)
+ty::instantiation-depth
+
+  × `ByLength(u8, 68)` is more than 64 instances deep
+    ╭─[typeck_made_types_chains.ers:20:34]
+ 19 │ fn ByLength(comptime T: type, comptime N: usize) -> type {
+ 20 │     struct { bytes: [u8; size_of(ByLength(T, N + 1))] }
+    ·                                  ─────────┬────────
+    ·                                           ╰── this call makes `ByLength(u8, 68)`
+ 21 │ }
+    ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `ByLength(u8, 67)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 66)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 65)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 64)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 63)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 62)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 61)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 60)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 59)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 58)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 57)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 56)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 55)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 54)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 53)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 52)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 51)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 50)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 49)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 48)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 47)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 46)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 45)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 44)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 43)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 42)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 41)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 40)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 39)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 38)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 37)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 36)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 35)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 34)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 33)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 32)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 31)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 30)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 29)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 28)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 27)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 26)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 25)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 24)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 23)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 22)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 21)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 20)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 19)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 18)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 17)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 16)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 15)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 14)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 13)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 12)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 11)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 10)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 9)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 8)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 7)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 6)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 5)`, called at typeck_made_types_chains.ers:20:34
+  in `ByLength(u8, 4)`, called at typeck_made_types_chains.ers:25:23
+ty::reference-position
+
+  × a reference cannot be the type of a field
+    ╭─[typeck_made_types_chains.ers:35:20]
+ 34 │ fn Holder(comptime T: type) -> type {
+ 35 │     struct { held: T }
+    ·                    ┬
+    ·                    ╰── `&u8` is a reference
+ 36 │ }
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `Holder(&u8)`, called at typeck_made_types_chains.ers:38:22

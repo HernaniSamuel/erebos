@@ -364,6 +364,31 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   n - 1) } }`, meets both limits, `ty::type-depth` (ADR 0128) and
   `ty::instantiation-depth` (ADR 0126), at 64; which is reported, first or at
   all, is not decided and not tested. (M6.1)
+- The 64 levels that the members of made types may be computed inside each
+  other (ADR 0129) take about 22 KB of the compiler's stack each in the debug
+  build when a length asks for the next type's size (`[u8; size_of(Ring(T, N +
+  1))]`, the by-length chain of `typeck_made_types_chains.ers`), 1.4 MB for the
+  limit. The binary runs the compiler on a thread with 16 MB, so the limit is
+  reached there; a caller of `erebos::driver` on a thread with the default
+  stack (the 2 MB test harness passes, with about 30% to spare) has less room.
+  The release build was not measured. The findings on deep source above are
+  not helped by this: their recursion has no limit of its own, and the stack is
+  bigger by a fixed amount only. (M6.2, step 7)
+- A type refused because its instance is held (ADR 0126, 0129: the members of a
+  held instance's type are not computed) is `{error}` in whatever asked for it,
+  silently, and stays so: the field of a made struct, or an entry of
+  `computed_types`, is not asked again. If `release_held` later releases the
+  instance, because a shorter path to it appears, nothing is reported for the
+  failed value, which could then reach MIR. No program was found that does it:
+  an instance is held only past depth 64, and a chain that long through one
+  maker is endless, so the instance stays held and `conclude_instances` reports
+  it; only a finite chain of 64 or more distinct generic makers, entered first
+  through its far end and later through a short path, could. Not caching
+  `{error}` alone does not fix it, since the failed field is set in the
+  struct's members; the fix is a note of what a held refusal failed, that
+  `release_held` reads to compute the members and types again, or a report of
+  the refusal itself. M6.4, which makes finite chains through one maker
+  possible, is where it can show. (M6.2, step 7)
 - `Queries::generic_symbol_named` scans every instance on each evaluation
   failure, so it costs O(instances), up to 10,000 of them. (M6.1, step 5)
 - `release_held` and `conclude_instances` each recompute `shortest_paths` over

@@ -1,0 +1,97 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_made_types_order_d.ers
+---
+--- errors ---
+ty::instantiation-depth
+
+  × members of made types computed more than 64 levels inside each other
+    ╭─[typeck_made_types_order_d.ers:9:14]
+  8 │ fn Ring(comptime T: type, comptime N: usize) -> type {
+  9 │     struct { slots: [u8; size_of(Ring(T, N + 1))], count: usize }
+    ·              ──┬──
+    ·                ╰── this member needs the members of another made type
+ 10 │ }
+    ╰────
+  help: the members of a made type that need those of another, which need those of a third, are
+        limited to a fixed depth so that compiling ends, as a chain of calls is (ADR 0126, 0129)
+ty::instantiation-depth
+
+  × `Ring(u8, 74)` is more than 64 instances deep
+    ╭─[typeck_made_types_order_d.ers:9:34]
+  8 │ fn Ring(comptime T: type, comptime N: usize) -> type {
+  9 │     struct { slots: [u8; size_of(Ring(T, N + 1))], count: usize }
+    ·                                  ───────┬──────
+    ·                                         ╰── this call makes `Ring(u8, 74)`
+ 10 │ }
+    ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `Ring(u8, 73)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 72)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 71)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 70)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 69)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 68)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 67)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 66)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 65)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 64)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 63)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 62)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 61)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 60)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 59)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 58)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 57)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 56)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 55)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 54)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 53)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 52)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 51)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 50)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 49)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 48)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 47)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 46)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 45)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 44)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 43)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 42)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 41)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 40)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 39)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 38)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 37)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 36)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 35)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 34)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 33)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 32)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 31)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 30)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 29)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 28)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 27)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 26)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 25)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 24)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 23)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 22)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 21)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 20)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 19)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 18)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 17)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 16)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 15)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 14)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 13)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 12)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 11)`, called at typeck_made_types_order_d.ers:9:34
+  in `Ring(u8, 10)`, called at typeck_made_types_order_d.ers:12:28

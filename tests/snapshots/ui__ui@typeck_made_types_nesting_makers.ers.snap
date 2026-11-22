@@ -1,0 +1,19 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_made_types_nesting_makers.ers
+---
+--- errors ---
+ty::instantiation-depth
+
+  × members of made types computed more than 64 levels inside each other
+     ╭─[typeck_made_types_nesting_makers.ers:268:14]
+ 267 │ fn F65() -> type {
+ 268 │     struct { bytes: [u8; size_of(F66())] }
+     ·              ──┬──
+     ·                ╰── this member needs the members of another made type
+ 269 │ }
+     ╰────
+  help: the members of a made type that need those of another, which need those of a third, are
+        limited to a fixed depth so that compiling ends, as a chain of calls is (ADR 0126, 0129)

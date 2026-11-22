@@ -172,6 +172,56 @@ fn the_order_of_items_changes_nothing_a_made_type_reports_or_dumps() {
     }
 }
 
+/// An endless chain of made types gives the same diagnostics whichever type
+/// of it is asked for first (ADR 0126, 0129): `typeck_made_types_order_c.ers`
+/// asks for `Ring(u8, 4)` first and `_d.ers` for `Ring(u8, 10)`. The members
+/// computed past the limit are reported once, at one member, naming no
+/// instance, and the first instance past depth 64 is the same: its chain is
+/// that of the shortest path from the constants, which both write. Only the
+/// file name and the line and column of the calls in the notes differ.
+#[test]
+fn the_type_a_chain_of_made_types_is_entered_from_changes_no_diagnostic() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ui");
+    let read = |name: &str| {
+        let output = compile(&dir.join(format!("typeck_made_types_order_{name}.ers")));
+        output
+            .replace(&format!("typeck_made_types_order_{name}"), "order")
+            .lines()
+            .map(|line| line.find("called at ").map_or(line, |at| &line[..at]))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let (c, d) = (read("c"), read("d"));
+    assert!(c.contains("--- errors ---"), "{c}");
+    let nested = "members of made types computed more than 64 levels inside each other";
+    assert_eq!(c.matches(nested).count(), 1, "{c}");
+    assert_eq!(c.matches("instances deep").count(), 1, "{c}");
+    assert_eq!(c, d);
+}
+
+/// The compiler binary reaches the limit on members computed inside each
+/// other (ADR 0129) with a chain of lengths, the deepest in stack: the binary
+/// runs the compiler on a thread of its own with a large stack, where the main
+/// thread's would overflow in the debug build at about 46 levels. The tests
+/// above run on the harness's threads and prove nothing about it.
+#[test]
+fn the_compiler_binary_reaches_the_limit_on_members_without_overflowing() {
+    let input =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ui/typeck_made_types_order_c.ers");
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_erebos"))
+        .args(["build"])
+        .arg(&input)
+        .arg("--emit=typeck")
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert!(!stderr.contains("overflowed"), "{stderr}");
+    let nested = "members of made types computed more than 64 levels inside each other";
+    assert_eq!(stderr.matches(nested).count(), 1, "{stderr}");
+    assert_eq!(stderr.matches("instances deep").count(), 1, "{stderr}");
+}
+
 /// A chain of structs, each holding the previous one, is laid out, looked
 /// through and reported on without one call of Rust for each struct (ADR
 /// 0129, "When its members are computed"): the layout of the last, the

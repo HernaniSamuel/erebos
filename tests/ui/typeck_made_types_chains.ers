@@ -1,0 +1,53 @@
+// emit: typeck
+// A chain of made types, each naming the next (ADR 0129). A function that makes
+// a type from its own arguments plus one makes endless instances, since a
+// branch does not stop the instances it names (ADR 0126): the instances past
+// depth 64 are `ty::instantiation-depth` with their chain, and the members
+// computed inside each other past 64 are reported once, at the member that
+// asked. The chain is held by a pointer, by value, and in a length; it ends in
+// a diagnostic, never in an overflow. The members of an instance that is made
+// and not used are computed, and what is wrong in them reported; those of a
+// function that nothing evaluates are not.
+fn ByPointer(comptime T: type, comptime N: usize) -> type {
+    struct { head: usize, next: *const ByPointer(T, N + 1) }
+}
+
+fn ByValue(comptime T: type, comptime N: usize) -> type {
+    struct { head: usize, inner: ByValue(T, N + 1) }
+}
+
+fn ByLength(comptime T: type, comptime N: usize) -> type {
+    struct { bytes: [u8; size_of(ByLength(T, N + 1))] }
+}
+
+const Pointers: type = ByPointer(u8, 4);
+const Values: type = ByValue(u8, 4);
+const Lengths: type = ByLength(u8, 4);
+
+const PointersSize: usize = size_of(Pointers);
+const ValuesSize: usize = size_of(Values);
+const LengthsSize: usize = size_of(Lengths);
+
+// A made type that nothing reads: its members are computed all the same, and
+// the reference in one is found in the instance that made it, with the call
+// that made it.
+fn Holder(comptime T: type) -> type {
+    struct { held: T }
+}
+
+const Unread: type = Holder(&u8);
+const Read: type = Holder(u8);
+
+// Not made: nothing evaluates it, and what is written in its members is not
+// reported.
+fn Never() -> type {
+    struct { x: &u8 }
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}
