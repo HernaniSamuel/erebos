@@ -1,0 +1,309 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/mir_made_type_symbols.ers
+---
+--- mir ---
+struct Point3() { 0 x: i32 at 0, 1 y: i32 at 4, 2 z: i32 at 8 } // size 12, align 4
+struct Ring(Ring(u8, 2), 3) { 0 slots: [Ring(u8, 2); 3] at 0, 1 count: usize at 24 } // size 28, align 4
+struct Ring(u8, 2) { 0 slots: [u8; 2] at 0, 1 count: usize at 4 } // size 8, align 4
+struct Ring(u8, 4) { 0 slots: [u8; 4] at 0, 1 count: usize at 4 } // size 8, align 4
+struct deep::inner::Pair(u8, u32) { 0 first: u8 at 0, 1 second: u32 at 4 } // size 8, align 4
+struct ring::Ring(u8, 4) { 0 items: [u8; 4] at 0 } // size 4, align 1
+
+comptime fn Ring(Ring(u8,2),3)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Ring(Ring(u8, 2), 3) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Ring(u8,2)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Ring(u8, 2) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Ring(u8,4)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Ring(u8, 4) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Point3() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Point3() ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn ring.Ring(u8,4)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made ring::Ring(u8, 4) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn deep.inner.Pair(u8,u32)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made deep::inner::Pair(u8, u32) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn fill(Point3())(_1: *const Point3()) -> usize {
+    let _0: usize;
+    let _1: *const Point3(); // r
+
+    bb0: {
+        _0 = const 1_usize;
+        return;
+    }
+}
+
+fn fill(Ring(Ring(u8,2),3))(_1: *const Ring(Ring(u8, 2), 3)) -> usize {
+    let _0: usize;
+    let _1: *const Ring(Ring(u8, 2), 3); // r
+
+    bb0: {
+        _0 = const 1_usize;
+        return;
+    }
+}
+
+fn fill(Ring(u8,4))(_1: *const Ring(u8, 4)) -> usize {
+    let _0: usize;
+    let _1: *const Ring(u8, 4); // r
+
+    bb0: {
+        _0 = const 1_usize;
+        return;
+    }
+}
+
+fn fill(deep::inner::Pair(u8,u32))(_1: *const deep::inner::Pair(u8, u32)) -> usize {
+    let _0: usize;
+    let _1: *const deep::inner::Pair(u8, u32); // r
+
+    bb0: {
+        _0 = const 1_usize;
+        return;
+    }
+}
+
+fn fill(ring::Ring(u8,4))(_1: *const ring::Ring(u8, 4)) -> usize {
+    let _0: usize;
+    let _1: *const ring::Ring(u8, 4); // r
+
+    bb0: {
+        _0 = const 1_usize;
+        return;
+    }
+}
+
+fn wrap(deep::inner::Pair(u8,u32),2)(_1: *const deep::inner::Pair(u8, u32)) -> usize {
+    let _0: usize;
+    let _1: *const deep::inner::Pair(u8, u32); // t
+
+    bb0: {
+        _0 = const 2_usize;
+        return;
+    }
+}
+
+fn use_all(_1: *const Ring(u8, 4), _2: *const ring::Ring(u8, 4), _3: *const deep::inner::Pair(u8, u32), _4: *const Point3(), _5: *const Ring(Ring(u8, 2), 3)) -> usize {
+    let _0: usize;
+    let _1: *const Ring(u8, 4); // a
+    let _2: *const ring::Ring(u8, 4); // b
+    let _3: *const deep::inner::Pair(u8, u32); // c
+    let _4: *const Point3(); // d
+    let _5: *const Ring(Ring(u8, 2), 3); // e
+    let _6: usize;
+    let _7: usize;
+    let _8: usize;
+    let _9: usize;
+    let _10: usize;
+    let _11: usize;
+    let _12: usize;
+    let _13: usize;
+    let _14: usize;
+    let _15: usize;
+    let _16: usize;
+    let _17: usize;
+    let _18: usize;
+    let _19: usize;
+    let _20: usize;
+    let _21: usize;
+
+    bb0: {
+        _6 = call fill(Ring(u8,4))(copy _1);
+        _7 = copy _6;
+        _8 = call fill(ring::Ring(u8,4))(copy _2);
+        _9 = Add(copy _7, copy _8);
+        _10 = copy _9;
+        _11 = call fill(deep::inner::Pair(u8,u32))(copy _3);
+        _12 = Add(copy _10, copy _11);
+        _13 = copy _12;
+        _14 = call fill(Point3())(copy _4);
+        _15 = Add(copy _13, copy _14);
+        _16 = copy _15;
+        _17 = call fill(Ring(Ring(u8,2),3))(copy _5);
+        _18 = Add(copy _16, copy _17);
+        _19 = copy _18;
+        _20 = call wrap(deep::inner::Pair(u8,u32),2)(copy _3);
+        _21 = Add(copy _19, copy _20);
+        _0 = copy _21;
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+comptime fn Bytes() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Ring(u8,4)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Other() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call ring.Ring(u8,4)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Mixed() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call deep.inner.Pair(u8,u32)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Origin() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Point3();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Nested() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Ring(Ring(u8,2),3)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Ring(u8, 4);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type ring::Ring(u8, 4);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type deep::inner::Pair(u8, u32);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Point3();
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Ring(Ring(u8, 2), 3);
+        return;
+    }
+}

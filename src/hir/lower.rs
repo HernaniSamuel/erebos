@@ -439,7 +439,7 @@ pub fn lower(
     let peripherals_by_value = lowerer.peripherals_by_value;
     let volatile_peripherals = lowerer.volatile_peripherals;
     let applications = lowerer.applications;
-    let made_types = lowerer.made_types;
+    let mut made_types = lowerer.made_types;
     let array_types = lowerer.array_types;
     let reference_types = lowerer.reference_types;
     let modules = lowerer.modules;
@@ -460,12 +460,14 @@ pub fn lower(
         &modules,
         &namespaces,
         &uses,
+        &fns,
         core_root,
         Reachable {
             structs: &mut structs,
             bit_structs: &mut bit_structs,
             enums: &mut enums,
             peripheral_types: &mut peripheral_types,
+            made_types: &mut made_types,
         },
     );
 
@@ -568,47 +570,84 @@ struct Counts {
 }
 
 /// The items whose `reachable` `reachability` fills in: structs, bit-field
-/// structs, enums and peripheral types.
+/// structs, enums, peripheral types and the types that functions make.
 struct Reachable<'r> {
     structs: &'r mut [StructDef],
     bit_structs: &'r mut [BitStructDef],
     enums: &'r mut [EnumDef],
     peripheral_types: &'r mut [PeripheralTypeDef],
+    made_types: &'r mut [MadeTypeDef],
 }
 
 impl Reachable<'_> {
-    /// The `reachable` of `def`, if it has one.
-    fn of(&mut self, def: Def) -> Option<&mut Vec<ModuleId>> {
+    /// The `reachable` of `def`, if it has one. A function has one if it makes
+    /// a type, `makers` telling which: the function is reachable where the
+    /// type it makes is (ADR 0129).
+    fn of(&mut self, def: Def, makers: &HashMap<FnId, usize>) -> Option<&mut Vec<ModuleId>> {
         Some(match def {
             Def::Struct(id) => &mut self.structs[id.0 as usize].reachable,
             Def::BitStruct(id) => &mut self.bit_structs[id.0 as usize].reachable,
             Def::Enum(id) => &mut self.enums[id.0 as usize].reachable,
             Def::PeripheralType(id) => &mut self.peripheral_types[id.0 as usize].reachable,
-            Def::Fn(_) | Def::Const(_) | Def::Static(_) | Def::Peripheral(_) | Def::Module(_) => {
+            Def::Fn(id) => &mut self.made_types[*makers.get(&id)?].reachable,
+            Def::Const(_) | Def::Static(_) | Def::Peripheral(_) | Def::Module(_) => {
                 return None;
             }
+        })
+    }
+
+    /// The module that declares the type `ty` of an `impl` and the modules it
+    /// is reachable from, if it is a type that can have functions.
+    fn owner(&self, ty: Ty) -> Option<(ModuleId, &[ModuleId])> {
+        Some(match ty {
+            Ty::Struct(s) => {
+                let def = &self.structs[s.id.0 as usize];
+                (def.module, &def.reachable)
+            }
+            Ty::BitStruct(s) => {
+                let def = &self.bit_structs[s.id.0 as usize];
+                (def.module, &def.reachable)
+            }
+            Ty::Enum(e) => {
+                let def = &self.enums[e.id.0 as usize];
+                (def.module, &def.reachable)
+            }
+            Ty::Peripheral(p) => {
+                let def = &self.peripheral_types[p.id.0 as usize];
+                (def.module, &def.reachable)
+            }
+            _ => return None,
         })
     }
 }
 
 /// Fills in the `reachable` of every struct, bit-field struct, enum and
-/// peripheral type: the modules where a path written would name it and be
-/// usable (ADR 0050, 0058, 0059). Any path can be written from the root
-/// module, through `crate`, and a segment is usable from a module if it is
-/// `pub` or that module is within the one holding it. So what is reachable
-/// from a module is what a walk of the namespaces from the root finds
-/// through the names visible from there, `use`s included. Every `use` is
-/// resolved by now; one that failed was reported. Every module of the
-/// program also writes paths from `core`'s root, `core_root`, and a module
-/// of `core` writes them from there only: `crate` is `core`'s root there,
-/// and `core` cannot name the program (ADR 0052).
+/// peripheral type, and of every type a function makes: the modules where a
+/// path written would name it and be usable (ADR 0050, 0058, 0059, 0129). Any
+/// path can be written from the root module, through `crate`, and a segment
+/// is usable from a module if it is `pub` or that module is within the one
+/// holding it. So what is reachable from a module is what a walk of the
+/// namespaces from the root finds through the names visible from there,
+/// `use`s included; a made type is reachable where its function is named.
+/// Every `use` is resolved by now; one that failed was reported. Every
+/// module of the program also writes paths from `core`'s root, `core_root`,
+/// and a module of `core` writes them from there only: `crate` is `core`'s
+/// root there, and `core` cannot name the program (ADR 0052).
+///
+/// A function of a type is in no namespace: it is visible as a method is
+/// (ADR 0113), a private one in its type's module and below, a `pub` one
+/// wherever the type is reachable, and so is the type it makes.
 fn reachability(
     modules: &[ModuleDef],
     namespaces: &[HashMap<String, Entry>],
     uses: &[Use],
+    fns: &[Fn],
     core_root: ModuleId,
     mut items: Reachable,
 ) {
+    let makers: HashMap<FnId, usize> = (items.made_types.iter().enumerate())
+        .map(|(index, made)| (made.maker, index))
+        .collect();
     for from in 0..modules.len() {
         let from = ModuleId(from as u32);
         let mut seen = vec![false; modules.len()];
@@ -640,13 +679,31 @@ fn reachability(
                 }
                 // `from` goes in id order, so each list stays in order; a
                 // second path to an item adds nothing.
-                if let Some(reachable) = items.of(def)
+                if let Some(reachable) = items.of(def, &makers)
                     && reachable.last() != Some(&from)
                 {
                     reachable.push(from);
                 }
             }
         }
+    }
+    // The types made by the functions of a type, once the types are done.
+    for index in 0..items.made_types.len() {
+        let maker = &fns[items.made_types[index].maker.0 as usize];
+        let Some(owner) = maker.owner else {
+            continue;
+        };
+        let Some((module, owner_reachable)) = items.owner(owner.ty) else {
+            continue;
+        };
+        let reachable = match maker.vis {
+            Visibility::Pub => owner_reachable.to_vec(),
+            Visibility::Private => (0..modules.len())
+                .map(|inner| ModuleId(inner as u32))
+                .filter(|&inner| hir::is_within(modules, inner, module))
+                .collect(),
+        };
+        items.made_types[index].reachable = reachable;
     }
 }
 

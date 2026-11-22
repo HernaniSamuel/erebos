@@ -73,6 +73,14 @@ Hir {
             module: ModuleId(
                 0,
             ),
+            reachable: [
+                ModuleId(
+                    0,
+                ),
+                ModuleId(
+                    1,
+                ),
+            ],
             kind: Struct {
                 fields: [
                     FieldDef {
@@ -180,6 +188,14 @@ Hir {
             module: ModuleId(
                 0,
             ),
+            reachable: [
+                ModuleId(
+                    0,
+                ),
+                ModuleId(
+                    1,
+                ),
+            ],
             kind: Enum {
                 int: U8,
                 int_span: 748..750,
@@ -270,6 +286,14 @@ Hir {
             module: ModuleId(
                 0,
             ),
+            reachable: [
+                ModuleId(
+                    0,
+                ),
+                ModuleId(
+                    1,
+                ),
+            ],
             kind: Struct {
                 fields: [
                     FieldDef {
@@ -324,6 +348,14 @@ Hir {
             module: ModuleId(
                 1,
             ),
+            reachable: [
+                ModuleId(
+                    0,
+                ),
+                ModuleId(
+                    1,
+                ),
+            ],
             kind: Struct {
                 fields: [
                     FieldDef {

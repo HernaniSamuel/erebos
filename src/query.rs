@@ -2479,11 +2479,8 @@ impl<'h> Queries<'h> {
             name_span: definition.keyword,
             module: definition.module,
             vis: hir.fn_(definition.maker).vis,
-            // The reachability of made types is step 8's: every module can
-            // name it until then.
-            reachable: (0..hir.modules.len())
-                .map(|module| hir::ModuleId(module as u32))
-                .collect(),
+            // Where its function is visible (ADR 0129).
+            reachable: definition.reachable.clone(),
             fields: hir::FieldDefs::unset(),
             packed: false,
             align: None,

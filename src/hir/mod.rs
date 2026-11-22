@@ -901,6 +901,10 @@ pub struct MadeTypeDef {
     /// The module of the function, where the names of its members are looked
     /// up and its visibility is judged.
     pub module: ModuleId,
+    /// The modules it is reachable from, in id order: where its function is
+    /// visible, `pub use` and `pub` modules included (ADR 0129, 0050). Its
+    /// `pub` fields are visible there.
+    pub reachable: Vec<ModuleId>,
     pub kind: MadeTypeKind,
 }
 

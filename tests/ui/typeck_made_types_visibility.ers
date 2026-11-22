@@ -1,0 +1,115 @@
+// emit: typeck
+// The visibility of a made type (ADR 0129, 0050). It has no name in a module:
+// its module is its function's, and it is reachable where that function is
+// visible. A private field is visible in that module and the modules inside
+// it, a `pub` field wherever the type is reachable.
+mod ring {
+    // A `pub` function: its types are reachable wherever it can be named.
+    pub fn Open(comptime T: type) -> type {
+        struct { pub shown: T, hidden: T }
+    }
+
+    // A private one: its types are reachable in `ring` and the modules inside.
+    fn Closed(comptime T: type) -> type {
+        struct { pub shown: T, hidden: T }
+    }
+
+    pub const OpenByte: type = Open(u8);
+    pub const ClosedByte: type = Closed(u8);
+
+    // Inside the module of the function: both fields of both are visible.
+    fn inside(a: OpenByte, b: ClosedByte) -> u8 {
+        a.shown + a.hidden + b.shown + b.hidden
+    }
+
+    mod nested {
+        // And in a module inside it, through the path of the constant.
+        fn below(a: super::OpenByte, b: super::ClosedByte) -> u8 {
+            a.shown + a.hidden + b.shown + b.hidden
+        }
+    }
+
+    // A `pub` function in a private module: reachable from `ring` only, until
+    // a `pub use` offers it.
+    mod inner {
+        pub fn Lost(comptime T: type) -> type {
+            struct { pub shown: T, hidden: T }
+        }
+
+        pub fn Offered(comptime T: type) -> type {
+            struct { pub shown: T, hidden: T }
+        }
+    }
+
+    pub use inner::Offered;
+    pub const LostByte: type = inner::Lost(u8);
+    pub const OfferedByte: type = Offered(u8);
+}
+
+mod sibling {
+    // A `pub` function's type: its `pub` field is read, its private one is
+    // not.
+    fn open(a: crate::ring::OpenByte) -> u8 {
+        a.shown + a.hidden
+    }
+
+    // A private function's type is not reachable here: not even its `pub`
+    // field is visible, though the constant naming the type is.
+    fn closed(b: crate::ring::ClosedByte) -> u8 {
+        b.shown + b.hidden
+    }
+
+    // `Lost` is `pub` in a private module that nothing offers: not reachable.
+    fn lost(c: crate::ring::LostByte) -> u8 {
+        c.shown
+    }
+
+    // `Offered` is made reachable by a `pub use`: its `pub` field is visible.
+    fn offered(d: crate::ring::OfferedByte) -> u8 {
+        d.shown
+    }
+
+    // A value of a type that is not reachable, passed on, is accepted.
+    fn pass_on(b: crate::ring::ClosedByte) -> crate::ring::ClosedByte {
+        b
+    }
+}
+
+mod owned {
+    // A function of a type that makes a type: it is visible as a method is, a
+    // `pub` one wherever its type is reachable, a private one in the type's
+    // module and below, and so is the type it makes.
+    pub struct Holder { x: u8 }
+
+    impl Holder {
+        pub fn Make(comptime T: type) -> type {
+            struct { pub shown: T }
+        }
+
+        fn Secret(comptime T: type) -> type {
+            struct { pub shown: T }
+        }
+    }
+
+    pub const Made: type = Holder::Make(u8);
+    pub const Kept: type = Holder::Secret(u8);
+}
+
+mod user {
+    fn made(m: crate::owned::Made) -> u8 {
+        m.shown
+    }
+
+    fn kept(k: crate::owned::Kept) -> u8 {
+        k.shown
+    }
+}
+
+// The root: neither `ring` nor its private functions are within it, the `pub`
+// ones are named through `ring`.
+fn root(a: ring::OpenByte, b: ring::OfferedByte) -> u8 {
+    a.shown + b.shown
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

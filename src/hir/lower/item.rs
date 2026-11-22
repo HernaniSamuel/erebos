@@ -763,6 +763,8 @@ impl Lowerer<'_> {
             keyword: made.keyword,
             span: expr.span,
             module: self.module,
+            // Filled in by `reachability`, with the other types'.
+            reachable: Vec::new(),
             kind,
         });
         ExprKind::MadeType(id)

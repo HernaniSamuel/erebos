@@ -1,0 +1,136 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_made_types_visibility.ers
+---
+--- errors ---
+ty::private-field
+
+  × the field `hidden` of `ring::Open(u8)` is private
+    ╭─[typeck_made_types_visibility.ers:9:32]
+  8 │     pub fn Open(comptime T: type) -> type {
+  9 │         struct { pub shown: T, hidden: T }
+    ·                                ───┬──
+    ·                                   ╰── declared here without `pub`
+ 10 │     }
+    ╰────
+    ╭─[typeck_made_types_visibility.ers:53:21]
+ 52 │     fn open(a: crate::ring::OpenByte) -> u8 {
+ 53 │         a.shown + a.hidden
+    ·                     ───┬──
+    ·                        ╰── not visible here
+ 54 │     }
+    ╰────
+  help: a private field is visible only in module `ring` and the modules inside it; declare it
+        `pub` to use it elsewhere (ADR 0050)
+ty::private-field
+
+  × the field `shown` of `ring::Closed(u8)` is not visible here
+    ╭─[typeck_made_types_visibility.ers:14:9]
+ 13 │     fn Closed(comptime T: type) -> type {
+ 14 │         struct { pub shown: T, hidden: T }
+    ·         ───┬──
+    ·            ╰── `ring::Closed(u8)` is declared here
+ 15 │     }
+    ╰────
+    ╭─[typeck_made_types_visibility.ers:59:11]
+ 58 │     fn closed(b: crate::ring::ClosedByte) -> u8 {
+ 59 │         b.shown + b.hidden
+    ·           ──┬──
+    ·             ╰── not visible here
+ 60 │     }
+    ╰────
+  help: a `pub` field is visible wherever a path can name its struct, and none written in module
+        `sibling` can name `ring::Closed(u8)`: offer the struct with `pub` or `pub use` (ADR 0050)
+ty::private-field
+
+  × the field `hidden` of `ring::Closed(u8)` is private
+    ╭─[typeck_made_types_visibility.ers:14:32]
+ 13 │     fn Closed(comptime T: type) -> type {
+ 14 │         struct { pub shown: T, hidden: T }
+    ·                                ───┬──
+    ·                                   ╰── declared here without `pub`
+ 15 │     }
+    ╰────
+    ╭─[typeck_made_types_visibility.ers:59:21]
+ 58 │     fn closed(b: crate::ring::ClosedByte) -> u8 {
+ 59 │         b.shown + b.hidden
+    ·                     ───┬──
+    ·                        ╰── not visible here
+ 60 │     }
+    ╰────
+  help: a private field is visible only in module `ring` and the modules inside it; declare it
+        `pub` to use it elsewhere (ADR 0050)
+ty::private-field
+
+  × the field `shown` of `ring::inner::Lost(u8)` is not visible here
+    ╭─[typeck_made_types_visibility.ers:64:11]
+ 35 │         pub fn Lost(comptime T: type) -> type {
+ 36 │             struct { pub shown: T, hidden: T }
+    ·             ───┬──
+    ·                ╰── `ring::inner::Lost(u8)` is declared here
+ 37 │         }
+ 38 │ 
+ 39 │         pub fn Offered(comptime T: type) -> type {
+ 40 │             struct { pub shown: T, hidden: T }
+ 41 │         }
+ 42 │     }
+ 43 │ 
+ 44 │     pub use inner::Offered;
+ 45 │     pub const LostByte: type = inner::Lost(u8);
+ 46 │     pub const OfferedByte: type = Offered(u8);
+ 47 │ }
+ 48 │ 
+ 49 │ mod sibling {
+ 50 │     // A `pub` function's type: its `pub` field is read, its private one is
+ 51 │     // not.
+ 52 │     fn open(a: crate::ring::OpenByte) -> u8 {
+ 53 │         a.shown + a.hidden
+ 54 │     }
+ 55 │ 
+ 56 │     // A private function's type is not reachable here: not even its `pub`
+ 57 │     // field is visible, though the constant naming the type is.
+ 58 │     fn closed(b: crate::ring::ClosedByte) -> u8 {
+ 59 │         b.shown + b.hidden
+ 60 │     }
+ 61 │ 
+ 62 │     // `Lost` is `pub` in a private module that nothing offers: not reachable.
+ 63 │     fn lost(c: crate::ring::LostByte) -> u8 {
+ 64 │         c.shown
+    ·           ──┬──
+    ·             ╰── not visible here
+ 65 │     }
+    ╰────
+  help: a `pub` field is visible wherever a path can name its struct, and none written in module
+        `sibling` can name `ring::inner::Lost(u8)`: offer the struct with `pub` or `pub use` (ADR
+        0050)
+ty::private-field
+
+  × the field `shown` of `owned::Holder::Secret(u8)` is not visible here
+     ╭─[typeck_made_types_visibility.ers:104:11]
+  89 │         fn Secret(comptime T: type) -> type {
+  90 │             struct { pub shown: T }
+     ·             ───┬──
+     ·                ╰── `owned::Holder::Secret(u8)` is declared here
+  91 │         }
+  92 │     }
+  93 │ 
+  94 │     pub const Made: type = Holder::Make(u8);
+  95 │     pub const Kept: type = Holder::Secret(u8);
+  96 │ }
+  97 │ 
+  98 │ mod user {
+  99 │     fn made(m: crate::owned::Made) -> u8 {
+ 100 │         m.shown
+ 101 │     }
+ 102 │ 
+ 103 │     fn kept(k: crate::owned::Kept) -> u8 {
+ 104 │         k.shown
+     ·           ──┬──
+     ·             ╰── not visible here
+ 105 │     }
+     ╰────
+  help: a `pub` field is visible wherever a path can name its struct, and none written in module
+        `user` can name `owned::Holder::Secret(u8)`: offer the struct with `pub` or `pub use` (ADR
+        0050)

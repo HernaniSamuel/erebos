@@ -1,0 +1,66 @@
+// emit: mir
+// A made type (ADR 0129) as the argument of an instance (ADR 0126): spelled by
+// the path of its function from the root module, as a path is written, then
+// its arguments in parentheses, separated by a comma with no space:
+// `Ring(u8,4)`, `ring::Ring(u8,4)`, `deep::inner::Pair(u8,u32)`. A made type
+// inside another is spelled inside its parentheses, and a function without
+// parameters makes `Point3()`.
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct { slots: [T; N], pub count: usize }
+}
+
+fn Point3() -> type {
+    struct { pub x: i32, pub y: i32, pub z: i32 }
+}
+
+mod ring {
+    // The same name as the root's `Ring`: told apart by the path.
+    pub fn Ring(comptime T: type, comptime N: usize) -> type {
+        struct { pub items: [T; N] }
+    }
+}
+
+mod deep {
+    pub mod inner {
+        pub fn Pair(comptime A: type, comptime B: type) -> type {
+            struct { pub first: A, pub second: B }
+        }
+    }
+}
+
+fn fill(comptime R: type, r: *const R) -> usize {
+    1
+}
+
+fn wrap(comptime T: type, comptime N: usize, t: *const T) -> usize {
+    N
+}
+
+const Bytes: type = Ring(u8, 4);
+const Other: type = ring::Ring(u8, 4);
+const Mixed: type = deep::inner::Pair(u8, u32);
+const Origin: type = Point3();
+const Nested: type = Ring(Ring(u8, 2), 3);
+
+fn use_all(
+    a: *const Bytes,
+    b: *const Other,
+    c: *const Mixed,
+    d: *const Origin,
+    e: *const Nested,
+) -> usize {
+    fill(Ring(u8, 4), a)
+        + fill(ring::Ring(u8, 4), b)
+        + fill(deep::inner::Pair(u8, u32), c)
+        + fill(Point3(), d)
+        + fill(Ring(Ring(u8, 2), 3), e)
+        + wrap(deep::inner::Pair(u8, u32), 2, c)
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}
