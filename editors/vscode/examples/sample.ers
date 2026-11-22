@@ -1,0 +1,108 @@
+// A tour of the syntax the extension colours. Not a program to build: it only
+// has to look right in the editor.
+
+/* A block comment,
+   /* nested, as the language allows */
+   still a comment. */
+
+/// A documentation comment.
+memory {
+    region IMAGE { origin: 0x8000_0000, size: 0x0400_0000 }
+    region RAM { origin: 0x8400_0000, size: 0x0400_0000 }
+    code in IMAGE;
+    data in RAM;
+    stack in RAM { size: 0x0010_0000 }
+}
+
+mod board;
+use board::exit;
+
+const UART_BASE: usize = 0x1000_0000;
+const MASK: u8 = 0b1010_1010;
+const MODE: u8 = 0o17;
+static mut TICKS: u32 = 0;
+
+#[copy]
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+#[align(16)]
+struct Block {
+    words: [u32; 4],
+}
+
+enum Mode: u8 {
+    Off = 0,
+    Run = 3,
+}
+
+enum Command {
+    Set(u8),
+    Reset,
+}
+
+mod uart {
+    pub peripheral Uart16550 {
+        pub write thr: u8 at 0x00,
+        pub read write ier: u8 at 0x01,
+        pub read lsr: u8 at 0x05,
+    }
+
+    pub peripheral UART0: Uart16550 at 0x1000_0000;
+
+    impl Uart16550 {
+        pub fn ready(&self) -> bool {
+            (self.lsr & 0x20) != 0
+        }
+
+        pub fn write(&mut self, s: &[u8]) {
+            let mut i: usize = 0;
+            while i < len(s) {
+                while !self.ready() {}
+                self.thr = (*s)[i];
+                i += 1;
+            }
+        }
+    }
+}
+
+fn describe(m: Mode) -> &[u8] {
+    match m {
+        .Off => b"off\n",
+        .Run => b"run\t\x21",
+    }
+}
+
+fn parse(byte: u8) -> Result(u8, u8) {
+    if byte >= b'0' && byte <= b'9' {
+        return Ok(byte - b'0');
+    }
+    Err(byte)
+}
+
+fn first(p: *const u8, len: usize) -> u8 {
+    let q: *mut volatile u32 = &raw mut TICKS as *mut volatile u32;
+    unsafe { *p + (len << 2) as u8 }
+}
+
+fn sum(comptime T: type, comptime N: usize, a: [T; N]) -> T {
+    let mut total: T = 0;
+    let mut i: usize = 0;
+    while i < N {
+        total += a[i];
+        i += 1;
+    }
+    total
+}
+
+entry fn main() -> ! {
+    uart::UART0.write(b"hello, underworld\n");
+    critical {
+        TICKS = TICKS + 1;
+    }
+    let n: u32 = size_of(Point) as u32;
+    assert(n == 8, b"Point is eight bytes");
+    exit(0)
+}

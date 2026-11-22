@@ -1,0 +1,318 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Erebos",
+  "scopeName": "source.erebos",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#attributes" },
+    { "include": "#literals" },
+    { "include": "#declarations" },
+    { "include": "#contextual" },
+    { "include": "#keywords" },
+    { "include": "#types" },
+    { "include": "#calls" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.documentation.erebos",
+          "match": "///.*$"
+        },
+        {
+          "name": "comment.line.double-slash.erebos",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.erebos",
+          "begin": "/\\*",
+          "end": "\\*/",
+          "patterns": [{ "include": "#block-comment-nested" }]
+        }
+      ]
+    },
+    "block-comment-nested": {
+      "begin": "/\\*",
+      "end": "\\*/",
+      "name": "comment.block.erebos",
+      "patterns": [{ "include": "#block-comment-nested" }]
+    },
+    "attributes": {
+      "name": "meta.attribute.erebos",
+      "begin": "(#)(\\[)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.attribute.erebos" },
+        "2": { "name": "punctuation.definition.attribute.erebos" }
+      },
+      "end": "\\]",
+      "endCaptures": {
+        "0": { "name": "punctuation.definition.attribute.erebos" }
+      },
+      "patterns": [
+        {
+          "name": "entity.other.attribute-name.erebos",
+          "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b(?=\\s*(\\(|\\]))"
+        },
+        { "include": "#literals" },
+        { "include": "#keywords" },
+        { "include": "#types" }
+      ]
+    },
+    "literals": {
+      "patterns": [
+        {
+          "name": "string.quoted.byte.erebos",
+          "begin": "\\bb\"",
+          "end": "\"",
+          "patterns": [{ "include": "#escapes" }]
+        },
+        {
+          "name": "string.quoted.double.erebos",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [{ "include": "#escapes" }]
+        },
+        {
+          "name": "string.quoted.single.byte.erebos",
+          "match": "\\bb'(?:\\\\(?:x[0-9A-Fa-f]{2}|[nrt\\\\'\"0])|[^\\\\'])'"
+        },
+        {
+          "name": "constant.numeric.hex.erebos",
+          "match": "\\b0x[0-9A-Fa-f_]+\\b"
+        },
+        {
+          "name": "constant.numeric.octal.erebos",
+          "match": "\\b0o[0-7_]+\\b"
+        },
+        {
+          "name": "constant.numeric.binary.erebos",
+          "match": "\\b0b[01_]+\\b"
+        },
+        {
+          "name": "constant.numeric.decimal.erebos",
+          "match": "\\b[0-9][0-9_]*\\b"
+        },
+        {
+          "name": "constant.language.boolean.erebos",
+          "match": "\\b(true|false)\\b"
+        }
+      ]
+    },
+    "escapes": {
+      "patterns": [
+        {
+          "name": "constant.character.escape.erebos",
+          "match": "\\\\(?:x[0-9A-Fa-f]{2}|[nrt\\\\'\"0])"
+        },
+        {
+          "name": "invalid.illegal.escape.erebos",
+          "match": "\\\\."
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "match": "\\b(fn)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.function.erebos" },
+            "2": { "name": "entity.name.function.erebos" }
+          }
+        },
+        {
+          "match": "\\b(struct|enum|impl|type)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.erebos" },
+            "2": { "name": "entity.name.type.erebos" }
+          }
+        },
+        {
+          "match": "\\b(peripheral)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.peripheral.erebos" },
+            "2": { "name": "entity.name.type.erebos" }
+          }
+        },
+        {
+          "match": "\\b(mod)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.module.erebos" },
+            "2": { "name": "entity.name.namespace.erebos" }
+          }
+        },
+        {
+          "match": "\\b(const|static)\\s+(?:(mut)\\s+)?([A-Za-z_][A-Za-z0-9_]*)(?=\\s*:)",
+          "captures": {
+            "1": { "name": "storage.modifier.erebos" },
+            "2": { "name": "storage.modifier.mut.erebos" },
+            "3": { "name": "variable.other.constant.erebos" }
+          }
+        }
+      ]
+    },
+    "contextual": {
+      "comment": "Words that are no keywords in the lexer (reference, Lexical structure): coloured only in the place the parser recognizes them.",
+      "patterns": [
+        {
+          "name": "keyword.other.erebos",
+          "match": "\\b(memory)\\b(?=\\s*\\{)"
+        },
+        {
+          "name": "keyword.other.erebos",
+          "match": "\\b(region)\\b(?=\\s+[A-Za-z_])"
+        },
+        {
+          "name": "keyword.other.erebos",
+          "match": "\\b(origin|size)\\b(?=\\s*:)"
+        },
+        {
+          "match": "\\b(code|data|stack)\\s+(in)\\b",
+          "captures": {
+            "1": { "name": "keyword.other.erebos" },
+            "2": { "name": "keyword.other.erebos" }
+          }
+        },
+        {
+          "name": "keyword.other.erebos",
+          "match": "\\b(at|over|step)\\b(?=\\s+(?:0[xob])?[0-9])"
+        },
+        {
+          "name": "keyword.other.erebos",
+          "match": "\\b(read|write)\\b(?=\\s+(?:read\\b|write\\b|[A-Za-z_][A-Za-z0-9_]*\\s*:))"
+        },
+        {
+          "name": "keyword.other.erebos",
+          "match": "\\b(clears|sets|toggles|modifies)\\b(?=\\s)"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.erebos",
+          "match": "\\b(if|else|match|while|loop|break|continue|return)\\b"
+        },
+        {
+          "name": "keyword.control.erebos",
+          "match": "\\b(critical)\\b"
+        },
+        {
+          "name": "keyword.other.unsafe.erebos",
+          "match": "\\b(unsafe)\\b"
+        },
+        {
+          "name": "keyword.other.erebos",
+          "match": "\\b(comptime|asm|entry|extern|interrupt|panic|pub|use|crate|super|volatile|let|as)\\b"
+        },
+        {
+          "name": "storage.modifier.erebos",
+          "match": "\\b(mut)\\b"
+        },
+        {
+          "match": "(&)\\s*(raw)\\b",
+          "captures": {
+            "1": { "name": "keyword.operator.erebos" },
+            "2": { "name": "keyword.other.erebos" }
+          }
+        },
+        {
+          "name": "variable.language.self.erebos",
+          "match": "\\b(self|Self)\\b"
+        },
+        {
+          "name": "support.function.builtin.erebos",
+          "match": "\\b(size_of|align_of|offset_of)\\b"
+        },
+        {
+          "name": "support.function.builtin.erebos",
+          "match": "\\b(assert|len|slice|end)\\b(?=\\s*\\()"
+        },
+        {
+          "name": "storage.type.erebos",
+          "match": "\\b(fn|struct|enum|impl|type|mod)\\b"
+        },
+        {
+          "name": "storage.modifier.erebos",
+          "match": "\\b(const|static)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "storage.type.primitive.erebos",
+          "match": "\\b(u8|u16|u32|u64|usize|i8|i16|i32|i64|isize|bool)\\b"
+        },
+        {
+          "name": "support.type.erebos",
+          "match": "\\b(Option|Result)\\b"
+        },
+        {
+          "name": "support.constant.erebos",
+          "match": "\\b(Some|None|Ok|Err)\\b"
+        },
+        {
+          "name": "entity.name.type.erebos",
+          "match": "\\b[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*\\b|\\b[A-Z]\\b"
+        },
+        {
+          "name": "constant.other.erebos",
+          "match": "\\b[A-Z][A-Z0-9_]+\\b"
+        }
+      ]
+    },
+    "calls": {
+      "patterns": [
+        {
+          "name": "entity.name.function.call.erebos",
+          "match": "\\b[a-z_][A-Za-z0-9_]*(?=\\s*\\()"
+        },
+        {
+          "name": "variable.other.member.erebos",
+          "match": "(?<=\\.)[A-Za-z_][A-Za-z0-9_]*\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.arrow.erebos",
+          "match": "->|=>"
+        },
+        {
+          "name": "keyword.operator.path.erebos",
+          "match": "::"
+        },
+        {
+          "name": "keyword.operator.range.erebos",
+          "match": "\\.\\.=|\\.\\."
+        },
+        {
+          "name": "keyword.operator.comparison.erebos",
+          "match": "==|!=|<=|>="
+        },
+        {
+          "name": "keyword.operator.assignment.erebos",
+          "match": "(?:<<|>>|[-+*/%&|^])?="
+        },
+        {
+          "name": "keyword.operator.logical.erebos",
+          "match": "&&|\\|\\||!"
+        },
+        {
+          "name": "keyword.operator.arithmetic.erebos",
+          "match": "<<|>>|[-+*/%&|^~]"
+        },
+        {
+          "name": "keyword.operator.comparison.erebos",
+          "match": "<|>"
+        },
+        {
+          "name": "keyword.operator.question.erebos",
+          "match": "\\?"
+        }
+      ]
+    }
+  }
+}

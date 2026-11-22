@@ -83,6 +83,7 @@ docs/open-findings.md Minor findings left open, to work off between steps
 src/            Compiler (single crate; modules per layer, see ADR 0003)
 src/svd/        `erebos svd`, the generator of Erebos source from SVD (ADR 0070 to 0072); no layer of the compiler
 rt/             The `core` module in Erebos, built into every program (ADR 0020, 0052)
+editors/vscode/ VS Code extension: syntax highlighting for `.ers` (a TextMate grammar); no layer of the compiler
 tests/ui/       Snapshot tests per compiler stage
 tests/e2e/      Programs run on QEMU, with expected output and exit code
 tests/boards/   One board module per target (`mod board;` of the e2e and generated programs), with a C file where the board needs one

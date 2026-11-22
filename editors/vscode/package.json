@@ -1,0 +1,40 @@
+{
+  "name": "erebos",
+  "displayName": "Erebos",
+  "description": "Syntax highlighting and editor settings for the Erebos language (.ers).",
+  "version": "0.1.0",
+  "publisher": "erebos",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "erebos",
+        "aliases": [
+          "Erebos",
+          "erebos"
+        ],
+        "extensions": [
+          ".ers"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./icons/erebos-light.png",
+          "dark": "./icons/erebos-dark.png"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "erebos",
+        "scopeName": "source.erebos",
+        "path": "./syntaxes/erebos.tmLanguage.json"
+      }
+    ]
+  }
+}
