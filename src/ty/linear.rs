@@ -434,6 +434,7 @@ fn operands_of<'a>(expr: &'a Expr, operands: &mut Vec<&'a Expr>, blocks: &mut Ve
         | ExprKind::ContextVariant(_, _, None)
         | ExprKind::Local(_)
         | ExprKind::ComptimeParam(_)
+        | ExprKind::MadeType(_)
         | ExprKind::Continue { .. }
         | ExprKind::Break { value: None, .. }
         | ExprKind::Return(None) => {}

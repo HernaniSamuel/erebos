@@ -1,0 +1,61 @@
+// emit: hir
+// Types made by functions, lowered (ADR 0129). The members are lowered once,
+// whatever the instances of the function: `T` and `N` are the `comptime`
+// parameters of the instance, a constant of the module is seen, and `Self` is
+// the type itself, a body that makes it. A function that makes a type is
+// still a function: its body holds the expression.
+const SLOTS: usize = 4;
+
+struct Plain {
+    a: u32,
+}
+
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    assert(N > 0);
+    struct {
+        slots: [T; N],
+        head: usize,
+        pub count: usize,
+        next: *const Self,
+        again: *const Ring(T, N),
+        fixed: [u8; SLOTS],
+        plain: Plain,
+    }
+}
+
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+        Both(T, *const Self) = 1 + 1,
+    }
+}
+
+fn Point3() -> type {
+    struct {
+        x: i32,
+        y: i32,
+        z: i32,
+        link: *const Self,
+    }
+}
+
+mod inner {
+    pub const LIMIT: u8 = 8;
+
+    pub fn Pair(comptime A: type, comptime B: type) -> type {
+        struct {
+            pub first: A,
+            pub second: B,
+            limit: [u8; LIMIT],
+        }
+    }
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

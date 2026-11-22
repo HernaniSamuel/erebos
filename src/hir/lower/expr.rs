@@ -387,6 +387,14 @@ impl Lowerer<'_> {
             self.unknown_self(name);
             return None;
         }
+        // In the members of a made type, `Self` is the type itself
+        // (ADR 0129).
+        if let Some(name) = plain_name(path)
+            && name.name == "Self"
+            && let Some(id) = self.made_self
+        {
+            return Some(ExprKind::MadeType(id));
+        }
         // A built-in type is a value of type `type` (ADR 0125).
         if let Some(name) = plain_name(path) {
             if name.name == "bool" {
@@ -441,7 +449,13 @@ impl Lowerer<'_> {
                     format!("{}, which is not a value", self.type_fn_what(def)),
                 )
                 .help(format!("call it: `{}(...)`", written(path))),
-            Named::Missing(module) => self.missing(diag, path, module, "not found"),
+            Named::Missing(module) => {
+                if let Some(name) = self.hidden_local(path) {
+                    self.hidden_local_error(&name);
+                    return None;
+                }
+                self.missing(diag, path, module, "not found")
+            }
             Named::NoFunction(def) => {
                 self.no_function(Some(diag), def, last_segment(path));
                 return None;
@@ -449,6 +463,29 @@ impl Lowerer<'_> {
         };
         self.diags.push(diag);
         None
+    }
+
+    /// The variable of the function around the made type being lowered that
+    /// `path` is the name of, if it is one: the members of a made type do not
+    /// see it (ADR 0129).
+    pub(super) fn hidden_local(&self, path: &ast::Path) -> Option<ast::Ident> {
+        let name = plain_name(path)?;
+        (self.hidden_scopes.iter())
+            .any(|scope| scope.contains_key(&name.name))
+            .then(|| name.clone())
+    }
+
+    /// `resolve::unknown-name` for `name`, a variable of the function that a
+    /// made type does not see (ADR 0129).
+    pub(super) fn hidden_local_error(&mut self, name: &ast::Ident) {
+        self.diags.push(
+            Diagnostic::error(
+                "resolve::unknown-name",
+                format!("cannot find `{}` in this scope", name.name),
+            )
+            .label(name.span, "a variable of the function, which a made type does not see")
+            .help("the members of a made type see the items of the module, the `comptime` parameters of its function and `Self`, but none of its variables: write the expression in the member, or compute it with a function (ADR 0129)"),
+        );
     }
 
     /// Resolves the callee of a call: a function, or a variant built with
@@ -840,6 +877,7 @@ impl Lowerer<'_> {
             }
             ast::ExprKind::Comptime(inner) => ExprKind::Comptime(self.comptime_operand(inner)),
             ast::ExprKind::Asm(asm) => ExprKind::Asm(Box::new(self.asm(asm))),
+            ast::ExprKind::MadeType(made) => self.made_type(expr, made),
         };
         Expr {
             id,

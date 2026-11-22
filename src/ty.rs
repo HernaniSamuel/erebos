@@ -1166,6 +1166,7 @@ impl Checker<'_, '_> {
             ExprKind::TypeValue(Ty::Error) => Ty::Error,
             ExprKind::TypeValue(_) => Ty::Type,
             ExprKind::NotAType(what) => self.not_a_type_path(expr, what),
+            ExprKind::MadeType(_) => self.made_type_unbuilt(expr),
             ExprKind::PtrTy { pointee, .. } => self.ptr_type(f, pointee),
             ExprKind::AppliedTy(_, args) => self.applied_type(f, args),
             ExprKind::Array(elems)

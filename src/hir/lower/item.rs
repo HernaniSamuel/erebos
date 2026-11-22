@@ -6,9 +6,10 @@ use std::collections::HashMap;
 use crate::diag::Diagnostic;
 use crate::hir::{
     ArrayLen, BitFieldDef, BitStructDef, BitStructId, Block, Comptime, ConstDef, ConstId, EnumDef,
-    EnumId, Expr, FieldDef, Fn, FnId, FnKind, FnOwner, HandlerVector, IntTy, ModuleDef, ModuleId,
-    NeverPosition, PayloadDef, PeripheralByValue, StaticDef, StaticId, StructDef, Ty,
-    UnsizedPosition, VariantDef, VariantValue, Visibility,
+    EnumId, Expr, ExprKind, FieldDef, Fn, FnId, FnKind, FnOwner, HandlerVector, IntTy, LocalId,
+    MadeTypeDef, MadeTypeId, MadeTypeKind, ModuleDef, ModuleId, NeverPosition, PayloadDef,
+    PeripheralByValue, StaticDef, StaticId, StructDef, Ty, UnsizedPosition, VariantDef,
+    VariantValue, Visibility,
 };
 use crate::span::Span;
 use crate::syntax::ast;
@@ -48,17 +49,20 @@ impl Lowerer<'_> {
             reachable: Vec::new(),
             // Filled in by `lower`, from the `impl` blocks.
             fns: Vec::new(),
-            fields: decl
-                .fields
-                .iter()
-                .map(|field| FieldDef {
-                    name: field.name.name.clone(),
-                    span: field.name.span,
-                    vis: visibility(field.vis),
-                    ty: self.memory_ty(&field.ty, NeverPosition::Field),
-                })
-                .collect(),
+            fields: self.field_defs(&decl.fields),
         }
+    }
+
+    /// The fields of a struct, declared or made, each with a type of memory.
+    fn field_defs(&mut self, fields: &[ast::FieldDecl]) -> Vec<FieldDef> {
+        (fields.iter())
+            .map(|field| FieldDef {
+                name: field.name.name.clone(),
+                span: field.name.span,
+                vis: visibility(field.vis),
+                ty: self.memory_ty(&field.ty, NeverPosition::Field),
+            })
+            .collect()
     }
 
     /// `resolve::duplicate-field` for each field name of `names`, in source
@@ -650,31 +654,14 @@ impl Lowerer<'_> {
             .iter()
             .any(|variant| !variant.payload.is_empty());
         let copy = self.enum_attrs(&decl.attrs, payloads);
-        let mut seen: HashMap<&str, Span> = HashMap::new();
-        for variant in &decl.variants {
-            if let Some(&first) = seen.get(variant.name.name.as_str()) {
-                self.diags.push(
-                    Diagnostic::error(
-                        "resolve::duplicate-variant",
-                        format!(
-                            "the variant `{}` is declared more than once",
-                            variant.name.name
-                        ),
-                    )
-                    .label(variant.name.span, "declared again here")
-                    .label(first, "first declared here"),
-                );
-            }
-            seen.entry(&variant.name.name).or_insert(variant.name.span);
-        }
+        self.duplicate_variants(&decl.variants);
         if decl.variants.is_empty() {
-            self.diags.push(
-                Diagnostic::error(
-                    "resolve::empty-enum",
-                    format!("`{}` has no variants", self.path_of(self.module, &decl.name.name)),
-                )
-                .label(decl.name.span, "an enum needs at least one variant")
-                .help("an enum names values of its integer type; without variants, use the integer type itself (ADR 0035)"),
+            self.empty_enum(
+                format!(
+                    "`{}` has no variants",
+                    self.path_of(self.module, &decl.name.name)
+                ),
+                decl.name.span,
             );
         }
         let ty = self.enum_tys[id.0 as usize];
@@ -739,6 +726,189 @@ impl Lowerer<'_> {
             fns: Vec::new(),
         };
         (def, bodies)
+    }
+
+    /// A type made by the function being lowered, written as the expression
+    /// `expr` (ADR 0129): its members are lowered once, in the scope of the
+    /// module's items, the function's `comptime` parameters and `Self`, the
+    /// type itself. It is the final expression of the body of a function
+    /// whose return type is written `type` (`fn_decl` finds it); anywhere else
+    /// it is `resolve::made-type-position`.
+    pub(super) fn made_type(&mut self, expr: &ast::Expr, made: &ast::MadeType) -> ExprKind {
+        if self.made_type_site != Some(expr.span) {
+            self.made_type_position(made.keyword);
+            return ExprKind::Unit;
+        }
+        self.made_type_site = None;
+        let id = MadeTypeId(self.made_types.len() as u32);
+        // The members see the `comptime` parameters and no other variable of
+        // the function: what is around them waits in `hidden_scopes`, so that
+        // a name found there is reported as what it is.
+        let visible = self.comptime_scope();
+        self.hidden_scopes = std::mem::replace(&mut self.scopes, vec![visible]);
+        let outer_self = self.made_self.replace(id);
+        let kind = match &made.kind {
+            ast::MadeTypeKind::Struct(fields) => {
+                self.duplicate_fields(fields.iter().map(|field| &field.name));
+                MadeTypeKind::Struct {
+                    fields: self.field_defs(fields),
+                }
+            }
+            ast::MadeTypeKind::Enum { ty, variants } => self.made_enum(made.keyword, ty, variants),
+        };
+        self.made_self = outer_self;
+        self.scopes = std::mem::take(&mut self.hidden_scopes);
+        self.made_types.push(MadeTypeDef {
+            maker: self.current_fn,
+            keyword: made.keyword,
+            module: self.module,
+            kind,
+        });
+        ExprKind::MadeType(id)
+    }
+
+    /// The members of the made enum written at `keyword`: its variants, each
+    /// with the types of its payload and a body computing its value, of the
+    /// integer type `ty` (ADR 0035, 0039, 0129).
+    fn made_enum(
+        &mut self,
+        keyword: Span,
+        ty: &ast::Ty,
+        variants: &[ast::VariantDecl],
+    ) -> MadeTypeKind {
+        let int = super::enum_int_type(ty, self.diags);
+        self.duplicate_variants(variants);
+        if variants.is_empty() {
+            self.empty_enum("this enum has no variants".to_owned(), keyword);
+        }
+        let variants = variants
+            .iter()
+            .map(|variant| {
+                let payload = (variant.payload.iter())
+                    .map(|ty| PayloadDef {
+                        span: Some(ty.span),
+                        ty: self.memory_ty(ty, NeverPosition::Payload),
+                    })
+                    .collect();
+                let value = self.comptime_value(
+                    &variant.value,
+                    &variant.name.name,
+                    Ty::Int(int),
+                    Comptime::Value,
+                );
+                VariantDef {
+                    name: variant.name.name.clone(),
+                    span: Some(variant.name.span),
+                    payload,
+                    value: VariantValue::Comptime(value),
+                }
+            })
+            .collect();
+        MadeTypeKind::Enum {
+            int,
+            int_span: ty.span,
+            variants,
+        }
+    }
+
+    /// The scope that the members of a made type see of the function around
+    /// them: its `comptime` parameters, which an instance gives constants.
+    fn comptime_scope(&self) -> HashMap<String, LocalId> {
+        let (Some(generic), Some(params)) = (&self.generic, self.scopes.first()) else {
+            return HashMap::new();
+        };
+        (params.iter())
+            .filter(|(_, local)| generic.params.contains(local))
+            .map(|(name, &local)| (name.clone(), local))
+            .collect()
+    }
+
+    /// The span of the final expression of the body of `decl`, if the return
+    /// type is written `type` and that expression is a made type: the one place
+    /// a type is made (ADR 0129).
+    pub(super) fn made_type_site(decl: &ast::FnDecl) -> Option<Span> {
+        let tail = decl.body.as_ref()?.tail.as_ref()?;
+        let returns_type = decl
+            .ret
+            .as_ref()
+            .is_some_and(|ret| matches!(ret.kind, ast::TyKind::Type));
+        (returns_type && matches!(tail.kind, ast::ExprKind::MadeType(_))).then_some(tail.span)
+    }
+
+    /// `resolve::made-type-position` for the made type whose keyword is at
+    /// `keyword` (ADR 0129).
+    fn made_type_position(&mut self, keyword: Span) {
+        self.diags.push(
+            Diagnostic::error(
+                "resolve::made-type-position",
+                "a type is made only as the final expression of a function that returns `type`",
+            )
+            .label(keyword, "not the final expression of such a function")
+            .help("make it the last expression of the body of a function whose return type is written `type`, as in `fn Pair(comptime T: type) -> type { struct { a: T, b: T } }`; `return struct { .. };` does not make one, and a function makes at most one type (ADR 0129)"),
+        );
+    }
+
+    /// `resolve::made-type-parameter` for each parameter of `decl`, a function
+    /// that makes a type, that is not `comptime`, a receiver included: the
+    /// arguments of an instance are what tells two made types apart
+    /// (ADR 0129).
+    pub(super) fn made_type_parameters(&mut self, decl: &ast::FnDecl) {
+        let help = "every parameter of a function that makes a type is `comptime`, so that the arguments of an instance, which tell two made types apart, are the whole of what the type depends on (ADR 0129)";
+        if let Some(receiver) = &decl.receiver {
+            self.diags.push(
+                Diagnostic::error(
+                    "resolve::made-type-parameter",
+                    "the receiver of a function that makes a type is not `comptime`",
+                )
+                .label(receiver.span, "not `comptime`")
+                .help(help),
+            );
+        }
+        for param in decl.params.iter().filter(|param| param.comptime.is_none()) {
+            self.diags.push(
+                Diagnostic::error(
+                    "resolve::made-type-parameter",
+                    format!(
+                        "the parameter `{}` of a function that makes a type is not `comptime`",
+                        param.name.name
+                    ),
+                )
+                .label(param.name.span, "not `comptime`")
+                .help(format!("write `comptime {}: ...`; {help}", param.name.name)),
+            );
+        }
+    }
+
+    /// `resolve::duplicate-variant` for each variant of `variants`, in source
+    /// order, that an earlier one has (ADR 0035).
+    fn duplicate_variants(&mut self, variants: &[ast::VariantDecl]) {
+        let mut seen: HashMap<&str, Span> = HashMap::new();
+        for variant in variants {
+            if let Some(&first) = seen.get(variant.name.name.as_str()) {
+                self.diags.push(
+                    Diagnostic::error(
+                        "resolve::duplicate-variant",
+                        format!(
+                            "the variant `{}` is declared more than once",
+                            variant.name.name
+                        ),
+                    )
+                    .label(variant.name.span, "declared again here")
+                    .label(first, "first declared here"),
+                );
+            }
+            seen.entry(&variant.name.name).or_insert(variant.name.span);
+        }
+    }
+
+    /// `resolve::empty-enum`, with `message`, for an enum that `span` names or
+    /// starts (ADR 0035).
+    fn empty_enum(&mut self, message: String, span: Span) {
+        self.diags.push(
+            Diagnostic::error("resolve::empty-enum", message)
+                .label(span, "an enum needs at least one variant")
+                .help("an enum names values of its integer type; without variants, use the integer type itself (ADR 0035)"),
+        );
     }
 
     /// A `mod`: it takes no attributes. The driver has put the items of a
@@ -1018,6 +1188,10 @@ impl Lowerer<'_> {
         self.locals.clear();
         self.scopes.clear();
         self.loops.clear();
+        self.made_type_site = Self::made_type_site(decl);
+        if self.made_type_site.is_some() {
+            self.made_type_parameters(decl);
+        }
         // The return type of a generic function may name its `comptime`
         // parameters, so it is lowered after them (ADR 0126).
         let generic = decl.params.iter().any(|param| param.comptime.is_some());
@@ -1082,6 +1256,7 @@ impl Lowerer<'_> {
                 .map_or(Ty::Unit, |ty| self.ty(ty, UnsizedPosition::Return)),
         };
         let body = decl.body.as_ref().map(|body| self.block(body));
+        self.made_type_site = None;
         self.scopes.pop();
         let kind = match &decl.kind {
             ast::FnKind::Plain if naked => FnKind::Naked,

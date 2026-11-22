@@ -719,6 +719,29 @@ pub enum ExprKind {
     Return(Option<Box<Expr>>),
     /// `asm("template", operands, options(...))` (ADR 0079).
     Asm(AsmExpr),
+    /// `struct { fields }` or `enum: T { variants }`, a type made by the
+    /// function it is the final expression of (ADR 0129). Where it may be
+    /// written is checked when names are resolved.
+    MadeType(MadeType),
+}
+
+/// A struct or an enum written as an expression, without a name
+/// (ADR 0129): the fields and variants are those of the items.
+#[derive(Debug)]
+pub struct MadeType {
+    /// The span of `struct` or `enum`, where the diagnostics about the type
+    /// are located.
+    pub keyword: Span,
+    pub kind: MadeTypeKind,
+}
+
+#[derive(Debug)]
+pub enum MadeTypeKind {
+    /// `struct { field: Type, ... }`
+    Struct(Vec<FieldDecl>),
+    /// `enum: Type { Variant = value, ... }`, the integer type written after
+    /// `:`.
+    Enum { ty: Ty, variants: Vec<VariantDecl> },
 }
 
 /// A string literal (ADR 0079): the bytes it holds, with its escapes

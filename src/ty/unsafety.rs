@@ -607,6 +607,7 @@ fn children_of<'a>(expr: &'a Expr, out: &mut Vec<&'a Expr>) {
         | ExprKind::ContextVariant(_, _, None)
         | ExprKind::Local(_)
         | ExprKind::ComptimeParam(_)
+        | ExprKind::MadeType(_)
         | ExprKind::Continue { .. }
         | ExprKind::Break { value: None, .. }
         | ExprKind::Return(None) => {}

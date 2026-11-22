@@ -192,7 +192,10 @@ impl Checker<'_, '_> {
     /// type where `expected` is `type`.
     pub(super) fn is_type_expr(&mut self, f: &Fn, expr: &Expr, expected: Option<Ty>) -> bool {
         match &expr.kind {
-            ExprKind::TypeValue(_) | ExprKind::PtrTy { .. } | ExprKind::AppliedTy(..) => true,
+            ExprKind::TypeValue(_)
+            | ExprKind::PtrTy { .. }
+            | ExprKind::AppliedTy(..)
+            | ExprKind::MadeType(_) => true,
             ExprKind::Unit => expected == Some(Ty::Type),
             ExprKind::Const(id) => self.norm(self.hir.const_(*id).ty) == Ty::Type,
             ExprKind::Local(id) => self.local_ty(f, *id) == Ty::Type,
@@ -210,6 +213,20 @@ impl Checker<'_, '_> {
             },
             _ => false,
         }
+    }
+
+    /// A made type expression (ADR 0129) has type `type`. Until made types
+    /// are built, reported with `ty::made-type-unbuilt`, a diagnostic of
+    /// this step of the milestone and of no other.
+    pub(super) fn made_type_unbuilt(&mut self, expr: &Expr) -> Ty {
+        self.q.diags.push(
+            Diagnostic::error(
+                "ty::made-type-unbuilt",
+                "types made by functions are built in a later step",
+            )
+            .label(expr.span, "a made type, lowered but not yet built"),
+        );
+        Ty::Type
     }
 
     /// A part of a type written as an expression: an expression of type

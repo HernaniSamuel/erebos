@@ -8,10 +8,10 @@ use crate::syntax::ast::{
     AccessMode, Arm, AsmExpr, AsmOperand, AsmOperandKind, AsmOption, AsmOptionKind, AsmReg, Attr,
     BinOp, BitFieldDecl, BitStructDecl, Block, ClusterDecl, ComptimeDecl, ConstDecl, EntryDecl,
     EnumDecl, Expr, ExprKind, FieldDecl, FieldInit, File, FnDecl, FnKind, Ident, ImplDecl, Item,
-    Let, LogicalOp, MemoryDecl, ModDecl, Param, Path, Pattern, PatternKind, PeripheralDecl,
-    PeripheralTypeDecl, Placement, PlacementKind, ReadEffect, Receiver, ReceiverKind, RegionDecl,
-    RegisterDecl, StaticDecl, Stmt, StrLit, StructDecl, SymTarget, Ty, TyKind, UnOp, UseDecl,
-    UseName, VariantDecl, Visibility, WriteAction, WriteEffect,
+    Let, LogicalOp, MadeType, MadeTypeKind, MemoryDecl, ModDecl, Param, Path, Pattern, PatternKind,
+    PeripheralDecl, PeripheralTypeDecl, Placement, PlacementKind, ReadEffect, Receiver,
+    ReceiverKind, RegionDecl, RegisterDecl, StaticDecl, Stmt, StrLit, StructDecl, SymTarget, Ty,
+    TyKind, UnOp, UseDecl, UseName, VariantDecl, Visibility, WriteAction, WriteEffect,
 };
 use crate::syntax::lexer;
 use crate::syntax::token::{Token, TokenKind};
@@ -911,8 +911,21 @@ impl Parser<'_> {
         start: Span,
         name: Ident,
     ) -> PResult<StructDecl> {
+        let fields = self.struct_fields()?;
+        Ok(StructDecl {
+            attrs,
+            vis,
+            name,
+            fields,
+            span: start.to(self.tokens[self.pos - 1].span),
+        })
+    }
+
+    /// `{ field: Type, ... }`, the fields of a struct item or of a made
+    /// struct, with an optional trailing comma (ADR 0021, 0129).
+    fn struct_fields(&mut self) -> PResult<Vec<FieldDecl>> {
         self.expect(TokenKind::LBrace)?;
-        let fields = self.brace_list(|p| {
+        self.brace_list(|p| {
             let vis = p.field_visibility();
             let name = p.ident()?;
             p.expect(TokenKind::Colon)?;
@@ -927,13 +940,6 @@ impl Parser<'_> {
                 ));
             }
             Ok(FieldDecl { vis, name, ty })
-        })?;
-        Ok(StructDecl {
-            attrs,
-            vis,
-            name,
-            fields,
-            span: start.to(self.tokens[self.pos - 1].span),
         })
     }
 
@@ -1146,8 +1152,23 @@ impl Parser<'_> {
             return Err(Reported);
         }
         let ty = self.ty()?;
+        let variants = self.enum_variants()?;
+        Ok(EnumDecl {
+            attrs,
+            vis,
+            name,
+            ty,
+            variants,
+            span: start.to(self.tokens[self.pos - 1].span),
+        })
+    }
+
+    /// `{ Variant = value, Variant(T, ...) = value, ... }`, the variants of
+    /// an enum item or of a made enum, with an optional trailing comma
+    /// (ADR 0035, 0039, 0129).
+    fn enum_variants(&mut self) -> PResult<Vec<VariantDecl>> {
         self.expect(TokenKind::LBrace)?;
-        let variants = self.brace_list(|p| {
+        self.brace_list(|p| {
             let name = p.ident()?;
             let payload = match p.eat(TokenKind::LParen) {
                 Some(open) => p.payload(&name, open)?,
@@ -1190,14 +1211,28 @@ impl Parser<'_> {
                 payload,
                 value,
             })
-        })?;
-        Ok(EnumDecl {
-            attrs,
-            vis,
-            name,
-            ty,
-            variants,
-            span: start.to(self.tokens[self.pos - 1].span),
+        })
+    }
+
+    /// `struct { field: Type, ... }` or `enum: Type { Variant = value, ... }`
+    /// in an expression, a type made by the function it ends (ADR 0129).
+    /// At `struct` followed by `{`, or `enum` followed by `:`.
+    fn made_type(&mut self) -> PResult<Expr> {
+        let keyword = self.bump();
+        let kind = if keyword.kind == TokenKind::Struct {
+            MadeTypeKind::Struct(self.struct_fields()?)
+        } else {
+            self.expect(TokenKind::Colon)?;
+            let ty = self.ty()?;
+            let variants = self.enum_variants()?;
+            MadeTypeKind::Enum { ty, variants }
+        };
+        Ok(Expr {
+            span: keyword.span.to(self.tokens[self.pos - 1].span),
+            kind: ExprKind::MadeType(MadeType {
+                keyword: keyword.span,
+                kind,
+            }),
         })
     }
 
@@ -2460,6 +2495,14 @@ impl Parser<'_> {
                     ExprKind::Return(value)
                 };
                 return Ok(Expr { kind, span });
+            }
+            // `struct {` and `enum :` begin a made type; `struct Name` is
+            // not an expression, and stays the error it is (ADR 0129).
+            TokenKind::Struct if self.peek_second() == TokenKind::LBrace => {
+                return self.made_type();
+            }
+            TokenKind::Enum if self.peek_second() == TokenKind::Colon => {
+                return self.made_type();
             }
             TokenKind::If => return self.if_expr(),
             TokenKind::Match => return self.match_expr(),

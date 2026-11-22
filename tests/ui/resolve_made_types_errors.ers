@@ -1,0 +1,158 @@
+// emit: hir
+// What name resolution reports of types made by functions (ADR 0129). A type
+// is made only as the final expression of the body of a function whose return
+// type is written `type`, and every parameter of such a function is `comptime`.
+// The members of a type see the items of the module, the `comptime` parameters
+// and `Self`, and no variable of the function.
+const SIZE: usize = 4;
+
+struct Plain {
+    a: u32,
+}
+
+// Placed: the final expression, after statements. Nothing is reported.
+fn placed(comptime T: type, comptime N: usize) -> type {
+    let n: usize = 2;
+    assert(n > 0);
+    struct {
+        a: [T; N],
+        b: [u8; SIZE],
+        c: *const Self,
+        d: Plain,
+    }
+}
+
+// Not placed: a nested block, both branches of an `if`, a `let` initializer,
+// `return`, a statement before a made type that is placed or before another
+// final expression, a constant, a function that does not return `type` written,
+// and one that returns an alias of `type`.
+fn in_block() -> type {
+    {
+        struct { a: u32 }
+    }
+}
+
+fn in_if(comptime B: bool) -> type {
+    if B {
+        struct { a: u32 }
+    } else {
+        enum: u8 { A = 0 }
+    }
+}
+
+fn in_let() -> type {
+    let t: type = struct { a: u32 };
+    t
+}
+
+fn in_return() -> type {
+    return struct { a: u32 };
+}
+
+fn a_second() -> type {
+    struct { a: u32 };
+    struct { b: u32 }
+}
+
+fn not_final() -> type {
+    struct { a: u32 };
+    u32
+}
+
+const IN_CONST: type = struct { a: u32 };
+
+fn returns_u32() -> u32 {
+    struct { a: u32 }
+}
+
+const AliasOfType: type = type;
+
+fn returns_an_alias() -> AliasOfType {
+    struct { a: u32 }
+}
+
+fn no_return_type() {
+    struct { a: u32 }
+}
+
+// A parameter that is not `comptime`, the receiver of a function of a type
+// too.
+fn plain_parameter(n: usize) -> type {
+    struct { a: u32 }
+}
+
+fn mixed_parameters(a: u8, comptime T: type, mut b: u8) -> type {
+    struct { a: T }
+}
+
+impl Plain {
+    fn receiver(self, comptime T: type) -> type {
+        struct { a: T }
+    }
+}
+
+// Only the position is reported where a type is not made.
+fn plain_parameter_without_a_type(n: usize) -> u32 {
+    struct { a: u32 }
+}
+
+// A member does not see a variable or a parameter of the function.
+fn local_in_a_length(comptime T: type) -> type {
+    let n: usize = 4;
+    struct { a: [T; n] }
+}
+
+fn local_in_a_type(comptime T: type) -> type {
+    let t: type = u8;
+    struct { a: t }
+}
+
+fn local_in_a_variant(comptime T: type) -> type {
+    let v: u8 = 1;
+    enum: u8 { A = v }
+}
+
+fn parameter_in_a_member(comptime T: type, n: usize) -> type {
+    struct { a: [T; n] }
+}
+
+// An item of the module is seen over a variable of the same name.
+fn shadowed(comptime T: type) -> type {
+    let SIZE: usize = 9;
+    struct { a: [T; SIZE] }
+}
+
+// `Self` is the type in its members, and outside them it is not.
+fn self_outside(comptime T: type) -> type {
+    let s: Self = 0;
+    struct { a: T }
+}
+
+fn self_followed() -> type {
+    struct { a: Self::X }
+}
+
+// What items report.
+fn duplicate_fields() -> type {
+    struct { a: u32, a: u8 }
+}
+
+fn duplicate_variants() -> type {
+    enum: u8 { A = 0, A = 1 }
+}
+
+fn no_variants() -> type {
+    enum: u8 {}
+}
+
+fn not_an_integer() -> type {
+    enum: bool { A = 0 }
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

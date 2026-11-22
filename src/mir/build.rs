@@ -516,6 +516,12 @@ impl Builder<'_, '_> {
                 };
                 Some(self.make_type(form, args))
             }
+            // Made types are not built yet: type checking reported it
+            // (`ty::made-type-unbuilt`), and the body is not used.
+            hir::ExprKind::MadeType(_) => {
+                self.failed = true;
+                Some(Operand::Const(Const::Unit))
+            }
             _ => None,
         }
     }
@@ -862,6 +868,7 @@ impl Builder<'_, '_> {
             | hir::ExprKind::TypeValue(_)
             | hir::ExprKind::PtrTy { .. }
             | hir::ExprKind::AppliedTy(..)
+            | hir::ExprKind::MadeType(_)
             | hir::ExprKind::NotAType(_) => {
                 unreachable!(
                     "a peripheral is only reached through its registers, and a type is built by `type_expr`"

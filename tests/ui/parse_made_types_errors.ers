@@ -1,0 +1,37 @@
+// emit: ast
+// What the parser reports of types made by functions (ADR 0129). `struct Name`
+// and `enum Name` in a body are no expressions, whatever follows them, and an
+// `enum` without `:` right after it is not one either. In a made type, the
+// bits and defaults of a bit-field struct, a variant without a value and
+// parentheses without types are the errors they are in an item.
+fn named_struct() {
+    struct Name { x: u32 }
+}
+
+fn named_enum() {
+    enum Name: u8 { A = 0 }
+}
+
+fn enum_without_type() -> type {
+    enum { A = 0 }
+}
+
+fn bits() -> type {
+    struct { x: u32 at 0..=3 }
+}
+
+fn default() -> type {
+    struct { x: u32 = 1 }
+}
+
+fn variant_without_value() -> type {
+    enum: u8 { A }
+}
+
+fn empty_payload() -> type {
+    enum: u8 { A() = 0 }
+}
+
+fn field_without_type() -> type {
+    struct { a }
+}

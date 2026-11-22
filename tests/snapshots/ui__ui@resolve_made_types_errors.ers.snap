@@ -1,0 +1,347 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/resolve_made_types_errors.ers
+---
+--- errors ---
+resolve::made-type-position
+
+  × a type is made only as the final expression of a function that returns `type`
+    ╭─[resolve_made_types_errors.ers:31:9]
+ 30 │     {
+ 31 │         struct { a: u32 }
+    ·         ───┬──
+    ·            ╰── not the final expression of such a function
+ 32 │     }
+    ╰────
+  help: make it the last expression of the body of a function whose return type is written `type`,
+        as in `fn Pair(comptime T: type) -> type { struct { a: T, b: T } }`; `return struct
+        { .. };` does not make one, and a function makes at most one type (ADR 0129)
+resolve::made-type-position
+
+  × a type is made only as the final expression of a function that returns `type`
+    ╭─[resolve_made_types_errors.ers:37:9]
+ 36 │     if B {
+ 37 │         struct { a: u32 }
+    ·         ───┬──
+    ·            ╰── not the final expression of such a function
+ 38 │     } else {
+    ╰────
+  help: make it the last expression of the body of a function whose return type is written `type`,
+        as in `fn Pair(comptime T: type) -> type { struct { a: T, b: T } }`; `return struct
+        { .. };` does not make one, and a function makes at most one type (ADR 0129)
+resolve::made-type-position
+
+  × a type is made only as the final expression of a function that returns `type`
+    ╭─[resolve_made_types_errors.ers:39:9]
+ 38 │     } else {
+ 39 │         enum: u8 { A = 0 }
+    ·         ──┬─
+    ·           ╰── not the final expression of such a function
+ 40 │     }
+    ╰────
+  help: make it the last expression of the body of a function whose return type is written `type`,
+        as in `fn Pair(comptime T: type) -> type { struct { a: T, b: T } }`; `return struct
+        { .. };` does not make one, and a function makes at most one type (ADR 0129)
+resolve::made-type-position
+
+  × a type is made only as the final expression of a function that returns `type`
+    ╭─[resolve_made_types_errors.ers:44:19]
+ 43 │ fn in_let() -> type {
+ 44 │     let t: type = struct { a: u32 };
+    ·                   ───┬──
+    ·                      ╰── not the final expression of such a function
+ 45 │     t
+    ╰────
+  help: make it the last expression of the body of a function whose return type is written `type`,
+        as in `fn Pair(comptime T: type) -> type { struct { a: T, b: T } }`; `return struct
+        { .. };` does not make one, and a function makes at most one type (ADR 0129)
+resolve::made-type-position
+
+  × a type is made only as the final expression of a function that returns `type`
+    ╭─[resolve_made_types_errors.ers:49:12]
+ 48 │ fn in_return() -> type {
+ 49 │     return struct { a: u32 };
+    ·            ───┬──
+    ·               ╰── not the final expression of such a function
+ 50 │ }
+    ╰────
+  help: make it the last expression of the body of a function whose return type is written `type`,
+        as in `fn Pair(comptime T: type) -> type { struct { a: T, b: T } }`; `return struct
+        { .. };` does not make one, and a function makes at most one type (ADR 0129)
+resolve::made-type-position
+
+  × a type is made only as the final expression of a function that returns `type`
+    ╭─[resolve_made_types_errors.ers:53:5]
+ 52 │ fn a_second() -> type {
+ 53 │     struct { a: u32 };
+    ·     ───┬──
+    ·        ╰── not the final expression of such a function
+ 54 │     struct { b: u32 }
+    ╰────
+  help: make it the last expression of the body of a function whose return type is written `type`,
+        as in `fn Pair(comptime T: type) -> type { struct { a: T, b: T } }`; `return struct
+        { .. };` does not make one, and a function makes at most one type (ADR 0129)
+resolve::made-type-position
+
+  × a type is made only as the final expression of a function that returns `type`
+    ╭─[resolve_made_types_errors.ers:58:5]
+ 57 │ fn not_final() -> type {
+ 58 │     struct { a: u32 };
+    ·     ───┬──
+    ·        ╰── not the final expression of such a function
+ 59 │     u32
+    ╰────
+  help: make it the last expression of the body of a function whose return type is written `type`,
+        as in `fn Pair(comptime T: type) -> type { struct { a: T, b: T } }`; `return struct
+        { .. };` does not make one, and a function makes at most one type (ADR 0129)
+resolve::made-type-position
+
+  × a type is made only as the final expression of a function that returns `type`
+    ╭─[resolve_made_types_errors.ers:62:24]
+ 61 │ 
+ 62 │ const IN_CONST: type = struct { a: u32 };
+    ·                        ───┬──
+    ·                           ╰── not the final expression of such a function
+ 63 │ 
+    ╰────
+  help: make it the last expression of the body of a function whose return type is written `type`,
+        as in `fn Pair(comptime T: type) -> type { struct { a: T, b: T } }`; `return struct
+        { .. };` does not make one, and a function makes at most one type (ADR 0129)
+resolve::made-type-position
+
+  × a type is made only as the final expression of a function that returns `type`
+    ╭─[resolve_made_types_errors.ers:65:5]
+ 64 │ fn returns_u32() -> u32 {
+ 65 │     struct { a: u32 }
+    ·     ───┬──
+    ·        ╰── not the final expression of such a function
+ 66 │ }
+    ╰────
+  help: make it the last expression of the body of a function whose return type is written `type`,
+        as in `fn Pair(comptime T: type) -> type { struct { a: T, b: T } }`; `return struct
+        { .. };` does not make one, and a function makes at most one type (ADR 0129)
+resolve::made-type-position
+
+  × a type is made only as the final expression of a function that returns `type`
+    ╭─[resolve_made_types_errors.ers:71:5]
+ 70 │ fn returns_an_alias() -> AliasOfType {
+ 71 │     struct { a: u32 }
+    ·     ───┬──
+    ·        ╰── not the final expression of such a function
+ 72 │ }
+    ╰────
+  help: make it the last expression of the body of a function whose return type is written `type`,
+        as in `fn Pair(comptime T: type) -> type { struct { a: T, b: T } }`; `return struct
+        { .. };` does not make one, and a function makes at most one type (ADR 0129)
+resolve::made-type-position
+
+  × a type is made only as the final expression of a function that returns `type`
+    ╭─[resolve_made_types_errors.ers:75:5]
+ 74 │ fn no_return_type() {
+ 75 │     struct { a: u32 }
+    ·     ───┬──
+    ·        ╰── not the final expression of such a function
+ 76 │ }
+    ╰────
+  help: make it the last expression of the body of a function whose return type is written `type`,
+        as in `fn Pair(comptime T: type) -> type { struct { a: T, b: T } }`; `return struct
+        { .. };` does not make one, and a function makes at most one type (ADR 0129)
+resolve::made-type-parameter
+
+  × the parameter `n` of a function that makes a type is not `comptime`
+    ╭─[resolve_made_types_errors.ers:80:20]
+ 79 │ // too.
+ 80 │ fn plain_parameter(n: usize) -> type {
+    ·                    ┬
+    ·                    ╰── not `comptime`
+ 81 │     struct { a: u32 }
+    ╰────
+  help: write `comptime n: ...`; every parameter of a function that makes a type is `comptime`, so
+        that the arguments of an instance, which tell two made types apart, are the whole of what
+        the type depends on (ADR 0129)
+resolve::made-type-parameter
+
+  × the parameter `a` of a function that makes a type is not `comptime`
+    ╭─[resolve_made_types_errors.ers:84:21]
+ 83 │ 
+ 84 │ fn mixed_parameters(a: u8, comptime T: type, mut b: u8) -> type {
+    ·                     ┬
+    ·                     ╰── not `comptime`
+ 85 │     struct { a: T }
+    ╰────
+  help: write `comptime a: ...`; every parameter of a function that makes a type is `comptime`, so
+        that the arguments of an instance, which tell two made types apart, are the whole of what
+        the type depends on (ADR 0129)
+resolve::made-type-parameter
+
+  × the parameter `b` of a function that makes a type is not `comptime`
+    ╭─[resolve_made_types_errors.ers:84:50]
+ 83 │ 
+ 84 │ fn mixed_parameters(a: u8, comptime T: type, mut b: u8) -> type {
+    ·                                                  ┬
+    ·                                                  ╰── not `comptime`
+ 85 │     struct { a: T }
+    ╰────
+  help: write `comptime b: ...`; every parameter of a function that makes a type is `comptime`, so
+        that the arguments of an instance, which tell two made types apart, are the whole of what
+        the type depends on (ADR 0129)
+resolve::made-type-parameter
+
+  × the receiver of a function that makes a type is not `comptime`
+    ╭─[resolve_made_types_errors.ers:89:17]
+ 88 │ impl Plain {
+ 89 │     fn receiver(self, comptime T: type) -> type {
+    ·                 ──┬─
+    ·                   ╰── not `comptime`
+ 90 │         struct { a: T }
+    ╰────
+  help: every parameter of a function that makes a type is `comptime`, so that the arguments of an
+        instance, which tell two made types apart, are the whole of what the type depends on (ADR
+        0129)
+resolve::made-type-position
+
+  × a type is made only as the final expression of a function that returns `type`
+    ╭─[resolve_made_types_errors.ers:96:5]
+ 95 │ fn plain_parameter_without_a_type(n: usize) -> u32 {
+ 96 │     struct { a: u32 }
+    ·     ───┬──
+    ·        ╰── not the final expression of such a function
+ 97 │ }
+    ╰────
+  help: make it the last expression of the body of a function whose return type is written `type`,
+        as in `fn Pair(comptime T: type) -> type { struct { a: T, b: T } }`; `return struct
+        { .. };` does not make one, and a function makes at most one type (ADR 0129)
+resolve::unknown-name
+
+  × cannot find `n` in this scope
+     ╭─[resolve_made_types_errors.ers:102:21]
+ 101 │     let n: usize = 4;
+ 102 │     struct { a: [T; n] }
+     ·                     ┬
+     ·                     ╰── a variable of the function, which a made type does not see
+ 103 │ }
+     ╰────
+  help: the members of a made type see the items of the module, the `comptime` parameters of its
+        function and `Self`, but none of its variables: write the expression in the member, or
+        compute it with a function (ADR 0129)
+resolve::unknown-name
+
+  × cannot find `t` in this scope
+     ╭─[resolve_made_types_errors.ers:107:17]
+ 106 │     let t: type = u8;
+ 107 │     struct { a: t }
+     ·                 ┬
+     ·                 ╰── a variable of the function, which a made type does not see
+ 108 │ }
+     ╰────
+  help: the members of a made type see the items of the module, the `comptime` parameters of its
+        function and `Self`, but none of its variables: write the expression in the member, or
+        compute it with a function (ADR 0129)
+resolve::unknown-name
+
+  × cannot find `v` in this scope
+     ╭─[resolve_made_types_errors.ers:112:20]
+ 111 │     let v: u8 = 1;
+ 112 │     enum: u8 { A = v }
+     ·                    ┬
+     ·                    ╰── a variable of the function, which a made type does not see
+ 113 │ }
+     ╰────
+  help: the members of a made type see the items of the module, the `comptime` parameters of its
+        function and `Self`, but none of its variables: write the expression in the member, or
+        compute it with a function (ADR 0129)
+resolve::made-type-parameter
+
+  × the parameter `n` of a function that makes a type is not `comptime`
+     ╭─[resolve_made_types_errors.ers:115:44]
+ 114 │ 
+ 115 │ fn parameter_in_a_member(comptime T: type, n: usize) -> type {
+     ·                                            ┬
+     ·                                            ╰── not `comptime`
+ 116 │     struct { a: [T; n] }
+     ╰────
+  help: write `comptime n: ...`; every parameter of a function that makes a type is `comptime`, so
+        that the arguments of an instance, which tell two made types apart, are the whole of what
+        the type depends on (ADR 0129)
+resolve::unknown-name
+
+  × cannot find `n` in this scope
+     ╭─[resolve_made_types_errors.ers:116:21]
+ 115 │ fn parameter_in_a_member(comptime T: type, n: usize) -> type {
+ 116 │     struct { a: [T; n] }
+     ·                     ┬
+     ·                     ╰── a variable of the function, which a made type does not see
+ 117 │ }
+     ╰────
+  help: the members of a made type see the items of the module, the `comptime` parameters of its
+        function and `Self`, but none of its variables: write the expression in the member, or
+        compute it with a function (ADR 0129)
+resolve::unknown-self
+
+  × `Self` is used outside an `impl`
+     ╭─[resolve_made_types_errors.ers:127:12]
+ 126 │ fn self_outside(comptime T: type) -> type {
+ 127 │     let s: Self = 0;
+     ·            ──┬─
+     ·              ╰── no type here
+ 128 │     struct { a: T }
+     ╰────
+  help: `Self` names the type of the `impl` block it is written in (ADR 0113)
+resolve::unknown-self
+
+  × `Self` names nothing but the type in a made type's members
+     ╭─[resolve_made_types_errors.ers:132:17]
+ 131 │ fn self_followed() -> type {
+ 132 │     struct { a: Self::X }
+     ·                 ──┬─
+     ·                   ╰── no functions, variants or literals here
+ 133 │ }
+     ╰────
+  help: inside the members of a made type, `Self` is a type, as in `*const Self`; the functions
+        and variants of a made type are named once it has them (ADR 0129, 0130)
+resolve::duplicate-field
+
+  × the field `a` is declared more than once
+     ╭─[resolve_made_types_errors.ers:137:22]
+ 136 │ fn duplicate_fields() -> type {
+ 137 │     struct { a: u32, a: u8 }
+     ·              ┬       ┬
+     ·              │       ╰── declared again here
+     ·              ╰── first declared here
+ 138 │ }
+     ╰────
+resolve::duplicate-variant
+
+  × the variant `A` is declared more than once
+     ╭─[resolve_made_types_errors.ers:141:23]
+ 140 │ fn duplicate_variants() -> type {
+ 141 │     enum: u8 { A = 0, A = 1 }
+     ·                ┬      ┬
+     ·                │      ╰── declared again here
+     ·                ╰── first declared here
+ 142 │ }
+     ╰────
+resolve::empty-enum
+
+  × this enum has no variants
+     ╭─[resolve_made_types_errors.ers:145:5]
+ 144 │ fn no_variants() -> type {
+ 145 │     enum: u8 {}
+     ·     ──┬─
+     ·       ╰── an enum needs at least one variant
+ 146 │ }
+     ╰────
+  help: an enum names values of its integer type; without variants, use the integer type itself
+        (ADR 0035)
+resolve::enum-type
+
+  × the type of an enum must be an integer type
+     ╭─[resolve_made_types_errors.ers:149:11]
+ 148 │ fn not_an_integer() -> type {
+ 149 │     enum: bool { A = 0 }
+     ·           ──┬─
+     ·             ╰── not an integer type
+ 150 │ }
+     ╰────
+  help: an enum is stored as one of `u8 u16 u32 u64 usize i8 i16 i32 i64 isize` (ADR 0035)

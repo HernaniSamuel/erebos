@@ -6,7 +6,7 @@ use crate::diag::{Diagnostic, Diagnostics};
 use crate::hir::{
     self, BitStructDef, BitStructId, BitStructTy, BuiltinEnum, ComputedUse, ConstId, CoreStart,
     EnumDef, EnumId, EnumTy, ExprId, FileDef, Fn, FnId, FnKind, Hir, IntTy, Local, LocalId,
-    ModuleDef, ModuleId, NeverInMemory, PeripheralByValue, PeripheralId, PeripheralTy,
+    MadeTypeDef, ModuleDef, ModuleId, NeverInMemory, PeripheralByValue, PeripheralId, PeripheralTy,
     PeripheralTypeDef, PeripheralTypeId, ReferenceType, StaticDef, StaticId, StructDef, StructId,
     StructTy, Ty, TypeInMemory, UnsizedType, Visibility, VolatilePeripheral,
 };
@@ -159,26 +159,7 @@ pub fn lower(
     // its tag's, and whether a variant carries a payload (ADR 0039).
     let mut enum_tys = Vec::new();
     for (i, &(decl, module)) in enum_decls.iter().enumerate() {
-        let int = match &decl.ty.kind {
-            ast::TyKind::Named(path)
-                if let Some(int) = path.as_single().and_then(|ty| IntTy::from_name(&ty.name)) =>
-            {
-                int
-            }
-            _ => {
-                diags.push(
-                    Diagnostic::error(
-                        "resolve::enum-type",
-                        "the type of an enum must be an integer type",
-                    )
-                    .label(decl.ty.span, "not an integer type")
-                    .help("an enum is stored as one of `u8 u16 u32 u64 usize i8 i16 i32 i64 isize` (ADR 0035)"),
-                );
-                // Reported; any placeholder works since lowering errors
-                // stop the pipeline.
-                IntTy::U8
-            }
-        };
+        let int = enum_int_type(&decl.ty, diags);
         enum_tys.push(EnumTy {
             id: EnumId(i as u32),
             name: Box::leak(item_path(&modules, module, &decl.name.name).into_boxed_str()),
@@ -288,6 +269,10 @@ pub fn lower(
         comptime_floor: None,
         in_comptime: false,
         generic: None,
+        made_types: Vec::new(),
+        made_type_site: None,
+        made_self: None,
+        hidden_scopes: Vec::new(),
         current_fn: FnId(0),
         struct_tys,
         struct_decls: &struct_decls,
@@ -454,6 +439,7 @@ pub fn lower(
     let peripherals_by_value = lowerer.peripherals_by_value;
     let volatile_peripherals = lowerer.volatile_peripherals;
     let applications = lowerer.applications;
+    let made_types = lowerer.made_types;
     let array_types = lowerer.array_types;
     let reference_types = lowerer.reference_types;
     let modules = lowerer.modules;
@@ -506,6 +492,7 @@ pub fn lower(
         structs,
         bit_structs,
         enums,
+        made_types,
         fns,
         consts,
         statics,
@@ -536,6 +523,32 @@ pub fn lower(
         handlers,
         files,
     })
+}
+
+/// The integer type that an enum, declared or made, is stored as (ADR 0035,
+/// 0129): `ty` as written after its `:`. One that is not an integer type is
+/// reported.
+fn enum_int_type(ty: &ast::Ty, diags: &mut Diagnostics) -> IntTy {
+    match &ty.kind {
+        ast::TyKind::Named(path)
+            if let Some(int) = path.as_single().and_then(|ty| IntTy::from_name(&ty.name)) =>
+        {
+            int
+        }
+        _ => {
+            diags.push(
+                Diagnostic::error(
+                    "resolve::enum-type",
+                    "the type of an enum must be an integer type",
+                )
+                .label(ty.span, "not an integer type")
+                .help("an enum is stored as one of `u8 u16 u32 u64 usize i8 i16 i32 i64 isize` (ADR 0035)"),
+            );
+            // Reported; any placeholder works since lowering errors stop the
+            // pipeline.
+            IntTy::U8
+        }
+    }
 }
 
 /// How many items of each kind `Items` holds: where the program's end and
@@ -1728,6 +1741,19 @@ struct Lowerer<'a> {
     /// The generic function being lowered, if it is one: what its bodies
     /// computed at compile time are part of (ADR 0126).
     generic: Option<GenericScope>,
+    /// The type expressions lowered so far (ADR 0129).
+    made_types: Vec<MadeTypeDef>,
+    /// The span of the expression that may make a type in the function being
+    /// lowered: its final expression, if its return type is written `type`
+    /// and the final expression is a made type. `None` once it is lowered.
+    made_type_site: Option<Span>,
+    /// While the members of a made type are lowered, the type: what `Self`
+    /// names there, whatever the function is a function of (ADR 0129).
+    made_self: Option<hir::MadeTypeId>,
+    /// While the members of a made type are lowered, the scopes of the
+    /// function around them, which they do not see: a name found there is
+    /// reported as a variable a made type does not see (ADR 0129).
+    hidden_scopes: Vec<HashMap<String, LocalId>>,
     /// The id of the function `fn_decl` is lowering.
     current_fn: FnId,
     /// The id of the first body of a value computed at compile time, and

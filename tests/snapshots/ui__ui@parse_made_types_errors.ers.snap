@@ -1,0 +1,126 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/parse_made_types_errors.ers
+---
+--- errors ---
+parser::unexpected-token
+
+  × expected an expression, found `struct`
+   ╭─[parse_made_types_errors.ers:7:20]
+ 6 │ // parentheses without types are the errors they are in an item.
+ 7 │ fn named_struct() {
+   ·                    ▲
+   ·                    ╰── expected an expression
+ 8 │     struct Name { x: u32 }
+   ╰────
+parser::unexpected-token
+
+  × expected an item, found `}`
+    ╭─[parse_made_types_errors.ers:9:1]
+  8 │     struct Name { x: u32 }
+  9 │ }
+    · ┬
+    · ╰── expected an item
+ 10 │ 
+    ╰────
+parser::unexpected-token
+
+  × expected an expression, found `enum`
+    ╭─[parse_made_types_errors.ers:11:18]
+ 10 │ 
+ 11 │ fn named_enum() {
+    ·                  ▲
+    ·                  ╰── expected an expression
+ 12 │     enum Name: u8 { A = 0 }
+    ╰────
+parser::unexpected-token
+
+  × expected an item, found `}`
+    ╭─[parse_made_types_errors.ers:13:1]
+ 12 │     enum Name: u8 { A = 0 }
+ 13 │ }
+    · ┬
+    · ╰── expected an item
+ 14 │ 
+    ╰────
+parser::unexpected-token
+
+  × expected an expression, found `enum`
+    ╭─[parse_made_types_errors.ers:15:33]
+ 14 │ 
+ 15 │ fn enum_without_type() -> type {
+    ·                                 ▲
+    ·                                 ╰── expected an expression
+ 16 │     enum { A = 0 }
+    ╰────
+parser::unexpected-token
+
+  × expected identifier, found `{`
+    ╭─[parse_made_types_errors.ers:16:10]
+ 15 │ fn enum_without_type() -> type {
+ 16 │     enum { A = 0 }
+    ·          ┬
+    ·          ╰── expected identifier
+ 17 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected `,` or `}`, found identifier
+    ╭─[parse_made_types_errors.ers:20:21]
+ 19 │ fn bits() -> type {
+ 20 │     struct { x: u32 at 0..=3 }
+    ·                     ─┬
+    ·                      ╰── expected `,` or `}`
+ 21 │ }
+    ╰────
+  help: only the fields of a bit-field struct have bits, `at BITS`, and defaults, `= VALUE`; a
+        bit-field struct names its integer type after its name, as in `struct Lcr: u8 { ... }`
+        (ADR 0059)
+parser::unexpected-token
+
+  × expected `,` or `}`, found `=`
+    ╭─[parse_made_types_errors.ers:24:21]
+ 23 │ fn default() -> type {
+ 24 │     struct { x: u32 = 1 }
+    ·                     ┬
+    ·                     ╰── expected `,` or `}`
+ 25 │ }
+    ╰────
+  help: only the fields of a bit-field struct have bits, `at BITS`, and defaults, `= VALUE`; a
+        bit-field struct names its integer type after its name, as in `struct Lcr: u8 { ... }`
+        (ADR 0059)
+parser::variant-without-value
+
+  × expected `=`, found `}`
+    ╭─[parse_made_types_errors.ers:28:18]
+ 27 │ fn variant_without_value() -> type {
+ 28 │     enum: u8 { A }
+    ·                  ┬
+    ·                  ╰── expected `= value`
+ 29 │ }
+    ╰────
+  help: every variant states its value, e.g. `A = 0`, so that adding one never renumbers the
+        others (ADR 0035)
+parser::empty-payload
+
+  × the variant `A` has a payload without types
+    ╭─[parse_made_types_errors.ers:32:17]
+ 31 │ fn empty_payload() -> type {
+ 32 │     enum: u8 { A() = 0 }
+    ·                 ─┬
+    ·                  ╰── no types
+ 33 │ }
+    ╰────
+  help: a variant without payload is written without parentheses, `A`, and one with a payload
+        lists its types, as in `A(u8)` (ADR 0039)
+parser::unexpected-token
+
+  × expected `:`, found `}`
+    ╭─[parse_made_types_errors.ers:36:16]
+ 35 │ fn field_without_type() -> type {
+ 36 │     struct { a }
+    ·                ┬
+    ·                ╰── expected `:`
+ 37 │ }
+    ╰────

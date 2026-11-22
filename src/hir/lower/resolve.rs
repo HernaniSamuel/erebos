@@ -461,6 +461,12 @@ impl Lowerer<'_> {
                 "crate" => Prefix::Module(self.crate_root(module)),
                 // The type of the `impl` (ADR 0113).
                 "Self" if i == 0 => match self.self_ty {
+                    // A made type has no functions or variants to name yet
+                    // (ADR 0129, 0130).
+                    _ if self.made_self.is_some() => {
+                        self.unknown_self(segment);
+                        return Named::Failed;
+                    }
                     Some(Def::Enum(id)) => Prefix::Enum(id),
                     Some(def) => Prefix::Type(def),
                     None => {
@@ -550,6 +556,10 @@ impl Lowerer<'_> {
             Prefix::Module(module) => match last.name.as_str() {
                 "crate" => Named::Item(Def::Module(self.crate_root(module))),
                 "Self" if init.is_empty() => match self.self_ty {
+                    _ if self.made_self.is_some() => {
+                        self.unknown_self(last);
+                        Named::Failed
+                    }
                     Some(def) => Named::Item(def),
                     None => {
                         self.unknown_self(last);
@@ -852,7 +862,16 @@ impl Lowerer<'_> {
     /// `resolve::unknown-self` for `Self` or `self`, `name`, used where the
     /// type of an `impl` or a receiver is not (ADR 0113).
     pub(super) fn unknown_self(&mut self, name: &ast::Ident) {
-        let diag = if name.name == "Self" {
+        let diag = if name.name == "Self" && self.made_self.is_some() {
+            // Inside the members of a made type, which is `Self`, a name
+            // after it or a literal of it: ADR 0130's, in a later step.
+            Diagnostic::error(
+                "resolve::unknown-self",
+                "`Self` names nothing but the type in a made type's members",
+            )
+            .label(name.span, "no functions, variants or literals here")
+            .help("inside the members of a made type, `Self` is a type, as in `*const Self`; the functions and variants of a made type are named once it has them (ADR 0129, 0130)")
+        } else if name.name == "Self" {
             Diagnostic::error("resolve::unknown-self", "`Self` is used outside an `impl`")
                 .label(name.span, "no type here")
                 .help("`Self` names the type of the `impl` block it is written in (ADR 0113)")

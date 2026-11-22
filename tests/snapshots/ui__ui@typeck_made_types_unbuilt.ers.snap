@@ -1,0 +1,41 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_made_types_unbuilt.ers
+---
+--- errors ---
+ty::made-type-unbuilt
+
+  × types made by functions are built in a later step
+    ╭─[typeck_made_types_unbuilt.ers:8:5]
+  7 │     fn Ring(comptime T: type, comptime N: usize) -> type {
+  8 │ ╭─▶     struct {
+  9 │ │           slots: [T; N],
+ 10 │ ├─▶     }
+    · ╰──── a made type, lowered but not yet built
+ 11 │     }
+    ╰────
+
+  in `Ring(u8, 4)`, called at typeck_made_types_unbuilt.ers:20:21
+ty::made-type-unbuilt
+
+  × types made by functions are built in a later step
+    ╭─[typeck_made_types_unbuilt.ers:14:5]
+ 13 │     fn Point3() -> type {
+ 14 │ ╭─▶     struct {
+ 15 │ │           x: i32,
+ 16 │ │           next: *const Self,
+ 17 │ ├─▶     }
+    · ╰──── a made type, lowered but not yet built
+ 18 │     }
+    ╰────
+ty::made-type-unbuilt
+
+  × types made by functions are built in a later step
+    ╭─[typeck_made_types_unbuilt.ers:16:22]
+ 15 │         x: i32,
+ 16 │         next: *const Self,
+    ·                      ──┬─
+    ·                        ╰── a made type, lowered but not yet built
+ 17 │     }
+    ╰────

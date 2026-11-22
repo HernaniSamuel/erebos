@@ -9591,7 +9591,7 @@ Every error has a stable code, shown with the message.
 | `parser::empty-payload` | a variant written `V()`, a payload without types |
 | `parser::string-outside-asm` | a string literal anywhere but inside `asm`; use `b"..."` for bytes |
 | `resolve::module-file` | the file of `mod name;` does not exist, cannot be read, has a name that differs in case, or is the root file |
-| `resolve::unknown-name` | a name, or a path's last segment, that names no value where one is expected, also in a pattern; an enum's or struct's name alone; a name only a module around the current one has; the path of a `sym` operand that names nothing |
+| `resolve::unknown-name` | a name, or a path's last segment, that names no value where one is expected, also in a pattern; an enum's or struct's name alone; a name only a module around the current one has; the path of a `sym` operand that names nothing; in the members of a made type, a variable of the function (ADR 0129) |
 | `resolve::unknown-type` | a type, or the struct of a literal, whose name or last path segment names nothing or an item of another kind |
 | `resolve::unknown-path` | a path segment followed by `::` that names nothing; a `use` whose last segment names nothing, or that names a built-in name |
 | `resolve::misused-module` | a module where a type, a value, a function, a struct or, in a pattern, a constant or a variant is expected |
@@ -9599,7 +9599,7 @@ Every error has a stable code, shown with the message.
 | `resolve::type-argument-count` | `Option` or `Result` with the wrong number of type arguments, as `Option`, `Option()` or `Result(u32)`, or parentheses after a type that takes none, as `u32(u8)` |
 | `resolve::unknown-function` | call to a function that does not exist, or to an item that is not a function; `T::f` where the struct, bit-field struct or peripheral type `T`, or the enum `T` (which has no variant `f` either), has no function `f` |
 | `resolve::impl-type` | `impl` of a name that is not a struct, bit-field struct, enum or peripheral type declared in the module of the `impl`: a built-in type, `Option`, a type brought in with `use`, a constant, a static, a peripheral, a function or a module; a name that names nothing is `resolve::unknown-type` |
-| `resolve::unknown-self` | `Self` outside an `impl`, or `self` in a function of a type without a receiver or in a function that is not in an `impl` |
+| `resolve::unknown-self` | `Self` outside an `impl`, or `self` in a function of a type without a receiver or in a function that is not in an `impl`; `Self` followed by `::` or used as a literal in the members of a made type (ADR 0129) |
 | `resolve::use-type-function` | a `use` naming a function of a type (`use ring::Ring::new;`) |
 | `resolve::not-a-function` | call to a variable |
 | `resolve::call-entry` | call to the entry function |
@@ -9618,6 +9618,8 @@ Every error has a stable code, shown with the message.
 | `resolve::duplicate-param` | two parameters with one name |
 | `resolve::mut-extern-param` | a `mut` parameter in an `extern fn` |
 | `resolve::generic-fixed-symbol` | a `comptime` parameter on `entry`, an `interrupt fn`, the `panic fn`, an `#[export]` function, an `extern fn` or a `#[naked]` function, which the target, C or assembly call by their symbols (ADR 0126) |
+| `resolve::made-type-position` | a `struct { }` or `enum: T { }` expression that is not the final expression of the body of a function whose return type is written `type`: one in a nested block, an `if`, a `let`, a `return`, a constant, a function that returns another type or an alias of `type`, or a second one in a function (ADR 0129) |
+| `resolve::made-type-parameter` | a parameter, a receiver included, that is not `comptime` in a function that makes a type (ADR 0129) |
 | `resolve::duplicate-field` | a field declared, or given in a literal, twice |
 | `resolve::unknown-field` | a struct literal names a field the struct does not have |
 | `resolve::missing-fields` | a struct literal leaves fields out; its help offers `..` when every field left out of a bit-field struct has a default or a write effect |

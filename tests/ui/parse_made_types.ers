@@ -1,0 +1,46 @@
+// emit: ast
+// Types made by functions, written as expressions (ADR 0129): `struct` followed
+// by `{` and `enum` followed by `:` begin one wherever an expression may. The
+// members are those of the items: `pub` fields, payloads, explicit values and
+// trailing commas. Where one may be written is checked when names are
+// resolved, so the parser takes it in any expression.
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    assert(N > 0);
+    struct {
+        slots: [T; N],
+        head: usize,
+        pub count: usize,
+    }
+}
+
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+        Pair(T, T) = 0x02,
+    }
+}
+
+fn Plain() -> type {
+    struct {}
+}
+
+fn One(comptime T: type) -> type {
+    struct { pub only: T }
+}
+
+fn Wide() -> type {
+    enum: u32 { A = 1 + 1, B = 8 }
+}
+
+fn Nowhere() -> type {
+    enum: u8 {}
+}
+
+fn Anywhere() {
+    let t: type = struct { a: u32 };
+    let u: type = enum: u8 { A = 0 };
+    return struct { b: u8 };
+}
+
+const Const: type = struct { a: u8 };

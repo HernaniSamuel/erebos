@@ -1,0 +1,28 @@
+// emit: typeck
+// Until made types are built (ADR 0129), type checking reports a made type
+// that is well placed with `ty::made-type-unbuilt`: in the body of a function
+// without `comptime` parameters, which is checked, and in an instance of one
+// with them, here `Ring(u8, 4)`, with its chain. `Self`, which computes the
+// type, reports it too. Removed when the types are built.
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct {
+        slots: [T; N],
+    }
+}
+
+fn Point3() -> type {
+    struct {
+        x: i32,
+        next: *const Self,
+    }
+}
+
+const Bytes: type = Ring(u8, 4);
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

@@ -357,6 +357,22 @@ const CATALOG: &[Snippet] = &[
 fn injected_f(comptime injected_n: usize) {}"
     ),
     s!(
+        "resolve::made-type-position",
+        Hir,
+        Items,
+        "fn injected_f() -> u32 {
+    struct { a: u32 }
+}"
+    ),
+    s!(
+        "resolve::made-type-parameter",
+        Hir,
+        Items,
+        "fn injected_f(n: usize) -> type {
+    struct { a: u32 }
+}"
+    ),
+    s!(
         "resolve::mut-extern-param",
         Hir,
         Items,

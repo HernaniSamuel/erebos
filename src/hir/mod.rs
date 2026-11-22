@@ -48,6 +48,10 @@ pub struct BitStructId(pub u32);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct EnumId(pub u32);
 
+/// A made type expression, indexing [`Hir::made_types`] (ADR 0129).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct MadeTypeId(pub u32);
+
 /// A peripheral type, indexing [`Hir::peripheral_types`] (ADR 0058).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct PeripheralTypeId(pub u32);
@@ -88,6 +92,10 @@ pub struct Hir {
     pub structs: Vec<StructDef>,
     pub bit_structs: Vec<BitStructDef>,
     pub enums: Vec<EnumDef>,
+    /// The type expressions of the program, then `core`'s, in the order their
+    /// functions are lowered (ADR 0129): one for each function that makes a
+    /// type, whose members are lowered once, for every instance.
+    pub made_types: Vec<MadeTypeDef>,
     /// The program's functions, then its bodies that run at compile time:
     /// one for each constant, each static with an initializer (not an
     /// `extern static`) and each `comptime` block, in source order, then
@@ -247,13 +255,12 @@ impl Hir {
     /// shown into lines and columns, `handlers`, which the `kind` of
     /// each function says, `array_types` and `reference_types`.
     pub fn dump(&self) -> String {
-        #[derive(Debug)]
-        #[expect(dead_code, reason = "only its `Debug` output is read")]
         struct Hir<'a> {
             modules: &'a [ModuleDef],
             structs: Vec<&'a StructDef>,
             bit_structs: Vec<&'a BitStructDef>,
             enums: Vec<&'a EnumDef>,
+            made_types: Vec<&'a MadeTypeDef>,
             fns: Vec<&'a Fn>,
             consts: Vec<&'a ConstDef>,
             statics: Vec<&'a StaticDef>,
@@ -272,6 +279,39 @@ impl Hir {
             panic: FnId,
             expr_count: u32,
         }
+        // `made_types` is left out of a program without one, so that the
+        // dumps of programs that make no type are those they were before
+        // ADR 0129.
+        impl fmt::Debug for Hir<'_> {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                let mut dump = f.debug_struct("Hir");
+                dump.field("modules", &self.modules)
+                    .field("structs", &self.structs)
+                    .field("bit_structs", &self.bit_structs)
+                    .field("enums", &self.enums);
+                if !self.made_types.is_empty() {
+                    dump.field("made_types", &self.made_types);
+                }
+                dump.field("fns", &self.fns)
+                    .field("consts", &self.consts)
+                    .field("statics", &self.statics)
+                    .field("comptime_blocks", &self.comptime_blocks)
+                    .field("memory", &self.memory)
+                    .field("peripheral_types", &self.peripheral_types)
+                    .field("peripherals", &self.peripherals)
+                    .field("never_in_memory", &self.never_in_memory)
+                    .field("types_in_memory", &self.types_in_memory)
+                    .field("computed_uses", &self.computed_uses)
+                    .field("unsized_types", &self.unsized_types)
+                    .field("peripherals_by_value", &self.peripherals_by_value)
+                    .field("volatile_peripherals", &self.volatile_peripherals)
+                    .field("applications", &self.applications)
+                    .field("entry", &self.entry)
+                    .field("panic", &self.panic)
+                    .field("expr_count", &self.expr_count)
+                    .finish()
+            }
+        }
         let core = self.core;
         let program = Hir {
             modules: &self.modules[..core.module.0 as usize],
@@ -283,6 +323,9 @@ impl Hir {
                 .collect(),
             enums: (self.enums.iter())
                 .filter(|e| !self.in_core(e.module))
+                .collect(),
+            made_types: (self.made_types.iter())
+                .filter(|m| !self.in_core(m.module))
                 .collect(),
             fns: (self.fns.iter())
                 .filter(|f| !self.in_core(f.module))
@@ -834,6 +877,39 @@ pub struct StructDef {
     /// The functions of the type, in the order of its `impl` blocks and, within
     /// one, as written (ADR 0113).
     pub fns: Vec<FnId>,
+}
+
+/// A struct or an enum written as an expression, the final expression of the
+/// function that makes it (ADR 0129). Its members are lowered once, whatever
+/// the instances of the function: its field and payload types, the bodies of
+/// its variants' values and of whatever its members compute name the
+/// function's `comptime` parameters, which an instance binds, and `Self`, a
+/// `Ty::Computed` whose body is the expression itself. The members see the
+/// items of the module and no variable of the function.
+#[derive(Debug)]
+pub struct MadeTypeDef {
+    /// The function whose final expression it is.
+    pub maker: FnId,
+    /// The span of `struct` or `enum`, where the diagnostics about the type
+    /// are located.
+    pub keyword: Span,
+    /// The module of the function, where the names of its members are looked
+    /// up and its visibility is judged.
+    pub module: ModuleId,
+    pub kind: MadeTypeKind,
+}
+
+#[derive(Debug)]
+pub enum MadeTypeKind {
+    /// `struct { field: Type, ... }`
+    Struct { fields: Vec<FieldDef> },
+    /// `enum: Int { Variant = value, ... }`: each variant's value is a body
+    /// of type `Int`, part of the function that makes the type.
+    Enum {
+        int: IntTy,
+        int_span: Span,
+        variants: Vec<VariantDef>,
+    },
 }
 
 impl StructDef {
@@ -1697,6 +1773,10 @@ pub enum ExprKind {
     Return(Option<Box<Expr>>),
     /// `asm("template", operands, options(...))` (ADR 0079).
     Asm(Box<Asm>),
+    /// The type that the made type expression `id` makes in the instance
+    /// being checked or built (ADR 0129): the final expression of its
+    /// function, and the body `Self` computes in its members.
+    MadeType(MadeTypeId),
 }
 
 /// An `asm` expression (ADR 0079), with its names resolved: the type
@@ -1863,6 +1943,7 @@ impl Expr {
             | ExprKind::ContextVariant(_, _, None)
             | ExprKind::Local(_)
             | ExprKind::ComptimeParam(_)
+            | ExprKind::MadeType(_)
             | ExprKind::Continue { .. }
             | ExprKind::Break { value: None, .. }
             | ExprKind::Return(None) => {}

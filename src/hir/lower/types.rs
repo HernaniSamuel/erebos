@@ -382,6 +382,15 @@ impl Lowerer<'_> {
         {
             return self.computed_path(path, ExprKind::ComptimeParam(index));
         }
+        // In the members of a made type, `Self` is the type, which the body
+        // computing it makes in the instance (ADR 0129).
+        if computed
+            && let Some(name) = plain_name(path)
+            && name.name == "Self"
+            && let Some(id) = self.made_self
+        {
+            return self.computed_path(path, ExprKind::MadeType(id));
+        }
         if let Some(name) = plain_name(path) {
             if name.name == "bool" {
                 return Ty::Bool;
@@ -426,6 +435,15 @@ impl Lowerer<'_> {
             }
             Named::Item(Def::Static(_)) if computed => {
                 self.computed_path(path, ExprKind::NotAType("a static"))
+            }
+            named @ Named::Missing(_) if computed => {
+                // A variable of the function is no name in a made type
+                // (ADR 0129).
+                match self.hidden_local(path) {
+                    Some(name) => self.hidden_local_error(&name),
+                    None => self.not_a_type(path, named),
+                }
+                Ty::Error
             }
             named => {
                 self.not_a_type(path, named);
