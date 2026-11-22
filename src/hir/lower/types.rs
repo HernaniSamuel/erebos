@@ -73,6 +73,19 @@ impl Lowerer<'_> {
         }
         let lowered = self.ty(ty, position);
         self.mut_binding = None;
+        // A type computed at compile time may be a reference: a `mut` binding
+        // of it is judged per instance, as a written one is (ADR 0132). `ty`
+        // recorded it last.
+        if mutable
+            && let Ty::Computed(_) = lowered
+            && let Some(found) = self.computed_uses.last_mut()
+            && found.ty == lowered
+        {
+            found.reference = Some(match position {
+                UnsizedPosition::Parameter => ReferencePosition::MutParameter,
+                _ => ReferencePosition::MutVariable,
+            });
+        }
         lowered
     }
 
@@ -120,10 +133,17 @@ impl Lowerer<'_> {
     /// the type checker to find (ADR 0125).
     fn computed_use(&mut self, lowered: Ty, span: Span, position: UnsizedPosition) -> Ty {
         if let Ty::Computed(_) = lowered {
+            // As `ref_with` decides for a reference written here.
+            let reference = match position {
+                UnsizedPosition::Memory(position) => Some(ReferencePosition::Memory(position)),
+                _ => None,
+            }
+            .filter(|_| self.reference_reported == 0);
             self.computed_uses.push(ComputedUse {
                 span,
                 ty: lowered,
                 position,
+                reference,
             });
         }
         lowered

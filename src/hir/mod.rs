@@ -701,6 +701,12 @@ pub struct ComputedUse {
     /// The `Ty::Computed`.
     pub ty: Ty,
     pub position: UnsizedPosition,
+    /// Where a reference may not be, if the position is one: what
+    /// `Lowerer::ref_with` records for a reference written there (ADR 0105),
+    /// so that a type computed to be a reference is judged as the one written
+    /// is (ADR 0132). `None` where a reference may be, and inside a reference
+    /// type written where none may be, which is reported once, whole.
+    pub reference: Option<ReferencePosition>,
 }
 
 /// Where a `!` would be the type of memory (ADR 0034).

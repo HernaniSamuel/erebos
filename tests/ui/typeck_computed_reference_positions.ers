@@ -1,0 +1,29 @@
+// emit: typeck
+// A type computed to be a reference where none may be is
+// `ty::reference-position` as a written one is (ADR 0105, 0132), also outside
+// a generic function: here a constant of type `type` that holds `&u8`. A
+// parameter `x: Alias` and a `let m: Alias` are the positions a reference may
+// have. In a generic function, a `T = &u8` inside a reference written where
+// none may be is reported once, with the written type, not again at `T`.
+const Alias: type = &u8;
+
+static S: Alias = 0;
+
+fn positions(x: Alias) {
+    let m: Alias = x;
+    let mut n: Alias = x;
+    let a: [Alias; 2] = [x, x];
+}
+
+fn mut_param(mut x: Alias) {}
+
+fn inside(comptime T: type, p: *const &T, mut r: &T) {}
+
+fn instance() {
+    let x: u8 = 1;
+    let r: &u8 = &x;
+    inside(&u8, 0 as *const u8, r);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

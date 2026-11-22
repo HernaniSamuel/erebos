@@ -378,8 +378,8 @@ pub struct Queries<'h> {
     /// `{error}` if it failed (reported); by the instance of its body.
     computed_types: HashMap<InstanceId, hir::Ty>,
     /// Where each type computed at compile time is written (ADR 0125): what
-    /// its value may be there.
-    computed_positions: HashMap<FnId, hir::UnsizedPosition>,
+    /// its value may be there, and whether a reference may (ADR 0132).
+    computed_positions: HashMap<FnId, hir::ComputedUse>,
     /// The types that values of type `type` name, normalized: the number of
     /// a type is its index (ADR 0125). A type is there once.
     type_values: Vec<hir::Ty>,
@@ -474,7 +474,7 @@ impl<'h> Queries<'h> {
                 .computed_uses
                 .iter()
                 .filter_map(|found| match found.ty {
-                    hir::Ty::Computed(id) => Some((id, found.position)),
+                    hir::Ty::Computed(id) => Some((id, *found)),
                     _ => None,
                 })
                 .collect(),
@@ -1784,13 +1784,18 @@ impl<'h> Queries<'h> {
     /// these are when written out (ADR 0031, 0034, 0125).
     fn fits_position(&self, id: FnId, ty: hir::Ty) -> hir::Ty {
         use hir::{NeverPosition as N, UnsizedPosition as P};
-        match (ty, self.computed_positions.get(&id)) {
+        let found = self.computed_positions.get(&id);
+        match (ty, found.map(|found| found.position)) {
             // A constant is a value, not memory (ADR 0029).
-            (hir::Ty::Type, Some(P::Memory(position))) if *position != N::Const => hir::Ty::Error,
+            (hir::Ty::Type, Some(P::Memory(position))) if position != N::Const => hir::Ty::Error,
             (hir::Ty::Never, Some(P::Memory(_))) => hir::Ty::Error,
             // Behind a pointer or a reference it is a slice's pointee.
             (hir::Ty::Slice(_), Some(P::Memory(N::Pointee | N::Referent))) => ty,
             (hir::Ty::Slice(_), Some(_)) => hir::Ty::Error,
+            // A reference where none may be (ADR 0105, 0132).
+            (hir::Ty::Ref(_), _) if found.is_some_and(|found| found.reference.is_some()) => {
+                hir::Ty::Error
+            }
             _ => ty,
         }
     }

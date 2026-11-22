@@ -62,13 +62,18 @@ pub fn report_reference_types(q: &mut Queries, reach: ReportScope) {
         if !q.reaches(found.span, reach) {
             continue;
         }
-        let ty = found.ty;
-        q.diags.push(
-            diagnostic(&describe(found.position))
-                .label(found.span, format!("`{ty}` is a reference"))
-                .help(help(found.position)),
-        );
+        q.diags
+            .push(reference_position(found.span, found.ty, found.position));
     }
+}
+
+/// `ty::reference-position` for the reference type `ty` written at `span`
+/// where `position` allows none, or computed to be one by the type written
+/// there (ADR 0132).
+pub(super) fn reference_position(span: Span, ty: Ty, position: ReferencePosition) -> Diagnostic {
+    diagnostic(&describe(position))
+        .label(span, format!("`{ty}` is a reference"))
+        .help(help(position))
 }
 
 /// Whether `ty` is a reference type.

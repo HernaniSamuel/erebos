@@ -1,0 +1,155 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_generic_reference_positions.ers
+---
+--- errors ---
+ty::reference-position
+
+  × a reference cannot be the type of a `mut` variable
+    ╭─[typeck_generic_reference_positions.ers:10:16]
+  9 │ fn mut_local(comptime T: type, x: T) {
+ 10 │     let mut m: T = x;
+    ·                ┬
+    ·                ╰── `&u8` is a reference
+ 11 │ }
+    ╰────
+  help: a reference is bound once (ADR 0094, 0105); declare a new `let` or parameter without `mut`
+        instead of changing this one
+
+  in `mut_local(&u8)`, called at typeck_generic_reference_positions.ers:60:5
+ty::reference-position
+
+  × a reference cannot be the type of a `mut` parameter
+    ╭─[typeck_generic_reference_positions.ers:13:39]
+ 12 │ 
+ 13 │ fn mut_param(comptime T: type, mut x: T) {}
+    ·                                       ┬
+    ·                                       ╰── `&u8` is a reference
+ 14 │ 
+    ╰────
+  help: a reference is bound once (ADR 0094, 0105); declare a new `let` or parameter without `mut`
+        instead of changing this one
+
+  in `mut_param(&u8)`, called at typeck_generic_reference_positions.ers:61:5
+ty::reference-position
+
+  × a reference cannot be an array element
+    ╭─[typeck_generic_reference_positions.ers:16:13]
+ 15 │ fn array(comptime T: type, x: T) {
+ 16 │     let a: [T; 2] = [x, x];
+    ·             ┬
+    ·             ╰── `&u8` is a reference
+ 17 │ }
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `array(&u8)`, called at typeck_generic_reference_positions.ers:62:5
+ty::reference-position
+
+  × a reference cannot be the pointee of a pointer
+    ╭─[typeck_generic_reference_positions.ers:19:40]
+ 18 │ 
+ 19 │ fn pointer(comptime T: type, p: *const T) {}
+    ·                                        ┬
+    ·                                        ╰── `&u8` is a reference
+ 20 │ 
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `pointer(&u8)`, called at typeck_generic_reference_positions.ers:63:5
+ty::reference-position
+
+  × a reference cannot be a type argument
+    ╭─[typeck_generic_reference_positions.ers:21:39]
+ 20 │ 
+ 21 │ fn option(comptime T: type, o: Option(T)) {}
+    ·                                       ┬
+    ·                                       ╰── `&u8` is a reference
+ 22 │ 
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `option(&u8)`, called at typeck_generic_reference_positions.ers:64:5
+ty::reference-position
+
+  × a reference cannot be the operand of `size_of`
+    ╭─[typeck_generic_reference_positions.ers:24:13]
+ 23 │ fn size(comptime T: type) -> usize {
+ 24 │     size_of(T)
+    ·             ┬
+    ·             ╰── `&u8` is a reference
+ 25 │ }
+    ╰────
+  help: a reference has no layout of its own (ADR 0105); it is laid out as a raw pointer is, so
+        ask for `*const T`
+
+  in `size(&u8)`, called at typeck_generic_reference_positions.ers:65:5
+ty::reference-position
+
+  × a reference cannot be the element type of a slice
+    ╭─[typeck_generic_reference_positions.ers:27:34]
+ 26 │ 
+ 27 │ fn slices(comptime T: type, s: &[T]) {}
+    ·                                  ┬
+    ·                                  ╰── `&u8` is a reference
+ 28 │ 
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `slices(&u8)`, called at typeck_generic_reference_positions.ers:66:5
+ty::reference-position
+
+  × a reference cannot be a type argument
+    ╭─[typeck_generic_reference_positions.ers:29:47]
+ 28 │ 
+ 29 │ fn returns_option(comptime T: type) -> Option(T) {
+    ·                                               ┬
+    ·                                               ╰── `&u8` is a reference
+ 30 │     loop {}
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `returns_option(&u8)`, called at typeck_generic_reference_positions.ers:67:5
+ty::reference-return
+
+  × cannot return a reference when 2 parameters are references
+    ╭─[typeck_generic_reference_positions.ers:47:41]
+ 46 │ // `ty::reference-return`, not reported at the argument.
+ 47 │ fn max(comptime T: type, a: T, b: T) -> T {
+    ·                          ┬     ┬        ┬
+    ·                          │     │        ╰── returns `&u8`, tied to which one?
+    ·                          │     ╰── `&u8` is a reference parameter
+    ·                          ╰── `&u8` is a reference parameter
+ 48 │     a
+    ╰────
+  help: a returned reference is tied to the one reference parameter: pass one reference, or return
+        an index or a copy
+
+  in `max(&u8)`, called at typeck_generic_reference_positions.ers:71:5
+ty::reference-return
+
+  × cannot return a reference when 2 parameters are references
+    ╭─[typeck_generic_reference_positions.ers:51:42]
+ 50 │ 
+ 51 │ fn pick(comptime T: type, a: T, b: T) -> T {
+    ·                           ┬     ┬        ┬
+    ·                           │     │        ╰── returns `&u8`, tied to which one?
+    ·                           │     ╰── `&u8` is a reference parameter
+    ·                           ╰── `&u8` is a reference parameter
+ 52 │     max(T, a, b)
+    ╰────
+  help: a returned reference is tied to the one reference parameter: pass one reference, or return
+        an index or a copy
+
+  in `pick(&u8)`, called at typeck_generic_reference_positions.ers:72:5

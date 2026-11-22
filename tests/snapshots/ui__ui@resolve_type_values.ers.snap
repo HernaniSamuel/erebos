@@ -1151,6 +1151,11 @@ Hir {
             position: Memory(
                 Field,
             ),
+            reference: Some(
+                Memory(
+                    Field,
+                ),
+            ),
         },
         ComputedUse {
             span: 432..441,
@@ -1161,6 +1166,11 @@ Hir {
             ),
             position: Memory(
                 Field,
+            ),
+            reference: Some(
+                Memory(
+                    Field,
+                ),
             ),
         },
         ComputedUse {
@@ -1173,6 +1183,11 @@ Hir {
             position: Memory(
                 Pointee,
             ),
+            reference: Some(
+                Memory(
+                    Pointee,
+                ),
+            ),
         },
         ComputedUse {
             span: 482..486,
@@ -1184,6 +1199,11 @@ Hir {
             position: Memory(
                 TypeArgument,
             ),
+            reference: Some(
+                Memory(
+                    TypeArgument,
+                ),
+            ),
         },
         ComputedUse {
             span: 523..527,
@@ -1193,6 +1213,7 @@ Hir {
                 ),
             ),
             position: Variable,
+            reference: None,
         },
         ComputedUse {
             span: 544..554,
@@ -1202,6 +1223,7 @@ Hir {
                 ),
             ),
             position: Variable,
+            reference: None,
         },
         ComputedUse {
             span: 585..589,
@@ -1212,6 +1234,11 @@ Hir {
             ),
             position: Memory(
                 Pointee,
+            ),
+            reference: Some(
+                Memory(
+                    Pointee,
+                ),
             ),
         },
     ],

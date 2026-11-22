@@ -1,0 +1,104 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_computed_reference_positions.ers
+---
+--- errors ---
+ty::reference-position
+
+  × a reference cannot be the type of a static
+    ╭─[typeck_computed_reference_positions.ers:10:11]
+  9 │ 
+ 10 │ static S: Alias = 0;
+    ·           ──┬──
+    ·             ╰── `&u8` is a reference
+ 11 │ 
+    ╰────
+  help: a static or a constant holds a value computed at compile time, which is never a reference
+        (ADR 0094, 0105); keep a raw pointer, `*const T` or `*mut T`, instead
+ty::reference-position
+
+  × a reference cannot be the type of a `mut` variable
+    ╭─[typeck_computed_reference_positions.ers:14:16]
+ 13 │     let m: Alias = x;
+ 14 │     let mut n: Alias = x;
+    ·                ──┬──
+    ·                  ╰── `&u8` is a reference
+ 15 │     let a: [Alias; 2] = [x, x];
+    ╰────
+  help: a reference is bound once (ADR 0094, 0105); declare a new `let` or parameter without `mut`
+        instead of changing this one
+ty::reference-position
+
+  × a reference cannot be an array element
+    ╭─[typeck_computed_reference_positions.ers:15:13]
+ 14 │     let mut n: Alias = x;
+ 15 │     let a: [Alias; 2] = [x, x];
+    ·             ──┬──
+    ·               ╰── `&u8` is a reference
+ 16 │ }
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+ty::reference-position
+
+  × a reference cannot be the type of a `mut` parameter
+    ╭─[typeck_computed_reference_positions.ers:18:21]
+ 17 │ 
+ 18 │ fn mut_param(mut x: Alias) {}
+    ·                     ──┬──
+    ·                       ╰── `&u8` is a reference
+ 19 │ 
+    ╰────
+  help: a reference is bound once (ADR 0094, 0105); declare a new `let` or parameter without `mut`
+        instead of changing this one
+ty::reference-position
+
+  × a reference cannot be the pointee of a pointer
+    ╭─[typeck_computed_reference_positions.ers:20:39]
+ 19 │ 
+ 20 │ fn inside(comptime T: type, p: *const &T, mut r: &T) {}
+    ·                                       ─┬
+    ·                                        ╰── `&_` is a reference
+ 21 │ 
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `inside(&u8)`, called at typeck_computed_reference_positions.ers:25:5
+ty::reference-position
+
+  × a reference cannot be the type of a `mut` parameter
+    ╭─[typeck_computed_reference_positions.ers:20:50]
+ 19 │ 
+ 20 │ fn inside(comptime T: type, p: *const &T, mut r: &T) {}
+    ·                                                  ─┬
+    ·                                                   ╰── `&_` is a reference
+ 21 │ 
+    ╰────
+  help: a reference is bound once (ADR 0094, 0105); declare a new `let` or parameter without `mut`
+        instead of changing this one
+
+  in `inside(&u8)`, called at typeck_computed_reference_positions.ers:25:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_computed_reference_positions.ers:25:17]
+ 24 │     let r: &u8 = &x;
+ 25 │     inside(&u8, 0 as *const u8, r);
+    ·                 ───────┬──────
+    ·                        ╰── expected `*const &&u8`, found `*const u8`
+ 26 │ }
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_computed_reference_positions.ers:25:33]
+ 24 │     let r: &u8 = &x;
+ 25 │     inside(&u8, 0 as *const u8, r);
+    ·                                 ┬
+    ·                                 ╰── expected `&&u8`, found `&u8`
+ 26 │ }
+    ╰────

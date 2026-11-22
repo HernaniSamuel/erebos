@@ -12,6 +12,7 @@ use crate::hir::{
 use crate::query::{Queries, ReportScope};
 use crate::span::Span;
 
+use super::reference::reference_position;
 use super::{Checker, NeverHelp, memory_position, never_in_memory, unsized_ty};
 
 /// Reports each `type` written where memory would have its type, which HIR
@@ -90,6 +91,10 @@ fn report_computed_use(q: &mut Queries, found: &ComputedUse) {
                     .label(span, format!("`{ty}` as {what}"))
                     .help("its length is known only at run time, so it exists only behind a pointer, as a slice: `*const [T]` or `*mut [T]` (ADR 0031)"),
             );
+        }
+        // A reference where none may be, as a written one is (ADR 0105, 0132).
+        (Ty::Ref(_), _) if let Some(position) = found.reference => {
+            q.diags.push(reference_position(span, ty, position));
         }
         _ => {}
     }

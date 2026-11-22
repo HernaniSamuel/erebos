@@ -1,0 +1,95 @@
+// emit: typeck
+// A reference as the argument of a `comptime` parameter of type `type`
+// (ADR 0132): the positions where a reference may not be (ADR 0105) are
+// checked on the types of each instance, at the type written with the
+// parameter, with the instance's chain (ADR 0126). A parameter `x: T` and a
+// `let m: T` are the positions a reference may have, and `-> T` is the
+// signature rule's (ADR 0118).
+
+fn mut_local(comptime T: type, x: T) {
+    let mut m: T = x;
+}
+
+fn mut_param(comptime T: type, mut x: T) {}
+
+fn array(comptime T: type, x: T) {
+    let a: [T; 2] = [x, x];
+}
+
+fn pointer(comptime T: type, p: *const T) {}
+
+fn option(comptime T: type, o: Option(T)) {}
+
+fn size(comptime T: type) -> usize {
+    size_of(T)
+}
+
+fn slices(comptime T: type, s: &[T]) {}
+
+fn returns_option(comptime T: type) -> Option(T) {
+    loop {}
+}
+
+// Valid with a reference: positions it may have, and `-> T`, which is the
+// signature rule's.
+fn param(comptime T: type, x: T) {}
+
+fn local(comptime T: type, x: T) {
+    let m: T = x;
+}
+
+fn id(comptime T: type, x: T) -> T {
+    x
+}
+
+// With two reference parameters, the instance breaks ADR 0118's rule, and is
+// `ty::reference-return`, not reported at the argument.
+fn max(comptime T: type, a: T, b: T) -> T {
+    a
+}
+
+fn pick(comptime T: type, a: T, b: T) -> T {
+    max(T, a, b)
+}
+
+fn references() {
+    let x: u8 = 1;
+    let r: &u8 = &x;
+    let buf: [u8; 4] = [1, 2, 3, 4];
+    let s: &[u8] = &buf[0..2];
+    mut_local(&u8, r);
+    mut_param(&u8, r);
+    array(&u8, r);
+    pointer(&u8, 0 as *const u8);
+    option(&u8, 0);
+    size(&u8);
+    slices(&u8, s);
+    returns_option(&u8);
+    param(&u8, r);
+    local(&u8, r);
+    let same: &u8 = id(&u8, r);
+    max(&u8, r, r);
+    pick(&u8, r, r);
+}
+
+// The same functions with `u8`, which is no reference: nothing is reported.
+fn values() {
+    let x: u8 = 1;
+    let buf: [u8; 4] = [1, 2, 3, 4];
+    let s: &[u8] = &buf[0..2];
+    mut_local(u8, x);
+    mut_param(u8, x);
+    array(u8, x);
+    pointer(u8, 0 as *const u8);
+    option(u8, .None);
+    size(u8);
+    slices(u8, s);
+    returns_option(u8);
+    param(u8, x);
+    local(u8, x);
+    let same: u8 = id(u8, x);
+    max(u8, x, x);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }
