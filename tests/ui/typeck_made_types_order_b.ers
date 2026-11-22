@@ -1,0 +1,43 @@
+// emit: typeck
+// The constants that make a type (ADR 0129), written after the functions that
+// use the type at run time: `typeck_made_types_order_a.ers` has them
+// the other way round. Nothing they report or dump depends on the order of the
+// items (ADR 0126): the types come after their function, by how they are
+// shown, and no instance is told apart by which was asked for first.
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct {
+        slots: [T; N],
+        pub count: usize,
+        next: *const Self,
+    }
+}
+
+fn Slotted(comptime T: type) -> type {
+    struct { value: T, again: *const Ring(T, 2) }
+}
+
+fn byte_count(r: *const Bytes) -> usize {
+    unsafe { (*r).count }
+}
+
+fn word_count(r: *const Words) -> usize {
+    unsafe { (*r).count }
+}
+
+fn inner(r: *const Inner) -> usize {
+    unsafe { (*(*r).again).count }
+}
+
+const Bytes: type = Ring(u8, 4);
+const Words: type = Ring(u32, 2);
+const Inner: type = Slotted(u8);
+// A type that fails in its instance, reported once whatever the order.
+const Wrong: type = Ring(&u8, 2);
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

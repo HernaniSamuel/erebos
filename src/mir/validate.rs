@@ -1449,6 +1449,7 @@ impl<'a> Checker<'a> {
             }
             Rvalue::MakeType(form, operands) => {
                 let wanted = match form {
+                    super::TypeForm::Made { .. } => 0,
                     super::TypeForm::Result => 2,
                     _ => 1,
                 };

@@ -30,7 +30,7 @@ use reference::is_reference;
 pub use reference::report_reference_types;
 pub use types::{
     MAX_TYPE_DEPTH, MAX_TYPE_SIZE, MadeTypeFailure, made_type_failure, report_computed_uses,
-    report_instance_computed_uses, report_types_in_memory,
+    report_instance_computed_uses, report_member_types, report_types_in_memory,
 };
 pub use unsafety::UnsafeBlocks;
 
@@ -1166,7 +1166,7 @@ impl Checker<'_, '_> {
             ExprKind::TypeValue(Ty::Error) => Ty::Error,
             ExprKind::TypeValue(_) => Ty::Type,
             ExprKind::NotAType(what) => self.not_a_type_path(expr, what),
-            ExprKind::MadeType(_) => self.made_type_unbuilt(expr),
+            ExprKind::MadeType(id) => self.made_type(expr, *id),
             ExprKind::PtrTy { pointee, .. } => self.ptr_type(f, pointee),
             ExprKind::AppliedTy(_, args) => self.applied_type(f, args),
             ExprKind::Array(elems)

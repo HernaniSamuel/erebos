@@ -1,0 +1,270 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_made_structs_errors.ers
+---
+--- errors ---
+ty::infinite-size
+
+  × `Loop(u8)` contains itself
+    ╭─[typeck_made_structs_errors.ers:21:5]
+ 20 │ fn Loop(comptime T: type) -> type {
+ 21 │     struct { a: T, me: Self }
+    ·     ───┬──
+    ·        ╰── would have infinite size
+ 22 │ }
+    ╰────
+  help: contain a pointer instead, such as `*mut Loop(u8)` (ADR 0021)
+
+  in `Loop(u8)`, called at typeck_made_structs_errors.ers:59:23
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_made_structs_errors.ers:27:22]
+ 26 │ fn Ring(comptime T: type, comptime N: usize) -> type {
+ 27 │     struct { slots: [T; N], count: usize }
+    ·                      ┬
+    ·                      ╰── `type` as an array element
+ 28 │ }
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+
+  in `Ring(type, 4)`, called at typeck_made_structs_errors.ers:64:23
+ty::reference-position
+
+  × a reference cannot be the type of a field
+    ╭─[typeck_made_structs_errors.ers:32:20]
+ 31 │ fn Holder(comptime T: type) -> type {
+ 32 │     struct { held: T }
+    ·                    ┬
+    ·                    ╰── `&u8` is a reference
+ 33 │ }
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `Holder(&u8)`, called at typeck_made_structs_errors.ers:67:20
+ty::type-depth
+
+  × a type nested more than 64 levels
+    ╭─[typeck_made_structs_errors.ers:38:5]
+ 37 │ fn Wrap(comptime T: type) -> type {
+ 38 │     struct { inner: *const T }
+    ·     ───┬──
+    ·        ╰── this type is more than 64 levels deep
+ 39 │ }
+    ╰────
+  help: a type nests to a fixed depth, which catches a type function that wraps a type without
+        end, as `t = *const t` in a loop does; a struct holding the type is a name and starts
+        again at 0 (ADR 0128)
+
+  in
+  `Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(
+  Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(W
+  rap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wr
+  ap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(u8))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+  )))))))))`, called at typeck_made_structs_errors.ers:42:20
+  in
+  `Four(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(
+  Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(W
+  rap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wr
+  ap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(Wrap(u8))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+  )))))))))`, called at typeck_made_structs_errors.ers:86:19
+ty::type-size
+
+  × a type written with more than 1024 names
+    ╭─[typeck_made_structs_errors.ers:48:5]
+ 47 │ fn Pair(comptime A: type, comptime B: type) -> type {
+ 48 │     struct { a: *const A, b: *const B }
+    ·     ───┬──
+    ·        ╰── this type has more than 1024 names written out in full
+ 49 │ }
+    ╰────
+  help: a type whose arguments repeat a type, as `Result(t, t)` built again and again, doubles at
+        each level; the limit keeps its name and symbols small (ADR 0133)
+
+  in `Pair(Pair(Pair(Pair(Pair(Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8),
+  Pair(u8, u8))), Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))),
+  Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))))),
+  Pair(Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))),
+  Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))))),
+  Pair(Pair(Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))),
+  Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))))),
+  Pair(Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))),
+  Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))))))),
+  Pair(Pair(Pair(Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8,
+  u8))), Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))),
+  Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))))),
+  Pair(Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))),
+  Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))))),
+  Pair(Pair(Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))),
+  Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))))),
+  Pair(Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))),
+  Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))))))),
+  Pair(Pair(Pair(Pair(Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8,
+  u8))), Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))),
+  Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))))),
+  Pair(Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))),
+  Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))))),
+  Pair(Pair(Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))),
+  Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))))),
+  Pair(Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))),
+  Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))))))),
+  Pair(Pair(Pair(Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8,
+  u8))), Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))),
+  Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))))),
+  Pair(Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))),
+  Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))))),
+  Pair(Pair(Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))),
+  Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))))),
+  Pair(Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))),
+  Pair(Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8)))),
+  Pair(Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))),
+  Pair(Pair(Pair(u8, u8), Pair(u8, u8)), Pair(Pair(u8, u8), Pair(u8, u8))))))))))`, called at
+  typeck_made_structs_errors.ers:97:19
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_made_structs_errors.ers:56:50]
+ 55 │ fn takes_left(a: LeftType) -> u32 { a.value }
+ 56 │ fn gives_right(b: RightType) -> u32 { takes_left(b) }
+    ·                                                  ┬
+    ·                                                  ╰── expected `Left()`, found `Right()`
+ 57 │ fn gives_origin(p: Origin) -> u32 { takes_left(p) }
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_made_structs_errors.ers:57:48]
+ 56 │ fn gives_right(b: RightType) -> u32 { takes_left(b) }
+ 57 │ fn gives_origin(p: Origin) -> u32 { takes_left(p) }
+    ·                                                ┬
+    ·                                                ╰── expected `Left()`, found `Point3()`
+ 58 │ 
+    ╰────
+eval::assertion-failed
+
+  × assertion failed
+     ╭─[typeck_made_structs_errors.ers:109:5]
+ 108 │ fn Guard(comptime N: usize) -> type {
+ 109 │     assert(N > 0);
+     ·     ──────┬──────
+     ·           ╰── assertion failed
+ 110 │     struct { items: [u8; N], next: *const Self, back: *const Guard(N) }
+ 111 │ }
+ 112 │ 
+ 113 │ const Stopped: type = Guard(0);
+     ·       ───┬───         ────┬───
+     ·          │                ╰── called here
+     ·          ╰── while evaluating the constant `Stopped`
+ 114 │ const Made: type = Guard(2);
+     ╰────
+  help: this code runs at compile time (ADR 0027)
+
+  in `Guard(0)`, called at typeck_made_structs_errors.ers:113:23
+ty::cycle
+
+  × the type `Cyclic()` depends on its own value
+     ╭─[typeck_made_structs_errors.ers:119:5]
+ 118 │ fn Cyclic() -> type {
+ 119 │     struct { a: [u8; size_of(Self)], b: u8 }
+     ·     ───┬──           ──────┬──────
+     ·        │                   ╰── through this value
+     ·        ╰── needed while computing itself
+ 120 │ }
+     ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)

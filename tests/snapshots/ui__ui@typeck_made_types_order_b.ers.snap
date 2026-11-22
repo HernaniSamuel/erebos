@@ -1,0 +1,22 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_made_types_order_b.ers
+---
+--- errors ---
+ty::reference-position
+
+  × a reference cannot be an array element
+    ╭─[typeck_made_types_order_b.ers:9:17]
+  8 │     struct {
+  9 │         slots: [T; N],
+    ·                 ┬
+    ·                 ╰── `&u8` is a reference
+ 10 │         pub count: usize,
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `Ring(&u8, 2)`, called at typeck_made_types_order_b.ers:35:21

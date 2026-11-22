@@ -369,10 +369,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
 - `release_held` and `conclude_instances` each recompute `shortest_paths` over
   all the edges, cloning the call-site vectors; it is quadratic only in an
   adversarial chain that releases one instance per round. (M6.1, step 5)
-- `type_value` trusts its callers about `depth` and `size`: nothing (no
-  `debug_assert`) checks that `type_const` passes leaves only (depth 0, size
-  1); a wrong caller would silently weaken both bounds (ADR 0128, 0133).
-  (M6.1, step 6; M6.2, step 2)
 - Functions of `core` that a program never calls stay in its executable:
   `rt/builtins.ers` and the rest of `core` are compiled into every program
   (ADR 0020, 0052), and `ld.lld` is run with no `--gc-sections` (ADR 0051 and

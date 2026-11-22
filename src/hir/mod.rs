@@ -863,7 +863,9 @@ pub struct StructDef {
     /// written would name it and be usable, through a `pub use` too
     /// (ADR 0050). Its `pub` fields are visible there.
     pub reachable: Vec<ModuleId>,
-    pub fields: Vec<FieldDef>,
+    /// Set when the struct is lowered; for a made struct, once its members are
+    /// computed (ADR 0129).
+    pub fields: FieldDefs,
     /// `#[packed]`: alignment 1, no padding (ADR 0022).
     pub packed: bool,
     /// `#[align(N)]`, with the span of `N` (ADR 0022).
@@ -893,6 +895,9 @@ pub struct MadeTypeDef {
     /// The span of `struct` or `enum`, where the diagnostics about the type
     /// are located.
     pub keyword: Span,
+    /// The span of the whole expression: what is written in it is the type's
+    /// members, which are checked when they are computed (ADR 0129).
+    pub span: Span,
     /// The module of the function, where the names of its members are looked
     /// up and its visibility is judged.
     pub module: ModuleId,
@@ -916,6 +921,55 @@ impl StructDef {
     /// Whether a path written in `module` can name it (ADR 0050).
     pub fn reachable_from(&self, module: ModuleId) -> bool {
         self.reachable.contains(&module)
+    }
+}
+
+/// The fields of a struct, read as a slice. A declared struct has them from
+/// its lowering. A made struct exists, with its number, before its members
+/// are computed (ADR 0129), and `Queries` sets them once, when they are: the
+/// definition is shared by everything that holds the type, so the cell is set
+/// through a shared reference. Until it is set it reads as no fields, which no
+/// reader meets: the queries that give a type to a reader compute its members
+/// first (a read before that fails a `debug_assert`).
+#[derive(Default)]
+pub struct FieldDefs(std::sync::OnceLock<Vec<FieldDef>>);
+
+impl FieldDefs {
+    /// Fields not computed yet, those of a made struct.
+    pub fn unset() -> FieldDefs {
+        FieldDefs::default()
+    }
+
+    /// Sets the fields, once; a second call changes nothing.
+    pub fn set(&self, fields: Vec<FieldDef>) {
+        let _ = self.0.set(fields);
+    }
+}
+
+impl From<Vec<FieldDef>> for FieldDefs {
+    fn from(fields: Vec<FieldDef>) -> FieldDefs {
+        FieldDefs(std::sync::OnceLock::from(fields))
+    }
+}
+
+impl std::ops::Deref for FieldDefs {
+    type Target = [FieldDef];
+
+    fn deref(&self) -> &[FieldDef] {
+        // Read before the members were computed: a reader that was handed the
+        // type too early would see a struct without fields, silently.
+        debug_assert!(
+            self.0.get().is_some(),
+            "the fields of a made struct are read before its members are computed"
+        );
+        self.0.get().map_or(&[], Vec::as_slice)
+    }
+}
+
+/// Printed as the list of fields, as a `Vec` is.
+impl fmt::Debug for FieldDefs {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(self.0.get().map_or(&[][..], Vec::as_slice), f)
     }
 }
 
@@ -1306,6 +1360,19 @@ impl Fn {
     /// instances carry the values of `comptime` arguments.
     pub fn has_instances(&self) -> bool {
         self.is_generic() || self.generic_of.is_some()
+    }
+
+    /// The made type this body computes if it is `Self` in the members of
+    /// one: a body of a type whose only expression is the made type's own
+    /// (ADR 0129).
+    pub fn made_self(&self) -> Option<MadeTypeId> {
+        let body = self.body.as_ref()?;
+        match body.tail.as_deref()?.kind {
+            ExprKind::MadeType(id) if self.comptime == Some(Comptime::Type) => {
+                body.stmts.is_empty().then_some(id)
+            }
+            _ => None,
+        }
     }
 
     pub fn local(&self, id: LocalId) -> &Local {

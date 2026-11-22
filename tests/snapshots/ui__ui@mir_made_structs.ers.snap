@@ -1,0 +1,129 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/mir_made_structs.ers
+---
+--- mir ---
+struct Plain { 0 a: u32 at 0 } // size 4, align 4
+struct Ring(u32, 2) { 0 slots: [u32; 2] at 0, 1 count: usize at 8, 2 next: *const Ring(u32, 2) at 12 } // size 16, align 4
+struct Ring(u8, 4) { 0 slots: [u8; 4] at 0, 1 count: usize at 4, 2 next: *const Ring(u8, 4) at 8 } // size 12, align 4
+
+comptime fn Ring(u32,2)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Ring(u32, 2) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Ring(u8,4)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Ring(u8, 4) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn count(_1: *const Ring(u8, 4)) -> usize {
+    let _0: usize;
+    let _1: *const Ring(u8, 4); // r
+    let _2: usize;
+
+    bb0: {
+        _2 = copy (*_1).1;
+        _0 = copy _2;
+        return;
+    }
+}
+
+fn words(_1: *const Ring(u32, 2), _2: *const Plain) -> usize {
+    let _0: usize;
+    let _1: *const Ring(u32, 2); // r
+    let _2: *const Plain; // p
+    let _3: usize;
+    let _4: usize;
+    let _5: u32;
+    let _6: usize;
+    let _7: usize;
+
+    bb0: {
+        _3 = copy (*_1).1;
+        _4 = copy _3;
+        _5 = copy (*_2).0;
+        _6 = copy _5 as usize;
+        _7 = Add(copy _4, copy _6);
+        _0 = copy _7;
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+comptime fn ByteRing() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Ring(u8,4)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn WordRing() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Ring(u32,2)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Ring(u8, 4);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Ring(u32, 2);
+        return;
+    }
+}

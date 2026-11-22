@@ -1,0 +1,95 @@
+// emit: typeck
+// Structs made by functions (ADR 0129). A made struct is the instance of the
+// function that makes it: the same arguments give the same type, through a
+// constant, an alias, a generic function and another module, and two
+// functions with the same fields give two types. Its members are computed
+// when something needs them: a layout, a field, `Self` or the maker's own call
+// in a pointer field.
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct {
+        slots: [T; N],
+        head: usize,
+        pub count: usize,
+        next: *const Self,
+        back: *const Ring(T, N),
+    }
+}
+
+fn Point3() -> type {
+    struct {
+        x: i32,
+        y: i32,
+        z: i32,
+        next: *const Self,
+    }
+}
+
+// The same fields, written in two functions: two types.
+fn Left() -> type {
+    struct { value: u32 }
+}
+
+fn Right() -> type {
+    struct { value: u32 }
+}
+
+pub mod buffers {
+    // Another module: its own `Ring`, which is not the root's, and a use of
+    // the root's, which is.
+    fn Ring(comptime T: type) -> type {
+        struct { items: [T; 2] }
+    }
+
+    pub const Bytes: type = super::Ring(u8, 4);
+    pub const Local: type = Ring(u8);
+}
+
+const ByteRing: type = Ring(u8, 4);
+const SameRing: type = Ring(u8, 2 + 2);
+const WordRing: type = Ring(u32, 4);
+const Origin: type = Point3();
+const LeftType: type = Left();
+const RightType: type = Right();
+
+// The type is the same through a generic function and a parameter.
+fn pass(comptime T: type) -> type { T }
+const ThroughGeneric: type = pass(Ring(u8, 4));
+
+fn count(r: *const ByteRing) -> usize {
+    unsafe { (*r).count }
+}
+
+fn count_of(comptime T: type, comptime N: usize, r: *const Ring(T, N)) -> usize {
+    unsafe { (*r).count }
+}
+
+fn word_count(r: *const WordRing) -> usize {
+    count_of(u32, 4, r)
+}
+
+fn left(a: LeftType) -> u32 { a.value }
+
+comptime {
+    assert(Ring(u8, 4) == Ring(u8, 4));
+    assert(Ring(u8, 4) != Ring(u8, 8));
+    assert(Ring(u8, 4) != Ring(u32, 4));
+    assert(ByteRing == SameRing);
+    assert(ByteRing == ThroughGeneric);
+    assert(ByteRing == buffers::Bytes);
+    assert(ByteRing != buffers::Local);
+    assert(LeftType != RightType);
+    assert(size_of(ByteRing) == 20);
+    assert(align_of(ByteRing) == 4);
+    assert(offset_of(ByteRing, count) == 8);
+    assert(size_of(WordRing) == 32);
+    assert(size_of(Origin) == 16);
+    assert(offset_of(Origin, next) == 12);
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

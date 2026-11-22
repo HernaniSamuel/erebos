@@ -516,12 +516,17 @@ impl Builder<'_, '_> {
                 };
                 Some(self.make_type(form, args))
             }
-            // Made types are not built yet: type checking reported it
-            // (`ty::made-type-unbuilt`), and the body is not used.
-            hir::ExprKind::MadeType(_) => {
-                self.failed = true;
-                Some(Operand::Const(Const::Unit))
-            }
+            // The type the function makes, or `Self` in its members: made
+            // when the body runs, by the instance that is being built
+            // (ADR 0129). An enum is not built yet: type checking reported
+            // it (`ty::made-type-unbuilt`), and the body is not used.
+            hir::ExprKind::MadeType(id) => match self.q.made_type_form(*id) {
+                Some(form) => Some(self.temp(Ty::Type, Rvalue::MakeType(form, Vec::new()))),
+                None => {
+                    self.failed = true;
+                    Some(Operand::Const(Const::Unit))
+                }
+            },
             _ => None,
         }
     }
@@ -2556,6 +2561,9 @@ impl Builder<'_, '_> {
             hir::ExprKind::SizeOf(ty) => self.layout(*ty).size,
             hir::ExprKind::AlignOf(ty) => self.layout(*ty).align,
             hir::ExprKind::OffsetOf(ty, _, _) => {
+                // A type computed at compile time, as a constant's, is
+                // known once it is normalized (ADR 0125).
+                let ty = self.q.normalize(*ty);
                 let hir::Ty::Struct(s) = ty else {
                     unreachable!("the type checker allows only structs")
                 };

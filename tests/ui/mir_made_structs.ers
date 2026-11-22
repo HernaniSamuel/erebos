@@ -1,0 +1,34 @@
+// emit: mir
+// A struct made by a function (ADR 0129) in MIR: the structs the program
+// uses follow the declared ones, by how they are shown; the body of the
+// function that makes one holds the operation that makes it, and its
+// instances have symbols like any instance of a generic function. A pointer
+// to one is passed and read like a pointer to a declared struct.
+struct Plain { a: u32 }
+
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct {
+        slots: [T; N],
+        pub count: usize,
+        next: *const Self,
+    }
+}
+
+const ByteRing: type = Ring(u8, 4);
+const WordRing: type = Ring(u32, 2);
+
+fn count(r: *const ByteRing) -> usize {
+    unsafe { (*r).count }
+}
+
+fn words(r: *const WordRing, p: *const Plain) -> usize {
+    unsafe { (*r).count + (*p).a as usize }
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

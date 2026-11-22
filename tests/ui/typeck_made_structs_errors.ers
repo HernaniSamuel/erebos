@@ -1,0 +1,131 @@
+// emit: typeck
+// What is wrong with structs made by functions (ADR 0129, 0133). Two
+// functions with the same fields make two types, which a mismatch names with
+// the function's name and its arguments; the diagnostics of an instance are
+// found in it, with the chain of the call that made it, and are the same
+// whatever order the program asks for the types in.
+fn Left() -> type {
+    struct { value: u32 }
+}
+
+fn Right() -> type {
+    struct { value: u32 }
+}
+
+fn Point3() -> type {
+    struct { x: i32, next: *const Self }
+}
+
+// `Self` by value: infinite size, found in the instance that made it.
+fn Loop(comptime T: type) -> type {
+    struct { a: T, me: Self }
+}
+
+// An element that is `type` is not a type of memory: the instance that asks
+// for it is told, the one that does not is not.
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct { slots: [T; N], count: usize }
+}
+
+// A reference is no element, nor a field of a made type (ADR 0105, 0132).
+fn Holder(comptime T: type) -> type {
+    struct { held: T }
+}
+
+// Each level holds the one before behind a pointer: the depth of the type
+// grows by one (ADR 0128, 0129).
+fn Wrap(comptime T: type) -> type {
+    struct { inner: *const T }
+}
+
+fn Four(comptime T: type) -> type {
+    Wrap(Wrap(Wrap(Wrap(T))))
+}
+
+// Two arguments of one type, as the `Result(t, t)` of ADR 0133 does: the
+// number of names written out doubles at each level.
+fn Pair(comptime A: type, comptime B: type) -> type {
+    struct { a: *const A, b: *const B }
+}
+
+const LeftType: type = Left();
+const RightType: type = Right();
+const Origin: type = Point3();
+
+fn takes_left(a: LeftType) -> u32 { a.value }
+fn gives_right(b: RightType) -> u32 { takes_left(b) }
+fn gives_origin(p: Origin) -> u32 { takes_left(p) }
+
+const Looping: type = Loop(u8);
+const LoopingSize: usize = size_of(Looping);
+
+const Good: type = Ring(u8, 4);
+const GoodSize: usize = size_of(Good);
+const OfTypes: type = Ring(type, 4);
+const OfTypesSize: usize = size_of(OfTypes);
+
+const Held: type = Holder(&u8);
+const HeldSize: usize = size_of(Held);
+
+const D1: type = Four(u8);
+const D2: type = Four(D1);
+const D3: type = Four(D2);
+const D4: type = Four(D3);
+const D5: type = Four(D4);
+const D6: type = Four(D5);
+const D7: type = Four(D6);
+const D8: type = Four(D7);
+const D9: type = Four(D8);
+const D10: type = Four(D9);
+const D11: type = Four(D10);
+const D12: type = Four(D11);
+const D13: type = Four(D12);
+const D14: type = Four(D13);
+const D15: type = Four(D14);
+const D16: type = Four(D15);
+const D17: type = Four(D16);
+
+const P1: type = Pair(u8, u8);
+const P2: type = Pair(P1, P1);
+const P3: type = Pair(P2, P2);
+const P4: type = Pair(P3, P3);
+const P5: type = Pair(P4, P4);
+const P6: type = Pair(P5, P5);
+const P7: type = Pair(P6, P6);
+const P8: type = Pair(P7, P7);
+const P9: type = Pair(P8, P8);
+const P10: type = Pair(P9, P9);
+
+// A function that makes a type but that nothing evaluates makes none, and what
+// is written in its members is not reported: `Unused` holds a reference where
+// none may be and says nothing. `Guard(0)` stops at its `assert` before the
+// type is made, so only the assertion is reported, not its members, which
+// `Guard(2)`, made, names itself in.
+fn Unused() -> type {
+    struct { x: &u8 }
+}
+
+fn Guard(comptime N: usize) -> type {
+    assert(N > 0);
+    struct { items: [u8; N], next: *const Self, back: *const Guard(N) }
+}
+
+const Stopped: type = Guard(0);
+const Made: type = Guard(2);
+
+// A member that needs the layout of its own type: its members depend on
+// themselves.
+fn Cyclic() -> type {
+    struct { a: [u8; size_of(Self)], b: u8 }
+}
+
+const Cycling: type = Cyclic();
+const CyclingSize: usize = size_of(Cycling);
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

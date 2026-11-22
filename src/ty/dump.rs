@@ -99,43 +99,10 @@ pub fn dump(q: &mut Queries) -> String {
         )
         .unwrap();
     }
-    // `core` is left out (ADR 0052).
-    for i in 0..q.struct_count() {
-        let def = q.struct_def(hir::StructId(i as u32));
-        if hir.in_core(def.module) {
-            continue;
-        }
-        let Some(layout) = q.struct_layout(hir::StructId(i as u32)) else {
-            continue;
-        };
-        let fields: Vec<String> = def
-            .fields
-            .iter()
-            .zip(&layout.offsets)
-            .map(|(field, offset)| {
-                let ty = q.normalize(field.ty);
-                format!("{}: {ty} at {offset}", field.name)
-            })
-            .collect();
-        let fields = if fields.is_empty() {
-            "{}".to_owned()
-        } else {
-            format!("{{ {} }}", fields.join(", "))
-        };
-        let attrs = match (def.packed, def.align) {
-            (true, _) => "#[packed] ".to_owned(),
-            (false, Some((align, _))) => match q.array_len(align) {
-                Some(align) => format!("#[align({align})] "),
-                None => "#[align(?)] ".to_owned(),
-            },
-            (false, None) => String::new(),
-        };
-        writeln!(
-            out,
-            "{attrs}struct {} {fields} size {}, align {}",
-            def.name, layout.layout.size, layout.layout.align
-        )
-        .unwrap();
+    // The declared structs, in source order, `core` left out (ADR 0052). The
+    // structs that functions made follow the function that makes them.
+    for i in 0..hir.structs.len() {
+        dump_struct(q, &mut out, hir::StructId(i as u32));
     }
     // Those reaching a failed value, reported, and `core`'s are left out.
     for (i, def) in hir.bit_structs.iter().enumerate() {
@@ -256,8 +223,54 @@ pub fn dump(q: &mut Queries) -> String {
         for instance in q.instances_with_args(fn_id) {
             dump_fn(q, &mut out, instance, f);
         }
+        // The types it made, by how they are shown, with their members
+        // (ADR 0129).
+        for id in q.made_structs_of(fn_id) {
+            dump_struct(q, &mut out, id);
+        }
     }
     out
+}
+
+/// The line of the struct `id`, with its fields at their offsets and its size,
+/// unless `core` has it or it has no layout (reported).
+fn dump_struct(q: &mut Queries, out: &mut String, id: hir::StructId) {
+    let hir = q.hir;
+    let def = q.struct_def(id);
+    if hir.in_core(def.module) {
+        return;
+    }
+    let Some(layout) = q.struct_layout(id) else {
+        return;
+    };
+    let fields: Vec<String> = def
+        .fields
+        .iter()
+        .zip(&layout.offsets)
+        .map(|(field, offset)| {
+            let ty = q.normalize(field.ty);
+            format!("{}: {ty} at {offset}", field.name)
+        })
+        .collect();
+    let fields = if fields.is_empty() {
+        "{}".to_owned()
+    } else {
+        format!("{{ {} }}", fields.join(", "))
+    };
+    let attrs = match (def.packed, def.align) {
+        (true, _) => "#[packed] ".to_owned(),
+        (false, Some((align, _))) => match q.array_len(align) {
+            Some(align) => format!("#[align({align})] "),
+            None => "#[align(?)] ".to_owned(),
+        },
+        (false, None) => String::new(),
+    };
+    writeln!(
+        out,
+        "{attrs}struct {} {fields} size {}, align {}",
+        def.name, layout.layout.size, layout.layout.align
+    )
+    .unwrap();
 }
 
 /// The header, the locals and the expression types of instance `instance` of

@@ -49,7 +49,7 @@ impl Lowerer<'_> {
             reachable: Vec::new(),
             // Filled in by `lower`, from the `impl` blocks.
             fns: Vec::new(),
-            fields: self.field_defs(&decl.fields),
+            fields: self.field_defs(&decl.fields).into(),
         }
     }
 
@@ -761,6 +761,7 @@ impl Lowerer<'_> {
         self.made_types.push(MadeTypeDef {
             maker: self.current_fn,
             keyword: made.keyword,
+            span: expr.span,
             module: self.module,
             kind,
         });

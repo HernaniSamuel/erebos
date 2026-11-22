@@ -1,5 +1,6 @@
 ---
 source: tests/ui.rs
+assertion_line: 24
 expression: output
 input_file: tests/ui/hir_made_types.ers
 ---
@@ -68,6 +69,7 @@ Hir {
                 0,
             ),
             keyword: 503..509,
+            span: 503..698,
             module: ModuleId(
                 0,
             ),
@@ -174,6 +176,7 @@ Hir {
                 1,
             ),
             keyword: 742..746,
+            span: 742..835,
             module: ModuleId(
                 0,
             ),
@@ -263,6 +266,7 @@ Hir {
                 2,
             ),
             keyword: 865..871,
+            span: 865..954,
             module: ModuleId(
                 0,
             ),
@@ -316,6 +320,7 @@ Hir {
                 3,
             ),
             keyword: 1070..1076,
+            span: 1070..1173,
             module: ModuleId(
                 1,
             ),

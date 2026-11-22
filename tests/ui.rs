@@ -97,6 +97,81 @@ fn the_order_of_items_changes_no_diagnostic_of_an_instance() {
     assert_eq!(a, b);
 }
 
+/// Moving the constants that make a type changes no verdict and no output
+/// (ADR 0126, 0129): `typeck_made_types_order_a.ers` and `_b.ers` hold the same
+/// items with the constants written before and after the functions that use
+/// the types at run time. What the instance that fails reports is the same,
+/// but for the file name and the line and column of the calls in the notes;
+/// without it, the types are dumped and listed in MIR in the same order, with
+/// the same members. The expressions of a dump are numbered and spanned by
+/// where they are written, so only the lines that begin a function or a
+/// struct are compared.
+#[test]
+fn the_order_of_items_changes_nothing_a_made_type_reports_or_dumps() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ui");
+    let read = |name: &str| {
+        fs::read_to_string(dir.join(format!("typeck_made_types_order_{name}.ers")))
+            .unwrap()
+            .replace("\r\n", "\n")
+    };
+    let (a, b) = (read("a"), read("b"));
+    let wrong = "const Wrong: type = Ring(&u8, 2);\n";
+    assert!(a.contains(wrong) && b.contains(wrong));
+    let run = |text: &str, stage: Stage| {
+        let path = Path::new("typeck_made_types_order.ers");
+        driver::dump(
+            path,
+            text,
+            stage,
+            driver::DEFAULT_TARGET,
+            OptLevel::None,
+            false,
+        )
+    };
+    // What is reported, in the instance that fails, by both.
+    let errors = |text: &str| {
+        run(text, Stage::Typeck)
+            .unwrap_err()
+            .lines()
+            .map(|line| line.find("called at ").map_or(line, |at| &line[..at]))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let (found_a, found_b) = (errors(&a), errors(&b));
+    assert!(found_a.contains("in `Ring(&u8, 2)`"), "{found_a}");
+    assert_eq!(found_a.matches("ty::").count(), 1, "{found_a}");
+    assert_eq!(found_a, found_b);
+    // What is dumped, without it: the functions and the types, their members
+    // and their layouts.
+    let (a, b) = (a.replace(wrong, ""), b.replace(wrong, ""));
+    for stage in [Stage::Typeck, Stage::Mir] {
+        let heads = |text: &str| {
+            let dump = run(text, stage).unwrap();
+            let mut heads: Vec<String> = (dump.lines())
+                .filter(|line| line.starts_with("struct ") || line.starts_with("fn "))
+                .map(str::to_owned)
+                .collect();
+            // The order the types come in: after their function, by name.
+            let structs: Vec<String> = (heads.iter())
+                .filter(|line| line.starts_with("struct "))
+                .cloned()
+                .collect();
+            heads.sort();
+            (structs, heads)
+        };
+        let (structs_a, heads_a) = heads(&a);
+        let (structs_b, heads_b) = heads(&b);
+        assert!(
+            structs_a
+                .iter()
+                .any(|line| line.starts_with("struct Ring(u8, 4) ")),
+            "{structs_a:?}"
+        );
+        assert_eq!(structs_a, structs_b);
+        assert_eq!(heads_a, heads_b);
+    }
+}
+
 /// A chain of structs, each holding the previous one, is laid out, looked
 /// through and reported on without one call of Rust for each struct (ADR
 /// 0129, "When its members are computed"): the layout of the last, the

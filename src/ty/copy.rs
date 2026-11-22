@@ -207,7 +207,7 @@ pub fn report_copy_fields(q: &mut Queries) {
         let Some(attr) = def.copy else {
             continue;
         };
-        for field in &def.fields {
+        for field in def.fields.iter() {
             let what = format!("the field `{}`", field.name);
             report(q, attr, &def.name, &what, field.span, field.ty);
         }

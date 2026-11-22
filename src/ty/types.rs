@@ -6,8 +6,8 @@ use std::collections::HashSet;
 
 use crate::diag::Diagnostic;
 use crate::hir::{
-    ArrayLen, Block, Comptime, ComputedUse, Expr, ExprId, ExprKind, Fn, FnId, LocalId,
-    NeverPosition, Ty, TypeInMemory, UnsizedPosition,
+    ArrayLen, Block, Comptime, ComputedUse, Expr, ExprId, ExprKind, Fn, FnId, LocalId, MadeTypeId,
+    MadeTypeKind, NeverPosition, Ty, TypeInMemory, UnsizedPosition,
 };
 use crate::query::{Queries, ReportScope};
 use crate::span::Span;
@@ -37,10 +37,15 @@ pub fn report_types_in_memory(q: &mut Queries, reach: ReportScope) {
 pub fn report_computed_uses(q: &mut Queries) {
     let hir = q.hir;
     for found in &hir.computed_uses {
-        // Those of a generic function are reported by each instance.
+        // Those of a generic function are reported by each instance, and
+        // those in the members of a made type by the instance that made it
+        // (ADR 0129).
         if let Ty::Computed(id) = found.ty
             && hir.fn_(id).generic_of.is_some()
         {
+            continue;
+        }
+        if q.made_members_at(found.span).is_some() {
             continue;
         }
         report_computed_use(q, found);
@@ -55,8 +60,34 @@ pub fn report_instance_computed_uses(q: &mut Queries, generic: FnId) {
     let hir = q.hir;
     let uses = q.generic_computed_uses(generic).to_vec();
     for index in uses {
+        // Those in the members of a made type are the type's (ADR 0129).
+        if q.made_members_at(hir.computed_uses[index].span).is_some() {
+            continue;
+        }
         report_computed_use(q, &hir.computed_uses[index]);
     }
+}
+
+/// What lowering recorded over the types written in the members of the made
+/// type `made` (ADR 0129), reported when its instance computes them, with the
+/// `comptime` parameters bound: the reports of a function's written types
+/// (ADR 0126), over the members alone.
+pub fn report_member_types(q: &mut Queries, made: MadeTypeId) {
+    let hir = q.hir;
+    let reach = ReportScope::Members(made);
+    super::report_never_in_memory(q, reach);
+    report_types_in_memory(q, reach);
+    for found in &hir.computed_uses {
+        if q.reaches(found.span, reach) {
+            report_computed_use(q, found);
+        }
+    }
+    super::report_unsized_types(q, reach);
+    super::report_peripherals_by_value(q, reach);
+    super::report_volatile_peripherals(q, reach);
+    super::linear::report_linear_arrays(q, reach);
+    super::reference::report_reference_types(q, reach);
+    q.report_too_large_applications(reach);
 }
 
 fn report_computed_use(q: &mut Queries, found: &ComputedUse) {
@@ -215,17 +246,20 @@ impl Checker<'_, '_> {
         }
     }
 
-    /// A made type expression (ADR 0129) has type `type`. Until made types
-    /// are built, reported with `ty::made-type-unbuilt`, a diagnostic of
-    /// this step of the milestone and of no other.
-    pub(super) fn made_type_unbuilt(&mut self, expr: &Expr) -> Ty {
-        self.q.diags.push(
-            Diagnostic::error(
-                "ty::made-type-unbuilt",
-                "types made by functions are built in a later step",
-            )
-            .label(expr.span, "a made type, lowered but not yet built"),
-        );
+    /// A made type expression (ADR 0129) has type `type`. A struct is built
+    /// when the function that makes it runs; an enum is built in a later step
+    /// of the milestone, and until then reported with `ty::made-type-unbuilt`,
+    /// a diagnostic of that step and of no other.
+    pub(super) fn made_type(&mut self, expr: &Expr, id: MadeTypeId) -> Ty {
+        if let MadeTypeKind::Enum { .. } = self.hir.made_types[id.0 as usize].kind {
+            self.q.diags.push(
+                Diagnostic::error(
+                    "ty::made-type-unbuilt",
+                    "enums made by functions are built in a later step",
+                )
+                .label(expr.span, "a made enum, lowered but not yet built"),
+            );
+        }
         Ty::Type
     }
 

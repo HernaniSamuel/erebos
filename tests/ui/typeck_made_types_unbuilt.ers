@@ -1,23 +1,29 @@
 // emit: typeck
-// Until made types are built (ADR 0129), type checking reports a made type
+// Until made enums are built (ADR 0129), type checking reports a made enum
 // that is well placed with `ty::made-type-unbuilt`: in the body of a function
 // without `comptime` parameters, which is checked, and in an instance of one
-// with them, here `Ring(u8, 4)`, with its chain. `Self`, which computes the
-// type, reports it too. Removed when the types are built.
-fn Ring(comptime T: type, comptime N: usize) -> type {
-    struct {
-        slots: [T; N],
+// with them, here `Slot(u8)`, with its chain. A made struct is built, and is
+// not reported. Removed when the enums are built.
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
     }
 }
 
-fn Point3() -> type {
-    struct {
-        x: i32,
-        next: *const Self,
+fn Mode() -> type {
+    enum: u8 {
+        Off = 0,
+        On = 1,
     }
 }
 
-const Bytes: type = Ring(u8, 4);
+fn Plain() -> type {
+    struct { x: i32 }
+}
+
+const Bytes: type = Slot(u8);
+const Struct: type = Plain();
 
 entry fn main() -> ! {
     loop {}

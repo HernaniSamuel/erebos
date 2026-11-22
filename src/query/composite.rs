@@ -142,6 +142,12 @@ impl<'h> Queries<'h> {
     fn begin_layout(&mut self, composite: Composite) -> Option<Frame<'h>> {
         match composite {
             Composite::Struct(id) => {
+                // The fields of a struct that a function made are computed
+                // when its layout is first asked for, unless they are being
+                // computed: a cycle, reported (ADR 0129).
+                if !self.struct_members(id) {
+                    return None;
+                }
                 let def = self.struct_def(id);
                 let what = format!("the layout of `{}`", def.name);
                 if !self.start(Item::Layout(id), def.name_span, what) {
@@ -241,13 +247,13 @@ impl<'h> Queries<'h> {
                 // A type inside without a layout was reported; otherwise the
                 // field alone is too large.
                 if !inner_failed {
-                    self.diags.push(
+                    let diag =
                         Diagnostic::error("ty::too-large", format!("`{field_ty}` is too large"))
                             .label(field.span, "this field does not fit in the address space")
                             .help(format!(
                                 "objects are limited to {MAX_SIZE} bytes on this target"
-                            )),
-                    );
+                            ));
+                    self.diags.push(self.in_made_instance(diag, frame.id));
                 }
                 frame.complete = false;
                 continue;
@@ -298,13 +304,13 @@ impl<'h> Queries<'h> {
                 align_failed,
             }),
             (true, _) => {
-                self.diags.push(
+                let diag =
                     Diagnostic::error("ty::too-large", format!("`{}` is too large", def.name))
                         .label(def.name_span, "does not fit in the address space")
                         .help(format!(
                             "objects are limited to {MAX_SIZE} bytes on this target"
-                        )),
-                );
+                        ));
+                self.diags.push(self.in_made_instance(diag, frame.id));
                 None
             }
             // A field without a layout was reported where it was found.

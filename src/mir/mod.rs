@@ -1789,6 +1789,17 @@ pub enum TypeForm {
     Option,
     /// `Result(T, E)`
     Result,
+    /// The struct that a function makes (ADR 0129), made by the instance of
+    /// the function with the arguments it was called with. It takes no
+    /// operand: `made` is the number of the type expression in the HIR (a
+    /// `hir::MadeTypeId`), `instance` the number of the instance (a
+    /// `query::InstanceId`), both opaque here, and `name` how dumps write the
+    /// type.
+    Made {
+        made: u32,
+        instance: u32,
+        name: &'static str,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -2044,6 +2055,7 @@ impl fmt::Display for Rvalue {
                     TypeForm::Slice => "[_]".to_owned(),
                     TypeForm::Option => "Option".to_owned(),
                     TypeForm::Result => "Result".to_owned(),
+                    TypeForm::Made { name, .. } => format!("made {name}"),
                 };
                 write!(f, "type {form} ({})", operands.join(", "))
             }
