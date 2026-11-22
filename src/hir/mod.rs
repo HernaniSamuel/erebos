@@ -381,11 +381,11 @@ impl Hir {
         &self.peripherals[id.0 as usize]
     }
 
-    /// Whether the field `index` of the struct `id` is visible from
+    /// Whether the field `index` of the struct `def` is visible from
     /// `module`: a private one where a private item of the struct's module
     /// would be, a `pub` one wherever the struct is reachable (ADR 0050).
-    pub fn field_visible(&self, id: StructId, index: usize, module: ModuleId) -> bool {
-        let def = self.struct_(id);
+    /// The definition comes from `Queries::struct_def`.
+    pub fn field_visible(&self, def: &StructDef, index: usize, module: ModuleId) -> bool {
         match def.fields[index].vis {
             Visibility::Private => is_within(&self.modules, module, def.module),
             Visibility::Pub => def.reachable_from(module),

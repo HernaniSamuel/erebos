@@ -584,8 +584,7 @@ impl Queries<'_> {
                     return false;
                 }
                 seen.push(Composite::Struct(s.id));
-                let hir = self.hir;
-                (hir.struct_(s.id).fields.iter())
+                (self.struct_def(s.id).fields.iter())
                     .any(|field| self.mentions_peripheral(field.ty, seen))
             }
             hir::Ty::Enum(e) if e.payloads => {

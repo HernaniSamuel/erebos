@@ -7,6 +7,7 @@ use crate::hir::{
     self, AccessMode, BitStructTy, EnumTy, Expr, ExprKind, Fn, Hir, IntTy, ModuleId, PeripheralTy,
     PeripheralTypeId, Ty,
 };
+use crate::query::Queries;
 use crate::span::Span;
 use crate::target;
 
@@ -685,7 +686,6 @@ impl Checker<'_, '_> {
         name: &str,
         name_span: Span,
     ) -> PlaceInfo {
-        let hir = self.hir;
         let s = match ty {
             Ty::Struct(s) => s,
             Ty::BitStruct(s) => return self.bit_field(f, expr, s, base_place, name, name_span),
@@ -702,8 +702,8 @@ impl Checker<'_, '_> {
                 return PlaceInfo::ERROR;
             }
         };
-        let def = hir.struct_(s.id);
-        let fields = Fields::of_struct(hir, s.id, f.module);
+        let def = self.q.struct_def(s.id);
+        let fields = Fields::of_struct(self.q, s.id, f.module);
         let Some(index) = self.named_field(&fields, name, name_span) else {
             return PlaceInfo::ERROR;
         };
@@ -1620,8 +1620,9 @@ struct FieldView<'h> {
 }
 
 impl<'h> Fields<'h> {
-    fn of_struct(hir: &'h Hir, id: hir::StructId, module: ModuleId) -> Fields<'h> {
-        let def = hir.struct_(id);
+    fn of_struct(q: &Queries<'h>, id: hir::StructId, module: ModuleId) -> Fields<'h> {
+        let hir = q.hir;
+        let def = q.struct_def(id);
         Fields {
             owner: &def.name,
             owner_span: def.name_span,
@@ -1632,7 +1633,7 @@ impl<'h> Fields<'h> {
                     name: &field.name,
                     span: field.span,
                     vis: field.vis,
-                    visible: hir.field_visible(id, index, module),
+                    visible: hir.field_visible(def, index, module),
                 })
                 .collect(),
         }

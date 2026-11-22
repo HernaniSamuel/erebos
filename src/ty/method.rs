@@ -25,7 +25,7 @@ impl Checker<'_, '_> {
         let hir = self.hir;
         Some(match ty {
             Ty::Struct(s) => {
-                let def = hir.struct_(s.id);
+                let def = self.q.struct_def(s.id);
                 TypeFns {
                     fns: &def.fns,
                     module: def.module,
@@ -308,7 +308,7 @@ impl Checker<'_, '_> {
     fn has_field(&self, ty: Ty, name: &str) -> bool {
         let hir = self.hir;
         match ty {
-            Ty::Struct(s) => hir.struct_(s.id).fields.iter().any(|f| f.name == name),
+            Ty::Struct(s) => (self.q.struct_def(s.id).fields.iter()).any(|f| f.name == name),
             Ty::BitStruct(s) => hir.bit_struct(s.id).fields.iter().any(|f| f.name == name),
             Ty::Peripheral(p) => hir
                 .peripheral_type(p.id)

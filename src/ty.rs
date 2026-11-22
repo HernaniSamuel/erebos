@@ -1259,8 +1259,7 @@ impl Checker<'_, '_> {
                 Ty::Int(IntTy::Usize)
             }
             ExprKind::StructLit(s, fields) => {
-                let hir = self.hir;
-                let def = hir.struct_(s.id);
+                let def = self.q.struct_def(s.id);
                 for (index, value) in fields {
                     let ty = self.norm(def.fields[*index as usize].ty);
                     self.check(f, value, Some(ty));

@@ -59,7 +59,7 @@ impl Walk<'_, '_> {
     fn linear(&mut self, ty: Ty) -> bool {
         match ty {
             Ty::Struct(s) => {
-                let def = self.q.hir.struct_(s.id);
+                let def = self.q.struct_def(s.id);
                 if def.linear.is_some() {
                     return true;
                 }
@@ -157,7 +157,7 @@ impl Reach<'_, '_, '_> {
                     return;
                 }
                 self.open.push(this);
-                let fields: Vec<Ty> = (self.q.hir.struct_(s.id).fields.iter())
+                let fields: Vec<Ty> = (self.q.struct_def(s.id).fields.iter())
                     .map(|field| field.ty)
                     .collect();
                 for field in fields {
@@ -266,7 +266,7 @@ impl Checker<'_, '_> {
         }
         let hir = self.hir;
         let linear_struct = match ty {
-            Ty::Struct(s) if hir.struct_(s.id).linear.is_some() => s,
+            Ty::Struct(s) if self.q.struct_def(s.id).linear.is_some() => s,
             _ => {
                 let help = if is_linear(self.q, ty) {
                     format!(
@@ -290,9 +290,9 @@ impl Checker<'_, '_> {
                 return;
             }
         };
-        let def = hir.struct_(linear_struct.id);
+        let def = self.q.struct_def(linear_struct.id);
         let hidden = (def.fields.iter().enumerate())
-            .find(|(index, _)| !hir.field_visible(linear_struct.id, *index, f.module));
+            .find(|(index, _)| !hir.field_visible(def, *index, f.module));
         let Some((_, field)) = hidden else {
             return;
         };
@@ -354,7 +354,8 @@ impl Checker<'_, '_> {
     /// at the type.
     pub(super) fn report_made_arrays(&mut self, body: &Block) {
         // An array of linear elements needs a linear struct.
-        if !self.q.hir.structs.iter().any(|s| s.linear.is_some()) {
+        let q = &*self.q;
+        if !(0..q.struct_count()).any(|id| q.struct_def(StructId(id as u32)).linear.is_some()) {
             return;
         }
         self.made_in_block(body);

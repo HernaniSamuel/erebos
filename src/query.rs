@@ -13,7 +13,8 @@ use crate::diag::{Chain, Chains, Diagnostic, Diagnostics, cmp_sites};
 use crate::eval::{self, ConstValue, Origin};
 use crate::hir::{
     self, ArrayLen, BitStructId, BuiltinEnum, Comptime, ConstId, EnumDef, EnumId, ExprId, ExprKind,
-    FnId, Hir, PatternKind, PeripheralId, PeripheralTypeId, StaticId, StructId, VariantValue,
+    FnId, Hir, PatternKind, PeripheralId, PeripheralTypeId, StaticId, StructDef, StructId,
+    VariantValue,
 };
 use crate::layout::{
     self, BitLayout, Composite, EnumLayout, Layout, MAX_ALIGN, MAX_SIZE, PeripheralLayout,
@@ -426,6 +427,8 @@ impl<'h> Queries<'h> {
             unsafe_blocks: ty::UnsafeBlocks::default(),
             tables: PerInstance(Vec::new()),
             checked: PerInstance(Vec::new()),
+            // The declared structs; a made one pushes its own state, as
+            // `instance` does for the enums it makes (ADR 0129).
             layouts: hir.structs.iter().map(|_| State::NotStarted).collect(),
             enum_layouts: hir.enums.iter().map(|_| State::NotStarted).collect(),
             peripheral_layouts: (hir.peripheral_types.iter())
@@ -441,7 +444,7 @@ impl<'h> Queries<'h> {
             instances: Vec::new(),
             too_large_instances: Vec::new(),
 
-            mir_structs: vec![None; hir.structs.len()],
+            mir_structs: vec![None; hir.structs.len()], // the declared ones, as `layouts`
             mir_enums: vec![None; hir.enums.len()],
             mir_peripheral_types: vec![None; hir.peripheral_types.len()],
             mir_peripherals: vec![None; hir.peripherals.len()],
@@ -1042,7 +1045,7 @@ impl<'h> Queries<'h> {
         ty::report_linear_arrays(self, ReportScope::Outside);
         ty::report_reference_types(self, ReportScope::Outside);
         ty::report_linear_statics(self);
-        for id in 0..hir.structs.len() {
+        for id in 0..self.struct_count() {
             self.struct_layout(StructId(id as u32));
         }
         for (id, def) in hir.enums.iter().enumerate() {
@@ -1956,6 +1959,19 @@ impl<'h> Queries<'h> {
         }
     }
 
+    /// The definition of the struct `id`. Every read of a struct's
+    /// definition that can meet a type goes through here, as for enums, so
+    /// that a struct made by a function (ADR 0129) is found as a declared
+    /// one is. Today every struct is a declared one.
+    pub fn struct_def(&self, id: StructId) -> &'h StructDef {
+        self.hir.struct_(id)
+    }
+
+    /// How many structs exist: ids `0..struct_count()` are valid.
+    pub fn struct_count(&self) -> usize {
+        self.hir.structs.len()
+    }
+
     /// Which of `Option` and `Result` the enum `id` is an instance of, if
     /// it is one (ADR 0045).
     pub fn builtin_enum(&self, id: EnumId) -> Option<BuiltinEnum> {
@@ -2124,8 +2140,7 @@ impl<'h> Queries<'h> {
         if let State::Done(layout) = &self.layouts[id.0 as usize] {
             return layout.clone();
         }
-        let hir = self.hir;
-        let def = hir.struct_(id);
+        let def = self.struct_def(id);
         let what = format!("the layout of `{}`", def.name);
         if !self.start(Item::Layout(id), def.name_span, what) {
             return None;
@@ -2336,11 +2351,10 @@ impl<'h> Queries<'h> {
     /// and a cycle always goes through a struct or enum that is, its type
     /// arguments alone being finite (ADR 0045).
     fn report_containment_cycle(&mut self, cycle: &[Composite]) {
-        let hir = self.hir;
         let name = |composite: &Composite| match *composite {
             Composite::Struct(id) => (
-                hir.struct_(id).name.as_str(),
-                Some(hir.struct_(id).name_span),
+                self.struct_def(id).name.as_str(),
+                Some(self.struct_def(id).name_span),
             ),
             Composite::Enum(id) => {
                 let def = self.enum_def(id);
@@ -2392,8 +2406,7 @@ impl<'h> Queries<'h> {
         if let Some(s) = self.mir_structs[id.0 as usize] {
             return s;
         }
-        let hir = self.hir;
-        let def = hir.struct_(id);
+        let def = self.struct_def(id);
         let layout = self
             .struct_layout(id)
             .expect("MIR is only built for well-typed programs");
@@ -2661,7 +2674,7 @@ impl<'h> Queries<'h> {
         message: Option<StaticRef>,
     ) -> DataId {
         let hir = self.hir;
-        let def = hir.struct_(hir.panic_info);
+        let def = self.struct_def(hir.panic_info);
         let layout = self
             .struct_layout(hir.panic_info)
             .expect("`core::PanicInfo` has a layout");
@@ -2932,8 +2945,7 @@ impl<'h> Queries<'h> {
                     Some(layout) if layout.align_failed => return true,
                     Some(_) => {}
                 }
-                let hir = self.hir;
-                let def = hir.struct_(s.id);
+                let def = self.struct_def(s.id);
                 // A `#[copy]` that `ty::copy-field-not-copy` rejected: MIR
                 // would mark the type copy with a part that is not.
                 let fields = def.fields.iter().map(|field| field.ty).collect();
@@ -3003,7 +3015,9 @@ impl<'h> Queries<'h> {
             bodies: (self.canonical_order().into_iter())
                 .map(|id| hir.in_core(hir.fn_(self.instance_fn(id)).module))
                 .collect(),
-            structs: hir.structs.iter().map(|s| hir.in_core(s.module)).collect(),
+            structs: (0..self.struct_count())
+                .map(|id| hir.in_core(self.struct_def(StructId(id as u32)).module))
+                .collect(),
             bit_structs: (hir.bit_structs.iter())
                 .map(|s| hir.in_core(s.module))
                 .collect(),
@@ -3023,7 +3037,7 @@ impl<'h> Queries<'h> {
     /// The MIR of the whole program, in source order. The program must have
     /// been lowered without errors.
     pub fn into_mir(mut self) -> Mir {
-        let structs = (0..self.hir.structs.len())
+        let structs = (0..self.struct_count())
             .map(|id| self.mir_struct(StructId(id as u32)))
             .collect();
         let order = self.canonical_order();

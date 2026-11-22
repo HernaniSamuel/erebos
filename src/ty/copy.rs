@@ -1,7 +1,7 @@
 //! Which types are copy, and the check of `#[copy]` (ADR 0094, 0096).
 
 use crate::diag::Diagnostic;
-use crate::hir::{Comptime, Expr, ExprKind, Fn, Ty, VariantDef};
+use crate::hir::{Comptime, Expr, ExprKind, Fn, StructId, Ty, VariantDef};
 use crate::query::Queries;
 use crate::span::Span;
 
@@ -36,7 +36,7 @@ pub fn is_copy(q: &Queries, ty: Ty) -> bool {
         // A shared reference is copy, a mutable one is not (ADR 0105).
         Ty::Ref(r) => !r.mutable,
         Ty::Array(elem, _) => is_copy(q, *elem),
-        Ty::Struct(s) => q.hir.struct_(s.id).copy.is_some(),
+        Ty::Struct(s) => q.struct_def(s.id).copy.is_some(),
         Ty::Applied(applied) => applied.args.iter().all(|&arg| is_copy(q, arg)),
         Ty::Enum(e) if !e.payloads => true,
         Ty::Enum(e) => {
@@ -99,9 +99,8 @@ pub fn suggest_copy(q: &mut Queries, ty: Ty) -> Option<String> {
     if is_linear(q, ty) {
         return None;
     }
-    let hir = q.hir;
     let fields: Vec<Ty> = match ty {
-        Ty::Struct(s) => hir.struct_(s.id).fields.iter().map(|f| f.ty).collect(),
+        Ty::Struct(s) => q.struct_def(s.id).fields.iter().map(|f| f.ty).collect(),
         Ty::Enum(e) if e.payloads && q.builtin_enum(e.id).is_none() => {
             payload_types(&q.enum_def(e.id).variants).collect()
         }
@@ -203,7 +202,8 @@ pub fn copy_declaration_fails(q: &mut Queries, copy: bool, fields: Vec<Ty>) -> b
 /// that hold one which is not copy (ADR 0096).
 pub fn report_copy_fields(q: &mut Queries) {
     let hir = q.hir;
-    for def in &hir.structs {
+    for id in 0..q.struct_count() {
+        let def = q.struct_def(StructId(id as u32));
         let Some(attr) = def.copy else {
             continue;
         };

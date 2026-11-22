@@ -100,7 +100,8 @@ pub fn dump(q: &mut Queries) -> String {
         .unwrap();
     }
     // `core` is left out (ADR 0052).
-    for (i, def) in hir.structs.iter().enumerate() {
+    for i in 0..q.struct_count() {
+        let def = q.struct_def(hir::StructId(i as u32));
         if hir.in_core(def.module) {
             continue;
         }
