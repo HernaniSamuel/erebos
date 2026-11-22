@@ -379,6 +379,33 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   adversarial chain that releases one instance per round. (M6.1, step 5)
 - `type_value` trusts its callers about `depth`: nothing (no `debug_assert`)
   checks that `type_const` passes leaves only. (M6.1, step 6)
+- Functions of `core` that a program never calls stay in its executable:
+  `rt/builtins.ers` and the rest of `core` are compiled into every program
+  (ADR 0020, 0052), and `ld.lld` is run with no `--gc-sections` (ADR 0051 and
+  0030 leave "removing unused functions" as a separate decision). A program
+  that only prints and reads a line over the UART (riscv32, `-O0` and `-O`
+  alike, `.text` 2960 and 2956 bytes, an image of 3252 bytes) carries about
+  800 bytes, a quarter of its code, of 64-bit division it never calls:
+  `__erebos_udivmoddi4` 308, `__erebos_divmoddi4` 186, `__divdi3` 124,
+  `__moddi3` 114 and `__erebos_udivmod64` 62; nothing in the program or in
+  the other functions of `core` calls them, only each other. Two things come
+  first: an audit of `core` for what a program can drop (which of its
+  functions only LLVM's libcalls reach, which only an `asm`, the vector
+  table or the trap entry names), and a choice between `--gc-sections` with
+  the roots kept (`_start`, the vector table, the trap entry, every
+  `#[export]` function, which C code linked with `--link` may call) and
+  leaving the helpers out unless the program needs them. Either changes
+  `tests/elf.rs` and any test that reads a symbol of `core` from the
+  executable, and the stack bound's report, which lists `core`'s functions
+  (ADR 0123). The size of an ELF shown by a file manager is no measure of
+  this: about 4 KB of it is the page alignment of the first section, and
+  another 1.4 KB its symbol tables. The same holds for the program's own
+  code: two helper functions called only from a `comptime { assert(...) }`
+  block (`is_ok` and `is_overflow`) stay in the executable, 44 bytes at `-O`
+  and 187 at `-O0`, while the block and the messages of its asserts leave
+  nothing; this is a reason to settle the choice above together with the
+  "Tests of a program's own code" idea of the roadmap. (Found 2026-11-19,
+  measuring a small program written as a tutorial after M6.1.)
 
 ## Tests
 

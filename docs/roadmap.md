@@ -294,6 +294,24 @@ Agreed as useful, not yet scheduled:
   It can start with a small part of the language and grow with it.
   The generator of ADR 0068 has only scalar types; structs, and with them
   moves of non-copy values (ADR 0097), are a way for it to grow.
+- Tests of a program's own code, kept apart from the program. Today the only
+  way is `comptime { assert(...) }`, which runs in the evaluator (so it
+  cannot touch a peripheral: `eval::volatile-access`), runs on every build
+  and stops it at the first failure. That is right for invariants of the
+  program (`assert(size_of(Header) == 7)`), which must always hold, but not
+  for tests of examples (`parse_u32(&b"42")` gives 42): those slow every
+  build, block the executable while one is broken, and their helper
+  functions stay in the executable, since nothing removes functions no one
+  calls (see `docs/open-findings.md`). One shape to weigh: `erebos build`
+  leaves tests out and `erebos test` runs them in the evaluator and reports
+  every failure; tests live in a module that exists only in test mode;
+  invariants stay in `comptime`. Questions for an ADR: an attribute, an item
+  or a function kind; what a test module sees of the program; how the
+  evaluator reports several failures; whether tests on the target (QEMU,
+  with the finisher or semihosting for the verdict, as `tests/e2e/` does)
+  belong to the same feature. Until then a program keeps its tests in a
+  module it leaves out of the build. Raised 2026-11-19 by a user learning the
+  language.
 - Deferred formatting for logs, as `defmt` does in Rust: the program sends
   the index of a format string and its arguments, and the strings stay on
   the host, in a section that is not loaded. `comptime` can build the
@@ -316,6 +334,89 @@ Agreed as useful, not yet scheduled:
     microcontrollers concurrency is mostly interrupts, which M4 covers.
   ADR 0094 says how ownership and references extend to both, as ADR 0078
   says for its own rule.
+- A bound on execution time, the dual of the stack bound (M5.11, ADR 0123):
+  the compiler proves a worst-case time for a body, and with it the time
+  interrupts stay masked in a `critical` block. That cheaper form comes
+  first: a ceiling on the instructions of a `critical` block says how long
+  the latency of every handler can grow. The full form, with the priorities
+  and ceilings above, would be a response-time analysis of the handlers, as
+  RTIC's. The language already has the structure such a bound needs: no
+  recursion on the target (ADR 0120), so the call graph is finite
+  (ADR 0093), and, once the loop variants above exist, a bound on every
+  loop. Without a variant a loop has no bound and the analysis must say so
+  and not guess. Not scheduled; needs a `Proposed` ADR reviewed before any
+  implementation. Questions for it:
+  - Where the cost of an instruction comes from: LLVM's scheduling model
+    or the assembly that codegen emits, as the stack bound reads the frame
+    sizes codegen measured (ADR 0123).
+  - What the time depends on and the compiler cannot see: the wait states of
+    flash, caches, bus contention. A Cortex-M3 has no cache, so a bound in
+    cycles is plausible there; a target with a cache would need an
+    assumption written in the `memory` block or no bound at all.
+  - What the guarantee is worth on QEMU, which has no real timing: the
+    tests could check the analysis against instruction counts, not against
+    time.
+  - Whether a bound is checked against a number the program states (an
+    attribute such as `#[stack(N)]`, ADR 0122) or only reported.
+
+  Raised 2026-11-20 by a user learning the language, as the one guarantee
+  that follows from the structure the compiler already enforces.
+- The MPU or PMP checked against the memory map. `memory` is checked today
+  (the code's alignment, the stack's size and alignment, overflow of a
+  region; ADR 0057), and the configuration of the Cortex-M MPU or the
+  RISC-V PMP describes the same regions in another form, with sizes that
+  are powers of two and aligned (the NAPOT form on RISC-V). The compiler
+  could prove that the configured regions cover what the program uses,
+  the stack bound (ADR 0123) included, and that nothing is reachable
+  outside them. An extension of the checks of the memory map, not a new
+  kind of check. Not scheduled; the first question for an ADR is whether
+  the configuration is declared in the `memory` block, so that one source
+  states both, or written as code and read back by the compiler. Raised
+  2026-11-20.
+- Invariants between fields and registers, and pre- and postconditions as
+  SPARK Ada has them: `requires` and `ensures` on a function, checked the
+  way division is (ADR 0007), at run time through the panic function, and
+  removed where the compiler proves them, as for the loop variants above.
+  An example is "if `mode` is `Pwm` then `duty <= period`" over the fields
+  of a register or of two. Range types (Ada-inspired types, above) bound
+  one value; this relates several. Reserved bits are already settled (zero
+  in a literal, kept by a partial write; ADR 0059, 0060). Not specific to
+  hardware, so the first question for an ADR is the roadmap's own: could it
+  be a library in `comptime`, with errors as good as the compiler's? A
+  `comptime` function cannot see the flow of the body that calls it.
+  Not scheduled. Raised 2026-11-20.
+- A wait with nothing to wake it: `wait_for_interrupt` (ADR 0086) in a
+  program where no enabled interrupt with a handler can end it. ADR 0086
+  settles the wake-up that is lost between a test and the `wfi`; this is the
+  other question, whether any wake-up exists. It needs the compiler to
+  follow which interrupts are enabled along the flow of the program, and
+  the program can enable them by writing a register the compiler reads as
+  data, so a proof would often be out of reach. Low priority; kept here so
+  that the enabling of interrupts is not made harder to follow than it is.
+  Raised 2026-11-20.
+- The MMU itself, which the address spaces of "After M6" do not cover: they
+  name the spaces and forbid mixing them, but prove no translation exists,
+  nothing about permissions, and nothing about the TLB. ADR 0084 leaves
+  paging out ("do not arise"), so nothing here is designed. Two parts, to
+  be weighed against the roadmap's question of what `comptime` can do:
+  - A static mapping (the identity map of the boot) built in `comptime`
+    and checked there, including that no page is writable and executable
+    at once. Probably a library.
+  - The order of operations, which is the compiler's: using a mapping
+    after writing its entry and before the TLB maintenance that makes it
+    visible (`sfence.vma` on RISC-V, `tlbi` on AArch64), a fact about the
+    flow of a body.
+  Wait for the xv6 goal, the one program that needs it: with no program,
+  the design would be a guess (as the placement of statics in a region,
+  above, found no case in the tests). Raised 2026-11-20.
+- Privilege modes as a property of the call graph: code declared for user
+  mode never reaches an instruction, a CSR or a peripheral that only
+  machine or supervisor mode can use, checked as the rule of ADR 0078 is
+  (M4.5). ADR 0084 leaves modes out; the effect system above names "reads
+  MMIO" and "safe in a handler" but not privilege, and could carry it. What
+  each target gives differs (M, S and U on RISC-V; privileged and
+  unprivileged thread mode on ARMv7-M), as for priorities. Wait for the xv6
+  goal as well. Raised 2026-11-20.
 - After M6: more architectures and the rest of the concurrency model.
   The order is a suggestion, and each step needs its own `Proposed` ADR,
   reviewed before any implementation:
