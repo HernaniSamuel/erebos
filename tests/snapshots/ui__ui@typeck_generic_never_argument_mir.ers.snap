@@ -1,0 +1,84 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_generic_never_argument_mir.ers
+---
+--- errors ---
+eval::assertion-failed
+
+  × assertion failed
+   ╭─[typeck_generic_never_argument_mir.ers:8:5]
+ 7 │ fn die() -> ! {
+ 8 │     assert(false);
+   ·     ──────┬──────
+   ·           ╰── assertion failed
+ 9 │     loop {}
+   ╰────
+    ╭─[typeck_generic_never_argument_mir.ers:20:26]
+ 19 │ 
+ 20 │ const FROM_PANIC: u8 = k(die());
+    ·                          ──┬──┬
+    ·                            │  ╰── while evaluating this `comptime` expression
+    ·                            ╰── called here
+ 21 │ const FROM_LOOP: u8 = k(spin());
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_generic_never_argument_mir.ers:8:5]
+  7 │ fn die() -> ! {
+  8 │     assert(false);
+    ·     ──────┬──────
+    ·           ╰── assertion failed
+  9 │     loop {}
+ 10 │ }
+ 11 │ 
+ 12 │ fn spin() -> ! { loop {} }
+ 13 │ 
+ 14 │ // A branch of type `!` coerces to the type of the other one: the argument has
+ 15 │ // type `u8`, and the call fails only for the value that takes that branch.
+ 16 │ fn pick(comptime flag: bool) -> u8 {
+ 17 │     k(if flag { 1 } else { die() })
+    ·       ──────────────┬─────────────┬
+    ·                     │             ╰── called here
+    ·                     ╰── while evaluating this `comptime` expression
+ 18 │ }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::step-limit
+
+  × the evaluation did not finish within 10000000 steps
+    ╭─[typeck_generic_never_argument_mir.ers:12:18]
+ 11 │ 
+ 12 │ fn spin() -> ! { loop {} }
+    ·                  ───┬───
+    ·                     ╰── still running here
+ 13 │ 
+ 14 │ // A branch of type `!` coerces to the type of the other one: the argument has
+ 15 │ // type `u8`, and the call fails only for the value that takes that branch.
+ 16 │ fn pick(comptime flag: bool) -> u8 {
+ 17 │     k(if flag { 1 } else { die() })
+ 18 │ }
+ 19 │ 
+ 20 │ const FROM_PANIC: u8 = k(die());
+ 21 │ const FROM_LOOP: u8 = k(spin());
+    ·                         ───┬──┬
+    ·                            │  ╰── while evaluating this `comptime` expression
+    ·                            ╰── called here
+ 22 │ const FROM_LOOP_BLOCK: u8 = k(loop {});
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::step-limit
+
+  × the evaluation did not finish within 10000000 steps
+    ╭─[typeck_generic_never_argument_mir.ers:22:31]
+ 21 │ const FROM_LOOP: u8 = k(spin());
+ 22 │ const FROM_LOOP_BLOCK: u8 = k(loop {});
+    ·                               ───┬───┬
+    ·                                  │   ╰── while evaluating this `comptime` expression
+    ·                                  ╰── still running here
+ 23 │ const FROM_BRANCH: u8 = pick(false);
+    ╰────
+  help: this code runs at compile time (ADR 0027)

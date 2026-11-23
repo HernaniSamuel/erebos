@@ -1,0 +1,27 @@
+// emit: typeck
+// The argument of a `comptime` parameter whose type is `!` is evaluated as
+// every other is (ADR 0126): the evaluator reports why it gives no value, so
+// that a call that makes no instance always has a report (ADR 0136).
+fn k(comptime n: u8) -> u8 { n }
+
+fn die() -> ! {
+    assert(false);
+    loop {}
+}
+
+fn spin() -> ! { loop {} }
+
+// A branch of type `!` coerces to the type of the other one: the argument has
+// type `u8`, and the call fails only for the value that takes that branch.
+fn pick(comptime flag: bool) -> u8 {
+    k(if flag { 1 } else { die() })
+}
+
+const FROM_PANIC: u8 = k(die());
+const FROM_LOOP: u8 = k(spin());
+const FROM_LOOP_BLOCK: u8 = k(loop {});
+const FROM_BRANCH: u8 = pick(false);
+const FROM_TAKEN: u8 = pick(true);
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

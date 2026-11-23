@@ -144,18 +144,31 @@ impl Checker<'_, '_> {
             }
         }
         if failed {
+            self.no_instance_is_reported();
             return Ty::Error;
         }
         let Some(instance) = self
             .q
             .call_instance(self.instance, callee, values, expr.span)
         else {
+            self.no_instance_is_reported();
             return Ty::Error;
         };
         self.q.tables[self.instance]
             .call_instances
             .insert(expr.id, instance);
         self.q.in_instance(instance, |q| q.normalize(target.ret))
+    }
+
+    /// A call that makes no instance has an error reported, by now: an
+    /// argument, a parameter's type, or the limit on instances (ADR 0136).
+    /// A silent failure would come out as an internal error in the MIR
+    /// builder, which this catches earlier.
+    fn no_instance_is_reported(&self) {
+        debug_assert!(
+            self.q.diags.has_errors(),
+            "a call that makes no instance has an error reported"
+        );
     }
 
     /// `ty::comptime-parameter-type`: the `comptime` parameter at `param` of
@@ -187,14 +200,17 @@ impl Checker<'_, '_> {
         let runtime = self.require_comptime(f, arg);
         // With no type to give it a value, as after an error, it is only
         // checked.
-        if runtime
-            || declared == Ty::Error
-            || matches!(ty, Ty::Error | Ty::Never)
-            || !coerces(ty, declared)
-        {
+        if runtime || declared == Ty::Error || ty == Ty::Error || !coerces(ty, declared) {
             return None;
         }
-        self.q.comptime_argument(self.instance, arg, declared)
+        let value = self.q.comptime_argument(self.instance, arg, declared);
+        // An argument of type `!` is evaluated for what the evaluator reports
+        // (a failed assertion, the step limit): it never gives a value, and
+        // the call has no instance.
+        if ty == Ty::Never {
+            return None;
+        }
+        value
     }
 
     /// Reports each use in `arg` of something only known at run time:
