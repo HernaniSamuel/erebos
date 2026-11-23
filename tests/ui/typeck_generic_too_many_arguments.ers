@@ -1,0 +1,27 @@
+// emit: typeck
+// A call that makes no instance because of the limit on instances checks the
+// arguments of its other parameters whose types need no computing, against
+// those types, and does not check the others (ADR 0136). `tree` calls
+// `wrong(N)` for each of its instances. The limit is reached while the
+// instance `tree(3334)` is checked: its calls to `tree` make the 10,000th
+// instance, and its call to `wrong(3334)` is past the limit, with no instance.
+// The array of its first argument is one element too long for exactly that
+// instance (`N >= 3334` holds for no instance checked before it), so the
+// mismatch reported at it exists only because that call checks `a` against
+// `[u8; 4]`. The argument of `c`, of a type that needs computing, is wrong for
+// every `N`: it is reported by the instances of `wrong` that were made, and
+// not by the call past the limit.
+fn tree(comptime N: u64) {
+    tree(N * 2);
+    tree(N * 2 + 1);
+    wrong(N, [0; if N >= 3334 { 5 } else { 4 }], true);
+}
+
+fn start() {
+    tree(1);
+}
+
+fn wrong(comptime N: u64, a: [u8; 4], c: Option(u8)) {}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

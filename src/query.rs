@@ -1220,7 +1220,7 @@ impl<'h> Queries<'h> {
     /// the code of the generic function instance `id` is, or is part of, were
     /// found in that instance (ADR 0126). A diagnostic of another instance,
     /// already tagged, is left alone.
-    fn annotate(&mut self, before: usize, id: InstanceId) {
+    pub fn annotate(&mut self, before: usize, id: InstanceId) {
         if self.diags.len() == before {
             return;
         }

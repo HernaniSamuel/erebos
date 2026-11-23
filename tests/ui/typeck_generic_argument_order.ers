@@ -1,0 +1,133 @@
+// emit: typeck
+// A call of a generic function checks the arguments of its `comptime`
+// parameters first, then finds or makes the instance, and checks the other
+// arguments against the instance's signature (ADR 0136): a run-time
+// parameter's type that needs computing is computed in the instance, with every
+// `comptime` argument bound, wherever the parameter stands.
+enum Mode: u8 {
+    Slow = 0,
+    Fast = 1,
+}
+
+const K: usize = 4;
+const Zero: usize = 0;
+const Kind: type = type;
+
+fn Byte() -> type { u8 }
+
+fn Id(comptime T: type) -> type { T }
+
+// A run-time parameter of a computed type and of a computed length before the
+// first `comptime` one, after it, and between two.
+fn lead(a: Byte(), b: [u8; K], comptime n: u8) -> u8 { a + b[0] + n }
+
+fn trail(comptime n: usize, a: [u8; n], b: Id(u8)) -> u8 { a[0] + b }
+
+fn middle(a: Byte(), comptime T: type, b: T, comptime n: usize, c: [T; n]) -> T { b }
+
+// The same, with a length that fails for one value.
+fn split(comptime n: usize, a: [u8; 4 / n]) {}
+
+fn split_lead(a: [u8; 4 / Zero], comptime n: u8) {}
+
+fn split_between(a: Byte(), comptime n: usize, b: [u8; 4 / n], comptime m: usize) {}
+
+// In a function that is generic itself: the chain has two levels.
+fn split_deep(comptime n: usize, a: [u8; 4 / n]) {}
+
+fn via(comptime m: usize) {
+    split_deep(m, [0]);
+}
+
+// In a method and a function of a declared type.
+struct Store {
+    data: [u8; 4],
+}
+
+impl Store {
+    fn put(&mut self, a: Byte(), comptime n: usize, b: [u8; 4 / n]) {}
+
+    fn make(a: [u8; K], comptime n: usize, b: [u8; 4 / n]) {}
+
+    fn put_deep(&mut self, a: Byte(), comptime n: usize, b: [u8; 4 / n]) {}
+
+    fn make_deep(a: [u8; K], comptime n: usize, b: [u8; 4 / n]) {}
+}
+
+// In a method and a function of a made type, whose arguments come first.
+fn Holder(comptime T: type) -> type {
+    struct {
+        value: T,
+
+        pub fn set(&mut self, a: Id(T), comptime n: usize, b: [T; 4 / n]) {}
+
+        pub fn make(a: [T; K], comptime n: usize) {}
+
+        pub fn set_deep(&mut self, a: Id(T), comptime n: usize, b: [T; 4 / n]) {}
+    }
+}
+
+const HolderByte: type = Holder(u8);
+
+// A run-time parameter whose type is an alias of `type`.
+fn aliased(comptime n: u8, a: Kind) {}
+
+// Arguments of the wrong type, for parameters whose types need computing and
+// parameters whose types do not.
+fn typed(
+    a: u8,
+    b: [u8; 4],
+    c: Option(u8),
+    d: [u8; K],
+    comptime n: u8,
+    e: u8,
+    f: [u8; 4],
+    g: Option(u8),
+    h: [u8; K],
+) {}
+
+// From generic functions: the chain has two levels.
+fn via_members(comptime m: usize, store: &mut Store, holder: &mut HolderByte) {
+    store.put_deep(1, m, [0]);
+    Store::make_deep([0; 4], m, [0]);
+    holder.set_deep(1, m, [0]);
+}
+
+fn members(store: &mut Store, holder: &mut HolderByte) {
+    store.put(1, 2, [0; 2]);
+    store.put(1, 0, [0]);
+    Store::make([0; 4], 2, [0; 2]);
+    Store::make([0; 4], 0, [0]);
+    holder.set(1, 2, [0; 2]);
+    holder.set(1, 0, [0]);
+    HolderByte::make([0; 4], 1);
+}
+
+fn calls(store: &mut Store, holder: &mut HolderByte) {
+    // Accepted.
+    via_members(4, store, holder);
+    lead(1, [2; 4], 3);
+    trail(2, [1, 2], 3);
+    middle(1, u16, 2, 2, [3, 4]);
+    via(4);
+    // Each fails once, with the chain of its call.
+    split(0, [0]);
+    split_lead([0; 4], 1);
+    split_between(1, 0, [0], 1);
+    via(0);
+    via_members(0, store, holder);
+    aliased(1, u8);
+    // The `comptime` argument is wrong: the other arguments whose parameters'
+    // types need no computing are checked, and the others are not.
+    typed(true, [1; 2], true, [1; 2], true, true, [1; 2], true, [1; 2]);
+    // Every argument is wrong, with an instance to check them against.
+    typed(true, [1; 2], true, [1; 2], 1, true, [1; 2], true, [1; 2]);
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

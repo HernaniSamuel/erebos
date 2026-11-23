@@ -1,0 +1,48 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_generic_too_many_arguments.ers
+---
+--- errors ---
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_generic_too_many_arguments.ers:17:14]
+ 16 │     tree(N * 2 + 1);
+ 17 │     wrong(N, [0; if N >= 3334 { 5 } else { 4 }], true);
+    ·              ─────────────────┬────────────────
+    ·                               ╰── expected `[u8; 4]`, found `[u8; 5]`
+ 18 │ }
+    ╰────
+
+  in `tree(3334)`, called at typeck_generic_too_many_arguments.ers:15:5
+  in `tree(1667)`, called at typeck_generic_too_many_arguments.ers:16:5
+  in `tree(833)`, called at typeck_generic_too_many_arguments.ers:16:5
+  in `tree(416)`, called at typeck_generic_too_many_arguments.ers:15:5
+  in `tree(208)`, called at typeck_generic_too_many_arguments.ers:15:5
+  in `tree(104)`, called at typeck_generic_too_many_arguments.ers:15:5
+  in `tree(52)`, called at typeck_generic_too_many_arguments.ers:15:5
+  in `tree(26)`, called at typeck_generic_too_many_arguments.ers:15:5
+  in `tree(13)`, called at typeck_generic_too_many_arguments.ers:16:5
+  in `tree(6)`, called at typeck_generic_too_many_arguments.ers:15:5
+  in `tree(3)`, called at typeck_generic_too_many_arguments.ers:16:5
+  in `tree(1)`, called at typeck_generic_too_many_arguments.ers:21:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_generic_too_many_arguments.ers:17:50]
+ 16 │     tree(N * 2 + 1);
+ 17 │     wrong(N, [0; if N >= 3334 { 5 } else { 4 }], true);
+    ·                                                  ──┬─
+    ·                                                    ╰── expected `Option(u8)`, found `bool`
+ 18 │ }
+    ╰────
+
+  in `tree(1)`, called at typeck_generic_too_many_arguments.ers:21:5
+ty::too-many-instances
+
+  × the program makes more than 10000 instances of generic functions; `tree` has the most, 6667
+  help: a generic function that calls itself with new arguments in two places makes a tree of
+        instances whose size doubles with the depth, as `fn f(comptime N: u64) { f(N * 2); f(N * 2
+        + 1); }` does; the number of instances is limited so that compiling ends (ADR 0126)

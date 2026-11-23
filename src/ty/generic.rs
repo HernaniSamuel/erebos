@@ -116,9 +116,13 @@ impl Checker<'_, '_> {
         }
         let mut values: Vec<InstanceArg> = type_args;
         let mut failed = false;
+        // First the arguments of the `comptime` parameters, left to right
+        // (ADR 0136).
         for (index, (param, arg)) in params.iter().zip(args).enumerate() {
             let local = LocalId((skip + index) as u32);
-            let comptime = target.comptime_params.contains(&local);
+            if !target.comptime_params.contains(&local) {
+                continue;
+            }
             // After a failure the types that need its value are `{error}`,
             // which keeps their arguments quiet.
             let declared = if failed {
@@ -126,10 +130,6 @@ impl Checker<'_, '_> {
             } else {
                 self.q.with_args(values.clone(), |q| q.normalize(param.ty))
             };
-            if !comptime {
-                self.check(f, arg, Some(declared));
-                continue;
-            }
             if declared != Ty::Error && !comptime_type_allowed(declared) {
                 self.comptime_parameter_type(expr, target, param.span, declared);
                 failed = true;
@@ -143,14 +143,35 @@ impl Checker<'_, '_> {
                 None => failed = true,
             }
         }
-        if failed {
-            self.no_instance_is_reported();
-            return Ty::Error;
+        let instance = if failed {
+            None
+        } else {
+            self.q
+                .call_instance(self.instance, callee, values, expr.span)
+        };
+        // Then the other arguments, against the instance's signature. With no
+        // instance, one whose parameter's type needs no computing is checked
+        // against it, and the others against `{error}` (ADR 0136).
+        for (index, (param, arg)) in params.iter().zip(args).enumerate() {
+            let local = LocalId((skip + index) as u32);
+            if target.comptime_params.contains(&local) {
+                continue;
+            }
+            let declared = match instance {
+                Some(instance) => {
+                    // The type may be computed here for the first time,
+                    // before the instance is checked.
+                    let before = self.q.diags.len();
+                    let declared = self.q.in_instance(instance, |q| q.normalize(param.ty));
+                    self.q.annotate(before, instance);
+                    declared
+                }
+                None if param.ty.is_normal() => param.ty,
+                None => Ty::Error,
+            };
+            self.check(f, arg, Some(declared));
         }
-        let Some(instance) = self
-            .q
-            .call_instance(self.instance, callee, values, expr.span)
-        else {
+        let Some(instance) = instance else {
             self.no_instance_is_reported();
             return Ty::Error;
         };

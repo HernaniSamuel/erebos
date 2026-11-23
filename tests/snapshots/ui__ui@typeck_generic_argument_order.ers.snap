@@ -1,0 +1,297 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_generic_argument_order.ers
+---
+--- errors ---
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_generic_argument_order.ers:29:41]
+ 28 │ // The same, with a length that fails for one value.
+ 29 │ fn split(comptime n: usize, a: [u8; 4 / n]) {}
+    ·                                         ┬
+    ·                                         ╰── this divisor is zero
+ 30 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `split(0)`, called at typeck_generic_argument_order.ers:114:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_generic_argument_order.ers:31:27]
+ 30 │ 
+ 31 │ fn split_lead(a: [u8; 4 / Zero], comptime n: u8) {}
+    ·                           ──┬─
+    ·                             ╰── this divisor is zero
+ 32 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `split_lead(1)`, called at typeck_generic_argument_order.ers:115:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_generic_argument_order.ers:33:60]
+ 32 │ 
+ 33 │ fn split_between(a: Byte(), comptime n: usize, b: [u8; 4 / n], comptime m: usize) {}
+    ·                                                            ┬
+    ·                                                            ╰── this divisor is zero
+ 34 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `split_between(0, 1)`, called at typeck_generic_argument_order.ers:116:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_generic_argument_order.ers:36:46]
+ 35 │ // In a function that is generic itself: the chain has two levels.
+ 36 │ fn split_deep(comptime n: usize, a: [u8; 4 / n]) {}
+    ·                                              ┬
+    ·                                              ╰── this divisor is zero
+ 37 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `split_deep(0)`, called at typeck_generic_argument_order.ers:39:5
+  in `via(0)`, called at typeck_generic_argument_order.ers:117:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_generic_argument_order.ers:48:65]
+ 47 │ impl Store {
+ 48 │     fn put(&mut self, a: Byte(), comptime n: usize, b: [u8; 4 / n]) {}
+    ·                                                                 ┬
+    ·                                                                 ╰── this divisor is zero
+ 49 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `Store::put(0)`, called at typeck_generic_argument_order.ers:98:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_generic_argument_order.ers:50:56]
+ 49 │ 
+ 50 │     fn make(a: [u8; K], comptime n: usize, b: [u8; 4 / n]) {}
+    ·                                                        ┬
+    ·                                                        ╰── this divisor is zero
+ 51 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `Store::make(0)`, called at typeck_generic_argument_order.ers:100:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_generic_argument_order.ers:52:70]
+ 51 │ 
+ 52 │     fn put_deep(&mut self, a: Byte(), comptime n: usize, b: [u8; 4 / n]) {}
+    ·                                                                      ┬
+    ·                                                                      ╰── this divisor is zero
+ 53 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `Store::put_deep(0)`, called at typeck_generic_argument_order.ers:91:5
+  in `via_members(0)`, called at typeck_generic_argument_order.ers:118:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_generic_argument_order.ers:54:61]
+ 53 │ 
+ 54 │     fn make_deep(a: [u8; K], comptime n: usize, b: [u8; 4 / n]) {}
+    ·                                                             ┬
+    ·                                                             ╰── this divisor is zero
+ 55 │ }
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `Store::make_deep(0)`, called at typeck_generic_argument_order.ers:92:5
+  in `via_members(0)`, called at typeck_generic_argument_order.ers:118:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_generic_argument_order.ers:62:71]
+ 61 │ 
+ 62 │         pub fn set(&mut self, a: Id(T), comptime n: usize, b: [T; 4 / n]) {}
+    ·                                                                       ┬
+    ·                                                                       ╰── this divisor is zero
+ 63 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `Holder(u8)::set(0)`, called at typeck_generic_argument_order.ers:102:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_generic_argument_order.ers:66:76]
+ 65 │ 
+ 66 │         pub fn set_deep(&mut self, a: Id(T), comptime n: usize, b: [T; 4 / n]) {}
+    ·                                                                            ┬
+    ·                                                                            ╰── this divisor is zero
+ 67 │     }
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `Holder(u8)::set_deep(0)`, called at typeck_generic_argument_order.ers:93:5
+  in `via_members(0)`, called at typeck_generic_argument_order.ers:118:5
+ty::type-at-run-time
+
+  × a parameter of type `type` must be `comptime`
+    ╭─[typeck_generic_argument_order.ers:73:28]
+ 72 │ // A run-time parameter whose type is an alias of `type`.
+ 73 │ fn aliased(comptime n: u8, a: Kind) {}
+    ·                            ┬
+    ·                            ╰── its value would exist at run time
+ 74 │ 
+    ╰────
+  help: a type is a value only at compile time: make the parameter `comptime`, as in `comptime T:
+        type` (ADR 0125, 0126)
+
+  in `aliased(1)`, called at typeck_generic_argument_order.ers:119:5
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+     ╭─[typeck_generic_argument_order.ers:119:16]
+ 118 │     via_members(0, store, holder);
+ 119 │     aliased(1, u8);
+     ·                ─┬
+     ·                 ╰── a value of type `type`
+ 120 │     // The `comptime` argument is wrong: the other arguments whose parameters'
+     ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_generic_argument_order.ers:122:11]
+ 121 │     // types need no computing are checked, and the others are not.
+ 122 │     typed(true, [1; 2], true, [1; 2], true, true, [1; 2], true, [1; 2]);
+     ·           ──┬─
+     ·             ╰── expected `u8`, found `bool`
+ 123 │     // Every argument is wrong, with an instance to check them against.
+     ╰────
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_generic_argument_order.ers:122:17]
+ 121 │     // types need no computing are checked, and the others are not.
+ 122 │     typed(true, [1; 2], true, [1; 2], true, true, [1; 2], true, [1; 2]);
+     ·                 ───┬──
+     ·                    ╰── expected `[u8; 4]`, found `[u8; 2]`
+ 123 │     // Every argument is wrong, with an instance to check them against.
+     ╰────
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_generic_argument_order.ers:122:39]
+ 121 │     // types need no computing are checked, and the others are not.
+ 122 │     typed(true, [1; 2], true, [1; 2], true, true, [1; 2], true, [1; 2]);
+     ·                                       ──┬─
+     ·                                         ╰── expected `u8`, found `bool`
+ 123 │     // Every argument is wrong, with an instance to check them against.
+     ╰────
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_generic_argument_order.ers:122:45]
+ 121 │     // types need no computing are checked, and the others are not.
+ 122 │     typed(true, [1; 2], true, [1; 2], true, true, [1; 2], true, [1; 2]);
+     ·                                             ──┬─
+     ·                                               ╰── expected `u8`, found `bool`
+ 123 │     // Every argument is wrong, with an instance to check them against.
+     ╰────
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_generic_argument_order.ers:122:51]
+ 121 │     // types need no computing are checked, and the others are not.
+ 122 │     typed(true, [1; 2], true, [1; 2], true, true, [1; 2], true, [1; 2]);
+     ·                                                   ───┬──
+     ·                                                      ╰── expected `[u8; 4]`, found `[u8; 2]`
+ 123 │     // Every argument is wrong, with an instance to check them against.
+     ╰────
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_generic_argument_order.ers:124:11]
+ 123 │     // Every argument is wrong, with an instance to check them against.
+ 124 │     typed(true, [1; 2], true, [1; 2], 1, true, [1; 2], true, [1; 2]);
+     ·           ──┬─
+     ·             ╰── expected `u8`, found `bool`
+ 125 │ }
+     ╰────
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_generic_argument_order.ers:124:17]
+ 123 │     // Every argument is wrong, with an instance to check them against.
+ 124 │     typed(true, [1; 2], true, [1; 2], 1, true, [1; 2], true, [1; 2]);
+     ·                 ───┬──
+     ·                    ╰── expected `[u8; 4]`, found `[u8; 2]`
+ 125 │ }
+     ╰────
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_generic_argument_order.ers:124:25]
+ 123 │     // Every argument is wrong, with an instance to check them against.
+ 124 │     typed(true, [1; 2], true, [1; 2], 1, true, [1; 2], true, [1; 2]);
+     ·                         ──┬─
+     ·                           ╰── expected `Option(u8)`, found `bool`
+ 125 │ }
+     ╰────
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_generic_argument_order.ers:124:31]
+ 123 │     // Every argument is wrong, with an instance to check them against.
+ 124 │     typed(true, [1; 2], true, [1; 2], 1, true, [1; 2], true, [1; 2]);
+     ·                               ───┬──
+     ·                                  ╰── expected `[u8; 4]`, found `[u8; 2]`
+ 125 │ }
+     ╰────
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_generic_argument_order.ers:124:42]
+ 123 │     // Every argument is wrong, with an instance to check them against.
+ 124 │     typed(true, [1; 2], true, [1; 2], 1, true, [1; 2], true, [1; 2]);
+     ·                                          ──┬─
+     ·                                            ╰── expected `u8`, found `bool`
+ 125 │ }
+     ╰────
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_generic_argument_order.ers:124:48]
+ 123 │     // Every argument is wrong, with an instance to check them against.
+ 124 │     typed(true, [1; 2], true, [1; 2], 1, true, [1; 2], true, [1; 2]);
+     ·                                                ───┬──
+     ·                                                   ╰── expected `[u8; 4]`, found `[u8; 2]`
+ 125 │ }
+     ╰────
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_generic_argument_order.ers:124:56]
+ 123 │     // Every argument is wrong, with an instance to check them against.
+ 124 │     typed(true, [1; 2], true, [1; 2], 1, true, [1; 2], true, [1; 2]);
+     ·                                                        ──┬─
+     ·                                                          ╰── expected `Option(u8)`, found `bool`
+ 125 │ }
+     ╰────
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_generic_argument_order.ers:124:62]
+ 123 │     // Every argument is wrong, with an instance to check them against.
+ 124 │     typed(true, [1; 2], true, [1; 2], 1, true, [1; 2], true, [1; 2]);
+     ·                                                              ───┬──
+     ·                                                                 ╰── expected `[u8; 4]`, found `[u8; 2]`
+ 125 │ }
+     ╰────
