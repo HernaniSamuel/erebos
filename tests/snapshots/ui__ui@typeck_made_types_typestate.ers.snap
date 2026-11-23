@@ -1,0 +1,38 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_made_types_typestate.ers
+---
+--- errors ---
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_made_types_typestate.ers:32:17]
+ 30 │             pub fn set_high(&mut self) {
+ 31 │ ╭─▶             comptime {
+ 32 │ │                   assert(state == PinState::Output);
+    · │                   ────────────────┬────────────────
+    · │                                   ╰── assertion failed
+ 33 │ ├─▶             };
+    · ╰──── while evaluating this `comptime` expression
+ 34 │             }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+
+  in `Pin(PinState::Input)::set_high`, called at typeck_made_types_typestate.ers:57:5
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_made_types_typestate.ers:38:17]
+ 36 │             pub fn set_low(&mut self) {
+ 37 │ ╭─▶             comptime {
+ 38 │ │                   assert(state == PinState::Output);
+    · │                   ────────────────┬────────────────
+    · │                                   ╰── assertion failed
+ 39 │ ├─▶             };
+    · ╰──── while evaluating this `comptime` expression
+ 40 │             }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+
+  in `Pin(PinState::Input)::set_low`, called at typeck_made_types_typestate.ers:63:5

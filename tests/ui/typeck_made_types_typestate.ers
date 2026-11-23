@@ -1,0 +1,72 @@
+// emit: typeck
+// Typestate with a made type (ADR 0129, 0130; the pins of
+// `tests/e2e/made_types.ers`): `set_high` holds a `comptime` `assert` on the
+// state, which only the instances of the wrong state fail. The failed `assert`
+// is reported at the call of the function of that instance, with the chain
+// that names it, `Pin(PinState::Input)::set_high`; the same function of the
+// output pin is accepted, and so is every function never called on an input
+// pin.
+enum PinState: u8 {
+    Input = 0,
+    Output = 1,
+}
+
+fn Pin(comptime state: PinState) -> type {
+    struct {
+        pin: u32,
+
+        pub fn new(pin: u32) -> Self {
+            Self { pin: pin }
+        }
+
+        pub fn into_output(self) -> OutputPin {
+            OutputPin::new(self.pin)
+        }
+
+        pub fn into_input(self) -> InputPin {
+            InputPin::new(self.pin)
+        }
+
+        pub fn set_high(&mut self) {
+            comptime {
+                assert(state == PinState::Output);
+            };
+        }
+
+        pub fn set_low(&mut self) {
+            comptime {
+                assert(state == PinState::Output);
+            };
+        }
+    }
+}
+
+const InputPin: type = Pin(PinState::Input);
+const OutputPin: type = Pin(PinState::Output);
+
+// Accepted: the transition gives an output pin.
+fn right(p: InputPin) -> OutputPin {
+    let mut o: OutputPin = p.into_output();
+    o.set_high();
+    o.set_low();
+    o
+}
+
+// Rejected: an input pin has no `set_high`.
+fn drive_input(p: &mut InputPin) {
+    p.set_high();
+}
+
+// Rejected: a pin that went back to input.
+fn drive_after_input(p: OutputPin) {
+    let mut i: InputPin = p.into_input();
+    i.set_low();
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

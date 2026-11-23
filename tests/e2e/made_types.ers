@@ -1,0 +1,418 @@
+// Types made by functions (ADR 0129 to 0131): a function that returns a `type`
+// makes a struct or an enum from its `comptime` parameters, and the functions
+// written inside it are generic functions whose arguments come from the type.
+// The program has
+// - a ring buffer, `Ring(T, N)`, a made struct with `#[copy(is_copy(T))]` and
+//   `new`, `push`, `pop` and `count`, whose `pop` returns a made enum,
+//   `Slot(T)`, matched with `.Full(..)` and `.Empty`; it is used with `u8`, with
+//   `u32` and with a `#[copy]` struct, through a constant
+//   (`ByteRing::new(0)`), through a `comptime` parameter (`fresh(Ring(u32, 4))`
+//   and `R::new(..)` inside it), and through a generic function that takes one
+//   (`drain`, in three instances: `u8` with 8, `u32` with 4, a `#[copy]` struct
+//   with 3); a `Ring(u8, 4)` is copied, because its element is copy;
+// - pins in typestate, `Pin(state)`, a made struct with a pin number:
+//   `into_output(self)` consumes the pin and returns the pin of the other
+//   state, and `set_high` holds `comptime { assert(state == PinState::Output); }`
+//   so that only an output pin can call it (the rejected call is
+//   `tests/ui/typeck_made_types_typestate.ers`); the port is simulated by a
+//   `static mut` word, as in `typestate_pins.ers`.
+// Each result is printed and compared with the same computation evaluated
+// under `comptime`, where it can run there: the ring scenarios, the pin number
+// across `into_output` and `into_input`, and the sizes. `set_high`, `set_low`
+// and `is_high` use a static, which a `comptime` expression cannot read, so
+// only their run-time results are printed and checked.
+// expect-output: 8 10 6 7 7
+// expect-output: 4 1 1000000 4 0
+// expect-output: 3 6 60 0 3
+// expect-output: 0 1 2 1 0
+// expect-output: 8 2 8
+// expect-output: pin 3: input
+// expect-output: pin 3: output high
+// expect-output: pin 3: output low
+// expect-output: port 8
+// expect-output: 4 4 4
+// expect-output: ok
+// expect-exit: 0
+mod board;
+use board::{exit, print, print_u32, putc};
+
+enum PinState: u8 {
+    Input = 0,
+    Output = 1,
+}
+
+#[copy]
+struct Sample {
+    a: u16,
+    b: u16,
+}
+
+// A result that can be a `comptime` value: every field is a number.
+#[copy]
+struct Report {
+    first: u32,
+    second: u32,
+    third: u32,
+    fourth: u32,
+    fifth: u32,
+}
+
+fn Slot(comptime T: type) -> type {
+    #[copy(is_copy(T))]
+    enum: u8 {
+        Empty = 0,
+        Full(T) = 1,
+    }
+}
+
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    #[copy(is_copy(T))]
+    struct {
+        slots: [T; N],
+        head: usize,
+        count: usize,
+
+        pub fn new(fill: T) -> Self {
+            Self { slots: [fill; N], head: 0, count: 0 }
+        }
+
+        // Whether the value found room.
+        pub fn push(&mut self, v: T) -> bool {
+            if self.count == N {
+                return false;
+            }
+            self.slots[(self.head + self.count) % N] = v;
+            self.count += 1;
+            true
+        }
+
+        pub fn pop(&mut self) -> Slot(T) {
+            if self.count == 0 {
+                return .Empty;
+            }
+            let v: T = self.slots[self.head];
+            self.head = (self.head + 1) % N;
+            self.count -= 1;
+            .Full(v)
+        }
+
+        pub fn count(&self) -> usize {
+            self.count
+        }
+    }
+}
+
+// The pin of a state: the same function, one type for each value of `state`.
+fn Pin(comptime state: PinState) -> type {
+    struct {
+        pin: u32,
+
+        pub fn new(pin: u32) -> Self {
+            Self { pin: pin }
+        }
+
+        pub fn number(&self) -> u32 {
+            self.pin
+        }
+
+        // Consumes the pin: the old state can no longer be named.
+        pub fn into_output(self) -> Pin(PinState::Output) {
+            OutputPin::new(self.pin)
+        }
+
+        pub fn into_input(self) -> Pin(PinState::Input) {
+            InputPin::new(self.pin)
+        }
+
+        // Only the instance of an output pin gets past this `assert`.
+        pub fn set_high(&mut self) {
+            comptime {
+                assert(state == PinState::Output);
+            };
+            LEVEL |= 1 << self.pin;
+        }
+
+        pub fn set_low(&mut self) {
+            comptime {
+                assert(state == PinState::Output);
+            };
+            LEVEL &= !(1 << self.pin);
+        }
+
+        pub fn is_high(&self) -> bool {
+            LEVEL & (1 << self.pin) != 0
+        }
+    }
+}
+
+const ByteRing: type = Ring(u8, 8);
+const SampleRing: type = Ring(Sample, 3);
+const SmallRing: type = Ring(u8, 4);
+const ByteSlot: type = Slot(u8);
+const InputPin: type = Pin(PinState::Input);
+const OutputPin: type = Pin(PinState::Output);
+
+// The simulated port: one bit per pin.
+static mut LEVEL: u32 = 0;
+
+// A function over every ring: pops the elements and counts them.
+fn drain(comptime T: type, comptime N: usize, r: &mut Ring(T, N)) -> usize {
+    let mut popped: usize = 0;
+    let mut more: bool = true;
+    while more {
+        match r.pop() {
+            .Empty => more = false,
+            .Full(_) => popped += 1,
+        }
+    }
+    popped
+}
+
+// A fresh ring of any element type that `0` can be.
+fn fresh(comptime R: type) -> R {
+    R::new(0)
+}
+
+// Ten pushes into a ring of eight (8 held), three pops (1 + 2 + 3 = 6), two
+// pushes that wrap around (10 accepted in all, 7 held), and the rest drained
+// (7): 8 10 6 7 7.
+fn bytes() -> Report {
+    let mut r: ByteRing = ByteRing::new(0);
+    let mut accepted: u32 = 0;
+    let mut v: u8 = 1;
+    while v <= 10 {
+        if r.push(v) {
+            accepted += 1;
+        }
+        v += 1;
+    }
+    let held: u32 = r.count() as u32;
+    // The first three are 1, 2 and 3.
+    let mut sum: u32 = 0;
+    let mut k: u32 = 0;
+    while k < 3 {
+        match r.pop() {
+            .Empty => {}
+            .Full(let x: u8) => sum += x as u32,
+        }
+        k += 1;
+    }
+    // Wraps around the end of the array.
+    if r.push(11) {
+        accepted += 1;
+    }
+    if r.push(12) {
+        accepted += 1;
+    }
+    let before: u32 = r.count() as u32;
+    let drained: u32 = drain(u8, 8, &mut r) as u32;
+    Report { first: held, second: accepted, third: sum, fourth: before, fifth: drained }
+}
+
+// Four `u32` that do not fit in a `u16`, from `fresh`, drained from a copy:
+// 4 1 1000000 4 0.
+fn words() -> Report {
+    let mut r: Ring(u32, 4) = fresh(Ring(u32, 4));
+    let mut accepted: u32 = 0;
+    let mut rejected: u32 = 0;
+    let mut v: u32 = 1;
+    while v <= 5 {
+        if r.push(v * 100_000) {
+            accepted += 1;
+        } else {
+            rejected += 1;
+        }
+        v += 1;
+    }
+    // The ring is copy: `drain` empties the copy, a second instance of it.
+    let mut other: Ring(u32, 4) = r;
+    let drained: u32 = drain(u32, 4, &mut other) as u32;
+    let mut sum: u32 = 0;
+    let mut more: bool = true;
+    while more {
+        match r.pop() {
+            .Empty => more = false,
+            .Full(let x: u32) => sum += x,
+        }
+    }
+    Report { first: accepted, second: rejected, third: sum, fourth: drained, fifth: other.count() as u32 }
+}
+
+// A ring of a `#[copy]` struct, of which only three fit, drained from a copy
+// by a third instance of `drain`: 3 6 60 0 3.
+fn samples() -> Report {
+    let mut r: SampleRing = SampleRing::new(Sample { a: 0, b: 0 });
+    let mut v: u16 = 1;
+    while v <= 4 {
+        r.push(Sample { a: v, b: v * 10 });
+        v += 1;
+    }
+    let held: u32 = r.count() as u32;
+    let mut other: SampleRing = r;
+    let drained: u32 = drain(Sample, 3, &mut other) as u32;
+    let mut sum_a: u32 = 0;
+    let mut sum_b: u32 = 0;
+    let mut more: bool = true;
+    while more {
+        match r.pop() {
+            .Empty => more = false,
+            .Full(let s: Sample) => {
+                sum_a += s.a as u32;
+                sum_b += s.b as u32;
+            }
+        }
+    }
+    Report { first: held, second: sum_a, third: sum_b, fourth: r.count() as u32, fifth: drained }
+}
+
+fn count_of(r: Ring(u8, 4)) -> usize {
+    r.count()
+}
+
+// A ring of a copy type is copy: the original is still there after the copy
+// is pushed to, and after a call that takes it by value: 0 1 2 1 0.
+fn copies() -> Report {
+    let a: SmallRing = SmallRing::new(0);
+    let mut b: Ring(u8, 4) = a;
+    b.push(1);
+    let c: Ring(u8, 4) = b;
+    b.push(2);
+    Report {
+        first: a.count() as u32,
+        second: c.count() as u32,
+        third: (count_of(b) + count_of(a)) as u32,
+        fourth: count_of(c) as u32,
+        fifth: 0,
+    }
+}
+
+// A made enum built with `.V` and matched, and its sizes: 8 2 8.
+fn slots() -> Report {
+    let none: ByteSlot = .Empty;
+    let some: ByteSlot = .Full(7);
+    let mut total: u32 = 0;
+    match none {
+        .Empty => total += 1,
+        .Full(let x: u8) => total += 100,
+    }
+    match some {
+        .Empty => total += 100,
+        .Full(let x: u8) => total += x as u32,
+    }
+    Report { first: total, second: size_of(Slot(u8)) as u32, third: size_of(Slot(u32)) as u32, fourth: 0, fifth: 0 }
+}
+
+// A comparison with the same computation evaluated at compile time failed.
+fn check(same: bool) {
+    if !same {
+        putc(b'X');
+        putc(b'\n');
+        exit(1);
+    }
+}
+
+fn space() {
+    putc(b' ');
+}
+
+fn line() {
+    putc(b'\n');
+}
+
+fn print5(r: Report) {
+    print_u32(r.first);
+    space();
+    print_u32(r.second);
+    space();
+    print_u32(r.third);
+    space();
+    print_u32(r.fourth);
+    space();
+    print_u32(r.fifth);
+    line();
+}
+
+fn same(a: Report, b: Report) -> bool {
+    a.first == b.first
+        && a.second == b.second
+        && a.third == b.third
+        && a.fourth == b.fourth
+        && a.fifth == b.fifth
+}
+
+fn pin_line(pin: u32, what: &[u8]) {
+    print(&b"pin ");
+    print_u32(pin);
+    print(&b": ");
+    print(what);
+    line();
+}
+
+entry fn main() -> ! {
+    let b: Report = bytes();
+    print5(b);
+    check(same(b, comptime bytes()));
+
+    let w: Report = words();
+    print5(w);
+    check(same(w, comptime words()));
+
+    let s: Report = samples();
+    print5(s);
+    check(same(s, comptime samples()));
+
+    let c: Report = copies();
+    print5(c);
+    check(same(c, comptime copies()));
+
+    let t: Report = slots();
+    print_u32(t.first);
+    space();
+    print_u32(t.second);
+    space();
+    print_u32(t.third);
+    line();
+    check(same(t, comptime slots()));
+
+    // The typestate: input, output, back. Each transition consumes the pin.
+    let d: InputPin = InputPin::new(3);
+    pin_line(d.number(), &b"input");
+    let mut o: OutputPin = d.into_output();
+    o.set_high();
+    pin_line(o.number(), &b"output high");
+    check(o.is_high());
+    o.set_low();
+    pin_line(o.number(), &b"output low");
+    check(!o.is_high());
+    o.set_high();
+    let i: InputPin = o.into_input();
+    check(i.is_high());
+    print(&b"port ");
+    print_u32(LEVEL);
+    line();
+
+    // Everything that does not touch the port runs at compile time as well:
+    // the number survives the transitions, there and back.
+    check(i.number() == (comptime InputPin::new(3).into_output().into_input().number()));
+    check(InputPin::new(5).into_output().number() == (comptime InputPin::new(5).into_output().number()));
+    check(OutputPin::new(6).into_input().number() == (comptime OutputPin::new(6).into_input().number()));
+
+    // The two states are two types of the same size.
+    print_u32(size_of(InputPin) as u32);
+    space();
+    print_u32(size_of(OutputPin) as u32);
+    space();
+    print_u32(size_of(Pin(PinState::Input)) as u32);
+    line();
+    check(size_of(InputPin) == (comptime size_of(Pin(PinState::Input))));
+    check(size_of(OutputPin) == (comptime size_of(InputPin)));
+
+    print(&b"ok");
+    line();
+    exit(0)
+}
+
+panic fn on_panic() -> ! {
+    putc(b'p');
+    exit(1)
+}
