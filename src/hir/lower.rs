@@ -50,6 +50,7 @@ pub fn lower(
         core_fn_base: 0,
         fns: Vec::new(),
         fn_owners: Vec::new(),
+        made_fns: HashMap::new(),
         impls: Vec::new(),
         type_namespaces: HashMap::new(),
         type_fns: HashMap::new(),
@@ -68,6 +69,7 @@ pub fn lower(
         duplicates: Vec::new(),
     };
     items.collect(&program.items, ModuleId::ROOT, false, diags);
+    items.collect_made_fns(0);
     let program_end = items.counts();
     let core_root = ModuleId(items.modules.len() as u32);
     items.modules.push(ModuleDef {
@@ -83,6 +85,7 @@ pub fn lower(
     items.core_fns = program_end.fns;
     items.core_fn_base = items.bodies(Counts::default(), program_end);
     items.collect(&core_file.items, core_root, true, diags);
+    items.collect_made_fns(program_end.fns);
     let core_end = items.counts();
     // Values computed at compile time get bodies after every other.
     let value_base = items.core_fn_base + items.bodies(program_end, core_end);
@@ -95,6 +98,7 @@ pub fn lower(
         core_fn_base,
         fns: fn_decls,
         fn_owners,
+        made_fns,
         impls,
         type_namespaces,
         type_fns,
@@ -270,10 +274,14 @@ pub fn lower(
         in_comptime: false,
         generic: None,
         made_types: Vec::new(),
+        made_infos: Vec::new(),
+        made_fns,
         made_type_site: None,
         made_self: None,
+        made_fn: None,
         hidden_scopes: Vec::new(),
         current_fn: FnId(0),
+        current_path: String::new(),
         struct_tys,
         struct_decls: &struct_decls,
         bit_struct_tys,
@@ -693,7 +701,16 @@ fn reachability(
         let Some(owner) = maker.owner else {
             continue;
         };
-        let Some((module, owner_reachable)) = items.owner(owner.ty) else {
+        // A function written in a made type makes a type reachable where the
+        // type it is written in is (ADR 0130).
+        let found = match owner.made {
+            Some(outer) => {
+                let outer = &items.made_types[outer.0 as usize];
+                Some((outer.module, outer.reachable.as_slice()))
+            }
+            None => items.owner(owner.ty),
+        };
+        let Some((module, owner_reachable)) = found else {
             continue;
         };
         let reachable = match maker.vis {
@@ -767,6 +784,9 @@ enum Owner {
     Type(Def),
     /// A function of an `impl` whose type was reported: not lowered.
     Skipped,
+    /// A function written inside the made type of the function with this id
+    /// (ADR 0130).
+    Made(FnId),
 }
 
 /// An `impl` block, in the module it is written in.
@@ -778,6 +798,62 @@ struct ImplItem<'a> {
     first_fn: usize,
     /// Written in `core` (ADR 0052).
     in_core: bool,
+}
+
+/// The type expression that `decl` makes, if it is the final expression of a
+/// function whose return type is written `type`: the one place a type is made
+/// (ADR 0129).
+fn made_type_of(decl: &ast::FnDecl) -> Option<&ast::MadeType> {
+    let returns_type = (decl.ret.as_ref()).is_some_and(|ret| matches!(ret.kind, ast::TyKind::Type));
+    match &decl.body.as_ref()?.tail.as_ref()?.kind {
+        ast::ExprKind::MadeType(made) if returns_type => Some(made),
+        _ => None,
+    }
+}
+
+/// `resolve::reserved-name` for the function `name`, at `span`: a name that
+/// starts with `__` is the runtime support's (ADR 0020).
+fn reserved_name(name: &str, span: Span) -> Diagnostic {
+    Diagnostic::error(
+        "resolve::reserved-name",
+        format!("`{name}` is a reserved name"),
+    )
+    .label(span, "names starting with `__` are reserved")
+    .help("the runtime support functions of `core` use them (ADR 0020, 0052)")
+}
+
+/// `resolve::duplicate-item` for the function `name` of a type, written at
+/// `span` where the type has a name at `first` already: the later of the two
+/// is the one reported (ADR 0113).
+fn duplicate_item(name: &str, span: Span, first: Span) -> Diagnostic {
+    let (again, before) = if (span.file, span.lo) < (first.file, first.lo) {
+        (first, span)
+    } else {
+        (span, first)
+    };
+    Diagnostic::error(
+        "resolve::duplicate-item",
+        format!("`{name}` is defined more than once"),
+    )
+    .label(again, "redefined here")
+    .label(before, "first defined here")
+    .help("the functions of a type, and the variants of an enum, share one namespace (ADR 0113)")
+}
+
+/// What the functions written inside a made type see of it (ADR 0130).
+struct MadeInfo {
+    /// The function that makes the type, as its path shows it: the start of
+    /// the paths of its functions.
+    path: String,
+    /// The `comptime` parameters of the function that makes the type, in
+    /// order, with the span of each name: the first parameters of the
+    /// functions written inside it, constants of their instances.
+    params: Vec<(String, Ty, Span)>,
+    /// Its functions, with its variants if it is an enum (ADR 0113, 0130).
+    names: HashMap<String, TypeName>,
+    /// The scopes of the function that makes it, which its functions do not
+    /// see: a name found there is reported as a variable they do not see.
+    hidden: Vec<HashMap<String, LocalId>>,
 }
 
 /// A name in the namespace of a type (ADR 0113).
@@ -850,6 +926,11 @@ struct Items<'a> {
     /// What each of `fns` is: a function of a module, or of a type, once its
     /// `impl` is resolved (`resolve_impls`).
     fn_owners: Vec<Owner>,
+    /// The functions written inside the type that each function makes, by the
+    /// id of the maker, in order (ADR 0130). They follow every function of
+    /// the module tree they are in, so that the ids of the others are those
+    /// they have without made types.
+    made_fns: HashMap<FnId, Vec<FnId>>,
     impls: Vec<ImplItem<'a>>,
     /// The namespace of the functions of each type, with an enum's variants
     /// (ADR 0113).
@@ -1027,6 +1108,30 @@ impl<'a> Items<'a> {
         }
     }
 
+    /// Gathers the functions written inside the made types of the functions
+    /// `fns[from..]`, and of those they make in turn, at the end of `fns`
+    /// (ADR 0130): they come after the function that makes their type, which
+    /// is lowered first, and no id of a function without them changes.
+    fn collect_made_fns(&mut self, from: usize) {
+        let mut index = from;
+        while index < self.fns.len() {
+            let (decl, module) = self.fns[index];
+            if let Some(made) = made_type_of(decl)
+                && !made.fns.is_empty()
+            {
+                let maker = self.fn_id(index);
+                let mut ids = Vec::new();
+                for f in &made.fns {
+                    self.fns.push((f, module));
+                    self.fn_owners.push(Owner::Made(maker));
+                    ids.push(self.fn_id(self.fns.len() - 1));
+                }
+                self.made_fns.insert(maker, ids);
+            }
+            index += 1;
+        }
+    }
+
     /// The id of the function at `index` of `fns`: its index, but for
     /// `core`'s, which come after every body of the program.
     fn fn_id(&self, index: usize) -> FnId {
@@ -1145,14 +1250,7 @@ impl<'a> Items<'a> {
     ) {
         let name = f.name.name.as_str();
         if !in_core && name.starts_with("__") {
-            diags.push(
-                Diagnostic::error(
-                    "resolve::reserved-name",
-                    format!("`{name}` is a reserved name"),
-                )
-                .label(f.name.span, "names starting with `__` are reserved")
-                .help("the runtime support functions of `core` use them (ADR 0020, 0052)"),
-            );
+            diags.push(reserved_name(name, f.name.span));
         }
         let namespace = self.type_namespaces.entry(def).or_insert_with(|| {
             let mut names = HashMap::new();
@@ -1175,21 +1273,8 @@ impl<'a> Items<'a> {
             return;
         };
         let first = first.name_span();
-        let span = f.name.span;
-        let (again, before) = if (span.file, span.lo) < (first.file, first.lo) {
-            (first, span)
-        } else {
-            (span, first)
-        };
-        self.duplicates.push(
-            Diagnostic::error(
-                "resolve::duplicate-item",
-                format!("`{name}` is defined more than once"),
-            )
-            .label(again, "redefined here")
-            .label(before, "first defined here")
-            .help("the functions of a type, and the variants of an enum, share one namespace (ADR 0113)"),
-        );
+        self.duplicates
+            .push(duplicate_item(name, f.name.span, first));
     }
 
     /// Gathers the names the `use` declaration `decl`, of `module`, brings
@@ -1800,6 +1885,12 @@ struct Lowerer<'a> {
     generic: Option<GenericScope>,
     /// The type expressions lowered so far (ADR 0129).
     made_types: Vec<MadeTypeDef>,
+    /// What the functions written in each of `made_types` see of it, by id
+    /// (ADR 0130).
+    made_infos: Vec<MadeInfo>,
+    /// The functions written inside the type that each function makes
+    /// (`Items::made_fns`).
+    made_fns: HashMap<FnId, Vec<FnId>>,
     /// The span of the expression that may make a type in the function being
     /// lowered: its final expression, if its return type is written `type`
     /// and the final expression is a made type. `None` once it is lowered.
@@ -1807,12 +1898,21 @@ struct Lowerer<'a> {
     /// While the members of a made type are lowered, the type: what `Self`
     /// names there, whatever the function is a function of (ADR 0129).
     made_self: Option<hir::MadeTypeId>,
-    /// While the members of a made type are lowered, the scopes of the
-    /// function around them, which they do not see: a name found there is
-    /// reported as a variable a made type does not see (ADR 0129).
+    /// While a function written inside a made type is lowered, the type: where
+    /// `Self::name` and `Self { .. }` are resolved (ADR 0130). Not while the
+    /// members of a type that such a function makes are lowered, where
+    /// `made_self` is that other type.
+    made_fn: Option<hir::MadeTypeId>,
+    /// While the members of a made type, or a function written in it, are
+    /// lowered, the scopes of the function that makes the type, which they do
+    /// not see: a name found there is reported as a variable a made type does
+    /// not see (ADR 0129, 0130).
     hidden_scopes: Vec<HashMap<String, LocalId>>,
     /// The id of the function `fn_decl` is lowering.
     current_fn: FnId,
+    /// Its path, as diagnostics show it: where the path of a function written
+    /// in the type it makes starts (ADR 0130).
+    current_path: String,
     /// The id of the first body of a value computed at compile time, and
     /// those bodies.
     value_base: u32,

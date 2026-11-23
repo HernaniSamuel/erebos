@@ -72,6 +72,59 @@ fn Marked(comptime T: type) -> type {
     enum: u8 { Empty = 0, Full(T) = 1 }
 }
 
+// Functions written inside (ADR 0130): each is a function whose owner is the
+// type, a body that computes it, with the `comptime` parameters of the function
+// that makes it as its first parameters, then its receiver and its own. `Self {
+// .. }`, `Self::V` and `Self::f(..)` are resolved against the members.
+fn Counter(comptime N: usize) -> type {
+    struct {
+        count: usize,
+
+        pub fn new() -> Self {
+            Self { count: 0 }
+        }
+
+        pub fn bump(&mut self) -> usize {
+            self.count += 1;
+            self.count % N
+        }
+
+        fn twice(&mut self) -> usize {
+            Self::bump(self);
+            self.bump()
+        }
+
+        unsafe fn raw(self, comptime Step: usize) -> usize {
+            self.count + Step
+        }
+    }
+}
+
+fn Mode(comptime T: type) -> type {
+    enum: u8 {
+        Off = 0,
+        On(T) = 1,
+
+        pub fn off() -> Self {
+            Self::Off
+        }
+
+        fn on(v: T) -> Self {
+            Self::On(v)
+        }
+    }
+}
+
+fn Bare() -> type {
+    struct {
+        a: u8,
+
+        fn make() -> Self {
+            Self { a: 1 }
+        }
+    }
+}
+
 entry fn main() -> ! {
     loop {}
 }

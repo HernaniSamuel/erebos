@@ -605,6 +605,7 @@ fn children_of<'a>(expr: &'a Expr, out: &mut Vec<&'a Expr>) {
         | ExprKind::Peripheral(_)
         | ExprKind::Variant(_, _, None)
         | ExprKind::ContextVariant(_, _, None)
+        | ExprKind::MadeVariant(_, _, None)
         | ExprKind::Local(_)
         | ExprKind::ComptimeParam(_)
         | ExprKind::MadeType(_)
@@ -630,12 +631,15 @@ fn children_of<'a>(expr: &'a Expr, out: &mut Vec<&'a Expr>) {
         | ExprKind::Array(args)
         | ExprKind::AppliedTy(_, args)
         | ExprKind::Variant(_, _, Some(args))
+        | ExprKind::MadeVariant(_, _, Some(args))
         | ExprKind::ContextVariant(_, _, Some(args)) => out.extend(args),
         ExprKind::MethodCall { receiver, args, .. } => {
             out.push(receiver);
             out.extend(args);
         }
-        ExprKind::StructLit(_, fields) => out.extend(fields.iter().map(|(_, value)| value)),
+        ExprKind::StructLit(_, fields) | ExprKind::MadeStructLit(_, fields) => {
+            out.extend(fields.iter().map(|(_, value)| value));
+        }
         ExprKind::BitStructLit(_, fields, _) => {
             out.extend(fields.iter().map(|(_, _, value)| value));
         }

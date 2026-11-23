@@ -1,0 +1,44 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_made_type_fns_unknown_method.ers
+---
+--- errors ---
+ty::unknown-method
+
+  × `Ring(u8, 4)` has no method `first`
+    ╭─[typeck_made_type_fns_unknown_method.ers:16:7]
+ 15 │ fn called(r: &Ring(u8, 4), v: Ring(u8, 4)) -> u8 {
+ 16 │     r.first() + v.first() + r.absent()
+    ·     ┬ ──┬──
+    ·     │   ╰── no such method
+    ·     ╰── `Ring(u8, 4)`, reached through this `&Ring(u8, 4)`
+ 17 │ }
+    ╰────
+  help: `Ring(u8, 4)` has no methods: a method is a function of an `impl` block whose first
+        parameter is `self`, `mut self`, `&self` or `&mut self` (ADR 0113)
+ty::unknown-method
+
+  × `Ring(u8, 4)` has no method `first`
+    ╭─[typeck_made_type_fns_unknown_method.ers:16:19]
+ 15 │ fn called(r: &Ring(u8, 4), v: Ring(u8, 4)) -> u8 {
+ 16 │     r.first() + v.first() + r.absent()
+    ·                   ──┬──
+    ·                     ╰── no such method
+ 17 │ }
+    ╰────
+  help: `Ring(u8, 4)` has no methods: a method is a function of an `impl` block whose first
+        parameter is `self`, `mut self`, `&self` or `&mut self` (ADR 0113)
+ty::unknown-method
+
+  × `Ring(u8, 4)` has no method `absent`
+    ╭─[typeck_made_type_fns_unknown_method.ers:16:31]
+ 15 │ fn called(r: &Ring(u8, 4), v: Ring(u8, 4)) -> u8 {
+ 16 │     r.first() + v.first() + r.absent()
+    ·                             ┬ ───┬──
+    ·                             │    ╰── no such method
+    ·                             ╰── `Ring(u8, 4)`, reached through this `&Ring(u8, 4)`
+ 17 │ }
+    ╰────
+  help: `Ring(u8, 4)` has no methods: a method is a function of an `impl` block whose first
+        parameter is `self`, `mut self`, `&self` or `&mut self` (ADR 0113)

@@ -870,9 +870,13 @@ impl Builder<'_, '_> {
             | hir::ExprKind::PtrTy { .. }
             | hir::ExprKind::AppliedTy(..)
             | hir::ExprKind::MadeType(_)
-            | hir::ExprKind::NotAType(_) => {
+            | hir::ExprKind::NotAType(_)
+            // Written in the functions of a made type, which no instance builds
+            // yet (ADR 0130).
+            | hir::ExprKind::MadeStructLit(..)
+            | hir::ExprKind::MadeVariant(..) => {
                 unreachable!(
-                    "a peripheral is only reached through its registers, and a type is built by `type_expr`"
+                    "a peripheral is only reached through its registers, a type is built by `type_expr`, and the functions of a made type are not built yet"
                 )
             }
             // Resolved by type checking, as `E::V` is by name (ADR 0044).

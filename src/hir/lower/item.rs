@@ -14,7 +14,10 @@ use crate::hir::{
 use crate::span::Span;
 use crate::syntax::ast;
 
-use super::{Def, GenericScope, Lowerer, Named, Owner, last_segment, visibility, written};
+use super::{
+    GenericScope, Lowerer, MadeInfo, Named, Owner, TypeFn, TypeName, duplicate_item, last_segment,
+    made_type_of, reserved_name, visibility, written,
+};
 
 /// The attributes of a struct, as `struct_attrs` found them.
 struct StructAttrs {
@@ -401,6 +404,7 @@ impl Lowerer<'_> {
         external: bool,
         kind: &ast::FnKind,
         of_type: bool,
+        made: bool,
     ) -> FnAttrs {
         let mut export = None;
         let mut naked = None;
@@ -434,6 +438,7 @@ impl Lowerer<'_> {
                         );
                     }
                 }
+                "export" | "naked" if made => self.made_fn_attr(attr),
                 "export" if of_type => self.export_of_type(attr),
                 "export" => self.flag_attr(attr, &mut export),
                 "naked" => match kind {
@@ -474,6 +479,28 @@ impl Lowerer<'_> {
             align,
             stack,
         }
+    }
+
+    /// `#[export]` or `#[naked]` on a function written inside a made type: it
+    /// has an instance for each type made, whose symbol names the arguments,
+    /// so no name could be given to C or to assembly (ADR 0126, 0130).
+    fn made_fn_attr(&mut self, attr: &ast::Attr) {
+        let name = &attr.name.name;
+        let remedy = if name == "export" {
+            "write a plain function with `#[export]` that calls one instance"
+        } else {
+            "write the `#[naked]` function in the module, outside the type"
+        };
+        self.diags.push(
+            Diagnostic::error(
+                "resolve::misplaced-attribute",
+                format!("`#[{name}]` does not apply to a function of a made type"),
+            )
+            .label(attr.span, "not allowed on a function of a made type")
+            .help(format!(
+                "a function of a made type has an instance for each type that is made, and each has its own symbol, which spells the arguments of the type: no one name could be called from C or assembly (ADR 0126, 0130); {remedy}"
+            )),
+        );
     }
 
     /// `#[export]` on a function of a type: its symbol is its path, and
@@ -753,7 +780,8 @@ impl Lowerer<'_> {
         // the function: what is around them waits in `hidden_scopes`, so that
         // a name found there is reported as what it is.
         let visible = self.comptime_scope();
-        self.hidden_scopes = std::mem::replace(&mut self.scopes, vec![visible]);
+        let maker_scopes = std::mem::replace(&mut self.scopes, vec![visible]);
+        let outer_hidden = std::mem::replace(&mut self.hidden_scopes, maker_scopes);
         let outer_self = self.made_self.replace(id);
         let kind = match &made.kind {
             ast::MadeTypeKind::Struct(fields) => {
@@ -774,7 +802,9 @@ impl Lowerer<'_> {
             }
         };
         self.made_self = outer_self;
-        self.scopes = std::mem::take(&mut self.hidden_scopes);
+        self.scopes = std::mem::replace(&mut self.hidden_scopes, outer_hidden);
+        let (info, fns, fn_spans) = self.made_info(&kind);
+        self.made_infos.push(info);
         self.made_types.push(MadeTypeDef {
             maker: self.current_fn,
             keyword: made.keyword,
@@ -783,8 +813,75 @@ impl Lowerer<'_> {
             // Filled in by `reachability`, with the other types'.
             reachable: Vec::new(),
             kind,
+            fns,
+            fn_spans,
         });
         ExprKind::MadeType(id)
+    }
+
+    /// What the functions written in the made type of the function being
+    /// lowered see of it, and their ids (ADR 0130): the `comptime` parameters
+    /// of the function, its path, and the namespace of the type, where its
+    /// functions and its variants are. Two of one name, or a function and a
+    /// variant of one, are `resolve::duplicate-item` (ADR 0113); a function
+    /// may have the name of a field or of a built-in.
+    fn made_info(&mut self, kind: &MadeTypeKind) -> (MadeInfo, Vec<FnId>, Vec<Span>) {
+        let params = match &self.generic {
+            Some(generic) => (generic.params.iter())
+                .map(|&param| {
+                    let local = &self.locals[param.0 as usize];
+                    (local.name.clone(), local.ty, local.span)
+                })
+                .collect(),
+            None => Vec::new(),
+        };
+        let mut names: HashMap<String, TypeName> = HashMap::new();
+        if let MadeTypeKind::Enum { variants, .. } = kind {
+            for variant in variants {
+                if let Some(span) = variant.span {
+                    // A variant declared twice was reported; its first counts.
+                    names
+                        .entry(variant.name.clone())
+                        .or_insert(TypeName::Variant(span));
+                }
+            }
+        }
+        let fns = self
+            .made_fns
+            .get(&self.current_fn)
+            .cloned()
+            .unwrap_or_default();
+        let mut fn_spans = Vec::new();
+        for &id in &fns {
+            let (decl, _) = self.fn_decl_of(id);
+            let (name, vis, span) = (decl.name.clone(), decl.vis, decl.name.span);
+            fn_spans.push((decl.attrs.first()).map_or(decl.span, |attr| attr.span.to(decl.span)));
+            if !self.in_core(self.module) && name.name.starts_with("__") {
+                self.diags.push(reserved_name(&name.name, span));
+            }
+            let entry = TypeName::Fn(TypeFn {
+                id,
+                vis: visibility(vis),
+                name_span: span,
+            });
+            match names.get(&name.name) {
+                None => {
+                    names.insert(name.name.clone(), entry);
+                }
+                Some(first) => {
+                    let first = first.name_span();
+                    self.diags.push(duplicate_item(&name.name, span, first));
+                }
+            }
+        }
+        let info = MadeInfo {
+            path: self.current_path.clone(),
+            params,
+            names,
+            // The variables around the type, which its functions do not see.
+            hidden: self.scopes.clone(),
+        };
+        (info, fns, fn_spans)
     }
 
     /// The members of the made enum written at `keyword`: its variants, each
@@ -851,12 +948,8 @@ impl Lowerer<'_> {
     /// type is written `type` and that expression is a made type: the one place
     /// a type is made (ADR 0129).
     pub(super) fn made_type_site(decl: &ast::FnDecl) -> Option<Span> {
-        let tail = decl.body.as_ref()?.tail.as_ref()?;
-        let returns_type = decl
-            .ret
-            .as_ref()
-            .is_some_and(|ret| matches!(ret.kind, ast::TyKind::Type));
-        (returns_type && matches!(tail.kind, ast::ExprKind::MadeType(_))).then_some(tail.span)
+        made_type_of(decl)?;
+        Some(decl.body.as_ref()?.tail.as_ref()?.span)
     }
 
     /// `resolve::made-type-position` for the made type whose keyword is at
@@ -1190,25 +1283,65 @@ impl Lowerer<'_> {
 
     /// A function of a module or, with its `owner`, of a type (ADR 0113):
     /// its receiver is its first parameter, a local named `self`. A function
-    /// of an `impl` whose type was reported is skipped.
+    /// of an `impl` whose type was reported is skipped. A function written in
+    /// a made type (ADR 0130) has, before its own parameters, the `comptime`
+    /// parameters of the function that makes the type, which its instances
+    /// hold with the type's arguments, and `Self` is the type.
     pub(super) fn fn_decl(&mut self, decl: &ast::FnDecl, owner: Owner) -> Fn {
-        let def = match owner {
-            Owner::Free => None,
-            Owner::Type(def) => Some(def),
+        let (def, made) = match owner {
+            Owner::Free => (None, None),
+            Owner::Type(def) => (Some(def), None),
             Owner::Skipped => return self.skipped_fn(decl),
+            // The type is made when its function is lowered, which comes
+            // first; a function that was skipped made none.
+            Owner::Made(maker) => {
+                match self.made_types.iter().position(|made| made.maker == maker) {
+                    Some(index) => (None, Some(MadeTypeId(index as u32))),
+                    None => return self.skipped_fn(decl),
+                }
+            }
         };
         self.self_ty = def;
+        self.made_fn = made;
         let external = decl.body.is_none();
+        // Its path and symbol: those of a function of a type are its type's
+        // and its name, the symbol being the path joined by dots (ADR 0113);
+        // a function written in a made type has its maker's, whose instances
+        // spell the arguments of their types in their symbols (ADR 0130).
+        let path = match (def, made) {
+            (Some(def), _) => format!("{}::{}", self.type_name(def), decl.name.name),
+            (None, Some(made)) => {
+                format!(
+                    "{}::{}",
+                    self.made_infos[made.0 as usize].path, decl.name.name
+                )
+            }
+            (None, None) => self.path_of(self.module, &decl.name.name),
+        };
+        self.current_path = path.clone();
         let FnAttrs {
             export,
             naked,
             align,
             stack,
-        } = self.fn_attrs(&decl.attrs, external, &decl.kind, def.is_some());
+        } = self.fn_attrs(
+            &decl.attrs,
+            external,
+            &decl.kind,
+            def.is_some() || made.is_some(),
+            made.is_some(),
+        );
         let vector = match &decl.kind {
             ast::FnKind::Interrupt(at) => self.handler_vector(at),
             _ => None,
         };
+        // The arguments of the attributes see constants only, `Self` not
+        // among them: they are evaluated once for the function, not for each
+        // instance (ADR 0130).
+        self.made_self = made;
+        if let Some(made) = made {
+            self.hidden_scopes = self.made_infos[made.0 as usize].hidden.clone();
+        }
         self.locals.clear();
         self.scopes.clear();
         self.loops.clear();
@@ -1218,7 +1351,7 @@ impl Lowerer<'_> {
         }
         // The return type of a generic function may name its `comptime`
         // parameters, so it is lowered after them (ADR 0126).
-        let generic = decl.params.iter().any(|param| param.comptime.is_some());
+        let generic = made.is_some() || decl.params.iter().any(|param| param.comptime.is_some());
         let early_ret = (!generic).then(|| {
             decl.ret
                 .as_ref()
@@ -1231,13 +1364,39 @@ impl Lowerer<'_> {
                 params: Vec::new(),
             });
         }
-        if let (Some(receiver), Some(def)) = (&decl.receiver, def) {
-            self.receiver_param(receiver, def);
-        }
         let mut param_names: HashMap<&str, Span> = HashMap::new();
+        let mut self_ty = def.map(|def| self.def_ty(def));
+        let outer: Vec<(String, Ty, Span)> = match made {
+            Some(made) => self.made_infos[made.0 as usize].params.clone(),
+            None => Vec::new(),
+        };
+        if let Some(made) = made {
+            self.made_params(&outer);
+            self_ty = Some(self.made_self_ty(made, decl.name.span));
+            for (name, _, span) in &outer {
+                param_names.insert(name, *span);
+            }
+        }
+        if let (Some(receiver), Some(self_ty)) = (&decl.receiver, self_ty) {
+            self.receiver_param(receiver, self_ty);
+        }
         for param in &decl.params {
             if let Some(&first) = param_names.get(param.name.name.as_str()) {
-                self.diags.push(
+                let from_maker = outer
+                    .iter()
+                    .any(|(name, _, span)| *name == param.name.name && *span == first);
+                let diag = if from_maker {
+                    Diagnostic::error(
+                        "resolve::duplicate-param",
+                        format!(
+                            "the parameter `{}` has the name of a `comptime` parameter of the function that makes the type",
+                            param.name.name
+                        ),
+                    )
+                    .label(param.name.span, "declared again here")
+                    .label(first, "a parameter of the function that makes the type")
+                    .help("both are parameters of the instances of this function, which hold the arguments of their type and then their own: give this one another name (ADR 0130)")
+                } else {
                     Diagnostic::error(
                         "resolve::duplicate-param",
                         format!(
@@ -1246,8 +1405,9 @@ impl Lowerer<'_> {
                         ),
                     )
                     .label(param.name.span, "declared again here")
-                    .label(first, "first declared here"),
-                );
+                    .label(first, "first declared here")
+                };
+                self.diags.push(diag);
             }
             param_names.insert(&param.name.name, param.name.span);
             if param.mutable && decl.body.is_none() {
@@ -1291,28 +1451,20 @@ impl Lowerer<'_> {
             // lowering errors stop the pipeline: any kind works.
             ast::FnKind::Interrupt(_) => vector.map_or(FnKind::Plain, FnKind::Interrupt),
         };
-        // The path of a function of a type is its type's and its name; its
-        // symbol is that path joined by dots (ADR 0113).
-        let (path, symbol) = match def {
-            Some(def) => {
-                let path = format!("{}::{}", self.type_name(def), decl.name.name);
-                let symbol = path.replace("::", ".");
-                (path, symbol)
-            }
-            None => (
-                self.path_of(self.module, &decl.name.name),
-                if external || export {
-                    decl.name.name.clone()
-                } else {
-                    path_symbol(&self.modules, self.module, &decl.name.name)
-                },
-            ),
+        let symbol = match (def, made) {
+            (None, None) if external || export => decl.name.name.clone(),
+            (None, None) => path_symbol(&self.modules, self.module, &decl.name.name),
+            _ => path.replace("::", "."),
         };
-        let owner = def.map(|def| FnOwner {
-            ty: self.def_ty(def),
+        let owner = self_ty.map(|ty| FnOwner {
+            ty,
             receiver: decl.receiver.map(|receiver| receiver.kind),
+            made,
         });
         self.self_ty = None;
+        self.made_self = None;
+        self.made_fn = None;
+        self.hidden_scopes.clear();
         let comptime_params = self
             .generic
             .take()
@@ -1329,7 +1481,7 @@ impl Lowerer<'_> {
             is_unsafe: decl.is_unsafe,
             ret,
             ret_span: decl.ret.as_ref().map(|ty| ty.span),
-            param_count: decl.params.len() + usize::from(decl.receiver.is_some()),
+            param_count: decl.params.len() + usize::from(decl.receiver.is_some()) + outer.len(),
             locals: std::mem::take(&mut self.locals),
             body,
             span: decl.span,
@@ -1341,6 +1493,32 @@ impl Lowerer<'_> {
             comptime_params,
             generic_of: None,
         }
+    }
+
+    /// Declares, as the first parameters of a function written in a made
+    /// type, the `comptime` parameters `params` of the function that makes
+    /// it, in order: constants of the instance, which the type's arguments
+    /// give (ADR 0130). The function's own `comptime` parameters follow them.
+    fn made_params(&mut self, params: &[(String, Ty, Span)]) {
+        for (name, ty, span) in params {
+            let name = ast::Ident {
+                name: name.clone(),
+                span: *span,
+            };
+            let local = self.declare(&name, *ty, false);
+            if let Some(generic) = &mut self.generic {
+                generic.params.push(local);
+            }
+        }
+    }
+
+    /// `Self` in a function written in the made type `made`: the body that
+    /// makes the type in the instance, written at `span` (ADR 0130).
+    fn made_self_ty(&mut self, made: MadeTypeId, span: Span) -> Ty {
+        let body = self.computed_body(span, "type", Ty::Type, Comptime::Type, |this| {
+            this.new_expr(ExprKind::MadeType(made), span)
+        });
+        Ty::Computed(body)
     }
 
     /// `resolve::generic-fixed-symbol` for the `comptime` parameter `param` of
@@ -1373,12 +1551,12 @@ impl Lowerer<'_> {
         );
     }
 
-    /// The receiver of a function of the type `def`, declared as its first
-    /// parameter: a local named `self` of type `Self`, `&Self` or `&mut
-    /// Self`, assignable for `mut self` (ADR 0113). A peripheral type by
-    /// value is recorded as any parameter of one is (ADR 0058).
-    fn receiver_param(&mut self, receiver: &ast::Receiver, def: Def) {
-        let self_ty = self.def_ty(def);
+    /// The receiver of a function of the type `self_ty`, declared as its
+    /// first parameter, after those of a made type's function (ADR 0130): a
+    /// local named `self` of type `Self`, `&Self` or `&mut Self`, assignable
+    /// for `mut self` (ADR 0113). A peripheral type by value is recorded as
+    /// any parameter of one is (ADR 0058).
+    fn receiver_param(&mut self, receiver: &ast::Receiver, self_ty: Ty) {
         let ty = match receiver.kind {
             ast::ReceiverKind::Value | ast::ReceiverKind::MutValue => {
                 if let Ty::Peripheral(_) = self_ty {

@@ -497,5 +497,8 @@ fn expr_label(q: &Queries, instance: InstanceId, f: &Fn, expr: &Expr) -> String 
         ExprKind::Match { .. } => "match".to_owned(),
         ExprKind::Asm(_) => "asm".to_owned(),
         ExprKind::MadeType(_) => "made type".to_owned(),
+        // In the functions of a made type, which are listed in their instances (ADR 0130).
+        ExprKind::MadeStructLit(..) => "made struct".to_owned(),
+        ExprKind::MadeVariant(..) => "made variant".to_owned(),
     }
 }

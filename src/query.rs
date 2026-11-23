@@ -689,12 +689,20 @@ impl<'h> Queries<'h> {
     /// Whether a report that lowering recorded at `span` is made in the
     /// circumstances `reach` says (ADR 0126).
     pub fn reaches(&self, span: Span, reach: ReportScope) -> bool {
+        // What a function of a made type writes in its attributes is outside
+        // every instance, as for any function (ADR 0130).
+        if self.in_made_fn_attributes(span) {
+            return matches!(reach, ReportScope::Outside);
+        }
+        // The innermost: a function written in a made type is inside the
+        // function that makes it (ADR 0130).
         let inside = self
             .generic_spans
             .iter()
-            .find(|(within, _)| {
+            .filter(|(within, _)| {
                 within.file == span.file && within.lo <= span.lo && span.hi <= within.hi
             })
+            .min_by_key(|(within, _)| within.hi - within.lo)
             .map(|&(_, id)| id);
         let members = self.made_members_at(span);
         match reach {
@@ -704,13 +712,26 @@ impl<'h> Queries<'h> {
         }
     }
 
-    /// The made type whose members are written at `span`, if any (ADR 0129).
+    /// The made type whose members are written at `span`, if any (ADR 0129):
+    /// what is written in its expression, but for its functions and their
+    /// attributes, which are functions' and not members (ADR 0130).
     pub fn made_members_at(&self, span: Span) -> Option<hir::MadeTypeId> {
         (self.hir.made_types.iter().enumerate())
             .find(|(_, made)| {
-                made.span.file == span.file && made.span.lo <= span.lo && span.hi <= made.span.hi
+                contains(made.span, span) && !made.fn_spans.iter().any(|&f| contains(f, span))
             })
             .map(|(index, _)| hir::MadeTypeId(index as u32))
+    }
+
+    /// Whether `span` is written in the attributes of a function of a made
+    /// type: evaluated once for the function, whatever the instances of the
+    /// type, as those of any function are (ADR 0126, 0130).
+    fn in_made_fn_attributes(&self, span: Span) -> bool {
+        (self.hir.made_types.iter()).any(|made| {
+            (made.fns.iter().zip(&made.fn_spans)).any(|(&f, &region)| {
+                contains(region, span) && !contains(self.hir.fn_(f).span, span)
+            })
+        })
     }
 
     /// The indices in `Hir::computed_uses` of the types that the generic
@@ -4021,6 +4042,11 @@ impl<'h> Queries<'h> {
         }
         VectorTable { words, defaults }
     }
+}
+
+/// Whether `outer` holds `inner`, in one file.
+fn contains(outer: Span, inner: Span) -> bool {
+    outer.file == inner.file && outer.lo <= inner.lo && inner.hi <= outer.hi
 }
 
 #[cfg(test)]

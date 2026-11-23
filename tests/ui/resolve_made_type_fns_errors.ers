@@ -1,0 +1,191 @@
+// emit: hir
+// What name resolution reports of the functions of made types (ADR 0130): they
+// see the items of the module, `Self` and the `comptime` parameters of the
+// function that makes the type, and none of its variables; they take the
+// attributes of an `impl`'s functions less `#[naked]` and `#[export]`, whose
+// `#[align(N)]` sees constants only; the namespace of the type is shared by its
+// functions and its variants; `Self { .. }`, `Self::f(..)` and `Self::V` are
+// resolved against what the type holds.
+const WIDTH: usize = 4;
+
+// A function naming a variable of the function that makes the type, which it
+// does not see, and the `comptime` parameters and items of the module, which it
+// does.
+fn Locals(comptime T: type, comptime N: usize) -> type {
+    let local: u8 = 1;
+    struct {
+        a: T,
+
+        fn sees(v: T) -> T { v }
+        fn reads_item() -> usize { WIDTH + N }
+        fn reads_local() -> u8 { local }
+        fn writes_local() { local = 2; }
+        fn types_local(v: *const local) {}
+        fn reads_param() -> usize { T }
+    }
+}
+
+// Two functions of one name, and a function and a variant of one name.
+fn Twice() -> type {
+    struct {
+        a: u8,
+
+        fn same() {}
+        pub fn same() {}
+    }
+}
+
+fn Clash(comptime T: type) -> type {
+    enum: u8 {
+        Used(T) = 1,
+        Free = 0,
+
+        fn Free() {}
+        fn used() {}
+    }
+}
+
+// `#[naked]` and `#[export]`, and the attributes that are allowed.
+fn Attrs() -> type {
+    struct {
+        a: u8,
+
+        #[naked]
+        fn naked() {}
+
+        #[export]
+        fn exported() {}
+
+        #[align(4)]
+        fn aligned() {}
+
+        #[stack(64)]
+        fn stacked() {}
+
+        unsafe fn unsafe_one() {}
+
+        #[packed]
+        fn packed() {}
+    }
+}
+
+// A parameter named as a `comptime` parameter of the function that makes the
+// type, `comptime` or not.
+fn Names(comptime T: type, comptime N: usize) -> type {
+    struct {
+        a: T,
+
+        fn first(T: u8) {}
+        fn second(comptime N: usize) {}
+        fn third(x: u8, x: u8) {}
+        fn fine(M: u8, n: u8) {}
+        fn receiver(&self, T: u8) {}
+    }
+}
+
+// An `#[align(N)]` that names a `comptime` parameter of the function that
+// makes the type, or `Self`: the attributes of a function are evaluated once.
+fn Align(comptime N: usize) -> type {
+    struct {
+        a: u8,
+
+        #[align(N)]
+        fn depends() {}
+
+        #[align(WIDTH)]
+        fn constant() {}
+
+        #[align(size_of(Self))]
+        fn own() {}
+    }
+}
+
+// A function of a made type that makes a type itself: its parameters are
+// `comptime`, a receiver included.
+fn Outer(comptime T: type) -> type {
+    struct {
+        a: T,
+
+        fn inner(self) -> type {
+            struct { b: u8 }
+        }
+
+        fn again(comptime U: type, x: u8) -> type {
+            struct { c: U }
+        }
+    }
+}
+
+// `Self { .. }`, `Self::V` and `Self::f(..)`: each name and field is looked up
+// among those of the type.
+fn Literals() -> type {
+    struct {
+        a: u8,
+        pub b: u16,
+
+        fn missing() -> Self { Self { a: 1 } }
+        fn unknown() -> Self { Self { a: 1, b: 2, c: 3 } }
+        fn twice() -> Self { Self { a: 1, a: 2, b: 3 } }
+        fn fine() -> Self { Self { a: 1, b: 2 } }
+        fn calls() -> Self { Self::fine() }
+        fn nothing() -> Self { Self::absent() }
+        fn variant() -> Self { Self::V }
+        fn value() -> Self { Self::fine }
+        fn deeper() { Self::fine::x(); }
+    }
+}
+
+fn Variants(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+
+        fn free() -> Self { Self::Free }
+        fn used(v: T) -> Self { Self::Used(v) }
+        fn absent() -> Self { Self::Gone }
+        fn absent_call() -> Self { Self::Gone(1) }
+        fn literal() -> Self { Self { a: 1 } }
+        fn function() -> Self { Self::free }
+        fn matched(self) -> bool {
+            match self {
+                Self::Free => true,
+                .Used(_) => false,
+            }
+        }
+        fn matched_payload(self) -> bool {
+            match self {
+                Self::Used(_) => true,
+                _ => false,
+            }
+        }
+        fn type_only(p: *const Self) -> *const Self { p }
+    }
+}
+
+// The members of the type do not see its functions or variants through `Self`.
+fn Members() -> type {
+    enum: u8 {
+        A = Self::B,
+        B = 1,
+
+        fn f() {}
+    }
+}
+
+// A resolve error in a function is reported, a type error in another is not.
+fn Mixed() -> type {
+    struct {
+        a: u8,
+
+        fn resolve_error() -> u8 { nothing }
+        fn type_error() -> u8 { true }
+    }
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

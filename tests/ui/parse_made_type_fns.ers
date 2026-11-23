@@ -1,0 +1,92 @@
+// emit: ast
+// Functions written inside a made type, after its fields or variants (ADR
+// 0130): what an `impl` block accepts, with each receiver, `pub`, attributes
+// and `unsafe fn`. The comma after the last field or variant is optional, as
+// it is without functions.
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct {
+        slots: [T; N],
+        pub count: usize,
+
+        pub fn new(fill: T) -> Self {
+            Self { slots: [fill; N], count: 0 }
+        }
+
+        fn len(&self) -> usize {
+            self.count
+        }
+
+        pub fn push(&mut self, v: T) -> bool {
+            self.count += 1;
+            true
+        }
+
+        fn into_count(self) -> usize {
+            self.count
+        }
+
+        fn reset(mut self) -> Self {
+            self.count = 0;
+            self
+        }
+
+        unsafe fn peek(&self) -> usize {
+            self.count
+        }
+
+        #[align(4)]
+        fn aligned(comptime I: usize) -> usize {
+            I
+        }
+    }
+}
+
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+
+        pub fn free() -> Self {
+            Self::Free
+        }
+
+        fn is_free(&self) -> bool {
+            true
+        }
+
+        pub unsafe fn raw(self) -> u8 {
+            0
+        }
+    }
+}
+
+// A comma after the last variant, and a type with no field or variant at all.
+fn Comma(comptime T: type) -> type {
+    enum: u8 { A = 0, B(T) = 1,
+        fn first() -> u8 { 0 }
+    }
+}
+
+fn Empty() -> type {
+    struct {
+        fn make() {}
+    }
+}
+
+fn OnlyEnumFns() -> type {
+    enum: u8 {
+        #[stack(64)]
+        fn make() {}
+    }
+}
+
+// What follows a function is a function, a made type inside one included.
+fn Nested(comptime T: type) -> type {
+    struct {
+        a: T,
+
+        fn Inner(self) -> type {
+            struct { b: u8, fn deep() {} }
+        }
+    }
+}

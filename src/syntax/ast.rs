@@ -736,6 +736,9 @@ pub struct MadeType {
     /// are located.
     pub keyword: Span,
     pub kind: MadeTypeKind,
+    /// The functions written after the fields or variants, in order: what an
+    /// `impl` block holds (ADR 0113, 0130).
+    pub fns: Vec<FnDecl>,
 }
 
 #[derive(Debug)]

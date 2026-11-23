@@ -1,0 +1,170 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/parse_made_type_fns_errors.ers
+---
+--- errors ---
+parser::impl-item
+
+  × a constant cannot be declared inside a made type
+    ╭─[parse_made_type_fns_errors.ers:9:9]
+  8 │ 
+  9 │         const SIZE: usize = 4;
+    ·         ──┬──
+    ·           ╰── inside a made type
+ 10 │ 
+    ╰────
+  help: a made type holds its fields or variants, then functions with a body, `fn` and `pub fn`;
+        declare other items outside it, in the module (ADR 0130)
+parser::impl-item
+
+  × an `extern fn` cannot be declared inside a made type
+    ╭─[parse_made_type_fns_errors.ers:19:9]
+ 18 │ 
+ 19 │         extern fn outside();
+    ·         ───┬──
+    ·            ╰── inside a made type
+ 20 │ 
+    ╰────
+  help: a made type holds its fields or variants, then functions with a body, `fn` and `pub fn`;
+        declare other items outside it, in the module (ADR 0130)
+parser::impl-item
+
+  × a struct cannot be declared inside a made type
+    ╭─[parse_made_type_fns_errors.ers:29:9]
+ 28 │ 
+ 29 │         struct Other { b: u8 }
+    ·         ───┬──
+    ·            ╰── inside a made type
+ 30 │ 
+    ╰────
+  help: a made type holds its fields or variants, then functions with a body, `fn` and `pub fn`;
+        declare other items outside it, in the module (ADR 0130)
+parser::impl-item
+
+  × an enum cannot be declared inside a made type
+    ╭─[parse_made_type_fns_errors.ers:31:13]
+ 30 │ 
+ 31 │         pub enum Mode: u8 { A = 0 }
+    ·             ──┬─
+    ·               ╰── inside a made type
+ 32 │ 
+    ╰────
+  help: a made type holds its fields or variants, then functions with a body, `fn` and `pub fn`;
+        declare other items outside it, in the module (ADR 0130)
+parser::impl-item
+
+  × the entry function cannot be declared inside a made type
+    ╭─[parse_made_type_fns_errors.ers:39:9]
+ 38 │     struct {
+ 39 │         entry fn main() -> ! { loop {} }
+    ·         ──┬──
+    ·           ╰── inside a made type
+ 40 │ 
+    ╰────
+  help: a made type holds its fields or variants, then functions with a body, `fn` and `pub fn`;
+        declare other items outside it, in the module (ADR 0130)
+parser::impl-item
+
+  × an interrupt handler cannot be declared inside a made type
+    ╭─[parse_made_type_fns_errors.ers:41:9]
+ 40 │ 
+ 41 │         interrupt fn tick() at Vector::Tick {}
+    ·         ────┬────
+    ·             ╰── inside a made type
+ 42 │ 
+    ╰────
+  help: a made type holds its fields or variants, then functions with a body, `fn` and `pub fn`;
+        declare other items outside it, in the module (ADR 0130)
+parser::unexpected-token
+
+  × expected `fn` or `}`, found identifier
+    ╭─[parse_made_type_fns_errors.ers:53:9]
+ 52 │ 
+ 53 │         b: u8,
+    ·         ┬
+    ·         ╰── expected `fn` or `}`
+ 54 │     }
+    ╰────
+  help: the fields or variants of a made type come before its functions, and a function is not
+        followed by one: move this one up, before the first `fn` (ADR 0130)
+parser::unexpected-token
+
+  × expected `fn` or `}`, found identifier
+    ╭─[parse_made_type_fns_errors.ers:61:9]
+ 60 │ 
+ 61 │         pub b: u8,
+    ·         ─┬─
+    ·          ╰── expected `fn` or `}`
+ 62 │     }
+    ╰────
+  help: the fields or variants of a made type come before its functions, and a function is not
+        followed by one: move this one up, before the first `fn` (ADR 0130)
+parser::unexpected-token
+
+  × expected `fn` or `}`, found identifier
+    ╭─[parse_made_type_fns_errors.ers:71:9]
+ 70 │ 
+ 71 │         B = 1,
+    ·         ┬
+    ·         ╰── expected `fn` or `}`
+ 72 │     }
+    ╰────
+  help: the fields or variants of a made type come before its functions, and a function is not
+        followed by one: move this one up, before the first `fn` (ADR 0130)
+parser::misplaced-self
+
+  × `&self` can only be the first parameter of a function in an `impl`
+    ╭─[parse_made_type_fns_errors.ers:79:24]
+ 78 │ 
+ 79 │         fn first(a: T, &self) -> T { a }
+    ·                        ──┬──
+    ·                          ╰── not allowed here
+ 80 │ 
+    ╰────
+  help: a receiver is the first parameter of a function in an `impl` block, as in `fn count(&self)
+        -> usize`; it names the value the function is called on (ADR 0113)
+parser::misplaced-unsafe
+
+  × `unsafe` does not apply to a struct
+    ╭─[parse_made_type_fns_errors.ers:81:9]
+ 80 │ 
+ 81 │         unsafe struct Other {}
+    ·         ───┬──
+    ·            ╰── not allowed here
+ 82 │     }
+    ╰────
+  help: `unsafe` marks a function with a body, `unsafe fn`, and a block in a function body,
+        `unsafe { ... }` (ADR 0119)
+parser::impl-item
+
+  × a struct cannot be declared inside a made type
+    ╭─[parse_made_type_fns_errors.ers:81:16]
+ 80 │ 
+ 81 │         unsafe struct Other {}
+    ·                ───┬──
+    ·                   ╰── inside a made type
+ 82 │     }
+    ╰────
+  help: a made type holds its fields or variants, then functions with a body, `fn` and `pub fn`;
+        declare other items outside it, in the module (ADR 0130)
+parser::unexpected-token
+
+  × expected `}`, found `fn`
+    ╭─[parse_made_type_fns_errors.ers:88:14]
+ 87 │     struct {
+ 88 │         a: u8
+    ·              ▲
+    ·              ╰── expected `}`
+ 89 │         fn first() {}
+    ╰────
+parser::unexpected-token
+
+  × expected an item, found `}`
+    ╭─[parse_made_type_fns_errors.ers:90:5]
+ 89 │         fn first() {}
+ 90 │     }
+    ·     ┬
+    ·     ╰── expected an item
+ 91 │ }
+    ╰────

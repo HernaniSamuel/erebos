@@ -1,0 +1,43 @@
+// emit: mir
+// What a function of a made type writes in its attributes is evaluated once for
+// the function, outside every instance of its type, as it is for any function
+// (ADR 0126, 0130): a type that is no type of memory in `#[align(N)]` is
+// reported once, with no instance in its note, whether the function that makes
+// the type is generic (with instances, or without) or not, and not as one of the
+// type's members.
+fn Ring(comptime N: usize) -> type {
+    struct {
+        a: [u8; N],
+
+        #[align(size_of(*const !))]
+        fn first() {}
+    }
+}
+
+fn Unused(comptime N: usize) -> type {
+    struct {
+        a: [u8; N],
+
+        #[align(size_of(*const !))]
+        fn second() {}
+    }
+}
+
+fn Plain() -> type {
+    struct {
+        a: u8,
+
+        #[align(size_of(*const !))]
+        fn third() {}
+    }
+}
+
+fn use_them(r: Ring(1), s: Ring(2), p: Plain()) {}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

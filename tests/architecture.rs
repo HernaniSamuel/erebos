@@ -142,7 +142,7 @@ const PANICS: &[(&str, usize)] = &[
     ("src/query/hardware.rs", 3),
     ("src/span.rs", 3),
     ("src/syntax/lexer.rs", 1),
-    ("src/syntax/parser.rs", 1),
+    ("src/syntax/parser.rs", 0),
     ("src/ty.rs", 2),
     ("src/ty/dump.rs", 13),
     ("src/ty/expr.rs", 4),

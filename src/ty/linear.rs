@@ -432,6 +432,7 @@ fn operands_of<'a>(expr: &'a Expr, operands: &mut Vec<&'a Expr>, blocks: &mut Ve
         | ExprKind::Peripheral(_)
         | ExprKind::Variant(_, _, None)
         | ExprKind::ContextVariant(_, _, None)
+        | ExprKind::MadeVariant(_, _, None)
         | ExprKind::Local(_)
         | ExprKind::ComptimeParam(_)
         | ExprKind::MadeType(_)
@@ -457,12 +458,15 @@ fn operands_of<'a>(expr: &'a Expr, operands: &mut Vec<&'a Expr>, blocks: &mut Ve
         | ExprKind::Array(args)
         | ExprKind::AppliedTy(_, args)
         | ExprKind::Variant(_, _, Some(args))
+        | ExprKind::MadeVariant(_, _, Some(args))
         | ExprKind::ContextVariant(_, _, Some(args)) => operands.extend(args),
         ExprKind::MethodCall { receiver, args, .. } => {
             operands.push(receiver);
             operands.extend(args);
         }
-        ExprKind::StructLit(_, fields) => operands.extend(fields.iter().map(|(_, value)| value)),
+        ExprKind::StructLit(_, fields) | ExprKind::MadeStructLit(_, fields) => {
+            operands.extend(fields.iter().map(|(_, value)| value));
+        }
         ExprKind::BitStructLit(_, fields, _) => {
             operands.extend(fields.iter().map(|(_, _, value)| value));
         }

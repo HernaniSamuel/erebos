@@ -1172,6 +1172,9 @@ impl Checker<'_, '_> {
             // A struct or an enum made when the function that holds the
             // expression runs (ADR 0129).
             ExprKind::MadeType(_) => Ty::Type,
+            // Written in a function of a made type, which is checked in the
+            // instances a call makes: step by step, ADR 0130's calls type them.
+            ExprKind::MadeStructLit(..) | ExprKind::MadeVariant(..) => Ty::Error,
             ExprKind::PtrTy { pointee, .. } => self.ptr_type(f, pointee),
             ExprKind::AppliedTy(_, args) => self.applied_type(f, args),
             ExprKind::Array(elems)

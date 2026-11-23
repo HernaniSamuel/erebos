@@ -1,0 +1,42 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_made_type_fns_attrs_errors.ers
+---
+--- errors ---
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_made_type_fns_attrs_errors.ers:12:32]
+ 11 │ 
+ 12 │         #[align(size_of(*const !))]
+    ·                                ┬
+    ·                                ╰── `!` as the pointee of a pointer
+ 13 │         fn first() {}
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_made_type_fns_attrs_errors.ers:21:32]
+ 20 │ 
+ 21 │         #[align(size_of(*const !))]
+    ·                                ┬
+    ·                                ╰── `!` as the pointee of a pointer
+ 22 │         fn second() {}
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_made_type_fns_attrs_errors.ers:30:32]
+ 29 │ 
+ 30 │         #[align(size_of(*const !))]
+    ·                                ┬
+    ·                                ╰── `!` as the pointee of a pointer
+ 31 │         fn third() {}
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)

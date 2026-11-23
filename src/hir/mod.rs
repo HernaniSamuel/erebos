@@ -906,6 +906,12 @@ pub struct MadeTypeDef {
     /// `pub` fields are visible there.
     pub reachable: Vec<ModuleId>,
     pub kind: MadeTypeKind,
+    /// The functions written in it, in order (ADR 0130): lowered once, as
+    /// the members are, and checked only in the instances a call makes.
+    pub fns: Vec<FnId>,
+    /// The span of each of `fns` from its first attribute to the end of its
+    /// body: what is written there is the function's, not a member of the type.
+    pub fn_spans: Vec<Span>,
 }
 
 #[derive(Debug)]
@@ -1394,11 +1400,18 @@ pub struct Fn {
 /// What makes a function a function of a type (ADR 0113).
 #[derive(Clone, Copy, Debug)]
 pub struct FnOwner {
-    /// The type of its `impl`, `Self` in its signature and body.
+    /// The type of its `impl`, `Self` in its signature and body. For a
+    /// function of a made type, the body that computes the type in the
+    /// instance (`Ty::Computed`, ADR 0130).
     pub ty: Ty,
     /// How the first parameter is written, if it is a receiver: that
     /// parameter is then a local named `self`.
     pub receiver: Option<ReceiverKind>,
+    /// The made type the function is written in, if it is one of those
+    /// (ADR 0130): then its first locals are the `comptime` parameters of the
+    /// function that makes the type, in order, which an instance holds with
+    /// the type's arguments, and `comptime_params` begins with them.
+    pub made: Option<MadeTypeId>,
 }
 
 impl Fn {
@@ -1415,9 +1428,16 @@ impl Fn {
     }
 
     /// Whether the function has `comptime` parameters: it is checked and
-    /// built only in its instances (ADR 0126).
+    /// built only in its instances (ADR 0126). So is a function of a made
+    /// type, whatever its parameters: its instances hold the arguments of its
+    /// type, and only a call makes one (ADR 0130).
     pub fn is_generic(&self) -> bool {
-        !self.comptime_params.is_empty()
+        !self.comptime_params.is_empty() || self.made_type().is_some()
+    }
+
+    /// The made type the function is written in (ADR 0130).
+    pub fn made_type(&self) -> Option<MadeTypeId> {
+        self.owner.and_then(|owner| owner.made)
     }
 
     /// Whether the function, or the function it is part of, is generic: its
@@ -1908,6 +1928,15 @@ pub enum ExprKind {
     /// being checked or built (ADR 0129): the final expression of its
     /// function, and the body `Self` computes in its members.
     MadeType(MadeTypeId),
+    /// `Self { field: value, ... }` in a function of the made struct `id`
+    /// (ADR 0130): field indices among its fields, with their values, in the
+    /// order written, as `StructLit`. The struct is the one the instance's
+    /// type is, which type checking finds.
+    MadeStructLit(MadeTypeId, Vec<(u32, Expr)>),
+    /// `Self::Variant` in a function of the made enum `id`, by index, with its
+    /// arguments if written with parentheses (ADR 0130): as `Variant`, of the
+    /// enum the instance's type is.
+    MadeVariant(MadeTypeId, u32, Option<Vec<Expr>>),
 }
 
 /// An `asm` expression (ADR 0079), with its names resolved: the type
@@ -2072,6 +2101,7 @@ impl Expr {
             | ExprKind::Peripheral(_)
             | ExprKind::Variant(_, _, None)
             | ExprKind::ContextVariant(_, _, None)
+            | ExprKind::MadeVariant(_, _, None)
             | ExprKind::Local(_)
             | ExprKind::ComptimeParam(_)
             | ExprKind::MadeType(_)
@@ -2089,6 +2119,7 @@ impl Expr {
             | ExprKind::Array(args)
             | ExprKind::AppliedTy(_, args)
             | ExprKind::Variant(_, _, Some(args))
+            | ExprKind::MadeVariant(_, _, Some(args))
             | ExprKind::ContextVariant(_, _, Some(args)) => {
                 for arg in args {
                     arg.walk(f);
@@ -2108,7 +2139,7 @@ impl Expr {
                     bound.walk(f);
                 }
             }
-            ExprKind::StructLit(_, fields) => {
+            ExprKind::StructLit(_, fields) | ExprKind::MadeStructLit(_, fields) => {
                 for (_, value) in fields {
                     value.walk(f);
                 }

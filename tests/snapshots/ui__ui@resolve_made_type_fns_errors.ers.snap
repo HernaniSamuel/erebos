@@ -1,0 +1,458 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/resolve_made_type_fns_errors.ers
+---
+--- errors ---
+resolve::unknown-name
+
+  × cannot find `local` in this scope
+    ╭─[resolve_made_type_fns_errors.ers:21:34]
+ 20 │         fn reads_item() -> usize { WIDTH + N }
+ 21 │         fn reads_local() -> u8 { local }
+    ·                                  ──┬──
+    ·                                    ╰── a variable of the function, which a made type does not see
+ 22 │         fn writes_local() { local = 2; }
+    ╰────
+  help: a function of a made type sees the items of the module, `Self` and the `comptime`
+        parameters of the function that makes the type, but none of its variables: pass the value
+        as an argument, or compute it with a function (ADR 0130)
+resolve::unknown-name
+
+  × cannot find `local` in this scope
+    ╭─[resolve_made_type_fns_errors.ers:22:29]
+ 21 │         fn reads_local() -> u8 { local }
+ 22 │         fn writes_local() { local = 2; }
+    ·                             ──┬──
+    ·                               ╰── a variable of the function, which a made type does not see
+ 23 │         fn types_local(v: *const local) {}
+    ╰────
+  help: a function of a made type sees the items of the module, `Self` and the `comptime`
+        parameters of the function that makes the type, but none of its variables: pass the value
+        as an argument, or compute it with a function (ADR 0130)
+resolve::unknown-name
+
+  × cannot find `local` in this scope
+    ╭─[resolve_made_type_fns_errors.ers:23:34]
+ 22 │         fn writes_local() { local = 2; }
+ 23 │         fn types_local(v: *const local) {}
+    ·                                  ──┬──
+    ·                                    ╰── a variable of the function, which a made type does not see
+ 24 │         fn reads_param() -> usize { T }
+    ╰────
+  help: a function of a made type sees the items of the module, `Self` and the `comptime`
+        parameters of the function that makes the type, but none of its variables: pass the value
+        as an argument, or compute it with a function (ADR 0130)
+resolve::duplicate-item
+
+  × `same` is defined more than once
+    ╭─[resolve_made_type_fns_errors.ers:34:16]
+ 32 │ 
+ 33 │         fn same() {}
+    ·            ──┬─
+    ·              ╰── first defined here
+ 34 │         pub fn same() {}
+    ·                ──┬─
+    ·                  ╰── redefined here
+ 35 │     }
+    ╰────
+  help: the functions of a type, and the variants of an enum, share one namespace (ADR 0113)
+resolve::duplicate-item
+
+  × `Free` is defined more than once
+    ╭─[resolve_made_type_fns_errors.ers:43:12]
+ 40 │         Used(T) = 1,
+ 41 │         Free = 0,
+    ·         ──┬─
+    ·           ╰── first defined here
+ 42 │ 
+ 43 │         fn Free() {}
+    ·            ──┬─
+    ·              ╰── redefined here
+ 44 │         fn used() {}
+    ╰────
+  help: the functions of a type, and the variants of an enum, share one namespace (ADR 0113)
+resolve::misplaced-attribute
+
+  × `#[naked]` does not apply to a function of a made type
+    ╭─[resolve_made_type_fns_errors.ers:53:9]
+ 52 │ 
+ 53 │         #[naked]
+    ·         ────┬───
+    ·             ╰── not allowed on a function of a made type
+ 54 │         fn naked() {}
+    ╰────
+  help: a function of a made type has an instance for each type that is made, and each has its own
+        symbol, which spells the arguments of the type: no one name could be called from C or
+        assembly (ADR 0126, 0130); write the `#[naked]` function in the module, outside the type
+resolve::misplaced-attribute
+
+  × `#[export]` does not apply to a function of a made type
+    ╭─[resolve_made_type_fns_errors.ers:56:9]
+ 55 │ 
+ 56 │         #[export]
+    ·         ────┬────
+    ·             ╰── not allowed on a function of a made type
+ 57 │         fn exported() {}
+    ╰────
+  help: a function of a made type has an instance for each type that is made, and each has its own
+        symbol, which spells the arguments of the type: no one name could be called from C or
+        assembly (ADR 0126, 0130); write a plain function with `#[export]` that calls one instance
+resolve::misplaced-attribute
+
+  × `#[packed]` applies only to structs
+    ╭─[resolve_made_type_fns_errors.ers:67:9]
+ 66 │ 
+ 67 │         #[packed]
+    ·         ────┬────
+    ·             ╰── not allowed on a function
+ 68 │         fn packed() {}
+    ╰────
+resolve::duplicate-param
+
+  × the parameter `T` has the name of a `comptime` parameter of the function that makes the type
+    ╭─[resolve_made_type_fns_errors.ers:78:18]
+ 73 │ // type, `comptime` or not.
+ 74 │ fn Names(comptime T: type, comptime N: usize) -> type {
+    ·                   ┬
+    ·                   ╰── a parameter of the function that makes the type
+ 75 │     struct {
+ 76 │         a: T,
+ 77 │ 
+ 78 │         fn first(T: u8) {}
+    ·                  ┬
+    ·                  ╰── declared again here
+ 79 │         fn second(comptime N: usize) {}
+    ╰────
+  help: both are parameters of the instances of this function, which hold the arguments of their
+        type and then their own: give this one another name (ADR 0130)
+resolve::duplicate-param
+
+  × the parameter `N` has the name of a `comptime` parameter of the function that makes the type
+    ╭─[resolve_made_type_fns_errors.ers:79:28]
+ 73 │ // type, `comptime` or not.
+ 74 │ fn Names(comptime T: type, comptime N: usize) -> type {
+    ·                                     ┬
+    ·                                     ╰── a parameter of the function that makes the type
+ 75 │     struct {
+ 76 │         a: T,
+ 77 │ 
+ 78 │         fn first(T: u8) {}
+ 79 │         fn second(comptime N: usize) {}
+    ·                            ┬
+    ·                            ╰── declared again here
+ 80 │         fn third(x: u8, x: u8) {}
+    ╰────
+  help: both are parameters of the instances of this function, which hold the arguments of their
+        type and then their own: give this one another name (ADR 0130)
+resolve::duplicate-param
+
+  × the parameter `x` is declared more than once
+    ╭─[resolve_made_type_fns_errors.ers:80:25]
+ 79 │         fn second(comptime N: usize) {}
+ 80 │         fn third(x: u8, x: u8) {}
+    ·                  ┬      ┬
+    ·                  │      ╰── declared again here
+    ·                  ╰── first declared here
+ 81 │         fn fine(M: u8, n: u8) {}
+    ╰────
+resolve::duplicate-param
+
+  × the parameter `T` has the name of a `comptime` parameter of the function that makes the type
+    ╭─[resolve_made_type_fns_errors.ers:82:28]
+ 73 │ // type, `comptime` or not.
+ 74 │ fn Names(comptime T: type, comptime N: usize) -> type {
+    ·                   ┬
+    ·                   ╰── a parameter of the function that makes the type
+ 75 │     struct {
+ 76 │         a: T,
+ 77 │ 
+ 78 │         fn first(T: u8) {}
+ 79 │         fn second(comptime N: usize) {}
+ 80 │         fn third(x: u8, x: u8) {}
+ 81 │         fn fine(M: u8, n: u8) {}
+ 82 │         fn receiver(&self, T: u8) {}
+    ·                            ┬
+    ·                            ╰── declared again here
+ 83 │     }
+    ╰────
+  help: both are parameters of the instances of this function, which hold the arguments of their
+        type and then their own: give this one another name (ADR 0130)
+resolve::unknown-name
+
+  × cannot find `N` in this scope
+    ╭─[resolve_made_type_fns_errors.ers:92:17]
+ 91 │ 
+ 92 │         #[align(N)]
+    ·                 ┬
+    ·                 ╰── not found
+ 93 │         fn depends() {}
+    ╰────
+resolve::unknown-self
+
+  × `Self` is not known in the attributes of a function of a made type
+    ╭─[resolve_made_type_fns_errors.ers:98:25]
+ 97 │ 
+ 98 │         #[align(size_of(Self))]
+    ·                         ──┬─
+    ·                           ╰── not allowed here
+ 99 │         fn own() {}
+    ╰────
+  help: the arguments of a function's attributes are evaluated once, whatever the type's
+        arguments: they see the constants of the module and no `comptime` parameter or `Self` (ADR
+        0126, 0130)
+resolve::made-type-parameter
+
+  × the receiver of a function that makes a type is not `comptime`
+     ╭─[resolve_made_type_fns_errors.ers:109:18]
+ 108 │ 
+ 109 │         fn inner(self) -> type {
+     ·                  ──┬─
+     ·                    ╰── not `comptime`
+ 110 │             struct { b: u8 }
+     ╰────
+  help: every parameter of a function that makes a type is `comptime`, so that the arguments of an
+        instance, which tell two made types apart, are the whole of what the type depends on (ADR
+        0129)
+resolve::made-type-parameter
+
+  × the parameter `x` of a function that makes a type is not `comptime`
+     ╭─[resolve_made_type_fns_errors.ers:113:36]
+ 112 │ 
+ 113 │         fn again(comptime U: type, x: u8) -> type {
+     ·                                    ┬
+     ·                                    ╰── not `comptime`
+ 114 │             struct { c: U }
+     ╰────
+  help: write `comptime x: ...`; every parameter of a function that makes a type is `comptime`, so
+        that the arguments of an instance, which tell two made types apart, are the whole of what
+        the type depends on (ADR 0129)
+resolve::missing-fields
+
+  × missing fields in `Self`: `b`
+     ╭─[resolve_made_type_fns_errors.ers:126:32]
+ 125 │ 
+ 126 │         fn missing() -> Self { Self { a: 1 } }
+     ·                                ──────┬──────
+     ·                                      ╰── every field must be given (ADR 0021)
+ 127 │         fn unknown() -> Self { Self { a: 1, b: 2, c: 3 } }
+     ╰────
+resolve::unknown-field
+
+  × `Self` has no field `c`
+     ╭─[resolve_made_type_fns_errors.ers:127:51]
+ 121 │ fn Literals() -> type {
+ 122 │     struct {
+     ·     ───┬──
+     ·        ╰── `Self` is declared here
+ 123 │         a: u8,
+ 124 │         pub b: u16,
+ 125 │ 
+ 126 │         fn missing() -> Self { Self { a: 1 } }
+ 127 │         fn unknown() -> Self { Self { a: 1, b: 2, c: 3 } }
+     ·                                                   ┬
+     ·                                                   ╰── unknown field
+ 128 │         fn twice() -> Self { Self { a: 1, a: 2, b: 3 } }
+     ╰────
+resolve::duplicate-field
+
+  × the field `a` is given more than once
+     ╭─[resolve_made_type_fns_errors.ers:128:43]
+ 127 │         fn unknown() -> Self { Self { a: 1, b: 2, c: 3 } }
+ 128 │         fn twice() -> Self { Self { a: 1, a: 2, b: 3 } }
+     ·                                     ┬     ┬
+     ·                                     │     ╰── given again here
+     ·                                     ╰── first given here
+ 129 │         fn fine() -> Self { Self { a: 1, b: 2 } }
+     ╰────
+resolve::unknown-function
+
+  × `Self` has no function `absent`
+     ╭─[resolve_made_type_fns_errors.ers:131:38]
+ 121 │ fn Literals() -> type {
+ 122 │     struct {
+     ·     ───┬──
+     ·        ╰── `Self` is made here
+ 123 │         a: u8,
+ 124 │         pub b: u16,
+ 125 │ 
+ 126 │         fn missing() -> Self { Self { a: 1 } }
+ 127 │         fn unknown() -> Self { Self { a: 1, b: 2, c: 3 } }
+ 128 │         fn twice() -> Self { Self { a: 1, a: 2, b: 3 } }
+ 129 │         fn fine() -> Self { Self { a: 1, b: 2 } }
+ 130 │         fn calls() -> Self { Self::fine() }
+ 131 │         fn nothing() -> Self { Self::absent() }
+     ·                                      ───┬──
+     ·                                         ╰── unknown function
+ 132 │         fn variant() -> Self { Self::V }
+     ╰────
+  help: its functions are `missing`, `unknown`, `twice`, `fine`, `calls`, `nothing`, `variant`,
+        `value`, `deeper`
+resolve::unknown-name
+
+  × cannot find `Self::V`
+     ╭─[resolve_made_type_fns_errors.ers:132:38]
+ 121 │ fn Literals() -> type {
+ 122 │     struct {
+     ·     ───┬──
+     ·        ╰── `Self` is made here
+ 123 │         a: u8,
+ 124 │         pub b: u16,
+ 125 │ 
+ 126 │         fn missing() -> Self { Self { a: 1 } }
+ 127 │         fn unknown() -> Self { Self { a: 1, b: 2, c: 3 } }
+ 128 │         fn twice() -> Self { Self { a: 1, a: 2, b: 3 } }
+ 129 │         fn fine() -> Self { Self { a: 1, b: 2 } }
+ 130 │         fn calls() -> Self { Self::fine() }
+ 131 │         fn nothing() -> Self { Self::absent() }
+ 132 │         fn variant() -> Self { Self::V }
+     ·                                      ┬
+     ·                                      ╰── `Self` has no function `V`
+ 133 │         fn value() -> Self { Self::fine }
+     ╰────
+  help: its functions are `missing`, `unknown`, `twice`, `fine`, `calls`, `nothing`, `variant`,
+        `value`, `deeper`
+resolve::unknown-name
+
+  × cannot find `Self::fine`
+     ╭─[resolve_made_type_fns_errors.ers:133:30]
+ 132 │         fn variant() -> Self { Self::V }
+ 133 │         fn value() -> Self { Self::fine }
+     ·                              ─────┬────
+     ·                                   ╰── a function of `Self`, which is not a value
+ 134 │         fn deeper() { Self::fine::x(); }
+     ╰────
+  help: call it: `Self::fine(...)`
+resolve::not-an-enum
+
+  × `Self::fine` is neither a module, an enum nor a type with functions
+     ╭─[resolve_made_type_fns_errors.ers:134:29]
+ 133 │         fn value() -> Self { Self::fine }
+ 134 │         fn deeper() { Self::fine::x(); }
+     ·                             ──┬─
+     ·                               ╰── a function of `Self`
+ 135 │     }
+     ╰────
+  help: `::` follows a module, to name one of its items, an enum, to name one of its variants or
+        functions, or a struct, bit-field struct or peripheral type, to name one of its functions,
+        as in `Mode::Run` or `Ring::new()` (ADR 0035, 0049, 0113)
+resolve::unknown-variant
+
+  × `Self` has no variant `Gone`
+     ╭─[resolve_made_type_fns_errors.ers:145:37]
+ 138 │ fn Variants(comptime T: type) -> type {
+ 139 │     enum: u8 {
+     ·     ──┬─
+     ·       ╰── `Self` is made here
+ 140 │         Free = 0,
+ 141 │         Used(T) = 1,
+ 142 │ 
+ 143 │         fn free() -> Self { Self::Free }
+ 144 │         fn used(v: T) -> Self { Self::Used(v) }
+ 145 │         fn absent() -> Self { Self::Gone }
+     ·                                     ──┬─
+     ·                                       ╰── unknown variant
+ 146 │         fn absent_call() -> Self { Self::Gone(1) }
+     ╰────
+  help: its variants are `Free`, `Used`
+resolve::unknown-function
+
+  × `Self` has no variant or function `Gone`
+     ╭─[resolve_made_type_fns_errors.ers:146:42]
+ 138 │ fn Variants(comptime T: type) -> type {
+ 139 │     enum: u8 {
+     ·     ──┬─
+     ·       ╰── `Self` is made here
+ 140 │         Free = 0,
+ 141 │         Used(T) = 1,
+ 142 │ 
+ 143 │         fn free() -> Self { Self::Free }
+ 144 │         fn used(v: T) -> Self { Self::Used(v) }
+ 145 │         fn absent() -> Self { Self::Gone }
+ 146 │         fn absent_call() -> Self { Self::Gone(1) }
+     ·                                          ──┬─
+     ·                                            ╰── unknown variant or function
+ 147 │         fn literal() -> Self { Self { a: 1 } }
+     ╰────
+  help: its functions are `free`, `used`, `absent`, `absent_call`, `literal`, `function`,
+        `matched`, `matched_payload`, `type_only`
+resolve::unknown-type
+
+  × unknown struct `Self`
+     ╭─[resolve_made_type_fns_errors.ers:147:32]
+ 138 │ fn Variants(comptime T: type) -> type {
+ 139 │     enum: u8 {
+     ·     ──┬─
+     ·       ╰── `Self` is made here
+ 140 │         Free = 0,
+ 141 │         Used(T) = 1,
+ 142 │ 
+ 143 │         fn free() -> Self { Self::Free }
+ 144 │         fn used(v: T) -> Self { Self::Used(v) }
+ 145 │         fn absent() -> Self { Self::Gone }
+ 146 │         fn absent_call() -> Self { Self::Gone(1) }
+ 147 │         fn literal() -> Self { Self { a: 1 } }
+     ·                                ──┬─
+     ·                                  ╰── a made enum, not a struct
+ 148 │         fn function() -> Self { Self::free }
+     ╰────
+resolve::unknown-name
+
+  × cannot find `Self::free`
+     ╭─[resolve_made_type_fns_errors.ers:148:33]
+ 147 │         fn literal() -> Self { Self { a: 1 } }
+ 148 │         fn function() -> Self { Self::free }
+     ·                                 ─────┬────
+     ·                                      ╰── a function of `Self`, which is not a value
+ 149 │         fn matched(self) -> bool {
+     ╰────
+  help: call it: `Self::free(...)`
+resolve::unknown-self
+
+  × `Self` does not name a variant or a function here
+     ╭─[resolve_made_type_fns_errors.ers:151:17]
+ 150 │             match self {
+ 151 │                 Self::Free => true,
+     ·                 ──┬─
+     ·                   ╰── not allowed here
+ 152 │                 .Used(_) => false,
+     ╰────
+  help: in a function of a made type, `Self::f(..)`, `Self::V` and `Self { .. }` name its
+        functions, variants and literals; a pattern names a variant of a made enum with `.V`, as
+        in `.V(x)` (ADR 0044, 0130)
+resolve::unknown-self
+
+  × `Self` does not name a variant or a function here
+     ╭─[resolve_made_type_fns_errors.ers:157:17]
+ 156 │             match self {
+ 157 │                 Self::Used(_) => true,
+     ·                 ──┬─
+     ·                   ╰── not allowed here
+ 158 │                 _ => false,
+     ╰────
+  help: in a function of a made type, `Self::f(..)`, `Self::V` and `Self { .. }` name its
+        functions, variants and literals; a pattern names a variant of a made enum with `.V`, as
+        in `.V(x)` (ADR 0044, 0130)
+resolve::unknown-self
+
+  × `Self` names nothing but the type in a made type's members
+     ╭─[resolve_made_type_fns_errors.ers:168:13]
+ 167 │     enum: u8 {
+ 168 │         A = Self::B,
+     ·             ──┬─
+     ·               ╰── no functions, variants or literals here
+ 169 │         B = 1,
+     ╰────
+  help: inside the members of a made type, `Self` is a type, as in `*const Self`; its functions,
+        variants and literals are named in its functions, as `Self::f(..)`, `Self::V` and `Self
+        { .. }` (ADR 0129, 0130)
+resolve::unknown-name
+
+  × cannot find `nothing` in this scope
+     ╭─[resolve_made_type_fns_errors.ers:180:36]
+ 179 │ 
+ 180 │         fn resolve_error() -> u8 { nothing }
+     ·                                    ───┬───
+     ·                                       ╰── not found
+ 181 │         fn type_error() -> u8 { true }
+     ╰────

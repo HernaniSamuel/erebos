@@ -298,8 +298,9 @@ resolve::unknown-self
      ·                   ╰── no functions, variants or literals here
  133 │ }
      ╰────
-  help: inside the members of a made type, `Self` is a type, as in `*const Self`; the functions
-        and variants of a made type are named once it has them (ADR 0129, 0130)
+  help: inside the members of a made type, `Self` is a type, as in `*const Self`; its functions,
+        variants and literals are named in its functions, as `Self::f(..)`, `Self::V` and `Self
+        { .. }` (ADR 0129, 0130)
 resolve::duplicate-field
 
   × the field `a` is declared more than once

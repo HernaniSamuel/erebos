@@ -6,13 +6,14 @@ use std::collections::HashMap;
 use crate::diag::Diagnostic;
 use crate::hir::{
     Asm, AsmOperand, AsmOperandKind, AsmOption, AsmReg, AsmSym, BitStructId, Block, BuiltinEnum,
-    EnumId, Expr, ExprId, ExprKind, FnId, IntTy, Local, LocalId, ModuleId, NeverInMemory,
-    NeverPosition, Stmt, StructId, Ty, UnsizedPosition,
+    EnumId, Expr, ExprId, ExprKind, FnId, IntTy, Local, LocalId, MadeTypeId, MadeTypeKind,
+    ModuleId, NeverInMemory, NeverPosition, Stmt, StructId, Ty, UnsizedPosition,
 };
 use crate::span::Span;
 use crate::syntax::ast;
 
-use super::{Def, Lowerer, Named, last_segment, plain_name, written};
+use super::resolve::{MadeName, MadeUse};
+use super::{Def, Lowerer, Named, last_segment, made_type_of, plain_name, written};
 
 impl Lowerer<'_> {
     /// `Name { field: value, ... }`: every field exactly once, in any order;
@@ -26,37 +27,40 @@ impl Lowerer<'_> {
         inits: &[ast::FieldInit],
         rest: Option<Span>,
     ) -> ExprKind {
-        let of = match self.lookup_path(path) {
-            Named::Item(Def::Struct(id)) => Some(LitOf::Struct(id)),
-            Named::Item(Def::BitStruct(id)) => Some(LitOf::BitStruct(id)),
-            Named::Item(Def::Module(_)) => {
-                self.misused_module(path, "a struct");
-                None
-            }
-            Named::Failed => None,
-            named => {
-                let diag = Diagnostic::error(
-                    "resolve::unknown-type",
-                    format!("unknown struct `{}`", written(path)),
-                );
-                let diag = match named {
-                    Named::Missing(module) => self.missing(diag, path, module, "not a struct"),
-                    Named::Item(def) => {
-                        diag.label(path.span, format!("{}, not a struct", def.what()))
-                    }
-                    Named::TypeFn(def, _) => diag.label(
-                        path.span,
-                        format!("{}, not a struct", self.type_fn_what(def)),
-                    ),
-                    Named::NoFunction(def) => {
-                        self.no_function(Some(diag), def, last_segment(path));
-                        return ExprKind::Unit;
-                    }
-                    _ => diag.label(path.span, "a variant, not a struct"),
-                };
-                self.diags.push(diag);
-                None
-            }
+        let of = match self.made_literal(path) {
+            Some(of) => of,
+            None => match self.lookup_path(path) {
+                Named::Item(Def::Struct(id)) => Some(LitOf::Struct(id)),
+                Named::Item(Def::BitStruct(id)) => Some(LitOf::BitStruct(id)),
+                Named::Item(Def::Module(_)) => {
+                    self.misused_module(path, "a struct");
+                    None
+                }
+                Named::Failed => None,
+                named => {
+                    let diag = Diagnostic::error(
+                        "resolve::unknown-type",
+                        format!("unknown struct `{}`", written(path)),
+                    );
+                    let diag = match named {
+                        Named::Missing(module) => self.missing(diag, path, module, "not a struct"),
+                        Named::Item(def) => {
+                            diag.label(path.span, format!("{}, not a struct", def.what()))
+                        }
+                        Named::TypeFn(def, _) => diag.label(
+                            path.span,
+                            format!("{}, not a struct", self.type_fn_what(def)),
+                        ),
+                        Named::NoFunction(def) => {
+                            self.no_function(Some(diag), def, last_segment(path));
+                            return ExprKind::Unit;
+                        }
+                        _ => diag.label(path.span, "a variant, not a struct"),
+                    };
+                    self.diags.push(diag);
+                    None
+                }
+            },
         };
         let decl = of.map(|of| self.lit_decl(of));
         let fields: Vec<(Option<u32>, Expr)> = inits
@@ -206,7 +210,36 @@ impl Lowerer<'_> {
                     .collect();
                 ExprKind::BitStructLit(self.bit_struct_tys[id.0 as usize], fields, rest)
             }
+            LitOf::Made(id) => {
+                let fields = (fields.into_iter())
+                    .filter_map(|(index, value)| Some((index?, value)))
+                    .collect();
+                ExprKind::MadeStructLit(id, fields)
+            }
         }
+    }
+
+    /// `Self { .. }` in a function of a made struct: what its literal builds
+    /// (ADR 0130). `None` where the path is not that, for `lookup_path`;
+    /// `Some(None)` for a made enum, which has no literal, reported as a
+    /// literal of an enum is. The fields are those lowered with the type, the
+    /// same in every instance.
+    fn made_literal(&mut self, path: &ast::Path) -> Option<Option<LitOf>> {
+        let id = self.made_fn.filter(|&id| self.made_self == Some(id))?;
+        if plain_name(path).is_none_or(|name| name.name != "Self") {
+            return None;
+        }
+        let made = &self.made_types[id.0 as usize];
+        if matches!(made.kind, MadeTypeKind::Struct { .. }) {
+            return Some(Some(LitOf::Made(id)));
+        }
+        let keyword = made.keyword;
+        self.diags.push(
+            Diagnostic::error("resolve::unknown-type", "unknown struct `Self`")
+                .label(path.span, "a made enum, not a struct")
+                .label(keyword, "`Self` is made here"),
+        );
+        Some(None)
     }
 
     /// `resolve::private-field` for a literal, written at `path`, of the
@@ -404,6 +437,25 @@ impl Lowerer<'_> {
                 return Some(ExprKind::TypeValue(Ty::Int(int)));
             }
         }
+        if let Some(found) = self.made_self_path(path, MadeUse::Value) {
+            return match found {
+                Some(MadeName::Variant((id, index))) => {
+                    Some(ExprKind::MadeVariant(id, index, None))
+                }
+                Some(MadeName::Fn(_)) => {
+                    self.diags.push(
+                        Diagnostic::error(
+                            "resolve::unknown-name",
+                            format!("cannot find `{}`", written(path)),
+                        )
+                        .label(path.span, "a function of `Self`, which is not a value")
+                        .help(format!("call it: `{}(...)`", written(path))),
+                    );
+                    None
+                }
+                None => None,
+            };
+        }
         let named = self.lookup_path(path);
         let message = if path.segments.len() == 1 {
             format!("cannot find `{}` in this scope", written(path))
@@ -476,15 +528,23 @@ impl Lowerer<'_> {
     }
 
     /// `resolve::unknown-name` for `name`, a variable of the function that a
-    /// made type does not see (ADR 0129).
+    /// made type, and a function written in it, do not see (ADR 0129, 0130).
     pub(super) fn hidden_local_error(&mut self, name: &ast::Ident) {
+        let help = if self.made_fn.is_some() && self.made_fn == self.made_self {
+            "a function of a made type sees the items of the module, `Self` and the `comptime` parameters of the function that makes the type, but none of its variables: pass the value as an argument, or compute it with a function (ADR 0130)"
+        } else {
+            "the members of a made type see the items of the module, the `comptime` parameters of its function and `Self`, but none of its variables: write the expression in the member, or compute it with a function (ADR 0129)"
+        };
         self.diags.push(
             Diagnostic::error(
                 "resolve::unknown-name",
                 format!("cannot find `{}` in this scope", name.name),
             )
-            .label(name.span, "a variable of the function, which a made type does not see")
-            .help("the members of a made type see the items of the module, the `comptime` parameters of its function and `Self`, but none of its variables: write the expression in the member, or compute it with a function (ADR 0129)"),
+            .label(
+                name.span,
+                "a variable of the function, which a made type does not see",
+            )
+            .help(help),
         );
     }
 
@@ -505,6 +565,13 @@ impl Lowerer<'_> {
                 .label(declared, "declared here"),
             );
             return None;
+        }
+        if let Some(found) = self.made_self_path(path, MadeUse::Call) {
+            return match found {
+                Some(MadeName::Fn(id)) => Some(Callee::Fn(id)),
+                Some(MadeName::Variant((id, index))) => Some(Callee::MadeVariant(id, index)),
+                None => None,
+            };
         }
         let diag = Diagnostic::error(
             "resolve::unknown-function",
@@ -716,6 +783,9 @@ impl Lowerer<'_> {
                 match callee {
                     Some(Callee::Fn(callee)) => ExprKind::Call { callee, args },
                     Some(Callee::Variant(id, index)) => ExprKind::Variant(id, index, Some(args)),
+                    Some(Callee::MadeVariant(id, index)) => {
+                        ExprKind::MadeVariant(id, index, Some(args))
+                    }
                     // Reported; lowering errors stop the pipeline.
                     None => ExprKind::Unit,
                 }
@@ -1061,6 +1131,29 @@ impl<'a> Lowerer<'a> {
                         .collect(),
                 }
             }
+            // The fields as the expression of the made type wrote them, found
+            // through the function that makes it.
+            LitOf::Made(id) => {
+                let made = &self.made_types[id.0 as usize];
+                let (maker, _) = self.fn_decl_of(made.maker);
+                let fields = match made_type_of(maker).map(|written| &written.kind) {
+                    Some(ast::MadeTypeKind::Struct(fields)) => fields.as_slice(),
+                    _ => &[],
+                };
+                LitDecl {
+                    name: "Self",
+                    name_span: made.keyword,
+                    module: made.module,
+                    vis: ast::Visibility::Pub,
+                    fields: (fields.iter())
+                        .map(|field| LitField {
+                            name: &field.name,
+                            vis: field.vis,
+                            fillable: false,
+                        })
+                        .collect(),
+                }
+            }
         }
     }
 }
@@ -1070,6 +1163,8 @@ impl<'a> Lowerer<'a> {
 enum LitOf {
     Struct(StructId),
     BitStruct(BitStructId),
+    /// The made struct written in a function of it, `Self` (ADR 0130).
+    Made(MadeTypeId),
 }
 
 /// The declaration of what a struct literal builds, as the literal checks
@@ -1112,4 +1207,6 @@ fn asm_reg(reg: &ast::AsmReg) -> AsmReg {
 enum Callee {
     Fn(FnId),
     Variant(EnumId, u32),
+    /// `Self::V` in a function of the made enum (ADR 0130).
+    MadeVariant(MadeTypeId, u32),
 }

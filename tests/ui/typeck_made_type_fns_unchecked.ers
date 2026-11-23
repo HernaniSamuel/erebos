@@ -1,0 +1,70 @@
+// emit: mir
+// The functions of a made type are lowered with it and checked in no instance
+// yet (ADR 0130): one with a type error is accepted while nothing calls it,
+// whether the function that makes the type has parameters or not, and the MIR
+// of a program that uses the types holds none of them. A call that names one is
+// the next step's (`typeck_made_type_fns_unknown_method.ers`).
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct {
+        slots: [T; N],
+
+        fn wrong() -> bool {
+            1 + true
+        }
+
+        fn forgets(&self) -> u8 {
+            self.missing
+        }
+
+        fn returns(&self) -> usize {
+            self.slots
+        }
+
+        fn never(p: *const !, q: [u8; N + 1 / 0]) {}
+    }
+}
+
+fn Plain() -> type {
+    struct {
+        a: u8,
+
+        fn wrong() -> u16 {
+            let x: bool = 1;
+            x
+        }
+
+        // Types that are none of memory, and a length that fails, written in
+        // the signature of one: reported for no type, as they are with an
+        // instance only.
+        fn never(p: *const !, q: [u8], r: &&u8) -> [u8; 1 / 0] {
+            [0; 1 / 0]
+        }
+    }
+}
+
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+
+        fn wrong() -> Self {
+            Self::Used(true, 1)
+        }
+
+        fn rejects(self) -> u8 {
+            self
+        }
+    }
+}
+
+fn make(a: Ring(u8, 4), b: Plain(), c: Slot(u8)) -> usize {
+    a.slots[0] as usize + b.a as usize
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

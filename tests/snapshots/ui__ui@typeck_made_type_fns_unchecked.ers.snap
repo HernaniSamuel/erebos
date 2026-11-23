@@ -1,0 +1,141 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_made_type_fns_unchecked.ers
+---
+--- mir ---
+struct Plain() { 0 a: u8 at 0 } // size 1, align 1
+struct Ring(u8, 4) { 0 slots: [u8; 4] at 0 } // size 4, align 1
+enum Slot(u8): u8 { 0 Free = 0, 1 Used(0 u8 at 1) = 1 } // size 2, align 1
+
+comptime fn Ring(u8,4)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Ring(u8, 4) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Plain() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Plain() ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Slot(u8)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Slot(u8) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn make(_1: Ring(u8, 4), _2: Plain(), _3: Slot(u8)) -> usize {
+    let _0: usize;
+    let _1: Ring(u8, 4); // a
+    let _2: Plain(); // b
+    let _3: Slot(u8); // c
+    let _4: u8;
+    let _5: usize;
+    let _6: usize;
+    let _7: u8;
+    let _8: usize;
+    let _9: usize;
+
+    bb0: {
+        _4 = copy _1.0[0];
+        _5 = copy _4 as usize;
+        _6 = copy _5;
+        _7 = copy _2.0;
+        _8 = copy _7 as usize;
+        _9 = Add(copy _6, copy _8);
+        _0 = copy _9;
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+comptime fn Free(u8)() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+comptime fn Used(u8)() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 1_u8;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Ring(u8,4)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Plain();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Slot(u8)();
+        _0 = copy _1;
+        return;
+    }
+}

@@ -686,7 +686,7 @@ impl Parser<'_> {
         // A `}` met while recovering from an error in a function closes the
         // `impl`, as it closes a module.
         let saved = self.module_depth.replace(self.depth);
-        let fns = self.impl_items(open);
+        let fns = self.impl_items(open, false);
         self.module_depth = saved;
         let fns = fns?;
         let close = self.bump();
@@ -700,8 +700,9 @@ impl Parser<'_> {
     }
 
     /// The functions of an `impl`, after its `{`, which is `open`, up to its
-    /// `}`.
-    fn impl_items(&mut self, open: Token) -> PResult<Vec<FnDecl>> {
+    /// `}`; with `made`, those of a made type, after its fields or variants
+    /// (ADR 0130).
+    fn impl_items(&mut self, open: Token, made: bool) -> PResult<Vec<FnDecl>> {
         let mut fns = Vec::new();
         loop {
             if self.at(TokenKind::RBrace) {
@@ -715,7 +716,7 @@ impl Parser<'_> {
                 );
                 return Err(Reported);
             }
-            match self.impl_item() {
+            match self.impl_item(made) {
                 Ok(Some(decl)) => fns.push(decl),
                 Ok(None) => {}
                 Err(Reported) => self.recover_to_item(),
@@ -724,8 +725,10 @@ impl Parser<'_> {
     }
 
     /// One item between the braces of an `impl`: a function with a body, or
-    /// `None` for what is reported as not being one (ADR 0113).
-    fn impl_item(&mut self) -> PResult<Option<FnDecl>> {
+    /// `None` for what is reported as not being one (ADR 0113). With `made`, an
+    /// item of a made type, after its fields or variants (ADR 0130).
+    fn impl_item(&mut self, made: bool) -> PResult<Option<FnDecl>> {
+        let first = self.peek().span;
         let (attrs, vis) = self.attrs_and_vis()?;
         if self.at(TokenKind::Fn)
             || (self.at(TokenKind::Unsafe) && self.peek_second() == TokenKind::Fn)
@@ -742,15 +745,35 @@ impl Parser<'_> {
         }
         let token = self.peek();
         let Some(what) = self.item_noun() else {
+            if made {
+                // A field or a variant, which is at its own place, not missing
+                // from the end of the function before it.
+                return Err(self.report_unexpected_help(
+                    "`fn` or `}`",
+                    first,
+                    "the fields or variants of a made type come before its functions, and a function is not followed by one: move this one up, before the first `fn` (ADR 0130)",
+                ));
+            }
             return Err(self.error_expected("`fn` or `}`"));
+        };
+        let (place, help) = if made {
+            (
+                "a made type",
+                "a made type holds its fields or variants, then functions with a body, `fn` and `pub fn`; declare other items outside it, in the module (ADR 0130)",
+            )
+        } else {
+            (
+                "an `impl`",
+                "an `impl` block holds only functions with a body, `fn` and `pub fn`; declare other items outside it, in the module (ADR 0113)",
+            )
         };
         self.diags.push(
             Diagnostic::error(
                 "parser::impl-item",
-                format!("{what} cannot be declared inside an `impl`"),
+                format!("{what} cannot be declared inside {place}"),
             )
-            .label(token.span, "inside an `impl`")
-            .help("an `impl` block holds only functions with a body, `fn` and `pub fn`; declare other items outside it, in the module (ADR 0113)"),
+            .label(token.span, format!("inside {place}"))
+            .help(help),
         );
         // Consumed, so that the rest of the block parses.
         self.item_after(attrs, vis)?;
@@ -925,22 +948,25 @@ impl Parser<'_> {
     /// struct, with an optional trailing comma (ADR 0021, 0129).
     fn struct_fields(&mut self) -> PResult<Vec<FieldDecl>> {
         self.expect(TokenKind::LBrace)?;
-        self.brace_list(|p| {
-            let vis = p.field_visibility();
-            let name = p.ident()?;
-            p.expect(TokenKind::Colon)?;
-            let ty = p.ty()?;
-            // Bits and defaults are a bit-field struct's (ADR 0059).
-            if p.at_word("at") || p.at(TokenKind::Eq) {
-                let span = p.peek().span;
-                return Err(p.report_unexpected_help(
-                    "`,` or `}`",
-                    span,
-                    "only the fields of a bit-field struct have bits, `at BITS`, and defaults, `= VALUE`; a bit-field struct names its integer type after its name, as in `struct Lcr: u8 { ... }` (ADR 0059)",
-                ));
-            }
-            Ok(FieldDecl { vis, name, ty })
-        })
+        self.brace_list(Self::field_decl)
+    }
+
+    /// One field of a struct item or of a made struct: `[pub] name: Type`.
+    fn field_decl(&mut self) -> PResult<FieldDecl> {
+        let vis = self.field_visibility();
+        let name = self.ident()?;
+        self.expect(TokenKind::Colon)?;
+        let ty = self.ty()?;
+        // Bits and defaults are a bit-field struct's (ADR 0059).
+        if self.at_word("at") || self.at(TokenKind::Eq) {
+            let span = self.peek().span;
+            return Err(self.report_unexpected_help(
+                "`,` or `}`",
+                span,
+                "only the fields of a bit-field struct have bits, `at BITS`, and defaults, `= VALUE`; a bit-field struct names its integer type after its name, as in `struct Lcr: u8 { ... }` (ADR 0059)",
+            ));
+        }
+        Ok(FieldDecl { vis, name, ty })
     }
 
     /// A field is private unless written `pub` (ADR 0050).
@@ -1168,49 +1194,53 @@ impl Parser<'_> {
     /// (ADR 0035, 0039, 0129).
     fn enum_variants(&mut self) -> PResult<Vec<VariantDecl>> {
         self.expect(TokenKind::LBrace)?;
-        self.brace_list(|p| {
-            let name = p.ident()?;
-            let payload = match p.eat(TokenKind::LParen) {
-                Some(open) => p.payload(&name, open)?,
-                None => Vec::new(),
-            };
-            if p.eat(TokenKind::Eq).is_none() {
-                let found = p.peek();
-                p.diags.push(
-                    Diagnostic::error(
-                        "parser::variant-without-value",
-                        format!("expected `=`, found {}", found.kind.describe()),
-                    )
-                    .label(p.missing_token_span(), "expected `= value`")
-                    .help(format!(
-                        "every variant states its value, e.g. `{} = 0`, so that adding one never renumbers the others (ADR 0035)",
-                        name.name
-                    )),
-                );
-                return Err(Reported);
-            }
-            let value = p.nested_expr()?;
-            // `Name = 0(u8)`: the payload comes before the value.
-            if p.at(TokenKind::LParen) {
-                let found = p.peek();
-                p.diags.push(
-                    Diagnostic::error(
-                        "parser::unexpected-token",
-                        format!("expected `,` or `}}`, found {}", found.kind.describe()),
-                    )
-                    .label(found.span, "expected `,` or `}`")
-                    .help(format!(
-                        "a payload is written after the variant's name, before its value, as in `{}(u8) = 0` (ADR 0039)",
-                        name.name
-                    )),
-                );
-                return Err(Reported);
-            }
-            Ok(VariantDecl {
-                name,
-                payload,
-                value,
-            })
+        self.brace_list(Self::variant_decl)
+    }
+
+    /// One variant of an enum item or of a made enum: `Name = value` or
+    /// `Name(T, ...) = value`.
+    fn variant_decl(&mut self) -> PResult<VariantDecl> {
+        let name = self.ident()?;
+        let payload = match self.eat(TokenKind::LParen) {
+            Some(open) => self.payload(&name, open)?,
+            None => Vec::new(),
+        };
+        if self.eat(TokenKind::Eq).is_none() {
+            let found = self.peek();
+            self.diags.push(
+                Diagnostic::error(
+                    "parser::variant-without-value",
+                    format!("expected `=`, found {}", found.kind.describe()),
+                )
+                .label(self.missing_token_span(), "expected `= value`")
+                .help(format!(
+                    "every variant states its value, e.g. `{} = 0`, so that adding one never renumbers the others (ADR 0035)",
+                    name.name
+                )),
+            );
+            return Err(Reported);
+        }
+        let value = self.nested_expr()?;
+        // `Name = 0(u8)`: the payload comes before the value.
+        if self.at(TokenKind::LParen) {
+            let found = self.peek();
+            self.diags.push(
+                Diagnostic::error(
+                    "parser::unexpected-token",
+                    format!("expected `,` or `}}`, found {}", found.kind.describe()),
+                )
+                .label(found.span, "expected `,` or `}`")
+                .help(format!(
+                    "a payload is written after the variant's name, before its value, as in `{}(u8) = 0` (ADR 0039)",
+                    name.name
+                )),
+            );
+            return Err(Reported);
+        }
+        Ok(VariantDecl {
+            name,
+            payload,
+            value,
         })
     }
 
@@ -1220,13 +1250,16 @@ impl Parser<'_> {
     /// attributes `attrs` that were written before it.
     fn made_type(&mut self, attrs: Vec<Attr>) -> PResult<Expr> {
         let keyword = self.bump();
-        let kind = if keyword.kind == TokenKind::Struct {
-            MadeTypeKind::Struct(self.struct_fields()?)
+        let (kind, fns) = if keyword.kind == TokenKind::Struct {
+            let open = self.expect(TokenKind::LBrace)?;
+            let (fields, fns) = self.made_members(open, Self::field_decl)?;
+            (MadeTypeKind::Struct(fields), fns)
         } else {
             self.expect(TokenKind::Colon)?;
             let ty = self.ty()?;
-            let variants = self.enum_variants()?;
-            MadeTypeKind::Enum { ty, variants }
+            let open = self.expect(TokenKind::LBrace)?;
+            let (variants, fns) = self.made_members(open, Self::variant_decl)?;
+            (MadeTypeKind::Enum { ty, variants }, fns)
         };
         let start = attrs.first().map_or(keyword.span, |attr| attr.span);
         Ok(Expr {
@@ -1235,8 +1268,65 @@ impl Parser<'_> {
                 attrs,
                 keyword: keyword.span,
                 kind,
+                fns,
             }),
         })
+    }
+
+    /// What a made type holds after its `{`, which is `open`: the fields or
+    /// variants `member` parses, separated by commas with an optional trailing
+    /// one, then its functions, as an `impl` block holds them (ADR 0130).
+    /// Consumes the `}`.
+    fn made_members<T>(
+        &mut self,
+        open: Token,
+        mut member: impl FnMut(&mut Self) -> PResult<T>,
+    ) -> PResult<(Vec<T>, Vec<FnDecl>)> {
+        let mut members = Vec::new();
+        let mut separated = true;
+        while separated && !self.at(TokenKind::RBrace) && !self.at_made_type_item() {
+            members.push(member(self)?);
+            separated = self.eat(TokenKind::Comma).is_some();
+        }
+        let mut fns = Vec::new();
+        if separated && self.at_made_type_item() {
+            // A `}` met while recovering from an error in a function closes
+            // the type, as it closes an `impl`.
+            let saved = self.module_depth.replace(self.depth);
+            let found = self.impl_items(open, true);
+            self.module_depth = saved;
+            fns = found?;
+        }
+        self.expect(TokenKind::RBrace)?;
+        Ok((members, fns))
+    }
+
+    /// Whether what follows starts an item of a made type, which comes after
+    /// its fields or variants: attributes, or a keyword that starts an item,
+    /// which no field or variant is named, or `pub` before one. A field is
+    /// `pub name: Type` (ADR 0050, 0130).
+    fn at_made_type_item(&self) -> bool {
+        match self.peek().kind {
+            TokenKind::Pub => {
+                !matches!(self.peek_second(), TokenKind::Ident | TokenKind::Underscore)
+            }
+            TokenKind::Pound
+            | TokenKind::Fn
+            | TokenKind::Unsafe
+            | TokenKind::Extern
+            | TokenKind::Entry
+            | TokenKind::Panic
+            | TokenKind::Interrupt
+            | TokenKind::Const
+            | TokenKind::Static
+            | TokenKind::Mod
+            | TokenKind::Use
+            | TokenKind::Impl
+            | TokenKind::Struct
+            | TokenKind::Enum
+            | TokenKind::Comptime => true,
+            _ => false,
+        }
     }
 
     /// Whether a made type begins here: `struct {` or `enum :` (ADR 0129).

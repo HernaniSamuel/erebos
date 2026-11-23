@@ -1,0 +1,91 @@
+// emit: ast
+// What the parser reports of the functions of made types (ADR 0130): the
+// items of an `impl` block, and no other; a field or a variant after a
+// function; a function without the comma that ends the last field.
+fn Constant() -> type {
+    struct {
+        a: u8,
+
+        const SIZE: usize = 4;
+
+        fn ok() {}
+    }
+}
+
+fn External() -> type {
+    struct {
+        a: u8,
+
+        extern fn outside();
+
+        fn ok() {}
+    }
+}
+
+fn Inner() -> type {
+    struct {
+        a: u8,
+
+        struct Other { b: u8 }
+
+        pub enum Mode: u8 { A = 0 }
+
+        fn ok() {}
+    }
+}
+
+fn Special() -> type {
+    struct {
+        entry fn main() -> ! { loop {} }
+
+        interrupt fn tick() at Vector::Tick {}
+
+        fn ok() {}
+    }
+}
+
+fn FieldAfter() -> type {
+    struct {
+        a: u8,
+
+        fn first() {}
+
+        b: u8,
+    }
+}
+
+fn PubFieldAfter() -> type {
+    struct {
+        fn first() {}
+
+        pub b: u8,
+    }
+}
+
+fn VariantAfter() -> type {
+    enum: u8 {
+        A = 0,
+
+        fn first() {}
+
+        B = 1,
+    }
+}
+
+fn Misplaced(comptime T: type) -> type {
+    struct {
+        a: T,
+
+        fn first(a: T, &self) -> T { a }
+
+        unsafe struct Other {}
+    }
+}
+
+// The last one: after the error the rest of the file is skipped to the next item.
+fn NoComma() -> type {
+    struct {
+        a: u8
+        fn first() {}
+    }
+}

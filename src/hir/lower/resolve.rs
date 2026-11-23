@@ -3,7 +3,9 @@
 
 use crate::builtin::builtin_variant_help;
 use crate::diag::Diagnostic;
-use crate::hir::{self, BuiltinEnum, EnumId, FnId, ModuleId, Ty, Visibility};
+use crate::hir::{
+    self, BuiltinEnum, EnumId, FnId, MadeTypeId, MadeTypeKind, ModuleId, Ty, Visibility,
+};
 use crate::span::Span;
 use crate::syntax::ast;
 
@@ -11,6 +13,17 @@ use super::{
     Binding, Def, Lookup, Lowerer, Named, TypeName, UseState, builtin_fn, builtin_what,
     is_builtin_type, item_path, plain_name, visibility, written, written_segments,
 };
+
+impl<'a> Lowerer<'a> {
+    /// The declaration of the function `id`, with its module.
+    pub(super) fn fn_decl_of(&self, id: FnId) -> (&'a ast::FnDecl, ModuleId) {
+        let index = match id.0.checked_sub(self.core_fn_base) {
+            Some(i) => self.core_fns + i as usize,
+            None => id.0 as usize,
+        };
+        self.fn_decls[index]
+    }
+}
 
 impl Lowerer<'_> {
     /// How diagnostics name a module: "module `uart::regs`", or "the root
@@ -31,7 +44,7 @@ impl Lowerer<'_> {
     }
 
     /// Whether `module` is a module of `core` (ADR 0052).
-    fn in_core(&self, module: ModuleId) -> bool {
+    pub(super) fn in_core(&self, module: ModuleId) -> bool {
         module.0 >= self.core_root.0
     }
 
@@ -43,15 +56,6 @@ impl Lowerer<'_> {
         } else {
             ModuleId::ROOT
         }
-    }
-
-    /// The declaration of the function `id`, with its module.
-    pub(super) fn fn_decl_of(&self, id: FnId) -> (&ast::FnDecl, ModuleId) {
-        let index = match id.0.checked_sub(self.core_fn_base) {
-            Some(i) => self.core_fns + i as usize,
-            None => id.0 as usize,
-        };
-        self.fn_decls[index]
     }
 
     /// The segment `name` in the namespace of `module`. Naming an item that
@@ -859,18 +863,165 @@ impl Lowerer<'_> {
         );
     }
 
+    /// `Self::name` written in a function of a made type, which names one of
+    /// its functions or variants (ADR 0130): `None` where the path is not one,
+    /// for `lookup_path` to resolve; `Some(None)` when it is and was reported;
+    /// otherwise what it names. The names of the type are known, as its
+    /// members were lowered with the function that makes it. A name it has
+    /// not is the error of the use of the path, in a call or as a value.
+    pub(super) fn made_self_path(
+        &mut self,
+        path: &ast::Path,
+        used: MadeUse,
+    ) -> Option<Option<MadeName>> {
+        let id = self.made_fn.filter(|&id| self.made_self == Some(id))?;
+        let [first, second, rest @ ..] = path.segments.as_slice() else {
+            return None;
+        };
+        if first.name != "Self" {
+            return None;
+        }
+        let found = match self.made_infos[id.0 as usize].names.get(&second.name) {
+            Some(&TypeName::Fn(function)) => Some(MadeName::Fn(function.id)),
+            Some(TypeName::Variant(_)) => {
+                self.made_variant(id, &second.name).map(MadeName::Variant)
+            }
+            None => None,
+        };
+        let Some(found) = found else {
+            let position = match used {
+                MadeUse::Value => Some(Diagnostic::error(
+                    "resolve::unknown-name",
+                    format!("cannot find `{}`", written(path)),
+                )),
+                MadeUse::Call => None,
+            };
+            self.made_no_function(position, id, second);
+            return Some(None);
+        };
+        if !rest.is_empty() {
+            // `Self::V::x`, `Self::f::x`: a variant or a function ends a path.
+            let what = match found {
+                MadeName::Variant(..) => "a variant",
+                MadeName::Fn(_) => "a function of `Self`",
+            };
+            self.not_an_enum(&path.segments[..2], what);
+            return Some(None);
+        }
+        Some(Some(found))
+    }
+
+    /// The made enum `id` and the index of its variant `name`.
+    fn made_variant(&self, id: MadeTypeId, name: &str) -> Option<(MadeTypeId, u32)> {
+        let MadeTypeKind::Enum { variants, .. } = &self.made_types[id.0 as usize].kind else {
+            return None;
+        };
+        let index = variants.iter().position(|variant| variant.name == name)?;
+        Some((id, index as u32))
+    }
+
+    /// The error of `name`, which the made type `id` has no function of, nor,
+    /// for an enum, a variant, as `no_function` has it for a declared type:
+    /// with the `position` error of a path used as a value, an enum's is
+    /// `resolve::unknown-variant`; otherwise `resolve::unknown-function`.
+    /// `Self` is how the type is named in its functions.
+    pub(super) fn made_no_function(
+        &mut self,
+        position: Option<Diagnostic>,
+        id: MadeTypeId,
+        name: &ast::Ident,
+    ) {
+        let made = &self.made_types[id.0 as usize];
+        let keyword = made.keyword;
+        if let (MadeTypeKind::Enum { variants, .. }, true) = (&made.kind, position.is_some()) {
+            // A variant declared twice is listed once.
+            let mut names: Vec<String> = Vec::new();
+            for variant in variants {
+                let listed = format!("`{}`", variant.name);
+                if !names.contains(&listed) {
+                    names.push(listed);
+                }
+            }
+            let mut diag = Diagnostic::error(
+                "resolve::unknown-variant",
+                format!("`Self` has no variant `{}`", name.name),
+            )
+            .label(name.span, "unknown variant")
+            .label(keyword, "`Self` is made here");
+            if !names.is_empty() {
+                diag = diag.help(format!("its variants are {}", names.join(", ")));
+            }
+            self.diags.push(diag);
+            return;
+        }
+        let is_enum = matches!(made.kind, MadeTypeKind::Enum { .. });
+        let mut functions: Vec<(Span, &str)> = (self.made_infos[id.0 as usize].names.iter())
+            .filter_map(|(name, entry)| match entry {
+                TypeName::Fn(f) => Some((f.name_span, name.as_str())),
+                TypeName::Variant(_) => None,
+            })
+            .collect();
+        functions.sort_by_key(|(span, _)| (span.file, span.lo));
+        let help = if functions.is_empty() {
+            "`Self` has no functions: a made type's functions are written after its fields or variants (ADR 0130)".to_owned()
+        } else {
+            let names: Vec<String> = functions
+                .iter()
+                .map(|(_, name)| format!("`{name}`"))
+                .collect();
+            format!("its functions are {}", names.join(", "))
+        };
+        let diag = match position {
+            Some(diag) => diag.label(name.span, format!("`Self` has no function `{}`", name.name)),
+            None => {
+                let what = if is_enum {
+                    "variant or function"
+                } else {
+                    "function"
+                };
+                Diagnostic::error(
+                    "resolve::unknown-function",
+                    format!("`Self` has no {what} `{}`", name.name),
+                )
+                .label(name.span, format!("unknown {what}"))
+            }
+        };
+        self.diags
+            .push(diag.label(keyword, "`Self` is made here").help(help));
+    }
+
     /// `resolve::unknown-self` for `Self` or `self`, `name`, used where the
     /// type of an `impl` or a receiver is not (ADR 0113).
     pub(super) fn unknown_self(&mut self, name: &ast::Ident) {
-        let diag = if name.name == "Self" && self.made_self.is_some() {
+        let diag = if name.name == "Self" && self.made_fn.is_some() && self.made_self.is_none() {
+            // In the attributes of a function of a made type, which are
+            // evaluated once for the function (ADR 0130).
+            Diagnostic::error(
+                "resolve::unknown-self",
+                "`Self` is not known in the attributes of a function of a made type",
+            )
+            .label(name.span, "not allowed here")
+            .help("the arguments of a function's attributes are evaluated once, whatever the type's arguments: they see the constants of the module and no `comptime` parameter or `Self` (ADR 0126, 0130)")
+        } else if name.name == "Self" && self.made_self.is_some() && self.made_fn == self.made_self
+        {
+            // In a function of a made type, where `Self::f`, `Self::V` and
+            // `Self { .. }` are names, but not in a pattern or after more
+            // segments (ADR 0130).
+            Diagnostic::error(
+                "resolve::unknown-self",
+                "`Self` does not name a variant or a function here",
+            )
+            .label(name.span, "not allowed here")
+            .help("in a function of a made type, `Self::f(..)`, `Self::V` and `Self { .. }` name its functions, variants and literals; a pattern names a variant of a made enum with `.V`, as in `.V(x)` (ADR 0044, 0130)")
+        } else if name.name == "Self" && self.made_self.is_some() {
             // Inside the members of a made type, which is `Self`, a name
-            // after it or a literal of it: ADR 0130's, in a later step.
+            // after it or a literal of it (ADR 0129, 0130).
             Diagnostic::error(
                 "resolve::unknown-self",
                 "`Self` names nothing but the type in a made type's members",
             )
             .label(name.span, "no functions, variants or literals here")
-            .help("inside the members of a made type, `Self` is a type, as in `*const Self`; the functions and variants of a made type are named once it has them (ADR 0129, 0130)")
+            .help("inside the members of a made type, `Self` is a type, as in `*const Self`; its functions, variants and literals are named in its functions, as `Self::f(..)`, `Self::V` and `Self { .. }` (ADR 0129, 0130)")
         } else if name.name == "Self" {
             Diagnostic::error("resolve::unknown-self", "`Self` is used outside an `impl`")
                 .label(name.span, "no type here")
@@ -885,6 +1036,24 @@ impl Lowerer<'_> {
         };
         self.diags.push(diag);
     }
+}
+
+/// How a path `Self::name` is used, which gives the error of a name the made
+/// type does not have.
+#[derive(Clone, Copy)]
+pub(super) enum MadeUse {
+    /// As a value.
+    Value,
+    /// Called.
+    Call,
+}
+
+/// What `Self::name` names in a function of a made type (ADR 0130).
+#[derive(Clone, Copy)]
+pub(super) enum MadeName {
+    Fn(FnId),
+    /// The variant of the made enum, by index.
+    Variant((MadeTypeId, u32)),
 }
 
 /// What is known of a type that has functions.
