@@ -1,0 +1,31 @@
+// emit: typeck
+// A function that makes a type but that nothing evaluates makes no type, so
+// nothing is told of its attributes: not a failing argument of `#[align(N)]`,
+// not a `#[copy]` with a field that is not copy (ADR 0129). The same
+// instances, once evaluated, are reported (`typeck_made_type_attrs_errors`).
+struct Handle { id: u32 }
+
+fn Never() -> type {
+    #[align(1 / 0)]
+    #[copy]
+    struct { handle: Handle }
+}
+
+fn NeverEnum() -> type {
+    #[copy]
+    enum: u8 { Full(Handle) = 0 }
+}
+
+fn NeverGeneric(comptime N: usize) -> type {
+    #[align(8 / (N - 1))]
+    #[copy]
+    struct { handle: Handle }
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

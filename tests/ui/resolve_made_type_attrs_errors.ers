@@ -1,0 +1,127 @@
+// emit: hir
+// What name resolution reports of the attributes of made types (ADR 0129):
+// the rules of the items, ADR 0022, 0087, 0096 and 0101, with the arguments
+// seeing the items of the module and the `comptime` parameters of the function
+// and no variable of it. A made enum takes `#[copy]` only, and only with
+// payloads. The attributes of a type that is not placed are reported once it
+// is moved, as its members are.
+const SIZE: usize = 4;
+
+// Accepted: the combinations an item may have, and every name an argument may
+// see.
+fn Fine(comptime N: usize) -> type {
+    #[align(SIZE * N)]
+    #[linear]
+    struct { a: u8 }
+}
+
+fn Packed() -> type {
+    #[packed]
+    #[copy]
+    struct { a: u8 }
+}
+
+// Not the attributes of a made struct.
+fn Misplaced() -> type {
+    #[export]
+    #[naked]
+    #[interrupts]
+    #[stack(8)]
+    struct { a: u8 }
+}
+
+fn Unknown() -> type {
+    #[unknown]
+    struct { a: u8 }
+}
+
+fn Twice() -> type {
+    #[packed]
+    #[packed]
+    #[copy]
+    #[copy]
+    struct { a: u8 }
+}
+
+fn Conflicts() -> type {
+    #[packed]
+    #[align(4)]
+    struct { a: u8 }
+}
+
+fn CopyAndLinear() -> type {
+    #[copy]
+    #[linear]
+    struct { a: u8 }
+}
+
+fn Arguments() -> type {
+    #[packed(1)]
+    #[align]
+    #[linear(1)]
+    struct { a: u8 }
+}
+
+// The argument sees the `comptime` parameters and no local, nor a parameter
+// that is not `comptime`.
+fn Locals(comptime N: usize) -> type {
+    let local: usize = 8;
+    #[align(local)]
+    struct { a: u8 }
+}
+
+fn Parameter(comptime N: usize, n: usize) -> type {
+    #[align(n)]
+    struct { a: u8 }
+}
+
+fn Plain(comptime N: usize) -> type {
+    #[align(n)]
+    struct { a: u8 }
+}
+
+// An enum: only `#[copy]`, and only with payloads.
+fn Choice(comptime T: type) -> type {
+    #[copy]
+    enum: u8 { Empty = 0, Full(T) = 1 }
+}
+
+fn NoPayload() -> type {
+    #[copy]
+    enum: u8 { A = 0, B = 1 }
+}
+
+fn EnumMisplaced() -> type {
+    #[packed]
+    #[align(4)]
+    #[linear]
+    #[interrupts]
+    #[export]
+    enum: u8 { A(u8) = 0 }
+}
+
+fn EnumTwice() -> type {
+    #[copy]
+    #[copy]
+    enum: u8 { A(u8) = 0 }
+}
+
+fn EnumUnknown() -> type {
+    #[unknown]
+    enum: u8 { A(u8) = 0 }
+}
+
+// Not placed: the attributes are reported when it is moved, as the members
+// are, so only the position is.
+fn NotPlaced() -> type {
+    let t: type = #[packed] #[unknown] struct { a: u8 };
+    struct { b: u8 }
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

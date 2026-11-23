@@ -1,0 +1,28 @@
+// emit: typeck
+// An `#[align(N)]` whose argument asks the size of the next instance of the
+// same function is an endless chain, as a length that does so is (ADR 0129):
+// bounded by the depth of instances, and by the nesting of members, never by
+// the compiler's stack. The argument of an instance made and never used is
+// computed with its members, so it is in the chain too.
+fn Chain(comptime N: usize) -> type {
+    #[align(size_of(Chain(N + 1)))]
+    struct { a: u8 }
+}
+
+const Start: type = Chain(1);
+
+// An argument that asks for the size of the type it aligns is a cycle.
+fn Own() -> type {
+    #[align(size_of(Self))]
+    struct { a: u8 }
+}
+
+const Cyclic: type = Own();
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

@@ -22,7 +22,10 @@ use crate::query::{InstanceId, Queries, ReportScope};
 use crate::span::Span;
 
 pub use asm::{AsmChecked, AsmPiece};
-pub use copy::{copy_declaration_fails, is_copy, report_copy_fields, suggest_copy};
+pub use copy::{
+    copy_declaration_fails, is_copy, report_copy_fields, report_enum_copy_fields,
+    report_struct_copy_fields, suggest_copy,
+};
 pub use dump::dump;
 pub use linear::{has_linear_elements, is_linear, report_linear_arrays, report_linear_statics};
 use place::{Unmovable, is_place};

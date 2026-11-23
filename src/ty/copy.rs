@@ -1,7 +1,7 @@
 //! Which types are copy, and the check of `#[copy]` (ADR 0094, 0096).
 
 use crate::diag::Diagnostic;
-use crate::hir::{Comptime, Expr, ExprKind, Fn, StructId, Ty, VariantDef};
+use crate::hir::{Comptime, EnumId, Expr, ExprKind, Fn, StructId, Ty, VariantDef};
 use crate::query::Queries;
 use crate::span::Span;
 
@@ -199,35 +199,48 @@ pub fn copy_declaration_fails(q: &mut Queries, copy: bool, fields: Vec<Ty>) -> b
 }
 
 /// Reports, once per field or payload value, the types declared `#[copy]`
-/// that hold one which is not copy (ADR 0096).
+/// that hold one which is not copy (ADR 0096). The structs and enums that
+/// functions make are not here: each is reported in its instance, when its
+/// members are computed (`report_struct_copy_fields`, ADR 0129).
 pub fn report_copy_fields(q: &mut Queries) {
     let hir = q.hir;
-    for id in 0..q.struct_count() {
-        let def = q.struct_def(StructId(id as u32));
-        let Some(attr) = def.copy else {
-            continue;
-        };
-        for field in def.fields.iter() {
-            let what = format!("the field `{}`", field.name);
-            report(q, attr, &def.name, &what, field.span, field.ty);
-        }
+    for id in 0..hir.structs.len() {
+        report_struct_copy_fields(q, StructId(id as u32));
     }
-    for def in &hir.enums {
-        let Some(attr) = def.copy else {
-            continue;
-        };
-        for variant in def.variants.iter() {
-            let many = variant.payload.len() > 1;
-            for (index, payload) in variant.payload.iter().enumerate() {
-                let value = if many {
-                    format!("payload value {} of", index + 1)
-                } else {
-                    "the payload value of".to_owned()
-                };
-                let what = format!("{value} `{}::{}`", def.name, variant.name);
-                let span = payload.span.unwrap_or(attr);
-                report(q, attr, &def.name, &what, span, payload.ty);
-            }
+    for id in 0..hir.enums.len() {
+        report_enum_copy_fields(q, EnumId(id as u32));
+    }
+}
+
+/// `report_copy_fields` for the struct `id`, whose fields are set.
+pub fn report_struct_copy_fields(q: &mut Queries, id: StructId) {
+    let def = q.struct_def(id);
+    let Some(attr) = def.copy else {
+        return;
+    };
+    for field in def.fields.iter() {
+        let what = format!("the field `{}`", field.name);
+        report(q, attr, &def.name, &what, field.span, field.ty);
+    }
+}
+
+/// `report_copy_fields` for the enum `id`, whose variants are set.
+pub fn report_enum_copy_fields(q: &mut Queries, id: EnumId) {
+    let def = q.enum_def(id);
+    let Some(attr) = def.copy else {
+        return;
+    };
+    for variant in def.variants.iter() {
+        let many = variant.payload.len() > 1;
+        for (index, payload) in variant.payload.iter().enumerate() {
+            let value = if many {
+                format!("payload value {} of", index + 1)
+            } else {
+                "the payload value of".to_owned()
+            };
+            let what = format!("{value} `{}::{}`", def.name, variant.name);
+            let span = payload.span.unwrap_or(attr);
+            report(q, attr, &def.name, &what, span, payload.ty);
         }
     }
 }

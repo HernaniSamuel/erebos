@@ -1,0 +1,122 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_made_type_attrs_errors.ers
+---
+--- errors ---
+ty::invalid-align
+
+  × invalid alignment 3
+    ╭─[typeck_made_type_attrs_errors.ers:12:13]
+ 11 │ fn Aligned(comptime N: usize) -> type {
+ 12 │     #[align(N)]
+    ·             ┬
+    ·             ╰── an alignment is a power of two
+ 13 │     struct { a: u32, b: u32 }
+    ╰────
+  help: `#[align(N)]` takes a power of two not below the natural alignment (ADR 0022)
+
+  in `Aligned(3)`, called at typeck_made_type_attrs_errors.ers:17:24
+ty::invalid-align
+
+  × invalid alignment 2
+    ╭─[typeck_made_type_attrs_errors.ers:12:13]
+ 11 │ fn Aligned(comptime N: usize) -> type {
+ 12 │     #[align(N)]
+    ·             ┬
+    ·             ╰── `Aligned(2)` already needs alignment 4; `#[align]` only raises it
+ 13 │     struct { a: u32, b: u32 }
+    ╰────
+  help: `#[align(N)]` takes a power of two not below the natural alignment (ADR 0022)
+
+  in `Aligned(2)`, called at typeck_made_type_attrs_errors.ers:18:28
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_made_type_attrs_errors.ers:33:17]
+ 32 │ fn Divided(comptime N: usize) -> type {
+ 33 │     #[align(8 / (N - 1))]
+    ·                 ───┬───
+    ·                    ╰── this divisor is zero
+ 34 │     struct { a: u8 }
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `Divided(1)`, called at typeck_made_type_attrs_errors.ers:38:21
+ty::copy-field-not-copy
+
+  × `Cell(Handle)` is `#[copy]`, but the field `value` is not copy
+    ╭─[typeck_made_type_attrs_errors.ers:42:5]
+ 41 │ fn Cell(comptime T: type) -> type {
+ 42 │     #[copy]
+    ·     ───┬───
+    ·        ╰── declared copy here
+ 43 │     struct { value: T, tag: u8 }
+    ·              ──┬──
+    ·                ╰── `Handle` is not copy
+ 44 │ }
+    ╰────
+  help: mark `Handle` with `#[copy]` if its values may be duplicated, or remove `#[copy]` from
+        `Cell(Handle)` (ADR 0096)
+
+  in `Cell(Handle)`, called at typeck_made_type_attrs_errors.ers:52:23
+ty::copy-field-not-copy
+
+  × `Choice(Handle)` is `#[copy]`, but payload value 1 of `Choice(Handle)::Full` is not copy
+    ╭─[typeck_made_type_attrs_errors.ers:47:5]
+ 46 │ fn Choice(comptime T: type) -> type {
+ 47 │     #[copy]
+    ·     ───┬───
+    ·        ╰── declared copy here
+ 48 │     enum: u8 { Empty = 0, Full(T, T) = 1 }
+    ·                                ┬
+    ·                                ╰── `Handle` is not copy
+ 49 │ }
+    ╰────
+  help: mark `Handle` with `#[copy]` if its values may be duplicated, or remove `#[copy]` from
+        `Choice(Handle)` (ADR 0096)
+
+  in `Choice(Handle)`, called at typeck_made_type_attrs_errors.ers:54:25
+ty::copy-field-not-copy
+
+  × `Choice(Handle)` is `#[copy]`, but payload value 2 of `Choice(Handle)::Full` is not copy
+    ╭─[typeck_made_type_attrs_errors.ers:47:5]
+ 46 │ fn Choice(comptime T: type) -> type {
+ 47 │     #[copy]
+    ·     ───┬───
+    ·        ╰── declared copy here
+ 48 │     enum: u8 { Empty = 0, Full(T, T) = 1 }
+    ·                                   ┬
+    ·                                   ╰── `Handle` is not copy
+ 49 │ }
+    ╰────
+  help: mark `Handle` with `#[copy]` if its values may be duplicated, or remove `#[copy]` from
+        `Choice(Handle)` (ADR 0096)
+
+  in `Choice(Handle)`, called at typeck_made_type_attrs_errors.ers:54:25
+analysis::linear-not-consumed
+
+  × linear value `t` of type `Ticket(4)` is not consumed
+    ╭─[typeck_made_type_attrs_errors.ers:64:1]
+ 63 │ 
+ 64 │ fn forgets(t: Ticket(4)) {}
+    · ─────────────┬─────────────
+    ·              ╰── linear value comes in as the parameter `t`; `t` is still held when the function returns here
+ 65 │ 
+    ╰────
+  help: consume it: pass it to a function that does, return it, or end it with `end` where its
+        fields are visible (ADR 0102)
+ty::aligned-in-packed
+
+  × a packed struct cannot contain `Aligned(8)`
+    ╭─[typeck_made_type_attrs_errors.ers:73:23]
+ 72 │     #[packed]
+ 73 │     struct { tag: u8, value: T }
+    ·     ───┬──            ──┬──
+    ·        │                ╰── asks for an alignment through `#[align]`
+    ·        ╰── packed: alignment 1
+ 74 │ }
+    ╰────
+  help: the alignment it asks for could not be kept (ADR 0022)
+
+  in `Packed(Aligned(8))`, called at typeck_made_type_attrs_errors.ers:76:22

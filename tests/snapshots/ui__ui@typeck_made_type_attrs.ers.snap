@@ -1,0 +1,217 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_made_type_attrs.ers
+---
+--- typeck ---
+fn Plain(u32)() -> type
+    expr 0 made type 394..422: type
+struct Plain(u32) { tag: u8 at 0, value: u32 at 4 } size 8, align 4
+fn Packed(u32)() -> type
+    expr 2 made type 468..510: type
+#[packed] struct Packed(u32) { tag: u8 at 0, value: u32 at 1 } size 5, align 1
+fn Aligned(16)() -> type
+    expr 4 made type 612..653: type
+fn Aligned(4)() -> type
+    expr 4 made type 612..653: type
+fn Aligned(8)() -> type
+    expr 4 made type 612..653: type
+#[align(16)] struct Aligned(16) { a: u32 at 0, b: u32 at 4 } size 16, align 16
+#[align(4)] struct Aligned(4) { a: u32 at 0, b: u32 at 4 } size 8, align 4
+#[align(8)] struct Aligned(8) { a: u32 at 0, b: u32 at 4 } size 8, align 8
+fn Wide(u32, 2)() -> type
+    expr 6 made type 788..836: type
+fn Wide(u32, 4)() -> type
+    expr 6 made type 788..836: type
+#[align(8)] struct Wide(u32, 2) { value: u32 at 0 } size 8, align 8
+#[align(16)] struct Wide(u32, 4) { value: u32 at 0 } size 16, align 16
+fn Fixed() -> type
+    expr 12 made type 865..898: type
+#[align(16)] struct Fixed() { a: u8 at 0 } size 16, align 16
+fn Stepped(2)() -> type
+    expr 13 made type 1035..1074: type
+fn Stepped(4)() -> type
+    expr 13 made type 1035..1074: type
+#[align(8)] struct Stepped(2) { a: u8 at 0 } size 8, align 8
+#[align(16)] struct Stepped(4) { a: u8 at 0 } size 16, align 16
+fn Outer(8)() -> type
+    expr 17 made type 1187..1225: type
+struct Outer(8) { head: u8 at 0, inner: Aligned(8) at 8 } size 16, align 8
+entry fn main() -> !
+    expr 20 loop 2251..2258: !
+panic fn on_panic() -> !
+    expr 21 loop 2293..2300: !
+comptime fn STEP() -> usize
+    expr 22 int 4 987..988: usize
+comptime fn PlainWord() -> type
+    expr 23 call 1253..1263: type
+    expr 24 type u32 1259..1262: type
+comptime fn PackedWord() -> type
+    expr 25 call 1290..1301: type
+    expr 26 type u32 1297..1300: type
+comptime fn Eight() -> type
+    expr 27 call 1323..1333: type
+    expr 28 int 8 1331..1332: usize
+comptime fn Sixteen() -> type
+    expr 29 call 1357..1368: type
+    expr 30 int 16 1365..1367: usize
+comptime fn Natural() -> type
+    expr 31 call 1392..1402: type
+    expr 32 int 4 1400..1401: usize
+comptime fn comptime() -> ()
+    expr 33 assert 1420..1451: ()
+    expr 34 binary == 1427..1450: bool
+    expr 35 size_of(_) 1427..1445: usize
+    expr 37 int 8 1449..1450: usize
+    expr 38 assert 1457..1489: ()
+    expr 39 binary == 1464..1488: bool
+    expr 40 align_of(_) 1464..1483: usize
+    expr 42 int 4 1487..1488: usize
+    expr 43 assert 1495..1527: ()
+    expr 44 binary == 1502..1526: bool
+    expr 45 size_of(_) 1502..1521: usize
+    expr 47 int 5 1525..1526: usize
+    expr 48 assert 1533..1566: ()
+    expr 49 binary == 1540..1565: bool
+    expr 50 align_of(_) 1540..1560: usize
+    expr 52 int 1 1564..1565: usize
+    expr 53 assert 1572..1613: ()
+    expr 54 binary == 1579..1612: bool
+    expr 55 offset_of(_, value) 1579..1607: usize
+    expr 57 int 1 1611..1612: usize
+    expr 58 assert 1619..1646: ()
+    expr 59 binary == 1626..1645: bool
+    expr 60 size_of(_) 1626..1640: usize
+    expr 62 int 8 1644..1645: usize
+    expr 63 assert 1652..1680: ()
+    expr 64 binary == 1659..1679: bool
+    expr 65 align_of(_) 1659..1674: usize
+    expr 67 int 8 1678..1679: usize
+    expr 68 assert 1686..1716: ()
+    expr 69 binary == 1693..1715: bool
+    expr 70 size_of(_) 1693..1709: usize
+    expr 72 int 16 1713..1715: usize
+    expr 73 assert 1722..1753: ()
+    expr 74 binary == 1729..1752: bool
+    expr 75 align_of(_) 1729..1746: usize
+    expr 77 int 16 1750..1752: usize
+    expr 78 assert 1759..1788: ()
+    expr 79 binary == 1766..1787: bool
+    expr 80 size_of(_) 1766..1782: usize
+    expr 82 int 8 1786..1787: usize
+    expr 83 assert 1794..1824: ()
+    expr 84 binary == 1801..1823: bool
+    expr 85 align_of(_) 1801..1818: usize
+    expr 87 int 4 1822..1823: usize
+    expr 88 assert 1830..1866: ()
+    expr 89 binary == 1837..1865: bool
+    expr 90 align_of(_) 1837..1859: usize
+    expr 94 int 16 1863..1865: usize
+    expr 95 assert 1872..1907: ()
+    expr 96 binary == 1879..1906: bool
+    expr 97 size_of(_) 1879..1900: usize
+    expr 101 int 16 1904..1906: usize
+    expr 102 assert 1913..1948: ()
+    expr 103 binary == 1920..1947: bool
+    expr 104 align_of(_) 1920..1942: usize
+    expr 108 int 8 1946..1947: usize
+    expr 109 assert 1954..1985: ()
+    expr 110 binary == 1961..1984: bool
+    expr 111 align_of(_) 1961..1978: usize
+    expr 113 int 16 1982..1984: usize
+    expr 114 assert 1991..2021: ()
+    expr 115 binary == 1998..2020: bool
+    expr 116 size_of(_) 1998..2014: usize
+    expr 118 int 16 2018..2020: usize
+    expr 119 assert 2027..2060: ()
+    expr 120 binary == 2034..2059: bool
+    expr 121 align_of(_) 2034..2054: usize
+    expr 124 int 8 2058..2059: usize
+    expr 125 assert 2066..2100: ()
+    expr 126 binary == 2073..2099: bool
+    expr 127 align_of(_) 2073..2093: usize
+    expr 130 int 16 2097..2099: usize
+    expr 131 assert 2106..2137: ()
+    expr 132 binary == 2113..2136: bool
+    expr 133 size_of(_) 2113..2130: usize
+    expr 136 int 16 2134..2136: usize
+    expr 137 assert 2143..2174: ()
+    expr 138 binary == 2150..2173: bool
+    expr 139 align_of(_) 2150..2168: usize
+    expr 142 int 8 2172..2173: usize
+    expr 143 assert 2180..2219: ()
+    expr 144 binary == 2187..2218: bool
+    expr 145 offset_of(_, inner) 2187..2213: usize
+    expr 148 int 8 2217..2218: usize
+comptime fn length(u32, 2)() -> usize
+    expr 7 binary * 796..810: usize
+    expr 8 size_of(_) 796..806: usize
+    expr 10 comptime param N 809..810: usize
+comptime fn length(u32, 4)() -> usize
+    expr 7 binary * 796..810: usize
+    expr 8 size_of(_) 796..806: usize
+    expr 10 comptime param N 809..810: usize
+comptime fn length(2)() -> usize
+    expr 14 binary * 1043..1051: usize
+    expr 15 const STEP 1043..1047: usize
+    expr 16 comptime param N 1050..1051: usize
+comptime fn length(4)() -> usize
+    expr 14 binary * 1043..1051: usize
+    expr 15 const STEP 1043..1047: usize
+    expr 16 comptime param N 1050..1051: usize
+comptime fn type(8)() -> type
+    expr 19 call 1213..1223: type
+    expr 18 comptime param N 1221..1222: usize
+comptime fn type() -> type
+    expr 36 const PlainWord 1435..1444: type
+comptime fn type() -> type
+    expr 41 const PlainWord 1473..1482: type
+comptime fn type() -> type
+    expr 46 const PackedWord 1510..1520: type
+comptime fn type() -> type
+    expr 51 const PackedWord 1549..1559: type
+comptime fn type() -> type
+    expr 56 const PackedWord 1589..1599: type
+comptime fn type() -> type
+    expr 61 const Eight 1634..1639: type
+comptime fn type() -> type
+    expr 66 const Eight 1668..1673: type
+comptime fn type() -> type
+    expr 71 const Sixteen 1701..1708: type
+comptime fn type() -> type
+    expr 76 const Sixteen 1738..1745: type
+comptime fn type() -> type
+    expr 81 const Natural 1774..1781: type
+comptime fn type() -> type
+    expr 86 const Natural 1810..1817: type
+comptime fn type() -> type
+    expr 93 call 1846..1858: type
+    expr 91 type u32 1851..1854: type
+    expr 92 int 4 1856..1857: usize
+comptime fn type() -> type
+    expr 100 call 1887..1899: type
+    expr 98 type u32 1892..1895: type
+    expr 99 int 4 1897..1898: usize
+comptime fn type() -> type
+    expr 107 call 1929..1941: type
+    expr 105 type u32 1934..1937: type
+    expr 106 int 2 1939..1940: usize
+comptime fn type() -> type
+    expr 112 call 1970..1977: type
+comptime fn type() -> type
+    expr 117 call 2006..2013: type
+comptime fn type() -> type
+    expr 123 call 2043..2053: type
+    expr 122 int 2 2051..2052: usize
+comptime fn type() -> type
+    expr 129 call 2082..2092: type
+    expr 128 int 4 2090..2091: usize
+comptime fn type() -> type
+    expr 135 call 2121..2129: type
+    expr 134 int 8 2127..2128: usize
+comptime fn type() -> type
+    expr 141 call 2159..2167: type
+    expr 140 int 8 2165..2166: usize
+comptime fn type() -> type
+    expr 147 call 2197..2205: type
+    expr 146 int 8 2203..2204: usize

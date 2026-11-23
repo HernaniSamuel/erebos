@@ -1,0 +1,329 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/resolve_made_type_attrs_errors.ers
+---
+--- errors ---
+resolve::misplaced-attribute
+
+  × `#[export]` applies only to functions and statics defined in the program
+    ╭─[resolve_made_type_attrs_errors.ers:26:5]
+ 25 │ fn Misplaced() -> type {
+ 26 │     #[export]
+    ·     ────┬────
+    ·         ╰── not allowed on a made struct
+ 27 │     #[naked]
+    ╰────
+  help: `#[export]` gives a function or static its own name as its symbol; an `extern` item always
+        has its own name (ADR 0051)
+resolve::misplaced-attribute
+
+  × `#[naked]` applies only to functions with a body, other than the entry function, the panic
+  │ function and interrupt handlers
+    ╭─[resolve_made_type_attrs_errors.ers:27:5]
+ 26 │     #[export]
+ 27 │     #[naked]
+    ·     ────┬───
+    ·         ╰── not allowed on a made struct
+ 28 │     #[interrupts]
+    ╰────
+  help: `#[naked]` makes a function with a body that is one `asm` expression, with no code of the
+        compiler's; the entry, the panic function and the interrupt handlers are written in
+        Erebos, and an `extern fn` has no body here (ADR 0079, 0084)
+resolve::misplaced-attribute
+
+  × `#[interrupts]` applies only to an enum declared in the program
+    ╭─[resolve_made_type_attrs_errors.ers:28:5]
+ 27 │     #[naked]
+ 28 │     #[interrupts]
+    ·     ──────┬──────
+    ·           ╰── not allowed on a made struct
+ 29 │     #[stack(8)]
+    ╰────
+  help: `#[interrupts]` makes an enum the list of the chip's interrupts, whose variants are their
+        numbers; it is not a property of other items (ADR 0089)
+resolve::misplaced-attribute
+
+  × `#[stack]` applies only to functions
+    ╭─[resolve_made_type_attrs_errors.ers:29:5]
+ 28 │     #[interrupts]
+ 29 │     #[stack(8)]
+    ·     ─────┬─────
+    ·          ╰── not allowed on a made struct
+ 30 │     struct { a: u8 }
+    ╰────
+  help: `#[stack(N)]` gives the bytes of stack that the compiler does not measure in a function
+        with a body, or the whole depth of an `extern fn`; no other item has a stack (ADR 0122)
+resolve::unknown-attribute
+
+  × unknown attribute `#[unknown]`
+    ╭─[resolve_made_type_attrs_errors.ers:34:7]
+ 33 │ fn Unknown() -> type {
+ 34 │     #[unknown]
+    ·       ───┬───
+    ·          ╰── not an attribute
+ 35 │     struct { a: u8 }
+    ╰────
+  help: the attributes are `#[packed]` and `#[align(N)]` on structs (ADR 0022), `#[align(N)]` on
+        statics (ADR 0030) and on functions (ADR 0087), `#[copy]` on structs and on enums with
+        payloads (ADR 0096), `#[linear]` on structs (ADR 0101), `#[export]` on functions and
+        statics (ADR 0051), `#[naked]` on functions (ADR 0079), `#[stack(N)]` on functions (ADR
+        0122), and `#[interrupts]` on an enum (ADR 0089)
+resolve::duplicate-attribute
+
+  × `#[packed]` is given more than once
+    ╭─[resolve_made_type_attrs_errors.ers:40:5]
+ 38 │ fn Twice() -> type {
+ 39 │     #[packed]
+    ·     ────┬────
+    ·         ╰── first given here
+ 40 │     #[packed]
+    ·     ────┬────
+    ·         ╰── given again here
+ 41 │     #[copy]
+    ╰────
+resolve::duplicate-attribute
+
+  × `#[copy]` is given more than once
+    ╭─[resolve_made_type_attrs_errors.ers:42:5]
+ 40 │     #[packed]
+ 41 │     #[copy]
+    ·     ───┬───
+    ·        ╰── first given here
+ 42 │     #[copy]
+    ·     ───┬───
+    ·        ╰── given again here
+ 43 │     struct { a: u8 }
+    ╰────
+resolve::conflicting-attributes
+
+  × `#[packed]` and `#[align]` cannot be combined
+    ╭─[resolve_made_type_attrs_errors.ers:47:5]
+ 46 │ fn Conflicts() -> type {
+ 47 │     #[packed]
+    ·     ────┬────
+    ·         ╰── alignment 1
+ 48 │     #[align(4)]
+    ·     ─────┬─────
+    ·          ╰── a higher alignment
+ 49 │     struct { a: u8 }
+    ╰────
+  help: `#[packed]` lowers alignment and `#[align]` raises it (ADR 0022)
+resolve::conflicting-attributes
+
+  × `#[copy]` and `#[linear]` cannot be combined
+    ╭─[resolve_made_type_attrs_errors.ers:53:5]
+ 52 │ fn CopyAndLinear() -> type {
+ 53 │     #[copy]
+    ·     ───┬───
+    ·        ╰── its values are copied
+ 54 │     #[linear]
+    ·     ────┬────
+    ·         ╰── its values must not be copied
+ 55 │     struct { a: u8 }
+    ╰────
+  help: a linear value must be consumed exactly once, which a copy would defeat (ADR 0101)
+resolve::conflicting-attributes
+
+  × `#[packed]` and `#[align]` cannot be combined
+    ╭─[resolve_made_type_attrs_errors.ers:59:5]
+ 58 │ fn Arguments() -> type {
+ 59 │     #[packed(1)]
+    ·     ──────┬─────
+    ·           ╰── alignment 1
+ 60 │     #[align]
+    ·     ────┬───
+    ·         ╰── a higher alignment
+ 61 │     #[linear(1)]
+    ╰────
+  help: `#[packed]` lowers alignment and `#[align]` raises it (ADR 0022)
+resolve::attribute-argument
+
+  × `#[packed]` takes no argument
+    ╭─[resolve_made_type_attrs_errors.ers:59:14]
+ 58 │ fn Arguments() -> type {
+ 59 │     #[packed(1)]
+    ·              ┬
+    ·              ╰── remove this
+ 60 │     #[align]
+    ╰────
+resolve::attribute-argument
+
+  × `#[align]` takes an alignment, such as `#[align(64)]`
+    ╭─[resolve_made_type_attrs_errors.ers:60:5]
+ 59 │     #[packed(1)]
+ 60 │     #[align]
+    ·     ────┬───
+    ·         ╰── no alignment
+ 61 │     #[linear(1)]
+    ╰────
+resolve::attribute-argument
+
+  × `#[linear]` takes no argument
+    ╭─[resolve_made_type_attrs_errors.ers:61:14]
+ 60 │     #[align]
+ 61 │     #[linear(1)]
+    ·              ┬
+    ·              ╰── remove this
+ 62 │     struct { a: u8 }
+    ╰────
+resolve::unknown-name
+
+  × cannot find `local` in this scope
+    ╭─[resolve_made_type_attrs_errors.ers:69:13]
+ 68 │     let local: usize = 8;
+ 69 │     #[align(local)]
+    ·             ──┬──
+    ·               ╰── a variable of the function, which a made type does not see
+ 70 │     struct { a: u8 }
+    ╰────
+  help: the members of a made type see the items of the module, the `comptime` parameters of its
+        function and `Self`, but none of its variables: write the expression in the member, or
+        compute it with a function (ADR 0129)
+resolve::made-type-parameter
+
+  × the parameter `n` of a function that makes a type is not `comptime`
+    ╭─[resolve_made_type_attrs_errors.ers:73:33]
+ 72 │ 
+ 73 │ fn Parameter(comptime N: usize, n: usize) -> type {
+    ·                                 ┬
+    ·                                 ╰── not `comptime`
+ 74 │     #[align(n)]
+    ╰────
+  help: write `comptime n: ...`; every parameter of a function that makes a type is `comptime`, so
+        that the arguments of an instance, which tell two made types apart, are the whole of what
+        the type depends on (ADR 0129)
+resolve::unknown-name
+
+  × cannot find `n` in this scope
+    ╭─[resolve_made_type_attrs_errors.ers:74:13]
+ 73 │ fn Parameter(comptime N: usize, n: usize) -> type {
+ 74 │     #[align(n)]
+    ·             ┬
+    ·             ╰── a variable of the function, which a made type does not see
+ 75 │     struct { a: u8 }
+    ╰────
+  help: the members of a made type see the items of the module, the `comptime` parameters of its
+        function and `Self`, but none of its variables: write the expression in the member, or
+        compute it with a function (ADR 0129)
+resolve::unknown-name
+
+  × cannot find `n` in this scope
+    ╭─[resolve_made_type_attrs_errors.ers:79:13]
+ 78 │ fn Plain(comptime N: usize) -> type {
+ 79 │     #[align(n)]
+    ·             ┬
+    ·             ╰── not found
+ 80 │     struct { a: u8 }
+    ╰────
+resolve::misplaced-attribute
+
+  × `#[copy]` applies only to structs, other than bit-field structs, and enums with payloads
+    ╭─[resolve_made_type_attrs_errors.ers:90:5]
+ 89 │ fn NoPayload() -> type {
+ 90 │     #[copy]
+    ·     ───┬───
+    ·        ╰── not allowed on a made enum without payloads
+ 91 │     enum: u8 { A = 0, B = 1 }
+    ╰────
+  help: `#[copy]` lets the values of a struct or of an enum with payloads be copied; a bit-field
+        struct and an enum without payloads are copy already, and no other item has values (ADR
+        0096)
+resolve::misplaced-attribute
+
+  × `#[packed]` applies only to structs
+    ╭─[resolve_made_type_attrs_errors.ers:95:5]
+ 94 │ fn EnumMisplaced() -> type {
+ 95 │     #[packed]
+    ·     ────┬────
+    ·         ╰── not allowed on a made enum
+ 96 │     #[align(4)]
+    ╰────
+resolve::misplaced-attribute
+
+  × `#[align]` applies only to structs, statics and functions with a body
+    ╭─[resolve_made_type_attrs_errors.ers:96:5]
+ 95 │     #[packed]
+ 96 │     #[align(4)]
+    ·     ─────┬─────
+    ·          ╰── not allowed on a made enum
+ 97 │     #[linear]
+    ╰────
+resolve::misplaced-attribute
+
+  × `#[linear]` applies only to structs, other than bit-field structs
+    ╭─[resolve_made_type_attrs_errors.ers:97:5]
+ 96 │     #[align(4)]
+ 97 │     #[linear]
+    ·     ────┬────
+    ·         ╰── not allowed on a made enum
+ 98 │     #[interrupts]
+    ╰────
+  help: `#[linear]` would bind nobody on an enum: its variants are as visible as the enum, so any
+        module that sees it could build a value and take it apart with `match`; an enum is linear
+        by holding a linear value (ADR 0101)
+resolve::misplaced-attribute
+
+  × `#[interrupts]` applies only to an enum declared in the program
+    ╭─[resolve_made_type_attrs_errors.ers:98:5]
+ 97 │     #[linear]
+ 98 │     #[interrupts]
+    ·     ──────┬──────
+    ·           ╰── not allowed on a made enum
+ 99 │     #[export]
+    ╰────
+  help: `#[interrupts]` makes an enum the list of the chip's interrupts, whose variants are their
+        numbers; it is not a property of other items (ADR 0089)
+resolve::misplaced-attribute
+
+  × `#[export]` applies only to functions and statics defined in the program
+     ╭─[resolve_made_type_attrs_errors.ers:99:5]
+  98 │     #[interrupts]
+  99 │     #[export]
+     ·     ────┬────
+     ·         ╰── not allowed on a made enum
+ 100 │     enum: u8 { A(u8) = 0 }
+     ╰────
+  help: `#[export]` gives a function or static its own name as its symbol; an `extern` item always
+        has its own name (ADR 0051)
+resolve::duplicate-attribute
+
+  × `#[copy]` is given more than once
+     ╭─[resolve_made_type_attrs_errors.ers:105:5]
+ 103 │ fn EnumTwice() -> type {
+ 104 │     #[copy]
+     ·     ───┬───
+     ·        ╰── first given here
+ 105 │     #[copy]
+     ·     ───┬───
+     ·        ╰── given again here
+ 106 │     enum: u8 { A(u8) = 0 }
+     ╰────
+resolve::unknown-attribute
+
+  × unknown attribute `#[unknown]`
+     ╭─[resolve_made_type_attrs_errors.ers:110:7]
+ 109 │ fn EnumUnknown() -> type {
+ 110 │     #[unknown]
+     ·       ───┬───
+     ·          ╰── not an attribute
+ 111 │     enum: u8 { A(u8) = 0 }
+     ╰────
+  help: the attributes are `#[packed]` and `#[align(N)]` on structs (ADR 0022), `#[align(N)]` on
+        statics (ADR 0030) and on functions (ADR 0087), `#[copy]` on structs and on enums with
+        payloads (ADR 0096), `#[linear]` on structs (ADR 0101), `#[export]` on functions and
+        statics (ADR 0051), `#[naked]` on functions (ADR 0079), `#[stack(N)]` on functions (ADR
+        0122), and `#[interrupts]` on an enum (ADR 0089)
+resolve::made-type-position
+
+  × a type is made only as the final expression of a function that returns `type`
+     ╭─[resolve_made_type_attrs_errors.ers:117:40]
+ 116 │ fn NotPlaced() -> type {
+ 117 │     let t: type = #[packed] #[unknown] struct { a: u8 };
+     ·                                        ───┬──
+     ·                                           ╰── not the final expression of such a function
+ 118 │     struct { b: u8 }
+     ╰────
+  help: make it the last expression of the body of a function whose return type is written `type`,
+        as in `fn Pair(comptime T: type) -> type { struct { a: T, b: T } }`; `return struct
+        { .. };` does not make one, and a function makes at most one type (ADR 0129)

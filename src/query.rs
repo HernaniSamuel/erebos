@@ -1188,19 +1188,26 @@ impl<'h> Queries<'h> {
         for &block in &hir.comptime_blocks {
             self.comptime_block(block);
         }
-        // The value of a variant of a made enum is computed with the type,
-        // when a function makes it, whatever its integer type (ADR 0129).
-        let made_values: HashSet<FnId> = (hir.made_types.iter())
-            .filter_map(|made| match &made.kind {
-                hir::MadeTypeKind::Enum { variants, .. } => Some(variants),
-                hir::MadeTypeKind::Struct { .. } => None,
-            })
-            .flatten()
-            .filter_map(|variant| match variant.value {
-                VariantValue::Comptime(body) => Some(body),
-                VariantValue::Known(_) => None,
-            })
-            .collect();
+        // The value of a variant of a made enum, and the argument of the
+        // `#[align(N)]` of a made struct, are computed with the type, when a
+        // function makes it, whatever their type (ADR 0129).
+        let mut made_values: HashSet<FnId> = HashSet::new();
+        for made in &hir.made_types {
+            match &made.kind {
+                hir::MadeTypeKind::Enum { variants, .. } => {
+                    for variant in variants {
+                        if let VariantValue::Comptime(body) = variant.value {
+                            made_values.insert(body);
+                        }
+                    }
+                }
+                hir::MadeTypeKind::Struct { align, .. } => {
+                    if let Some((ArrayLen::Comptime(body), _)) = align {
+                        made_values.insert(*body);
+                    }
+                }
+            }
+        }
         for (id, f) in hir.fns() {
             // A `usize`, the type of what is asked for: a length, a count.
             if f.comptime == Some(Comptime::Value)
@@ -2383,6 +2390,20 @@ impl<'h> Queries<'h> {
         }
     }
 
+    /// The value of the argument `len` of the `#[align(N)]` of the struct `id`
+    /// (`array_len`): computed in the instance that made the struct, if a
+    /// function made it, since it may name the function's `comptime`
+    /// parameters (ADR 0129).
+    pub fn struct_align_arg(&mut self, id: StructId, len: ArrayLen) -> Option<u64> {
+        match self.made_index(id) {
+            Some(index) => {
+                let instance = self.made_structs[index].instance;
+                self.in_instance(instance, |q| q.array_len(len))
+            }
+            None => self.array_len(len),
+        }
+    }
+
     /// The members of the struct `id`, computed once if a function made it
     /// (ADR 0129; see `members_of`). A declared struct has its members.
     fn struct_members(&mut self, id: StructId) -> bool {
@@ -2529,7 +2550,7 @@ impl<'h> Queries<'h> {
         let before = self.diags.len();
         self.members_nesting.push(expr.keyword);
         match (made, &expr.kind) {
-            (Made::Struct(index), hir::MadeTypeKind::Struct { fields }) => {
+            (Made::Struct(index), hir::MadeTypeKind::Struct { fields, .. }) => {
                 let normalized: Vec<hir::FieldDef> = self.with_args(args.clone(), |q| {
                     fields
                         .iter()
@@ -2588,7 +2609,33 @@ impl<'h> Queries<'h> {
         // which would have to evaluate the type it makes (`*const Ring(T,
         // N)`).
         let made_expr = self.made_expr(made);
-        self.with_args(args, |q| ty::report_member_types(q, made_expr));
+        self.with_args(args.clone(), |q| ty::report_member_types(q, made_expr));
+        // A `#[copy]` whose fields are not all copy, in this instance (ADR
+        // 0096, 0129): what the declared types' check does for each, run for
+        // the instance now that it has its members.
+        match made {
+            Made::Struct(index) => {
+                let id = StructId((self.hir.structs.len() + index) as u32);
+                ty::report_struct_copy_fields(self, id);
+            }
+            Made::Enum(index) => {
+                let id = self.made_enums[index].id;
+                ty::report_enum_copy_fields(self, id);
+            }
+        }
+        // The argument of `#[align(N)]` is computed with the members, in the
+        // instance, so that a failure of the expression is told used or not;
+        // whether the alignment is valid is told when the struct is laid out,
+        // which needs its natural alignment (ADR 0022, 0048, 0129).
+        if let Made::Struct(index) = made
+            && let Some((len, span)) = self.made_structs[index].def.align
+        {
+            // The member that asks for another type's members.
+            if let Some(asking) = self.members_nesting.last_mut() {
+                *asking = span;
+            }
+            self.with_args(args, |q| q.array_len(len));
+        }
         // The values of a made enum's variants are computed with it, each in
         // the instance, and the ones that repeat are told (ADR 0035, 0129).
         if let Made::Enum(index) = made {
@@ -2663,7 +2710,13 @@ impl<'h> Queries<'h> {
         let name: &'static str = self.made_type_name(instance).leak();
         let vis = hir.fn_(definition.maker).vis;
         let found = match &definition.kind {
-            hir::MadeTypeKind::Struct { .. } => {
+            hir::MadeTypeKind::Struct {
+                packed,
+                align,
+                copy,
+                linear,
+                ..
+            } => {
                 let def: &'static StructDef = Box::leak(Box::new(StructDef {
                     name: name.to_owned(),
                     name_span: definition.keyword,
@@ -2672,10 +2725,13 @@ impl<'h> Queries<'h> {
                     // Where its function is visible (ADR 0129).
                     reachable: definition.reachable.clone(),
                     fields: hir::FieldDefs::unset(),
-                    packed: false,
-                    align: None,
-                    copy: None,
-                    linear: None,
+                    // The attributes are those written, for every instance; an
+                    // `#[align(N)]` is evaluated in the instance that made the
+                    // type (`struct_align_arg`).
+                    packed: *packed,
+                    align: *align,
+                    copy: *copy,
+                    linear: *linear,
                     fns: Vec::new(),
                 }));
                 let index = self.made_structs.len();
@@ -2689,7 +2745,12 @@ impl<'h> Queries<'h> {
                 self.mir_structs.push(None);
                 Made::Struct(index)
             }
-            hir::MadeTypeKind::Enum { int, variants, .. } => {
+            hir::MadeTypeKind::Enum {
+                int,
+                variants,
+                copy,
+                ..
+            } => {
                 let id = EnumId((hir.enums.len() + self.instances.len()) as u32);
                 let ty = hir::EnumTy {
                     id,
@@ -2705,7 +2766,7 @@ impl<'h> Queries<'h> {
                     reachable: definition.reachable.clone(),
                     ty,
                     variants: hir::Variants::unset(),
-                    copy: None,
+                    copy: *copy,
                     fns: Vec::new(),
                 }));
                 let index = self.made_enums.len();

@@ -52,6 +52,26 @@ mod inner {
     }
 }
 
+// Attributes, lowered with the members: an argument that names a parameter is
+// a body of the function, a literal is known; `Self` and the parameters are in
+// scope as in the members.
+fn Attributed(comptime N: usize) -> type {
+    #[align(N)]
+    #[linear]
+    struct { a: u8 }
+}
+
+fn Packed() -> type {
+    #[packed]
+    #[copy]
+    struct { a: u8 }
+}
+
+fn Marked(comptime T: type) -> type {
+    #[copy]
+    enum: u8 { Empty = 0, Full(T) = 1 }
+}
+
 entry fn main() -> ! {
     loop {}
 }

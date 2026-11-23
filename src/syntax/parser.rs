@@ -1216,8 +1216,9 @@ impl Parser<'_> {
 
     /// `struct { field: Type, ... }` or `enum: Type { Variant = value, ... }`
     /// in an expression, a type made by the function it ends (ADR 0129).
-    /// At `struct` followed by `{`, or `enum` followed by `:`.
-    fn made_type(&mut self) -> PResult<Expr> {
+    /// At `struct` followed by `{`, or `enum` followed by `:`, after the
+    /// attributes `attrs` that were written before it.
+    fn made_type(&mut self, attrs: Vec<Attr>) -> PResult<Expr> {
         let keyword = self.bump();
         let kind = if keyword.kind == TokenKind::Struct {
             MadeTypeKind::Struct(self.struct_fields()?)
@@ -1227,13 +1228,43 @@ impl Parser<'_> {
             let variants = self.enum_variants()?;
             MadeTypeKind::Enum { ty, variants }
         };
+        let start = attrs.first().map_or(keyword.span, |attr| attr.span);
         Ok(Expr {
-            span: keyword.span.to(self.tokens[self.pos - 1].span),
+            span: start.to(self.tokens[self.pos - 1].span),
             kind: ExprKind::MadeType(MadeType {
+                attrs,
                 keyword: keyword.span,
                 kind,
             }),
         })
+    }
+
+    /// Whether a made type begins here: `struct {` or `enum :` (ADR 0129).
+    fn at_made_type(&self) -> bool {
+        match self.peek().kind {
+            TokenKind::Struct => self.peek_second() == TokenKind::LBrace,
+            TokenKind::Enum => self.peek_second() == TokenKind::Colon,
+            _ => false,
+        }
+    }
+
+    /// `#[attribute] struct { ... }` or `#[attribute] enum: Type { ... }`:
+    /// attributes in an expression belong to a made type and to nothing else,
+    /// which is `parser::unexpected-token` (ADR 0129). The expression spans
+    /// from the first attribute, so that what the attributes name is part of
+    /// the type's members.
+    fn attributed_made_type(&mut self) -> PResult<Expr> {
+        let mut attrs = Vec::new();
+        while self.at(TokenKind::Pound) {
+            attrs.push(self.attr()?);
+        }
+        if !self.at_made_type() {
+            return Err(self.error_expected_help(
+                "`struct {` or `enum :`",
+                "an attribute in an expression is written before a type that a function makes, as in `#[packed] struct { .. }`; the attributes of an item go before the item (ADR 0129)",
+            ));
+        }
+        self.made_type(attrs)
     }
 
     /// The payload of the variant `name`, `T, ...)` after its `(`, with an
@@ -2498,12 +2529,11 @@ impl Parser<'_> {
             }
             // `struct {` and `enum :` begin a made type; `struct Name` is
             // not an expression, and stays the error it is (ADR 0129).
-            TokenKind::Struct if self.peek_second() == TokenKind::LBrace => {
-                return self.made_type();
+            TokenKind::Struct | TokenKind::Enum if self.at_made_type() => {
+                return self.made_type(Vec::new());
             }
-            TokenKind::Enum if self.peek_second() == TokenKind::Colon => {
-                return self.made_type();
-            }
+            // Attributes belong to a made type (ADR 0129).
+            TokenKind::Pound => return self.attributed_made_type(),
             TokenKind::If => return self.if_expr(),
             TokenKind::Match => return self.match_expr(),
             TokenKind::Underscore => return Err(self.underscore("an expression")),

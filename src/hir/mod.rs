@@ -910,14 +910,24 @@ pub struct MadeTypeDef {
 
 #[derive(Debug)]
 pub enum MadeTypeKind {
-    /// `struct { field: Type, ... }`
-    Struct { fields: Vec<FieldDef> },
+    /// `struct { field: Type, ... }`, with the attributes written before it,
+    /// as a declared struct has them (`StructDef`). An `#[align(N)]` is a body
+    /// of the function that makes the type: it is evaluated in each instance.
+    Struct {
+        fields: Vec<FieldDef>,
+        packed: bool,
+        align: Option<(ArrayLen, Span)>,
+        copy: Option<Span>,
+        linear: Option<Span>,
+    },
     /// `enum: Int { Variant = value, ... }`: each variant's value is a body
-    /// of type `Int`, part of the function that makes the type.
+    /// of type `Int`, part of the function that makes the type. `copy` is the
+    /// span of `#[copy]`, if written (an enum with payloads only).
     Enum {
         int: IntTy,
         int_span: Span,
         variants: Vec<VariantDef>,
+        copy: Option<Span>,
     },
 }
 

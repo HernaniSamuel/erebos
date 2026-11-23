@@ -1,0 +1,110 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_made_type_attrs_chains.ers
+---
+--- errors ---
+ty::instantiation-depth
+
+  × `Chain(65)` is more than 64 instances deep
+   ╭─[typeck_made_type_attrs_chains.ers:8:21]
+ 7 │ fn Chain(comptime N: usize) -> type {
+ 8 │     #[align(size_of(Chain(N + 1)))]
+   ·                     ──────┬─────
+   ·                           ╰── this call makes `Chain(65)`
+ 9 │     struct { a: u8 }
+   ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `Chain(64)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(63)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(62)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(61)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(60)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(59)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(58)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(57)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(56)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(55)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(54)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(53)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(52)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(51)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(50)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(49)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(48)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(47)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(46)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(45)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(44)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(43)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(42)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(41)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(40)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(39)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(38)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(37)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(36)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(35)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(34)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(33)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(32)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(31)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(30)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(29)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(28)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(27)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(26)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(25)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(24)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(23)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(22)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(21)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(20)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(19)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(18)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(17)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(16)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(15)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(14)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(13)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(12)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(11)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(10)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(9)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(8)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(7)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(6)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(5)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(4)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(3)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(2)`, called at typeck_made_type_attrs_chains.ers:8:21
+  in `Chain(1)`, called at typeck_made_type_attrs_chains.ers:12:21
+ty::instantiation-depth
+
+  × members of made types computed more than 64 levels inside each other
+    ╭─[typeck_made_type_attrs_chains.ers:9:14]
+  8 │     #[align(size_of(Chain(N + 1)))]
+  9 │     struct { a: u8 }
+    ·              ┬
+    ·              ╰── this member needs the members of another made type
+ 10 │ }
+    ╰────
+  help: the members of a made type that need those of another, which need those of a third, are
+        limited to a fixed depth so that compiling ends, as a chain of calls is (ADR 0126, 0129)
+ty::cycle
+
+  × this value depends on its own value
+    ╭─[typeck_made_type_attrs_chains.ers:16:13]
+ 15 │ fn Own() -> type {
+ 16 │     #[align(size_of(Self))]
+    ·             ──────┬──────
+    ·                   ╰── needed while computing itself
+ 17 │     struct { a: u8 }
+    ·     ───┬──
+    ·        ╰── through the layout of `Own()`
+ 18 │ }
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)

@@ -35,7 +35,7 @@ struct FnAttrs {
 impl Lowerer<'_> {
     pub(super) fn struct_decl(&mut self, decl: &ast::StructDecl) -> StructDef {
         self.duplicate_fields(decl.fields.iter().map(|field| &field.name));
-        let attrs = self.struct_attrs(&decl.attrs);
+        let attrs = self.struct_attrs(&decl.attrs, false);
         StructDef {
             packed: attrs.packed,
             align: attrs.align,
@@ -197,7 +197,8 @@ impl Lowerer<'_> {
     /// most once each, and not together; and `#[copy]` (ADR 0096) and
     /// `#[linear]` (ADR 0101), which go with them, once each and not
     /// together. Returns them.
-    fn struct_attrs(&mut self, attrs: &[ast::Attr]) -> StructAttrs {
+    fn struct_attrs(&mut self, attrs: &[ast::Attr], made: bool) -> StructAttrs {
+        let what = if made { "a made struct" } else { "a struct" };
         let mut packed: Option<Span> = None;
         let mut align: Option<(ArrayLen, Span)> = None;
         let mut align_attr: Option<Span> = None;
@@ -231,7 +232,7 @@ impl Lowerer<'_> {
                     align_attr.replace(attr.span)
                 }
                 "export" | "naked" | "interrupts" | "stack" => {
-                    self.misplaced_attr(attr, "a struct");
+                    self.misplaced_attr(attr, what);
                     None
                 }
                 _ => {
@@ -295,17 +296,24 @@ impl Lowerer<'_> {
     /// `#[interrupts]` (ADR 0089) and, on an enum with payloads, `#[copy]`
     /// (ADR 0096) are the attributes of an enum; the chip's list is found
     /// by `lower`, which is told whether the enum has the first. Returns the
-    /// span of `#[copy]`.
-    fn enum_attrs(&mut self, attrs: &[ast::Attr], payloads: bool) -> Option<Span> {
+    /// span of `#[copy]`. An enum that a function makes (ADR 0129) takes
+    /// `#[copy]` only: it is no list of the chip's interrupts.
+    fn enum_attrs(&mut self, attrs: &[ast::Attr], payloads: bool, made: bool) -> Option<Span> {
+        let (what, without_payloads) = if made {
+            ("a made enum", "a made enum without payloads")
+        } else {
+            ("an enum", "an enum without payloads")
+        };
         let mut interrupts = None;
         let mut copy = None;
         for attr in attrs {
             match attr.name.name.as_str() {
+                "interrupts" if made => self.misplaced_attr(attr, what),
                 "interrupts" => self.flag_attr(attr, &mut interrupts),
                 "copy" if payloads => self.flag_attr(attr, &mut copy),
-                "copy" => self.misplaced_attr(attr, "an enum without payloads"),
+                "copy" => self.misplaced_attr(attr, without_payloads),
                 "packed" | "align" | "export" | "naked" | "linear" | "stack" => {
-                    self.misplaced_attr(attr, "an enum")
+                    self.misplaced_attr(attr, what)
                 }
                 _ => self.unknown_attr(attr),
             }
@@ -653,7 +661,7 @@ impl Lowerer<'_> {
             .variants
             .iter()
             .any(|variant| !variant.payload.is_empty());
-        let copy = self.enum_attrs(&decl.attrs, payloads);
+        let copy = self.enum_attrs(&decl.attrs, payloads, false);
         self.duplicate_variants(&decl.variants);
         if decl.variants.is_empty() {
             self.empty_enum(
@@ -750,11 +758,20 @@ impl Lowerer<'_> {
         let kind = match &made.kind {
             ast::MadeTypeKind::Struct(fields) => {
                 self.duplicate_fields(fields.iter().map(|field| &field.name));
+                // The arguments of the attributes are lowered with the
+                // members, in the scope they see (ADR 0129).
+                let attrs = self.struct_attrs(&made.attrs, true);
                 MadeTypeKind::Struct {
                     fields: self.field_defs(fields),
+                    packed: attrs.packed,
+                    align: attrs.align,
+                    copy: attrs.copy,
+                    linear: attrs.linear,
                 }
             }
-            ast::MadeTypeKind::Enum { ty, variants } => self.made_enum(made.keyword, ty, variants),
+            ast::MadeTypeKind::Enum { ty, variants } => {
+                self.made_enum(made.keyword, &made.attrs, ty, variants)
+            }
         };
         self.made_self = outer_self;
         self.scopes = std::mem::take(&mut self.hidden_scopes);
@@ -776,10 +793,13 @@ impl Lowerer<'_> {
     fn made_enum(
         &mut self,
         keyword: Span,
+        attrs: &[ast::Attr],
         ty: &ast::Ty,
         variants: &[ast::VariantDecl],
     ) -> MadeTypeKind {
         let int = super::enum_int_type(ty, self.diags);
+        let payloads = variants.iter().any(|variant| !variant.payload.is_empty());
+        let copy = self.enum_attrs(attrs, payloads, true);
         self.duplicate_variants(variants);
         if variants.is_empty() {
             self.empty_enum("this enum has no variants".to_owned(), keyword);
@@ -811,6 +831,7 @@ impl Lowerer<'_> {
             int,
             int_span: ty.span,
             variants,
+            copy,
         }
     }
 

@@ -1,0 +1,88 @@
+// emit: mir
+// What the attributes of made types report, in the instance that has it (ADR
+// 0129). The argument of `#[align(N)]` is computed in each instance and is
+// invalid in one and not in another: `ty::invalid-align`, with the chain, and
+// the uses of that instance, which has no valid alignment, report nothing
+// more (ADR 0048). A `#[copy]` whose fields are not all copy is reported per
+// instance, a `#[linear]` value that is not consumed as for any struct, and a
+// maker that nothing evaluates reports none of it.
+struct Handle { id: u32 }
+
+fn Aligned(comptime N: usize) -> type {
+    #[align(N)]
+    struct { a: u32, b: u32 }
+}
+
+const Good: type = Aligned(8);
+const NotPower: type = Aligned(3);
+const BelowNatural: type = Aligned(2);
+
+comptime {
+    assert(size_of(Good) == 8);
+    assert(size_of(NotPower) == 8);
+    assert(align_of(BelowNatural) == 4);
+}
+
+fn uses(a: NotPower, b: BelowNatural, c: Good) -> usize {
+    size_of(NotPower) + size_of(BelowNatural)
+}
+
+// The argument's own failure, told in the instance that fails and not in the
+// other, used or not.
+fn Divided(comptime N: usize) -> type {
+    #[align(8 / (N - 1))]
+    struct { a: u8 }
+}
+
+const Fine: type = Divided(2);
+const Fails: type = Divided(1);
+
+// `#[copy]` is judged per instance.
+fn Cell(comptime T: type) -> type {
+    #[copy]
+    struct { value: T, tag: u8 }
+}
+
+fn Choice(comptime T: type) -> type {
+    #[copy]
+    enum: u8 { Empty = 0, Full(T, T) = 1 }
+}
+
+const GoodCell: type = Cell(u32);
+const BadCell: type = Cell(Handle);
+const GoodChoice: type = Choice(u8);
+const BadChoice: type = Choice(Handle);
+
+fn takes(c: BadCell, d: BadChoice) {}
+
+// `#[linear]` is a property of each instance.
+fn Ticket(comptime N: usize) -> type {
+    #[linear]
+    struct { numbers: [u8; N] }
+}
+
+fn forgets(t: Ticket(4)) {}
+
+fn consumes(t: Ticket(2)) {
+    end(t);
+}
+
+// A packed struct cannot hold what asks for an alignment.
+fn Packed(comptime T: type) -> type {
+    #[packed]
+    struct { tag: u8, value: T }
+}
+
+const Inside: type = Packed(Aligned(8));
+
+fn inside(i: Inside) -> usize {
+    size_of(Inside)
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

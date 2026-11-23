@@ -44,3 +44,30 @@ fn Anywhere() {
 }
 
 const Const: type = struct { a: u8 };
+
+// Attributes before the keyword, in order, whatever their arguments: those of
+// an item's declaration, which the parser takes as it does there. The
+// expression starts at the first of them.
+fn Packed() -> type {
+    #[packed]
+    struct { a: u8, b: u32 }
+}
+
+fn Aligned(comptime N: usize) -> type {
+    #[align(N)]
+    #[copy]
+    struct { a: u8 }
+}
+
+fn Marked(comptime T: type) -> type {
+    #[copy] enum: u8 { Free = 0, Used(T) = 1 }
+}
+
+fn Owned() -> type {
+    #[linear]
+    struct { handle: u32 }
+}
+
+fn Elsewhere() {
+    let t: type = #[packed] struct { a: u8 };
+}

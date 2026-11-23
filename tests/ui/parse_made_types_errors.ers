@@ -35,3 +35,26 @@ fn empty_payload() -> type {
 fn field_without_type() -> type {
     struct { a }
 }
+
+// An attribute in an expression belongs to a made type and to nothing else
+// (ADR 0129): before arithmetic, a name, a named struct, a block or nothing,
+// it is `parser::unexpected-token` where the `struct {` or `enum :` is missing.
+fn attribute_on_arithmetic() -> type {
+    #[packed] 1 + 2
+}
+
+fn attribute_on_name(x: u32) -> u32 {
+    #[align(4)] x
+}
+
+fn attribute_on_named_struct() {
+    #[packed] struct Name { x: u32 }
+}
+
+fn attribute_on_enum_without_type() -> type {
+    #[copy] enum { A = 0 }
+}
+
+fn attribute_on_nothing() -> type {
+    #[packed]
+}

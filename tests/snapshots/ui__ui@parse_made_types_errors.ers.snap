@@ -124,3 +124,83 @@ parser::unexpected-token
     ·                ╰── expected `:`
  37 │ }
     ╰────
+parser::unexpected-token
+
+  × expected `struct {` or `enum :`, found integer literal
+    ╭─[parse_made_types_errors.ers:43:15]
+ 42 │ fn attribute_on_arithmetic() -> type {
+ 43 │     #[packed] 1 + 2
+    ·               ┬
+    ·               ╰── expected `struct {` or `enum :`
+ 44 │ }
+    ╰────
+  help: an attribute in an expression is written before a type that a function makes, as in
+        `#[packed] struct { .. }`; the attributes of an item go before the item (ADR 0129)
+parser::unexpected-token
+
+  × expected `struct {` or `enum :`, found identifier
+    ╭─[parse_made_types_errors.ers:47:17]
+ 46 │ fn attribute_on_name(x: u32) -> u32 {
+ 47 │     #[align(4)] x
+    ·                 ┬
+    ·                 ╰── expected `struct {` or `enum :`
+ 48 │ }
+    ╰────
+  help: an attribute in an expression is written before a type that a function makes, as in
+        `#[packed] struct { .. }`; the attributes of an item go before the item (ADR 0129)
+parser::unexpected-token
+
+  × expected `struct {` or `enum :`, found `struct`
+    ╭─[parse_made_types_errors.ers:51:15]
+ 50 │ fn attribute_on_named_struct() {
+ 51 │     #[packed] struct Name { x: u32 }
+    ·               ───┬──
+    ·                  ╰── expected `struct {` or `enum :`
+ 52 │ }
+    ╰────
+  help: an attribute in an expression is written before a type that a function makes, as in
+        `#[packed] struct { .. }`; the attributes of an item go before the item (ADR 0129)
+parser::unexpected-token
+
+  × expected an item, found `}`
+    ╭─[parse_made_types_errors.ers:52:1]
+ 51 │     #[packed] struct Name { x: u32 }
+ 52 │ }
+    · ┬
+    · ╰── expected an item
+ 53 │ 
+    ╰────
+parser::unexpected-token
+
+  × expected `struct {` or `enum :`, found `enum`
+    ╭─[parse_made_types_errors.ers:55:13]
+ 54 │ fn attribute_on_enum_without_type() -> type {
+ 55 │     #[copy] enum { A = 0 }
+    ·             ──┬─
+    ·               ╰── expected `struct {` or `enum :`
+ 56 │ }
+    ╰────
+  help: an attribute in an expression is written before a type that a function makes, as in
+        `#[packed] struct { .. }`; the attributes of an item go before the item (ADR 0129)
+parser::unexpected-token
+
+  × expected identifier, found `{`
+    ╭─[parse_made_types_errors.ers:55:18]
+ 54 │ fn attribute_on_enum_without_type() -> type {
+ 55 │     #[copy] enum { A = 0 }
+    ·                  ┬
+    ·                  ╰── expected identifier
+ 56 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected `struct {` or `enum :`, found `}`
+    ╭─[parse_made_types_errors.ers:59:14]
+ 58 │ fn attribute_on_nothing() -> type {
+ 59 │     #[packed]
+    ·              ▲
+    ·              ╰── expected `struct {` or `enum :`
+ 60 │ }
+    ╰────
+  help: an attribute in an expression is written before a type that a function makes, as in
+        `#[packed] struct { .. }`; the attributes of an item go before the item (ADR 0129)

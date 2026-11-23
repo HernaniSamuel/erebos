@@ -729,6 +729,9 @@ pub enum ExprKind {
 /// (ADR 0129): the fields and variants are those of the items.
 #[derive(Debug)]
 pub struct MadeType {
+    /// The attributes written before `struct` or `enum`, in order: those of
+    /// an item's declaration (ADR 0129).
+    pub attrs: Vec<Attr>,
     /// The span of `struct` or `enum`, where the diagnostics about the type
     /// are located.
     pub keyword: Span,

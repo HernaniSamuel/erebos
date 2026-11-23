@@ -1,0 +1,82 @@
+// emit: typeck
+// Attributes on made types (ADR 0129): `#[packed]` and `#[align(N)]` change the
+// layout of the type a function makes as they do an item's, and an argument
+// may name the function's `comptime` parameters, which an instance binds, so
+// that two instances of one function have two alignments. The listing shows
+// each instance's own.
+fn Plain(comptime T: type) -> type {
+    struct { tag: u8, value: T }
+}
+
+fn Packed(comptime T: type) -> type {
+    #[packed]
+    struct { tag: u8, value: T }
+}
+
+// An argument that is a parameter, in two instances.
+fn Aligned(comptime N: usize) -> type {
+    #[align(N)]
+    struct { a: u32, b: u32 }
+}
+
+// An argument computed from the parameters, and one that is a literal.
+fn Wide(comptime T: type, comptime N: usize) -> type {
+    #[align(size_of(T) * N)]
+    struct { value: T }
+}
+
+fn Fixed() -> type {
+    #[align(16)]
+    struct { a: u8 }
+}
+
+// The argument sees the items of the module, as the members do.
+const STEP: usize = 4;
+
+fn Stepped(comptime N: usize) -> type {
+    #[align(STEP * N)]
+    struct { a: u8 }
+}
+
+// `#[packed]` and `#[align(N)]` of made types inside one another.
+fn Outer(comptime N: usize) -> type {
+    struct { head: u8, inner: Aligned(N) }
+}
+
+const PlainWord: type = Plain(u32);
+const PackedWord: type = Packed(u32);
+const Eight: type = Aligned(8);
+const Sixteen: type = Aligned(16);
+const Natural: type = Aligned(4);
+
+comptime {
+    assert(size_of(PlainWord) == 8);
+    assert(align_of(PlainWord) == 4);
+    assert(size_of(PackedWord) == 5);
+    assert(align_of(PackedWord) == 1);
+    assert(offset_of(PackedWord, value) == 1);
+    assert(size_of(Eight) == 8);
+    assert(align_of(Eight) == 8);
+    assert(size_of(Sixteen) == 16);
+    assert(align_of(Sixteen) == 16);
+    assert(size_of(Natural) == 8);
+    assert(align_of(Natural) == 4);
+    assert(align_of(Wide(u32, 4)) == 16);
+    assert(size_of(Wide(u32, 4)) == 16);
+    assert(align_of(Wide(u32, 2)) == 8);
+    assert(align_of(Fixed()) == 16);
+    assert(size_of(Fixed()) == 16);
+    assert(align_of(Stepped(2)) == 8);
+    assert(align_of(Stepped(4)) == 16);
+    assert(size_of(Outer(8)) == 16);
+    assert(align_of(Outer(8)) == 8);
+    assert(offset_of(Outer(8), inner) == 8);
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

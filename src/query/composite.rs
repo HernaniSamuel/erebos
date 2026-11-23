@@ -267,15 +267,15 @@ impl<'h> Queries<'h> {
             if self.over_aligned(field_ty) {
                 frame.over_aligned = true;
                 if def.packed {
-                    self.diags.push(
-                        Diagnostic::error(
-                            "ty::aligned-in-packed",
-                            format!("a packed struct cannot contain `{}`", field.ty),
-                        )
-                        .label(field.span, "asks for an alignment through `#[align]`")
-                        .label(def.name_span, "packed: alignment 1")
-                        .help("the alignment it asks for could not be kept (ADR 0022)"),
-                    );
+                    let diag = Diagnostic::error(
+                        "ty::aligned-in-packed",
+                        format!("a packed struct cannot contain `{}`", field.ty),
+                    )
+                    .label(field.span, "asks for an alignment through `#[align]`")
+                    .label(def.name_span, "packed: alignment 1")
+                    .help("the alignment it asks for could not be kept (ADR 0022)");
+                    self.diags
+                        .push(self.in_made_instance(diag, Composite::Struct(frame.id)));
                 }
             }
             let field_align = if def.packed { 1 } else { field_layout.align };
@@ -291,12 +291,18 @@ impl<'h> Queries<'h> {
         let mut align_failed = false;
         if let Some((len, span)) = def.align {
             let subject = format!("`{}`", def.name);
+            let before = self.diags.len();
             match self
-                .array_len(len)
+                .struct_align_arg(frame.id, len)
                 .and_then(|wanted| self.checked_align(wanted, span, align, &subject))
             {
                 Some(wanted) => align = wanted,
                 None => align_failed = true,
+            }
+            // What a made struct's alignment finds is found in its instance
+            // (ADR 0126, 0129).
+            if let Some(index) = self.made_index(frame.id) {
+                self.annotate(before, self.made_structs[index].instance);
             }
         }
         let size = frame.end.and_then(|end| layout::align_up(end, align));

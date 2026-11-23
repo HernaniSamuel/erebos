@@ -1,6 +1,5 @@
 ---
 source: tests/ui.rs
-assertion_line: 24
 expression: output
 input_file: tests/ui/hir_made_types.ers
 ---
@@ -90,12 +89,12 @@ Hir {
                         ty: Array(
                             Computed(
                                 FnId(
-                                    59,
+                                    62,
                                 ),
                             ),
                             Comptime(
                                 FnId(
-                                    60,
+                                    63,
                                 ),
                             ),
                         ),
@@ -126,7 +125,7 @@ Hir {
                                 volatile: false,
                                 pointee: Computed(
                                     FnId(
-                                        61,
+                                        64,
                                     ),
                                 ),
                             },
@@ -142,7 +141,7 @@ Hir {
                                 volatile: false,
                                 pointee: Computed(
                                     FnId(
-                                        62,
+                                        65,
                                     ),
                                 ),
                             },
@@ -158,7 +157,7 @@ Hir {
                             ),
                             Comptime(
                                 FnId(
-                                    63,
+                                    66,
                                 ),
                             ),
                         ),
@@ -177,6 +176,10 @@ Hir {
                         ),
                     },
                 ],
+                packed: false,
+                align: None,
+                copy: None,
+                linear: None,
             },
         },
         MadeTypeDef {
@@ -208,7 +211,7 @@ Hir {
                         payload: [],
                         value: Comptime(
                             FnId(
-                                64,
+                                67,
                             ),
                         ),
                     },
@@ -224,14 +227,14 @@ Hir {
                                 ),
                                 ty: Computed(
                                     FnId(
-                                        65,
+                                        68,
                                     ),
                                 ),
                             },
                         ],
                         value: Comptime(
                             FnId(
-                                66,
+                                69,
                             ),
                         ),
                     },
@@ -247,7 +250,7 @@ Hir {
                                 ),
                                 ty: Computed(
                                     FnId(
-                                        67,
+                                        70,
                                     ),
                                 ),
                             },
@@ -261,7 +264,7 @@ Hir {
                                         volatile: false,
                                         pointee: Computed(
                                             FnId(
-                                                68,
+                                                71,
                                             ),
                                         ),
                                     },
@@ -270,11 +273,12 @@ Hir {
                         ],
                         value: Comptime(
                             FnId(
-                                69,
+                                72,
                             ),
                         ),
                     },
                 ],
+                copy: None,
             },
         },
         MadeTypeDef {
@@ -330,13 +334,17 @@ Hir {
                                 volatile: false,
                                 pointee: Computed(
                                     FnId(
-                                        70,
+                                        73,
                                     ),
                                 ),
                             },
                         ),
                     },
                 ],
+                packed: false,
+                align: None,
+                copy: None,
+                linear: None,
             },
         },
         MadeTypeDef {
@@ -364,7 +372,7 @@ Hir {
                         vis: Pub,
                         ty: Computed(
                             FnId(
-                                71,
+                                74,
                             ),
                         ),
                     },
@@ -374,7 +382,7 @@ Hir {
                         vis: Pub,
                         ty: Computed(
                             FnId(
-                                72,
+                                75,
                             ),
                         ),
                     },
@@ -388,12 +396,159 @@ Hir {
                             ),
                             Comptime(
                                 FnId(
-                                    73,
+                                    76,
                                 ),
                             ),
                         ),
                     },
                 ],
+                packed: false,
+                align: None,
+                copy: None,
+                linear: None,
+            },
+        },
+        MadeTypeDef {
+            maker: FnId(
+                4,
+            ),
+            keyword: 1447..1453,
+            span: 1417..1463,
+            module: ModuleId(
+                0,
+            ),
+            reachable: [
+                ModuleId(
+                    0,
+                ),
+                ModuleId(
+                    1,
+                ),
+            ],
+            kind: Struct {
+                fields: [
+                    FieldDef {
+                        name: "a",
+                        span: 1456..1457,
+                        vis: Private,
+                        ty: Int(
+                            U8,
+                        ),
+                    },
+                ],
+                packed: false,
+                align: Some(
+                    (
+                        Comptime(
+                            FnId(
+                                77,
+                            ),
+                        ),
+                        1425..1426,
+                    ),
+                ),
+                copy: None,
+                linear: Some(
+                    1433..1442,
+                ),
+            },
+        },
+        MadeTypeDef {
+            maker: FnId(
+                5,
+            ),
+            keyword: 1519..1525,
+            span: 1493..1535,
+            module: ModuleId(
+                0,
+            ),
+            reachable: [
+                ModuleId(
+                    0,
+                ),
+                ModuleId(
+                    1,
+                ),
+            ],
+            kind: Struct {
+                fields: [
+                    FieldDef {
+                        name: "a",
+                        span: 1528..1529,
+                        vis: Private,
+                        ty: Int(
+                            U8,
+                        ),
+                    },
+                ],
+                packed: true,
+                align: None,
+                copy: Some(
+                    1507..1514,
+                ),
+                linear: None,
+            },
+        },
+        MadeTypeDef {
+            maker: FnId(
+                6,
+            ),
+            keyword: 1593..1597,
+            span: 1581..1628,
+            module: ModuleId(
+                0,
+            ),
+            reachable: [
+                ModuleId(
+                    0,
+                ),
+                ModuleId(
+                    1,
+                ),
+            ],
+            kind: Enum {
+                int: U8,
+                int_span: 1599..1601,
+                variants: [
+                    VariantDef {
+                        name: "Empty",
+                        span: Some(
+                            1604..1609,
+                        ),
+                        payload: [],
+                        value: Comptime(
+                            FnId(
+                                78,
+                            ),
+                        ),
+                    },
+                    VariantDef {
+                        name: "Full",
+                        span: Some(
+                            1615..1619,
+                        ),
+                        payload: [
+                            PayloadDef {
+                                span: Some(
+                                    1620..1621,
+                                ),
+                                ty: Computed(
+                                    FnId(
+                                        79,
+                                    ),
+                                ),
+                            },
+                        ],
+                        value: Comptime(
+                            FnId(
+                                80,
+                            ),
+                        ),
+                    },
+                ],
+                copy: Some(
+                    1581..1588,
+                ),
             },
         },
     ],
@@ -684,21 +839,81 @@ Hir {
             generic_of: None,
         },
         Fn {
-            name: "main",
-            path: "main",
+            name: "Attributed",
+            path: "Attributed",
             symbol: Some(
-                "main",
+                "Attributed",
             ),
-            name_span: 1192..1196,
+            name_span: 1373..1383,
             module: ModuleId(
                 0,
             ),
             vis: Private,
-            kind: Entry,
+            kind: Plain,
             is_unsafe: false,
-            ret: Never,
+            ret: Type,
             ret_span: Some(
-                1202..1203,
+                1406..1410,
+            ),
+            param_count: 1,
+            locals: [
+                Local {
+                    name: "N",
+                    ty: Int(
+                        Usize,
+                    ),
+                    mutable: false,
+                    span: 1393..1394,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                27,
+                            ),
+                            kind: MadeType(
+                                MadeTypeId(
+                                    4,
+                                ),
+                            ),
+                            span: 1417..1463,
+                        },
+                    ),
+                    span: 1411..1465,
+                },
+            ),
+            span: 1370..1465,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [
+                LocalId(
+                    0,
+                ),
+            ],
+            generic_of: None,
+        },
+        Fn {
+            name: "Packed",
+            path: "Packed",
+            symbol: Some(
+                "Packed",
+            ),
+            name_span: 1470..1476,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: Some(
+                1482..1486,
             ),
             param_count: 0,
             locals: [],
@@ -708,22 +923,127 @@ Hir {
                     tail: Some(
                         Expr {
                             id: ExprId(
-                                27,
+                                29,
+                            ),
+                            kind: MadeType(
+                                MadeTypeId(
+                                    5,
+                                ),
+                            ),
+                            span: 1493..1535,
+                        },
+                    ),
+                    span: 1487..1537,
+                },
+            ),
+            span: 1467..1537,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+        },
+        Fn {
+            name: "Marked",
+            path: "Marked",
+            symbol: Some(
+                "Marked",
+            ),
+            name_span: 1542..1548,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: Some(
+                1570..1574,
+            ),
+            param_count: 1,
+            locals: [
+                Local {
+                    name: "T",
+                    ty: Type,
+                    mutable: false,
+                    span: 1558..1559,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                30,
+                            ),
+                            kind: MadeType(
+                                MadeTypeId(
+                                    6,
+                                ),
+                            ),
+                            span: 1581..1628,
+                        },
+                    ),
+                    span: 1575..1630,
+                },
+            ),
+            span: 1539..1630,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [
+                LocalId(
+                    0,
+                ),
+            ],
+            generic_of: None,
+        },
+        Fn {
+            name: "main",
+            path: "main",
+            symbol: Some(
+                "main",
+            ),
+            name_span: 1641..1645,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Entry,
+            is_unsafe: false,
+            ret: Never,
+            ret_span: Some(
+                1651..1652,
+            ),
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                34,
                             ),
                             kind: Loop(
                                 Block {
                                     stmts: [],
                                     tail: None,
-                                    span: 1215..1217,
+                                    span: 1664..1666,
                                 },
                             ),
-                            span: 1210..1217,
+                            span: 1659..1666,
                         },
                     ),
-                    span: 1204..1219,
+                    span: 1653..1668,
                 },
             ),
-            span: 1183..1219,
+            span: 1632..1668,
             runtime: false,
             comptime: None,
             align: None,
@@ -738,7 +1058,7 @@ Hir {
             symbol: Some(
                 "on_panic",
             ),
-            name_span: 1230..1238,
+            name_span: 1679..1687,
             module: ModuleId(
                 0,
             ),
@@ -747,7 +1067,7 @@ Hir {
             is_unsafe: false,
             ret: Never,
             ret_span: Some(
-                1244..1245,
+                1693..1694,
             ),
             param_count: 0,
             locals: [],
@@ -757,22 +1077,22 @@ Hir {
                     tail: Some(
                         Expr {
                             id: ExprId(
-                                28,
+                                35,
                             ),
                             kind: Loop(
                                 Block {
                                     stmts: [],
                                     tail: None,
-                                    span: 1257..1259,
+                                    span: 1706..1708,
                                 },
                             ),
-                            span: 1252..1259,
+                            span: 1701..1708,
                         },
                     ),
-                    span: 1246..1261,
+                    span: 1695..1710,
                 },
             ),
-            span: 1221..1261,
+            span: 1670..1710,
             runtime: false,
             comptime: None,
             align: None,
@@ -806,7 +1126,7 @@ Hir {
                     tail: Some(
                         Expr {
                             id: ExprId(
-                                29,
+                                36,
                             ),
                             kind: Int(
                                 4,
@@ -857,7 +1177,7 @@ Hir {
                     tail: Some(
                         Expr {
                             id: ExprId(
-                                30,
+                                37,
                             ),
                             kind: Int(
                                 8,
@@ -1647,6 +1967,200 @@ Hir {
                 ),
             ),
         },
+        Fn {
+            name: "length",
+            path: "length",
+            symbol: None,
+            name_span: 1425..1426,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Int(
+                Usize,
+            ),
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                28,
+                            ),
+                            kind: ComptimeParam(
+                                0,
+                            ),
+                            span: 1425..1426,
+                        },
+                    ),
+                    span: 1425..1426,
+                },
+            ),
+            span: 1425..1426,
+            runtime: false,
+            comptime: Some(
+                Value,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: Some(
+                FnId(
+                    4,
+                ),
+            ),
+        },
+        Fn {
+            name: "Empty",
+            path: "Empty",
+            symbol: None,
+            name_span: 1612..1613,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Int(
+                U8,
+            ),
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                31,
+                            ),
+                            kind: Int(
+                                0,
+                            ),
+                            span: 1612..1613,
+                        },
+                    ),
+                    span: 1612..1613,
+                },
+            ),
+            span: 1612..1613,
+            runtime: false,
+            comptime: Some(
+                Value,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: Some(
+                FnId(
+                    6,
+                ),
+            ),
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 1620..1621,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                32,
+                            ),
+                            kind: ComptimeParam(
+                                0,
+                            ),
+                            span: 1620..1621,
+                        },
+                    ),
+                    span: 1620..1621,
+                },
+            ),
+            span: 1620..1621,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: Some(
+                FnId(
+                    6,
+                ),
+            ),
+        },
+        Fn {
+            name: "Full",
+            path: "Full",
+            symbol: None,
+            name_span: 1625..1626,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Int(
+                U8,
+            ),
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                33,
+                            ),
+                            kind: Int(
+                                1,
+                            ),
+                            span: 1625..1626,
+                        },
+                    ),
+                    span: 1625..1626,
+                },
+            ),
+            span: 1625..1626,
+            runtime: false,
+            comptime: Some(
+                Value,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: Some(
+                FnId(
+                    6,
+                ),
+            ),
+        },
     ],
     consts: [
         ConstDef {
@@ -1661,7 +2175,7 @@ Hir {
                 Usize,
             ),
             init: FnId(
-                6,
+                9,
             ),
         },
         ConstDef {
@@ -1676,7 +2190,7 @@ Hir {
                 U8,
             ),
             init: FnId(
-                7,
+                10,
             ),
         },
     ],
@@ -1692,7 +2206,7 @@ Hir {
             span: 528..529,
             ty: Computed(
                 FnId(
-                    59,
+                    62,
                 ),
             ),
             position: Memory(
@@ -1708,7 +2222,7 @@ Hir {
             span: 603..607,
             ty: Computed(
                 FnId(
-                    61,
+                    64,
                 ),
             ),
             position: Memory(
@@ -1724,7 +2238,7 @@ Hir {
             span: 631..641,
             ty: Computed(
                 FnId(
-                    62,
+                    65,
                 ),
             ),
             position: Memory(
@@ -1740,7 +2254,7 @@ Hir {
             span: 784..785,
             ty: Computed(
                 FnId(
-                    65,
+                    68,
                 ),
             ),
             position: Memory(
@@ -1756,7 +2270,7 @@ Hir {
             span: 805..806,
             ty: Computed(
                 FnId(
-                    67,
+                    70,
                 ),
             ),
             position: Memory(
@@ -1772,7 +2286,7 @@ Hir {
             span: 815..819,
             ty: Computed(
                 FnId(
-                    68,
+                    71,
                 ),
             ),
             position: Memory(
@@ -1788,7 +2302,7 @@ Hir {
             span: 943..947,
             ty: Computed(
                 FnId(
-                    70,
+                    73,
                 ),
             ),
             position: Memory(
@@ -1804,7 +2318,7 @@ Hir {
             span: 1102..1103,
             ty: Computed(
                 FnId(
-                    71,
+                    74,
                 ),
             ),
             position: Memory(
@@ -1820,7 +2334,7 @@ Hir {
             span: 1129..1130,
             ty: Computed(
                 FnId(
-                    72,
+                    75,
                 ),
             ),
             position: Memory(
@@ -1832,16 +2346,32 @@ Hir {
                 ),
             ),
         },
+        ComputedUse {
+            span: 1620..1621,
+            ty: Computed(
+                FnId(
+                    79,
+                ),
+            ),
+            position: Memory(
+                Payload,
+            ),
+            reference: Some(
+                Memory(
+                    Payload,
+                ),
+            ),
+        },
     ],
     unsized_types: [],
     peripherals_by_value: [],
     volatile_peripherals: [],
     applications: [],
     entry: FnId(
-        4,
+        7,
     ),
     panic: FnId(
-        5,
+        8,
     ),
-    expr_count: 31,
+    expr_count: 38,
 }

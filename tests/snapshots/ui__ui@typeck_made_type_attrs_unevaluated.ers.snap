@@ -1,0 +1,21 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_made_type_attrs_unevaluated.ers
+---
+--- typeck ---
+struct Handle { id: u32 at 0 } size 4, align 4
+fn Never() -> type
+    expr 0 made type 372..429: type
+fn NeverEnum() -> type
+    expr 4 made type 462..503: type
+entry fn main() -> !
+    expr 12 loop 650..657: !
+panic fn on_panic() -> !
+    expr 13 loop 692..699: !
+comptime fn length() -> usize
+    expr 1 binary / 380..385: usize
+    expr 2 int 1 380..381: usize
+    expr 3 int 0 384..385: usize
+comptime fn Full() -> u8
+    expr 5 int 0 500..501: u8

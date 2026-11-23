@@ -1,0 +1,78 @@
+// emit: mir
+// `#[copy]` and `#[linear]` on made types, in each instance (ADR 0096, 0101,
+// 0129). A made struct or an enum with payloads marked `#[copy]` is copied:
+// used twice, not moved. A `#[linear]` made struct is consumed, here with
+// `end`, which a module that sees its fields may use. `#[packed]` is in the
+// listing of its structs.
+fn Cell(comptime T: type) -> type {
+    #[copy]
+    struct { value: T, tag: u8 }
+}
+
+fn Choice(comptime T: type) -> type {
+    #[copy]
+    enum: u8 { Empty = 0, Full(T) = 1 }
+}
+
+fn Header(comptime T: type) -> type {
+    #[copy]
+    #[packed]
+    struct { kind: u8, payload: T }
+}
+
+fn Ticket(comptime N: usize) -> type {
+    #[linear]
+    struct { numbers: [u8; N] }
+}
+
+fn twice(c: Cell(u32)) -> u32 {
+    let a: Cell(u32) = c;
+    let b: Cell(u32) = c;
+    a.value + b.value
+}
+
+fn pick(c: Choice(u32)) -> u32 {
+    let a: Choice(u32) = c;
+    let b: Choice(u32) = c;
+    let first: u32 = match a {
+        .Empty => 0,
+        .Full(let v: u32) => v,
+    };
+    let second: u32 = match b {
+        .Empty => 0,
+        .Full(let v: u32) => v,
+    };
+    first + second
+}
+
+fn headers(h: Header(u32)) -> u32 {
+    let g: Header(u32) = h;
+    h.payload + g.payload
+}
+
+// The copy types are the instances that pass the check of `#[copy]`: a
+// reference to one is copy as well.
+fn through(c: &Cell(u8)) -> u8 {
+    let d: &Cell(u8) = c;
+    c.value + d.value
+}
+
+fn consume(t: Ticket(4)) {
+    end(t);
+}
+
+fn pass_on(t: Ticket(2)) {
+    consume_two(t);
+}
+
+fn consume_two(t: Ticket(2)) {
+    end(t);
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

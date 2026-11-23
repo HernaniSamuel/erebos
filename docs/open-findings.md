@@ -389,6 +389,20 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   `release_held` reads to compute the members and types again, or a report of
   the refusal itself. M6.4, which makes finite chains through one maker
   possible, is where it can show. (M6.2, step 7)
+- A maker that nothing evaluates is reported under `--emit=mir` for the values
+  its type holds, against ADR 0129 ("a maker that nothing evaluates makes no
+  type", so it reports nothing of its members). `fn Unseen() -> type { enum:
+  usize { A = 1 / 0 } }` with an `entry` and a `panic fn` that never call it
+  is accepted by `--emit=typeck` and reports `ty::division-by-zero` under
+  `--emit=mir`; the same for a `#[align(1 / 0)]` on a non-generic maker's
+  struct. A generic maker is silent. Cause: `--emit=mir` builds the body of
+  every value that is not generic, and the variant values of a made enum and
+  the argument of a made struct's `#[align(N)]` are bodies of the maker like a
+  length's (`check_all` skips them for the `comptime` loop through
+  `made_values`, but the MIR build does not). Seen since step 9 for variant
+  values; the arguments of attributes share it
+  (`typeck_made_type_attrs_unevaluated.ers` is a `--emit=typeck` file because
+  of it). (M6.2, step 10)
 - `Queries::generic_symbol_named` scans every instance on each evaluation
   failure, so it costs O(instances), up to 10,000 of them. (M6.1, step 5)
 - `release_held` and `conclude_instances` each recompute `shortest_paths` over

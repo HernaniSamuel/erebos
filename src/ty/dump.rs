@@ -268,7 +268,7 @@ fn dump_struct(q: &mut Queries, out: &mut String, id: hir::StructId) {
     };
     let attrs = match (def.packed, def.align) {
         (true, _) => "#[packed] ".to_owned(),
-        (false, Some((align, _))) => match q.array_len(align) {
+        (false, Some((align, _))) => match q.struct_align_arg(id, align) {
             Some(align) => format!("#[align({align})] "),
             None => "#[align(?)] ".to_owned(),
         },
