@@ -7,18 +7,61 @@ input_file: tests/ui/mir_failed_length_cycle.ers
 ty::cycle
 
   × the layout of `S` depends on its own value
-    ╭─[mir_failed_length_cycle.ers:11:8]
-  6 │ // in M6.
-  7 │ const N: usize = f(0 as *const S);
+    ╭─[mir_failed_length_cycle.ers:15:8]
+ 10 │ // is no function over the type that a member needs.
+ 11 │ const N: usize = f(0 as *const S);
     ·       ┬
     ·       ╰── through the constant `N`
-  8 │ 
-  9 │ fn f(p: *const S) -> usize { 4 }
- 10 │ 
- 11 │ struct S { x: [u8; N] }
+ 12 │ 
+ 13 │ fn f(p: *const S) -> usize { 4 }
+ 14 │ 
+ 15 │ struct S { x: [u8; N] }
     ·        ┬           ┬
     ·        │           ╰── through this value
     ·        ╰── needed while computing itself
- 12 │ 
+ 16 │ 
     ╰────
   help: break the cycle: a value cannot depend on itself (ADR 0028)
+ty::cycle
+
+  × the type `Holder(1)` depends on its own value
+    ╭─[mir_failed_length_cycle.ers:18:5]
+ 17 │ fn Holder(comptime K: usize) -> type {
+ 18 │     struct { x: [u8; g(0 as *const Self)] }
+    ·     ───┬──           ─────────┬─────────
+    ·        │                      ╰── through this value
+    ·        ╰── needed while computing itself
+ 19 │ }
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+
+  in `Holder(1)`, called at mir_failed_length_cycle.ers:21:16
+ty::cycle
+
+  × this value depends on its own value
+    ╭─[mir_failed_length_cycle.ers:26:13]
+ 25 │ fn Aligned(comptime K: usize) -> type {
+ 26 │     #[align(a(0 as *const Self))]
+    ·             ─────────┬─────────
+    ·                      ╰── needed while computing itself
+ 27 │     struct { x: u32 }
+    ·     ───┬──
+    ·        ╰── through the layout of `Aligned(1)`
+ 28 │ }
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+
+  in `Aligned(1)`, called at mir_failed_length_cycle.ers:30:16
+ty::cycle
+
+  × whether `Flagged(1)` is copy depends on its own value
+    ╭─[mir_failed_length_cycle.ers:35:12]
+ 34 │ fn Flagged(comptime K: usize) -> type {
+ 35 │     #[copy(h(0 as *const Self))]
+    ·            ─────────┬─────────
+    ·                     ╰── needed while computing itself
+ 36 │     struct { x: u32 }
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+
+  in `Flagged(1)`, called at mir_failed_length_cycle.ers:39:16

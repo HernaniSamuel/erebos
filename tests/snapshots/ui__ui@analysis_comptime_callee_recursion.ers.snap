@@ -1,0 +1,51 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/analysis_comptime_callee_recursion.ers
+---
+--- errors ---
+analysis::recursion
+
+  × `in_comptime` calls itself
+    ╭─[analysis_comptime_callee_recursion.ers:15:32]
+ 14 │ fn in_comptime(n: u32) -> u32 {
+ 15 │     if n == 0 { 0 } else { 1 + in_comptime(n - 1) }
+    ·                                ─────────┬────────
+    ·                                         ╰── `in_comptime` calls itself here
+ 16 │ }
+    ╰────
+  help: a function that runs on the target may not reach itself, so that its stack has a bound;
+        write the recursion as a loop, keeping what it needs in a fixed-size array if it needs a
+        stack
+
+  the cycle: `in_comptime` → `in_comptime`
+analysis::recursion
+
+  × `as_argument` calls itself
+    ╭─[analysis_comptime_callee_recursion.ers:19:32]
+ 18 │ fn as_argument(n: u32) -> u32 {
+ 19 │     if n == 0 { 0 } else { 1 + as_argument(n - 1) }
+    ·                                ─────────┬────────
+    ·                                         ╰── `as_argument` calls itself here
+ 20 │ }
+    ╰────
+  help: a function that runs on the target may not reach itself, so that its stack has a bound;
+        write the recursion as a loop, keeping what it needs in a fixed-size array if it needs a
+        stack
+
+  the cycle: `as_argument` → `as_argument`
+analysis::recursion
+
+  × `in_keyword` calls itself
+    ╭─[analysis_comptime_callee_recursion.ers:39:28]
+ 38 │ fn in_keyword(n: usize) -> usize {
+ 39 │     if n == 0 { 1 } else { in_keyword(n - 1) }
+    ·                            ────────┬────────
+    ·                                    ╰── `in_keyword` calls itself here
+ 40 │ }
+    ╰────
+  help: a function that runs on the target may not reach itself, so that its stack has a bound;
+        write the recursion as a loop, keeping what it needs in a fixed-size array if it needs a
+        stack
+
+  the cycle: `in_keyword` → `in_keyword`

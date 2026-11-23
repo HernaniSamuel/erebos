@@ -1,14 +1,52 @@
 // emit: mir
-// Pins a false cycle (ADR 0048, Consequences): whether code mentioning
-// `*const S` is compiled depends on the lengths of `S`, so a length of `S`
-// computed by a function that only takes a `*const S` is a `ty::cycle`,
-// although the layout of `S` does not depend on that function. Revisited
-// in M6.
+// Pins a false cycle (ADR 0048, Consequences; kept by ADR 0134): whether code
+// mentioning `*const S` is compiled depends on the lengths of `S`, so a length
+// of `S` computed by a function that only takes a `*const S` is a `ty::cycle`,
+// although the layout of `S` does not depend on that function. The same for a
+// made struct whose length is computed by such a function (reported in its
+// instance), for a made struct whose `#[align]` is, and for one whose `#[copy]`
+// condition is (ADR 0131): reported at the attribute's value. A made struct that points at itself through a
+// field, and a function that takes a pointer to it, is no cycle: the pointer
+// is no function over the type that a member needs.
 const N: usize = f(0 as *const S);
 
 fn f(p: *const S) -> usize { 4 }
 
 struct S { x: [u8; N] }
+
+fn Holder(comptime K: usize) -> type {
+    struct { x: [u8; g(0 as *const Self)] }
+}
+
+fn g(p: *const Holder(1)) -> usize { 4 }
+
+fn use_holder(a: &Holder(1)) {}
+
+fn Aligned(comptime K: usize) -> type {
+    #[align(a(0 as *const Self))]
+    struct { x: u32 }
+}
+
+fn a(p: *const Aligned(1)) -> usize { 8 }
+
+fn use_aligned(v: &Aligned(1)) {}
+
+fn Flagged(comptime K: usize) -> type {
+    #[copy(h(0 as *const Self))]
+    struct { x: u32 }
+}
+
+fn h(p: *const Flagged(1)) -> bool { true }
+
+fn use_flagged(a: &Flagged(1)) {}
+
+fn Linked(comptime K: usize) -> type {
+    struct { next: *const Self, x: [u8; K] }
+}
+
+fn walk(p: *const Linked(2)) -> usize { 4 }
+
+fn use_linked(a: &Linked(2)) -> usize { walk(a as *const Linked(2)) }
 
 entry fn main() -> ! { loop {} }
 panic fn on_panic() -> ! { loop {} }

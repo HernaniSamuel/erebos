@@ -949,3 +949,9 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   argument, ADR 0118; the tests use `*mut`) and, for `Up(Wrap(64))`, "one
   label" without the instance trailer that the compiler adds; loose wording of
   an accepted ADR, the user's to change. (M6.1, final review)
+- ADR 0135, Context, lists "an array length" loosely among the expressions that
+  exempt nothing from ADR 0120. ADR 0120, which ADR 0135 amends nothing of, says
+  an array length written without the `comptime` keyword is compile-time only
+  and one written with it is never exempt; the compiler follows ADR 0120 and
+  `analysis_comptime_callee_recursion.ers` pins that. A wording question of an
+  accepted ADR, the user's to change. (M6.2, step 16)

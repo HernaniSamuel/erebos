@@ -1,0 +1,51 @@
+// emit: mir
+// A `comptime` expression in a body that runs on the target exempts nothing
+// from ADR 0120 (ADR 0135): a function that only such expressions call is
+// compiled for the target, so it is a root of the call graph and may not
+// recurse. `main` reaches `in_comptime` through a `comptime` expression and
+// `as_argument` through the argument of a `comptime` parameter: each is
+// reported. The same recursion reached through a constant's initializer is
+// accepted, since the constant's body is a compile-time body in MIR: `via_const`
+// and the function that only it calls are not reported, though `main` reads the
+// constant. An array length and a repeat count written without the `comptime`
+// keyword in `main` are compile-time bodies too (ADR 0120): `in_length`, which
+// only they call, is accepted, while `[u8; comptime in_keyword(2)]` is
+// reported.
+fn in_comptime(n: u32) -> u32 {
+    if n == 0 { 0 } else { 1 + in_comptime(n - 1) }
+}
+
+fn as_argument(n: u32) -> u32 {
+    if n == 0 { 0 } else { 1 + as_argument(n - 1) }
+}
+
+fn takes(comptime n: u32) -> u32 { n }
+
+fn via_const(n: u32) -> u32 {
+    if n == 0 { 0 } else { 1 + via_const(n - 1) }
+}
+
+fn helper(n: u32) -> u32 {
+    via_const(n)
+}
+
+const FROM_CONST: u32 = helper(3);
+
+fn in_length(n: usize) -> usize {
+    if n == 0 { 1 } else { in_length(n - 1) }
+}
+
+fn in_keyword(n: usize) -> usize {
+    if n == 0 { 1 } else { in_keyword(n - 1) }
+}
+
+entry fn main() -> ! {
+    let a: u32 = comptime in_comptime(3);
+    let b: u32 = takes(as_argument(2));
+    let c: u32 = FROM_CONST;
+    let d: [u8; in_length(2)] = [0; in_length(2)];
+    let e: [u8; comptime in_keyword(2)] = [0; 1];
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

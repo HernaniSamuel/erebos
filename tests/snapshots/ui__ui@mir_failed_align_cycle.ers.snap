@@ -8,7 +8,7 @@ ty::cycle
 
   × the layout of `T` depends on its own value
    ╭─[mir_failed_align_cycle.ers:8:8]
- 6 │ // function. Revisited in M6.
+ 6 │ // function. Kept by ADR 0134.
  7 │ #[align(f(0 as *const T))]
    ·         ────────┬───────
    ·                 ╰── through this value
