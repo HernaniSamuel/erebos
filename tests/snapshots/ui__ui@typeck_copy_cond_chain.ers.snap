@@ -1,0 +1,96 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_copy_cond_chain.ers
+---
+--- errors ---
+ty::instantiation-depth
+
+  × members of made types computed more than 64 levels inside each other
+   ╭─[typeck_copy_cond_chain.ers:7:12]
+ 6 │ fn Ring(comptime T: type, comptime N: usize) -> type {
+ 7 │     #[copy(is_copy(Ring(T, N + 1)))]
+   ·            ───────────┬───────────
+   ·                       ╰── this member needs the members of another made type
+ 8 │     struct { value: T }
+   ╰────
+  help: the members of a made type that need those of another, which need those of a third, are
+        limited to a fixed depth so that compiling ends, as a chain of calls is (ADR 0126, 0129)
+ty::instantiation-depth
+
+  × `Ring(u8, 65)` is more than 64 instances deep
+   ╭─[typeck_copy_cond_chain.ers:7:20]
+ 6 │ fn Ring(comptime T: type, comptime N: usize) -> type {
+ 7 │     #[copy(is_copy(Ring(T, N + 1)))]
+   ·                    ───────┬──────
+   ·                           ╰── this call makes `Ring(u8, 65)`
+ 8 │     struct { value: T }
+   ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `Ring(u8, 64)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 63)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 62)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 61)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 60)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 59)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 58)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 57)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 56)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 55)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 54)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 53)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 52)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 51)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 50)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 49)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 48)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 47)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 46)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 45)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 44)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 43)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 42)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 41)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 40)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 39)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 38)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 37)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 36)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 35)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 34)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 33)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 32)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 31)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 30)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 29)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 28)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 27)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 26)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 25)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 24)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 23)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 22)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 21)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 20)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 19)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 18)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 17)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 16)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 15)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 14)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 13)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 12)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 11)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 10)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 9)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 8)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 7)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 6)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 5)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 4)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 3)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 2)`, called at typeck_copy_cond_chain.ers:7:20
+  in `Ring(u8, 1)`, called at typeck_copy_cond_chain.ers:11:23

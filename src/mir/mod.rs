@@ -589,6 +589,7 @@ impl Body {
                     Statement::Assign(_, rvalue) => match rvalue {
                         Rvalue::Use(operand)
                         | Rvalue::Unary(_, operand)
+                        | Rvalue::IsCopy(operand)
                         | Rvalue::Cast(operand, _) => f(operand),
                         Rvalue::Binary(_, lhs, rhs) => {
                             f(lhs);
@@ -1567,9 +1568,10 @@ impl Statement {
     pub fn visit_operands(&self, f: &mut impl FnMut(&Operand)) {
         match self {
             Statement::Assign(_, rvalue) => match rvalue {
-                Rvalue::Use(operand) | Rvalue::Unary(_, operand) | Rvalue::Cast(operand, _) => {
-                    f(operand)
-                }
+                Rvalue::Use(operand)
+                | Rvalue::Unary(_, operand)
+                | Rvalue::IsCopy(operand)
+                | Rvalue::Cast(operand, _) => f(operand),
                 Rvalue::Binary(_, lhs, rhs) => {
                     f(lhs);
                     f(rhs);
@@ -1837,6 +1839,10 @@ pub enum Rvalue {
     /// The type that `form` makes of the operands, which are of type `type`
     /// (ADR 0125): only in a body marked `comptime` (rule Y1).
     MakeType(TypeForm, Vec<Operand>),
+    /// Whether the type that the operand, of type `type`, names is copy, a
+    /// `bool` (ADR 0131): only in a body marked `comptime` (rule Y1), where the
+    /// operand is not a constant already.
+    IsCopy(Operand),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2038,6 +2044,7 @@ impl fmt::Display for Rvalue {
             Rvalue::Slice { ptr, len } => write!(f, "slice({ptr}, {len})"),
             Rvalue::SliceAddress(place) => write!(f, "address({place})"),
             Rvalue::SliceLen(place) => write!(f, "len({place})"),
+            Rvalue::IsCopy(operand) => write!(f, "is_copy({operand})"),
             Rvalue::MakeType(form, operands) => {
                 let operands: Vec<String> = operands.iter().map(Operand::to_string).collect();
                 let form = match form {

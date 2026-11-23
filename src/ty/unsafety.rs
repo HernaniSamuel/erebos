@@ -643,6 +643,7 @@ fn children_of<'a>(expr: &'a Expr, out: &mut Vec<&'a Expr>) {
         | ExprKind::Assert(e, None, _)
         | ExprKind::Len(e)
         | ExprKind::End(e)
+        | ExprKind::IsCopy(e)
         | ExprKind::Comptime(e)
         | ExprKind::PtrTy { pointee: e, .. }
         | ExprKind::Try(e, _)

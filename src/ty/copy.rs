@@ -12,14 +12,22 @@ use super::{Checker, is_linear};
 /// integer, `bool`, `()`, an enum without payloads, a bit-field struct, a
 /// raw pointer, a shared reference, an array of a copy type, `Option(T)` and
 /// `Result(T, E)` of copy arguments, and a struct or an enum with payloads
-/// declared `#[copy]`. What declares itself is not looked into: the check of
-/// `#[copy]` makes the declaration true. `type` is copy: a type is a value with
-/// nothing to own (ADR 0125). `!`, peripheral types, `[T]` and `{error}` have
-/// no values to move, and are copy here so that they report nothing more.
+/// whose `#[copy]` condition is true (ADR 0131). What declares itself is not
+/// looked into: the check of `#[copy]` makes the declaration true. `type` is
+/// copy: a type is a value with nothing to own (ADR 0125). `!`, peripheral
+/// types, `[T]` and `{error}` have no values to move, and are copy here so
+/// that they report nothing more, as is a type whose condition failed
+/// (reported).
 ///
 /// A struct or an enum is asked of `query` (`Queries::copy_of`, ADR 0131),
 /// which may have to evaluate to answer: hence `&mut`.
 pub fn is_copy(q: &mut Queries, ty: Ty) -> bool {
+    copy_value(q, ty).unwrap_or(true)
+}
+
+/// `is_copy`, but `None` where a condition of `#[copy]` that the answer needs
+/// failed (reported): such a type has no answer (ADR 0131).
+pub fn copy_value(q: &mut Queries, ty: Ty) -> Option<bool> {
     match ty {
         Ty::Unit
         | Ty::Never
@@ -31,22 +39,42 @@ pub fn is_copy(q: &mut Queries, ty: Ty) -> bool {
         | Ty::Peripheral(_)
         // A type is a value with nothing to own (ADR 0125).
         | Ty::Type
-        | Ty::Error => true,
+        | Ty::Error => Some(true),
         // A type computed at compile time is the type it denotes; one that
         // failed was reported (ADR 0125).
         Ty::Computed(id) => match q.computed_type_if_known(id) {
-            Some(computed) => is_copy(q, computed),
-            None => true,
+            Some(computed) => copy_value(q, computed),
+            None => Some(true),
         },
         // A shared reference is copy, a mutable one is not (ADR 0105).
-        Ty::Ref(r) => !r.mutable,
-        Ty::Array(elem, _) => is_copy(q, *elem),
-        Ty::Struct(s) => q.copy_of(Composite::Struct(s.id)),
-        Ty::Applied(applied) => applied.args.iter().all(|&arg| is_copy(q, arg)),
-        Ty::Enum(e) if !e.payloads => true,
+        Ty::Ref(r) => Some(!r.mutable),
+        Ty::Array(elem, _) => copy_value(q, *elem),
+        Ty::Struct(s) => q.copy_value(Composite::Struct(s.id)),
+        Ty::Applied(applied) => {
+            let mut all = Some(true);
+            for &arg in applied.args {
+                all = match (all, copy_value(q, arg)) {
+                    (Some(all), Some(this)) => Some(all && this),
+                    _ => None,
+                };
+            }
+            all
+        }
+        Ty::Enum(e) if !e.payloads => Some(true),
         // `Option(T)` and `Result(T, E)` by their payload types, the others by
-        // their declaration.
-        Ty::Enum(e) => q.copy_of(Composite::Enum(e.id)),
+        // their condition.
+        Ty::Enum(e) => q.copy_value(Composite::Enum(e.id)),
+    }
+}
+
+/// What `is_copy(t)` answers for the type `ty` (ADR 0131): the answer of
+/// `copy_value`, except that `!`, a peripheral type and a slice `[T]` are not
+/// copy, which no value of them could be, and that `{error}` has no answer.
+pub fn type_is_copy(q: &mut Queries, ty: Ty) -> Option<bool> {
+    match ty {
+        Ty::Error => None,
+        Ty::Never | Ty::Peripheral(_) | Ty::Slice(_) => Some(false),
+        _ => copy_value(q, ty),
     }
 }
 
@@ -79,6 +107,16 @@ fn culprit(q: &mut Queries, ty: Ty) -> Option<Ty> {
     }
 }
 
+/// Whether `ty` is a struct or an enum with payloads that has a `#[copy]`
+/// written, whatever its condition says (ADR 0131).
+fn has_copy_attr(q: &Queries, ty: Ty) -> bool {
+    match ty {
+        Ty::Struct(s) => q.struct_def(s.id).copy.is_some(),
+        Ty::Enum(e) => q.enum_def(e.id).copy.is_some(),
+        _ => false,
+    }
+}
+
 /// A help saying what to do instead of copying a value of the non-copy
 /// `ty`: mark the type that makes it non-copy `#[copy]`, or `instead`. A
 /// linear type is never copy, so the mark is not offered for it (ADR 0101).
@@ -89,6 +127,13 @@ fn copy_help(q: &mut Queries, ty: Ty, instead: &str) -> String {
     if is_linear(q, inner) {
         return format!("`{inner}` is linear, so it cannot be copy: {instead}");
     }
+    // The attribute is there already, with a condition that is false: marking
+    // the type again would change nothing (ADR 0131).
+    if has_copy_attr(q, inner) {
+        return format!(
+            "the `#[copy]` condition of `{inner}` is false, so its values are moved: {instead}"
+        );
+    }
     format!("mark `{inner}` with `#[copy]` if its values may be duplicated, or {instead}")
 }
 
@@ -97,7 +142,7 @@ fn copy_help(q: &mut Queries, ty: Ty, instead: &str) -> String {
 /// the program whose fields are all copy and that is not linear, so that the
 /// attribute would be accepted; `None` for any other type.
 pub fn suggest_copy(q: &mut Queries, ty: Ty) -> Option<String> {
-    if is_linear(q, ty) {
+    if is_linear(q, ty) || has_copy_attr(q, ty) {
         return None;
     }
     let fields: Vec<Ty> = match ty {
@@ -230,9 +275,13 @@ pub fn report_struct_copy_fields(q: &mut Queries, id: StructId) {
     let Some(attr) = def.copy else {
         return;
     };
+    // Only a condition that is true declares the type copy (ADR 0131).
+    if q.copy_value(Composite::Struct(id)) != Some(true) {
+        return;
+    }
     for field in def.fields.iter() {
         let what = format!("the field `{}`", field.name);
-        report(q, attr, &def.name, &what, field.span, field.ty);
+        report(q, attr.span, &def.name, &what, field.span, field.ty);
     }
 }
 
@@ -242,6 +291,10 @@ pub fn report_enum_copy_fields(q: &mut Queries, id: EnumId) {
     let Some(attr) = def.copy else {
         return;
     };
+    if q.copy_value(Composite::Enum(id)) != Some(true) {
+        return;
+    }
+    let attr = attr.span;
     for variant in def.variants.iter() {
         let many = variant.payload.len() > 1;
         for (index, payload) in variant.payload.iter().enumerate() {

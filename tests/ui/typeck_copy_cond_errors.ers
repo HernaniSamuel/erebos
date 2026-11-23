@@ -1,0 +1,132 @@
+// emit: mir
+// What a condition of `#[copy]` that fails reports (ADR 0131): its own error,
+// once, and the type that has it is a failed value, so its uses report
+// nothing more and no code using it is built (ADR 0048). A condition that is
+// not a `bool`, one that fails while it is evaluated, and one that needs its
+// own type.
+struct Plain { a: u32 }
+
+#[copy(1)]
+struct NotBool { a: u32 }
+
+#[copy(size_of(u8) / 0 == 0)]
+struct Divides { a: u32 }
+
+fn takes_not_bool(value: NotBool) -> NotBool { value }
+fn takes_divides(value: Divides) -> Divides { value }
+
+// A made type whose condition names itself, and one that fails in one
+// instance only.
+fn Selfish() -> type {
+    #[copy(is_copy(Self))]
+    struct { a: u8 }
+}
+
+fn Picky(comptime N: usize) -> type {
+    #[copy(8 / (N - 1) == 8)]
+    struct { a: u8 }
+}
+
+const Own: type = Selfish();
+const Fine: type = Picky(2);
+const Broken: type = Picky(1);
+
+fn takes_own(value: Own) -> Own { value }
+fn takes_broken(value: Broken) -> Broken { value }
+fn takes_fine(value: Fine) -> Fine { value }
+
+// A condition that fails is no answer: `is_copy` of its type fails without a
+// report, and so does the condition that asks, whose type is a failed value
+// too.
+#[copy(is_copy(Divides))]
+struct Asks { a: u32 }
+
+fn takes_asks(value: Asks) -> Asks { value }
+
+// A struct that reaches a failed value (its length, reported once) is answered
+// by its condition, not by the failure.
+const ZERO: usize = 0;
+
+#[copy]
+struct BadLength { a: [u8; 4 / ZERO] }
+
+#[copy(false)]
+struct BadLengthMoved { a: [u8; 4 / ZERO] }
+
+comptime {
+    assert(is_copy(BadLength));
+    assert(!is_copy(BadLengthMoved));
+    assert(is_copy(Divides));
+    assert(is_copy(NotBool));
+}
+
+// A bad condition on an item that nothing uses, and on an instance that is
+// made and never used, is reported.
+#[copy(2)]
+enum Unused: u8 { A(u8) = 0 }
+
+fn Quiet(comptime N: usize) -> type {
+    #[copy(N / 0 == 0)]
+    struct { a: u8 }
+}
+
+const Made: type = Quiet(3);
+
+// `#[copy]` without an argument on a made struct with a non-copy field type,
+// in one instance and not in another.
+fn Always(comptime T: type) -> type {
+    #[copy]
+    struct { value: T }
+}
+
+const Words: type = Always(u32);
+const Plains: type = Always(Plain);
+
+// A value of a type whose condition is false is moved: its second use is
+// `ty::use-after-move`, whether the condition is written or computed from the
+// arguments of an instance; the same type with a true condition is copied.
+fn Cell(comptime T: type) -> type {
+    #[copy(is_copy(T))]
+    struct { value: T }
+}
+
+fn Slot(comptime T: type) -> type {
+    #[copy(is_copy(T))]
+    enum: u8 { Free = 0, Full(T) = 1 }
+}
+
+#[copy(false)]
+struct Moved { a: Plain }
+
+const WordCell: type = Cell(u32);
+const PlainCell: type = Cell(Plain);
+const PlainSlot: type = Slot(Plain);
+
+fn twice_copy(cell: WordCell) -> u32 { cell.value + cell.value }
+
+fn twice_moved(cell: PlainCell, slot: PlainSlot, moved: Moved) {
+    let first: PlainCell = cell;
+    let second: PlainCell = cell;
+    let third: PlainSlot = slot;
+    let fourth: PlainSlot = slot;
+    let fifth: Moved = moved;
+    let sixth: Moved = moved;
+}
+
+// `is_copy` is a compile-time expression: in a body compiled for the target it
+// is where something is required at compile time, or an error. Its argument is
+// a type.
+fn at_run_time() -> bool { is_copy(u32) }
+
+fn generic_at_run_time(comptime T: type) -> bool { is_copy(T) }
+
+fn uses_generic() -> bool { generic_at_run_time(u8) }
+
+fn at_compile_time(comptime T: type) -> bool {
+    comptime { is_copy(T) }
+}
+
+fn not_a_type() -> bool { comptime { is_copy(5) } }
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

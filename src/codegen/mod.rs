@@ -1678,8 +1678,10 @@ impl<'a, 'ctx> FnCodegen<'a, 'ctx> {
             }
             Rvalue::SliceAddress(place) => return self.read_slice_part(*place, 0),
             Rvalue::SliceLen(place) => return self.read_slice_part(*place, 1),
-            Rvalue::Slice { .. } | Rvalue::MakeType(..) => {
-                unreachable!("a slice is written to its place whole, and a type is never built")
+            Rvalue::Slice { .. } | Rvalue::MakeType(..) | Rvalue::IsCopy(_) => {
+                unreachable!(
+                    "a slice is written to its place whole, and a type is never built or asked"
+                )
             }
         };
         built.expect("builder is positioned").into()

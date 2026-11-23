@@ -1,0 +1,27 @@
+// emit: typeck
+// A maker that nothing evaluates makes no type, so its conditions of `#[copy]`
+// report nothing, whatever they hold (ADR 0129, 0131): one that fails, one
+// that is not a `bool`, one that needs its own type. The same conditions in
+// an instance that is made are `typeck_copy_cond_errors.ers`'s.
+fn Divides(comptime N: usize) -> type {
+    #[copy(N / 0 == 0)]
+    struct { a: u8 }
+}
+
+fn NotBool(comptime N: usize) -> type {
+    #[copy(N)]
+    enum: u8 { Empty = 0, Full(u8) = 1 }
+}
+
+fn Selfish(comptime T: type) -> type {
+    #[copy(is_copy(Self) && is_copy(T))]
+    struct { a: u8 }
+}
+
+fn Cycle(comptime B: bool) -> type {
+    #[copy(is_copy(Cycle(!B)))]
+    struct { a: u8 }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

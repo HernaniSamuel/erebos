@@ -402,7 +402,17 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   `made_values`, but the MIR build does not). Seen since step 9 for variant
   values; the arguments of attributes share it
   (`typeck_made_type_attrs_unevaluated.ers` is a `--emit=typeck` file because
-  of it). (M6.2, step 10)
+  of it), and so does the condition of a made type's `#[copy(e)]`:
+  `#[copy(size_of(u8) / 0 == 0)]` on a non-generic maker's struct is reported
+  under `--emit=mir` (`typeck_copy_cond_unevaluated.ers` has generic makers
+  and `--emit=typeck`). (M6.2, step 10; extended in step 15)
+- The help of a use after a move that the MIR analysis gives (`suggest_copy` in
+  `src/analysis/moves.rs`, ADR 0097) offers `#[copy]` for a type that has
+  `#[copy(false)]`, or a `#[copy(is_copy(T))]` that is false for this `T`,
+  when all its fields are copy; MIR types carry the flag only, not that the
+  attribute is written, so the analysis cannot tell. The type checker's own
+  help (`ty::suggest_copy`) says the condition is false. Adding the fact to
+  `StructRef` and `EnumRef` touches their 27 constructors. (M6.2, step 15)
 - `Queries::generic_symbol_named` scans every instance on each evaluation
   failure, so it costs O(instances), up to 10,000 of them. (M6.1, step 5)
 - `release_held` and `conclude_instances` each recompute `shortest_paths` over

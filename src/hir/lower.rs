@@ -1497,6 +1497,7 @@ fn builtin_fn(name: &str) -> Option<&'static str> {
         "len" => Some("`len(s)` is built in (ADR 0031)"),
         "slice" => Some("`slice(p, n)` is built in (ADR 0031)"),
         "end" => Some("`end(e)` is built in (ADR 0102)"),
+        "is_copy" => Some("`is_copy(t)` is built in (ADR 0131)"),
         _ => None,
     }
 }

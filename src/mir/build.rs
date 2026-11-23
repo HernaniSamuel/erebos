@@ -1177,6 +1177,23 @@ impl Builder<'_, '_> {
                 }
                 Operand::Const(Const::Unit)
             }
+            // The answer for a type that is a constant, known now; asked when
+            // the body runs for one computed by it (ADR 0131).
+            hir::ExprKind::IsCopy(operand) => match self.expr(operand) {
+                Operand::Const(Const::Type(number, _)) => {
+                    match self.q.type_is_copy(u64::from(number)) {
+                        Some(copy) => Operand::Const(Const::Bool(copy)),
+                        // A condition that failed, reported there: the body
+                        // is not used.
+                        None => {
+                            self.failed = true;
+                            Operand::Const(Const::Bool(false))
+                        }
+                    }
+                }
+                operand if self.current.is_some() => self.temp(ty, Rvalue::IsCopy(operand)),
+                _ => Operand::Const(Const::Bool(false)),
+            },
             hir::ExprKind::Slice(pointer, len) => {
                 let mut ptr = self.expr(pointer);
                 // Read now if evaluating the length could assign it.

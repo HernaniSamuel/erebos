@@ -1,0 +1,71 @@
+// emit: hir
+// The argument of `#[copy]` (ADR 0131): the other rules of ADR 0096 hold
+// whatever the condition is. It is misplaced on a bit-field struct, an enum
+// without payloads and a function; given twice it is a duplicate; with
+// `#[linear]` it is a conflict, true or false, since the conflict is in what
+// is written. A condition names constants and `Self` and the parameters of a
+// maker, and what it names that is nothing is reported, as in any
+// expression. `is_copy` is built in, so no item may take its name, and it
+// takes one argument.
+#[copy(true)]
+struct Flags: u8 { ready: bool at 0 }
+
+#[copy(false)]
+enum Color: u8 { Red = 0, Green = 1 }
+
+#[copy(is_copy(u8))]
+fn f() {}
+
+#[copy(true)]
+#[copy(false)]
+struct Twice { x: u8 }
+
+#[copy(true)]
+#[copy]
+enum TwiceEnum: u8 { A(u8) = 0 }
+
+#[linear]
+#[copy(true)]
+struct LinearTrue { x: u8 }
+
+#[copy(false)]
+#[linear]
+struct LinearFalse { x: u8 }
+
+// Accepted: a condition of every form, `#[copy]` alone and `#[copy(true)]`.
+const ENABLED: bool = true;
+
+#[copy(ENABLED)]
+struct Constant { x: u8 }
+
+#[copy(ENABLED && is_copy(Constant))]
+struct Both { x: Constant }
+
+#[copy]
+#[align(8)]
+struct Aligned { x: u8 }
+
+// A name that is nothing, and a local of the function around a made type.
+#[copy(MISSING)]
+struct Missing { x: u8 }
+
+fn Maker(comptime T: type) -> type {
+    #[copy(is_copy(T) && is_copy(U))]
+    struct { value: T }
+}
+
+fn Local() -> type {
+    let flag: bool = true;
+    #[copy(flag)]
+    struct { value: u8 }
+}
+
+fn is_copy(t: type) -> bool { true }
+
+fn calls() {
+    is_copy();
+    is_copy(u8, u8);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

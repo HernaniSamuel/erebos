@@ -1447,6 +1447,14 @@ impl<'a> Checker<'a> {
                     );
                 }
             }
+            Rvalue::IsCopy(operand) => {
+                if let Some(ty) = self.operand(operand)
+                    && ty != Ty::Type
+                {
+                    self.violation("T5", format!("`is_copy` takes a type, not `{ty}`"));
+                }
+                self.fit("`is_copy`", Ty::Bool, dest);
+            }
             Rvalue::MakeType(form, operands) => {
                 let wanted = match form {
                     super::TypeForm::Made { .. } => 0,

@@ -1,0 +1,165 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/resolve_copy_cond_errors.ers
+---
+--- errors ---
+resolve::misplaced-attribute
+
+  × `#[copy]` applies only to structs, other than bit-field structs, and enums with payloads
+    ╭─[resolve_copy_cond_errors.ers:10:1]
+  9 │ // takes one argument.
+ 10 │ #[copy(true)]
+    · ──────┬──────
+    ·       ╰── not allowed on a bit-field struct
+ 11 │ struct Flags: u8 { ready: bool at 0 }
+    ╰────
+  help: `#[copy]` lets the values of a struct or of an enum with payloads be copied; a bit-field
+        struct and an enum without payloads are copy already, and no other item has values (ADR
+        0096)
+resolve::misplaced-attribute
+
+  × `#[copy]` applies only to structs, other than bit-field structs, and enums with payloads
+    ╭─[resolve_copy_cond_errors.ers:13:1]
+ 12 │ 
+ 13 │ #[copy(false)]
+    · ───────┬──────
+    ·        ╰── not allowed on an enum without payloads
+ 14 │ enum Color: u8 { Red = 0, Green = 1 }
+    ╰────
+  help: `#[copy]` lets the values of a struct or of an enum with payloads be copied; a bit-field
+        struct and an enum without payloads are copy already, and no other item has values (ADR
+        0096)
+resolve::misplaced-attribute
+
+  × `#[copy]` applies only to structs, other than bit-field structs, and enums with payloads
+    ╭─[resolve_copy_cond_errors.ers:16:1]
+ 15 │ 
+ 16 │ #[copy(is_copy(u8))]
+    · ──────────┬─────────
+    ·           ╰── not allowed on a function
+ 17 │ fn f() {}
+    ╰────
+  help: `#[copy]` lets the values of a struct or of an enum with payloads be copied; a bit-field
+        struct and an enum without payloads are copy already, and no other item has values (ADR
+        0096)
+resolve::duplicate-attribute
+
+  × `#[copy]` is given more than once
+    ╭─[resolve_copy_cond_errors.ers:20:1]
+ 18 │ 
+ 19 │ #[copy(true)]
+    · ──────┬──────
+    ·       ╰── first given here
+ 20 │ #[copy(false)]
+    · ───────┬──────
+    ·        ╰── given again here
+ 21 │ struct Twice { x: u8 }
+    ╰────
+resolve::duplicate-attribute
+
+  × `#[copy]` is given more than once
+    ╭─[resolve_copy_cond_errors.ers:24:1]
+ 22 │ 
+ 23 │ #[copy(true)]
+    · ──────┬──────
+    ·       ╰── first given here
+ 24 │ #[copy]
+    · ───┬───
+    ·    ╰── given again here
+ 25 │ enum TwiceEnum: u8 { A(u8) = 0 }
+    ╰────
+resolve::conflicting-attributes
+
+  × `#[copy]` and `#[linear]` cannot be combined
+    ╭─[resolve_copy_cond_errors.ers:28:1]
+ 26 │ 
+ 27 │ #[linear]
+    · ────┬────
+    ·     ╰── its values must not be copied
+ 28 │ #[copy(true)]
+    · ──────┬──────
+    ·       ╰── its values are copied
+ 29 │ struct LinearTrue { x: u8 }
+    ╰────
+  help: a linear value must be consumed exactly once, which a copy would defeat (ADR 0101)
+resolve::conflicting-attributes
+
+  × `#[copy]` and `#[linear]` cannot be combined
+    ╭─[resolve_copy_cond_errors.ers:31:1]
+ 30 │ 
+ 31 │ #[copy(false)]
+    · ───────┬──────
+    ·        ╰── its values are copied
+ 32 │ #[linear]
+    · ────┬────
+    ·     ╰── its values must not be copied
+ 33 │ struct LinearFalse { x: u8 }
+    ╰────
+  help: a linear value must be consumed exactly once, which a copy would defeat (ADR 0101)
+resolve::unknown-name
+
+  × cannot find `MISSING` in this scope
+    ╭─[resolve_copy_cond_errors.ers:49:8]
+ 48 │ // A name that is nothing, and a local of the function around a made type.
+ 49 │ #[copy(MISSING)]
+    ·        ───┬───
+    ·           ╰── not found
+ 50 │ struct Missing { x: u8 }
+    ╰────
+resolve::unknown-name
+
+  × cannot find `U` in this scope
+    ╭─[resolve_copy_cond_errors.ers:53:34]
+ 52 │ fn Maker(comptime T: type) -> type {
+ 53 │     #[copy(is_copy(T) && is_copy(U))]
+    ·                                  ┬
+    ·                                  ╰── not found
+ 54 │     struct { value: T }
+    ╰────
+resolve::unknown-name
+
+  × cannot find `flag` in this scope
+    ╭─[resolve_copy_cond_errors.ers:59:12]
+ 58 │     let flag: bool = true;
+ 59 │     #[copy(flag)]
+    ·            ──┬─
+    ·              ╰── a variable of the function, which a made type does not see
+ 60 │     struct { value: u8 }
+    ╰────
+  help: the members of a made type see the items of the module, the `comptime` parameters of its
+        function and `Self`, but none of its variables: write the expression in the member, or
+        compute it with a function (ADR 0129)
+resolve::reserved-name
+
+  × `is_copy` is a reserved name
+    ╭─[resolve_copy_cond_errors.ers:63:4]
+ 62 │ 
+ 63 │ fn is_copy(t: type) -> bool { true }
+    ·    ───┬───
+    ·       ╰── a built-in function has this name
+ 64 │ 
+    ╰────
+  help: `is_copy(t)` is built in (ADR 0131)
+ty::wrong-arg-count
+
+  × `is_copy` takes 1 argument, but 0 were given
+    ╭─[resolve_copy_cond_errors.ers:66:5]
+ 65 │ fn calls() {
+ 66 │     is_copy();
+    ·     ────┬────
+    ·         ╰── in this call
+ 67 │     is_copy(u8, u8);
+    ╰────
+  help: `is_copy(t)` takes one type and says whether it is copy (ADR 0131)
+ty::wrong-arg-count
+
+  × `is_copy` takes 1 argument, but 2 were given
+    ╭─[resolve_copy_cond_errors.ers:67:5]
+ 66 │     is_copy();
+ 67 │     is_copy(u8, u8);
+    ·     ───────┬───────
+    ·            ╰── in this call
+ 68 │ }
+    ╰────
+  help: `is_copy(t)` takes one type and says whether it is copy (ADR 0131)

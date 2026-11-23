@@ -861,6 +861,28 @@ pub enum Comptime {
     /// A type written with a part computed at compile time: a path to a
     /// constant, a call (ADR 0125). Its value is of type `type`.
     Type,
+    /// The condition of a `#[copy(e)]`, a `bool` (ADR 0131).
+    Copy,
+}
+
+/// `#[copy]` or `#[copy(e)]` on a struct or an enum with payloads (ADR 0096,
+/// 0131).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CopyAttr {
+    /// The span of the attribute.
+    pub span: Span,
+    pub cond: CopyCond,
+}
+
+/// The condition of `#[copy]`: a `bool` required at compile time (ADR 0029,
+/// 0131), known when it is `true` or `false` written, or when the attribute has
+/// no argument (`true`), else computed by a body of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CopyCond {
+    Known(bool),
+    /// A body of type `bool`; for a made type, part of the function that makes
+    /// it, evaluated in each instance.
+    Comptime(FnId),
 }
 
 /// `struct Name { field: Type, ... }` (ADR 0021)
@@ -883,9 +905,9 @@ pub struct StructDef {
     pub packed: bool,
     /// `#[align(N)]`, with the span of `N` (ADR 0022).
     pub align: Option<(ArrayLen, Span)>,
-    /// `#[copy]`, with the span of the attribute: its values are copy, which
-    /// `ty::copy-field-not-copy` makes true (ADR 0096).
-    pub copy: Option<Span>,
+    /// `#[copy]` or `#[copy(e)]` (ADR 0096, 0131): its values are copy when the
+    /// condition is true, which `ty::copy-field-not-copy` makes true.
+    pub copy: Option<CopyAttr>,
     /// `#[linear]`, with the span of the attribute: its values must be
     /// consumed (ADR 0101).
     pub linear: Option<Span>,
@@ -936,17 +958,17 @@ pub enum MadeTypeKind {
         fields: Vec<FieldDef>,
         packed: bool,
         align: Option<(ArrayLen, Span)>,
-        copy: Option<Span>,
+        copy: Option<CopyAttr>,
         linear: Option<Span>,
     },
     /// `enum: Int { Variant = value, ... }`: each variant's value is a body
-    /// of type `Int`, part of the function that makes the type. `copy` is the
-    /// span of `#[copy]`, if written (an enum with payloads only).
+    /// of type `Int`, part of the function that makes the type. `copy` is
+    /// `#[copy]`, if written (an enum with payloads only).
     Enum {
         int: IntTy,
         int_span: Span,
         variants: Vec<VariantDef>,
-        copy: Option<Span>,
+        copy: Option<CopyAttr>,
     },
 }
 
@@ -1102,11 +1124,11 @@ pub struct EnumDef {
     /// Set when the enum is lowered; for a made enum, once its members are
     /// computed (ADR 0129).
     pub variants: Variants,
-    /// `#[copy]` on an enum with payloads, with the span of the attribute
-    /// (ADR 0096). `None` for an `Option(T)` or a `Result(T, E)`, which are
-    /// copy when their arguments are, and for an enum without payloads, which
-    /// is copy whatever this says.
-    pub copy: Option<Span>,
+    /// `#[copy]` or `#[copy(e)]` on an enum with payloads (ADR 0096, 0131).
+    /// `None` for an `Option(T)` or a `Result(T, E)`, which are copy when their
+    /// arguments are, and for an enum without payloads, which is copy whatever
+    /// this says.
+    pub copy: Option<CopyAttr>,
     /// The functions of the enum, in the order of its `impl` blocks and,
     /// within one, as written; they share its namespace with its variants
     /// (ADR 0113). None for an `Option(T)` or a `Result(T, E)`.
@@ -1832,6 +1854,9 @@ pub enum ExprKind {
     Len(Box<Expr>),
     /// `end(e)`, built in (ADR 0102): ends the value of a `#[linear]` struct.
     End(Box<Expr>),
+    /// `is_copy(t)`, built in (ADR 0131): whether the type `t` is copy, a
+    /// `bool` known at compile time.
+    IsCopy(Box<Expr>),
     /// `slice(p, n)`, built in (ADR 0031): a slice of `n` elements from `p`.
     Slice(Box<Expr>, Box<Expr>),
     /// `size_of(T)`, a `usize` constant.
@@ -2175,6 +2200,7 @@ impl Expr {
             | ExprKind::Assert(e, None, _)
             | ExprKind::Len(e)
             | ExprKind::End(e)
+            | ExprKind::IsCopy(e)
             | ExprKind::Comptime(e)
             | ExprKind::PtrTy { pointee: e, .. }
             | ExprKind::Try(e, _) => e.walk(f),

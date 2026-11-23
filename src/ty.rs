@@ -23,8 +23,8 @@ use crate::span::Span;
 
 pub use asm::{AsmChecked, AsmPiece};
 pub use copy::{
-    copy_declaration_fails, is_copy, report_copy_fields, report_enum_copy_fields,
-    report_struct_copy_fields, suggest_copy,
+    copy_declaration_fails, copy_value, is_copy, report_copy_fields, report_enum_copy_fields,
+    report_struct_copy_fields, suggest_copy, type_is_copy,
 };
 pub use dump::dump;
 pub use linear::{has_linear_elements, is_linear, report_linear_arrays, report_linear_statics};
@@ -1490,6 +1490,12 @@ impl Checker<'_, '_> {
             ExprKind::End(operand) => {
                 self.end(f, expr, operand);
                 Ty::Unit
+            }
+            // A type, whatever its form; the answer is known at compile time
+            // (ADR 0131).
+            ExprKind::IsCopy(operand) => {
+                self.check(f, operand, Some(Ty::Type));
+                Ty::Bool
             }
             ExprKind::Slice(pointer, len) => self.make_slice(f, pointer, len),
             // The block's type, as any block's: the mask changes no type

@@ -1,0 +1,40 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_copy_cond_cycle_b.ers
+---
+--- errors ---
+ty::cycle
+
+  × whether `Second` is copy depends on its own value
+    ╭─[typeck_copy_cond_cycle_b.ers:8:8]
+  7 │ // of the cycle is a failed value, and so is whatever asks about one of them.
+  8 │ #[copy(is_copy(First))]
+    ·        ───────┬──────
+    ·               ╰── needed while computing itself
+  9 │ struct Second { a: u32 }
+ 10 │ 
+ 11 │ #[copy(is_copy(Second))]
+    ·        ───────┬───────
+    ·               ╰── through whether `First` is copy
+ 12 │ struct First { a: u32 }
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+
+  the cycle is whether `Second` is copy, then whether `First` is copy, and again whether `Second`
+  is copy
+ty::cycle
+
+  × whether `Flip(false)` is copy depends on its own value
+    ╭─[typeck_copy_cond_cycle_b.ers:25:12]
+ 24 │ fn Flip(comptime B: bool) -> type {
+ 25 │     #[copy(is_copy(Flip(!B)))]
+    ·            ────────┬────────
+    ·                    ╰── needed while computing itself
+ 26 │     struct { a: u8 }
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+
+  the cycle is whether `Flip(false)` is copy, then whether `Flip(true)` is copy, and again whether
+  `Flip(false)` is copy
+  in `Flip(false)`, called at typeck_copy_cond_cycle_b.ers:29:23

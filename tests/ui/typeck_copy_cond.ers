@@ -1,0 +1,116 @@
+// emit: typeck
+// `#[copy(e)]` (ADR 0131): the type is copy when the condition, a `bool`
+// required at compile time, is true. `#[copy]` alone is `#[copy(true)]`, and
+// `#[copy(false)]` is the type that is not copy, as without the attribute. The
+// condition of a made type is computed in each instance, from its `comptime`
+// parameters, with `is_copy`, which is built in and answers for every type.
+struct Plain { a: u32 }
+
+#[copy(true)]
+struct Yes { a: u32 }
+
+#[copy(false)]
+struct No { a: u32 }
+
+const ENABLED: bool = true;
+
+#[copy(ENABLED)]
+struct FromConstant { a: u32 }
+
+#[copy(ENABLED && size_of(u32) == 4)]
+struct Computed { a: u32 }
+
+#[copy(is_copy(Yes))]
+struct FollowsYes { value: Yes }
+
+#[copy(true)]
+enum Shape: u8 { Dot(u32) = 0, Empty = 1 }
+
+#[copy(false)]
+enum Moved: u8 { Dot(u32) = 0, Empty = 1 }
+
+// The condition of a made type, from its parameters.
+fn Cell(comptime T: type) -> type {
+    #[copy(is_copy(T))]
+    struct { value: T }
+}
+
+fn Slot(comptime T: type) -> type {
+    #[copy(is_copy(T))]
+    enum: u8 { Free = 0, Full(T) = 1 }
+}
+
+fn Flag(comptime B: bool) -> type {
+    #[copy(B)]
+    struct { a: u8 }
+}
+
+fn Bare(comptime T: type) -> type {
+    #[copy]
+    struct { value: T }
+}
+
+// A peripheral type has no value, so it is not copy.
+peripheral Channel {
+    read write data: u32 at 0,
+}
+
+// A condition that names `Self`: a type is not copy because it is a made type.
+fn Named() -> type {
+    #[copy(!is_copy(*const Self))]
+    struct { a: u8 }
+}
+
+// Only the condition is read: a struct holding a pointer to the type that
+// asks about it is no cycle.
+#[copy]
+struct Holder { back: *const Cursor(Holder) }
+
+fn Cursor(comptime T: type) -> type {
+    #[copy(is_copy(T))]
+    struct { item: T }
+}
+
+// `is_copy` of each kind of type.
+comptime {
+    assert(is_copy(u32));
+    assert(is_copy(bool));
+    assert(is_copy(()));
+    assert(is_copy(type));
+    assert(is_copy(*const u8));
+    assert(is_copy(*mut u8));
+    assert(is_copy(&u8));
+    assert(!is_copy(&mut u8));
+    assert(is_copy([u8; 4]));
+    assert(is_copy(Option(u8)));
+    assert(is_copy(Shape));
+    assert(!is_copy(Plain));
+    assert(is_copy(Yes));
+    assert(!is_copy(No));
+    assert(is_copy(FromConstant));
+    assert(is_copy(Computed));
+    assert(is_copy(FollowsYes));
+    assert(!is_copy(Moved));
+    assert(is_copy(Cell(u32)));
+    assert(!is_copy(Cell(Plain)));
+    assert(is_copy(Slot(u8)));
+    assert(!is_copy(Slot(Plain)));
+    assert(is_copy(Flag(true)));
+    assert(!is_copy(Flag(false)));
+    assert(is_copy(Bare(u8)));
+    assert(is_copy([Cell(u8); 2]));
+    assert(!is_copy([Cell(Plain); 2]));
+    assert(is_copy(Option(Cell(u8))));
+    assert(!is_copy(Option(Cell(Plain))));
+    assert(!is_copy(Named()));
+    assert(is_copy(Cursor(Holder)));
+    assert(is_copy(Holder));
+    // No kind of its own: not copy.
+    assert(!is_copy(!));
+    assert(!is_copy(Channel));
+    assert(!is_copy([u8]));
+    assert(is_copy(*const Channel));
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

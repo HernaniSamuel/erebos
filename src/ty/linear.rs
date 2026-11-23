@@ -447,6 +447,7 @@ fn operands_of<'a>(expr: &'a Expr, operands: &mut Vec<&'a Expr>, blocks: &mut Ve
         | ExprKind::Assert(e, None, _)
         | ExprKind::Len(e)
         | ExprKind::End(e)
+        | ExprKind::IsCopy(e)
         | ExprKind::Comptime(e)
         | ExprKind::PtrTy { pointee: e, .. }
         | ExprKind::Try(e, _)

@@ -749,11 +749,15 @@ impl Lowerer<'_> {
             // Built in, whatever else has the name (ADR 0031).
             ast::ExprKind::Call(path, args)
                 if let Some(name) = plain_name(path)
-                    && matches!(name.name.as_str(), "len" | "slice" | "end") =>
+                    && matches!(name.name.as_str(), "len" | "slice" | "end" | "is_copy") =>
             {
                 let mut args: Vec<Expr> = args.iter().map(|arg| self.expr(arg)).collect();
                 let (params, help) = match name.name.as_str() {
                     "len" => (1, "`len(s)` gives the length of one slice (ADR 0031)"),
+                    "is_copy" => (
+                        1,
+                        "`is_copy(t)` takes one type and says whether it is copy (ADR 0131)",
+                    ),
                     "end" => (
                         1,
                         "`end(e)` ends one value of a `#[linear]` struct (ADR 0102)",
@@ -785,6 +789,7 @@ impl Lowerer<'_> {
                 match args.pop() {
                     Some(len) => ExprKind::Slice(first, Box::new(len)),
                     None if name.name == "end" => ExprKind::End(first),
+                    None if name.name == "is_copy" => ExprKind::IsCopy(first),
                     None => ExprKind::Len(first),
                 }
             }

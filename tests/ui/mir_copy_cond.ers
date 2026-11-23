@@ -1,0 +1,63 @@
+// emit: mir
+// A made type copy in one instance and moved in another (ADR 0131): the MIR
+// shows each instance's values read with `copy` or `move` by the condition of
+// its `#[copy]`. Items too: a struct with a condition that is true is copied,
+// and one with a false condition is moved.
+struct Plain { a: u32 }
+
+fn Cell(comptime T: type) -> type {
+    #[copy(is_copy(T))]
+    struct { value: T }
+}
+
+fn Slot(comptime T: type) -> type {
+    #[copy(is_copy(T))]
+    enum: u8 { Free = 0, Full(T) = 1 }
+}
+
+const Words: type = Cell(u32);
+const Plains: type = Cell(Plain);
+const WordSlot: type = Slot(u32);
+const PlainSlot: type = Slot(Plain);
+
+#[copy(size_of(u32) == 4)]
+struct Yes { a: u32 }
+
+#[copy(size_of(u32) == 8)]
+struct No { a: u32 }
+
+fn copies(cell: Words) -> u32 {
+    let first: Words = cell;
+    let second: Words = cell;
+    first.value + second.value
+}
+
+fn moves(cell: Plains) -> Plains {
+    let first: Plains = cell;
+    first
+}
+
+fn copies_slot(slot: WordSlot) -> WordSlot {
+    let first: WordSlot = slot;
+    let second: WordSlot = slot;
+    second
+}
+
+fn moves_slot(slot: PlainSlot) -> PlainSlot {
+    let first: PlainSlot = slot;
+    first
+}
+
+fn copies_item(value: Yes) -> u32 {
+    let first: Yes = value;
+    let second: Yes = value;
+    first.a + second.a
+}
+
+fn moves_item(value: No) -> No {
+    let first: No = value;
+    first
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

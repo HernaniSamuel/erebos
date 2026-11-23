@@ -1396,6 +1396,15 @@ impl Interp<'_, '_> {
                 self.read_at(len, span)
             }
             Rvalue::Slice { .. } => unreachable!("a slice is written to its place whole"),
+            // Whether the type is copy, which may evaluate a condition; one
+            // that failed has no answer, and nothing more is told (ADR 0131).
+            Rvalue::IsCopy(operand) => {
+                let number = self.operand(operand, span)?.int();
+                match self.q.type_is_copy(number) {
+                    Some(copy) => Ok(Scalar::Int(u64::from(copy))),
+                    None => Err(Failure::Poisoned),
+                }
+            }
             Rvalue::MakeType(form, operands) => {
                 let mut numbers = Vec::with_capacity(operands.len());
                 for operand in operands {

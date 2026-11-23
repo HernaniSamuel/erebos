@@ -82,6 +82,8 @@ enum Item {
     Value(InstanceId),
     /// The value of a variant (ADR 0035).
     Discriminant(EnumId, u32),
+    /// The condition of the `#[copy]` of a struct or an enum (ADR 0131).
+    Copy(Composite),
     /// The members of a struct or an enum that a function made (ADR 0129).
     Members(Made),
     Layout(StructId),
@@ -134,6 +136,7 @@ fn describe(q: &Queries, f: &hir::Fn) -> String {
         Some(Comptime::Block) => "this `comptime` block".to_owned(),
         Some(Comptime::Value) => "this value".to_owned(),
         Some(Comptime::Type) => "this type".to_owned(),
+        Some(Comptime::Copy) => "the condition of `#[copy]`".to_owned(),
         Some(Comptime::Discriminant(id, index)) => variant_name(q.enum_def(id), index),
         Some(Comptime::Bits(id, index)) => {
             let def = hir.bit_struct(id);
@@ -430,12 +433,13 @@ pub struct Queries<'h> {
     /// Whether each enum, once checked, has every value computed and no
     /// two alike (ADR 0035).
     enums_ok: Vec<Option<bool>>,
-    /// Whether each struct is copy, once asked (`copy_of`, ADR 0131); indexed
-    /// as `layouts`.
-    struct_copies: Vec<Option<bool>>,
+    /// Whether each struct is copy, by its condition (`copy_value`, ADR
+    /// 0131); `None` inside if the condition failed (reported). Indexed as
+    /// `layouts`.
+    struct_copies: Vec<State<Option<bool>>>,
     /// Whether each enum with payloads that is no `Option` or `Result` is
-    /// copy, once asked; indexed as `enums_ok`.
-    enum_copies: Vec<Option<bool>>,
+    /// copy, as the structs are; indexed as `enums_ok`.
+    enum_copies: Vec<State<Option<bool>>>,
     /// The alignment of each static; `None` if its type has no layout
     /// (reported).
     static_aligns: Vec<Option<Option<u64>>>,
@@ -555,8 +559,8 @@ impl<'h> Queries<'h> {
                 .map(|e| e.variants.iter().map(|_| State::NotStarted).collect())
                 .collect(),
             enums_ok: vec![None; hir.enums.len()],
-            struct_copies: vec![None; hir.structs.len()],
-            enum_copies: vec![None; hir.enums.len()],
+            struct_copies: vec![State::NotStarted; hir.structs.len()],
+            enum_copies: vec![State::NotStarted; hir.enums.len()],
             static_aligns: vec![None; hir.statics.len()],
             fn_aligns: vec![None; hir.fns.len()],
             mir_statics: vec![None; hir.statics.len()],
@@ -1528,6 +1532,14 @@ impl<'h> Queries<'h> {
             self.report_containment_cycle(&types);
             return false;
         }
+        // Conditions of `#[copy]` that need each other (ADR 0131).
+        if self.in_progress[at..]
+            .iter()
+            .any(|p| matches!(p.item, Item::Copy(_)))
+        {
+            self.report_copy_cycle(at);
+            return false;
+        }
         // Asked for again within the cycle reported already.
         if std::mem::replace(&mut self.in_progress[at].cycle_reported, true) {
             return false;
@@ -1560,6 +1572,68 @@ impl<'h> Queries<'h> {
         self.diags
             .push(diag.help("break the cycle: a value cannot depend on itself (ADR 0028)"));
         false
+    }
+
+    /// `ty::cycle` for a cycle of items that holds conditions of `#[copy]`,
+    /// the item `at` of `in_progress` asked again (ADR 0131). It names the
+    /// conditions only, starting at the one that comes first in the order the
+    /// compiler numbers files and offsets, and between instances of one made
+    /// type that share a position, at the one whose symbol comes first, so that
+    /// which body asked first changes nothing; what lies between them (a
+    /// constant, a function) is no part of it.
+    fn report_copy_cycle(&mut self, at: usize) {
+        if std::mem::replace(&mut self.in_progress[at].cycle_reported, true) {
+            return;
+        }
+        let mut conditions: Vec<(Composite, Span, String)> = Vec::new();
+        for progress in &self.in_progress[at..] {
+            if let (Item::Copy(composite), Some(span)) = (progress.item, progress.span) {
+                conditions.push((composite, span, progress.what.clone()));
+            }
+        }
+        let symbol = |q: &Self, composite: Composite| {
+            q.made_of(composite)
+                .map(|made| q.instance_symbol(q.made_instance(made)))
+        };
+        let first = (0..conditions.len())
+            .min_by_key(|&index| {
+                let (composite, span, _) = &conditions[index];
+                (span.file, span.lo, symbol(self, *composite))
+            })
+            .unwrap_or(0);
+        conditions.rotate_left(first);
+        let mut diag = Diagnostic::error(
+            "ty::cycle",
+            format!("{} depends on its own value", conditions[0].2),
+        );
+        let mut seen: Vec<Span> = Vec::new();
+        for (index, (_, span, what)) in conditions.iter().enumerate() {
+            if seen.contains(span) {
+                continue;
+            }
+            seen.push(*span);
+            diag = if index == 0 {
+                diag.label(*span, "needed while computing itself")
+            } else {
+                diag.label(*span, format!("through {what}"))
+            };
+        }
+        if conditions.len() > 1 {
+            let names: Vec<&str> = conditions
+                .iter()
+                .map(|(_, _, what)| what.as_str())
+                .collect();
+            diag = diag.note(format!(
+                "the cycle is {}, and again {}",
+                names.join(", then "),
+                names[0]
+            ));
+        }
+        if let Some(symbol) = symbol(self, conditions[0].0) {
+            diag = diag.in_instance(symbol);
+        }
+        self.diags
+            .push(diag.help("break the cycle: a value cannot depend on itself (ADR 0028)"));
     }
 
     fn finish(&mut self, item: Item) {
@@ -2318,7 +2392,7 @@ impl<'h> Queries<'h> {
         self.mir_enums.push(None);
         self.discriminants.push(vec![State::NotStarted; variants]);
         self.enums_ok.push(None);
-        self.enum_copies.push(None);
+        self.enum_copies.push(State::NotStarted);
     }
 
     /// The definition of the enum `id`: a declared one, or an `Option(T)`
@@ -2343,45 +2417,161 @@ impl<'h> Queries<'h> {
         }
     }
 
-    /// Whether the struct or enum `composite` is copy (ADR 0096, 0131),
-    /// computed once and kept: a struct, or an enum with payloads, by its
-    /// `#[copy]`, declared or made, and an `Option(T)` or `Result(T, E)` by
-    /// its payload types, each asked in turn (not kept: a type computed at
-    /// compile time among them may not be known yet, and counts as copy then,
-    /// `ty::is_copy`). It takes `&mut self` for what the question will need:
-    /// the members of a made type, and the evaluation of a condition, are
-    /// computed on the way (ADR 0131). It does not special-case an enum
-    /// without payloads (copy whatever it says): `ty::is_copy` does, and does
-    /// not ask.
+    /// Whether the struct or enum `composite` is copy (ADR 0096, 0131), as
+    /// `copy_value` says; one whose condition failed, which was reported,
+    /// counts as copy, so that nothing more is said of its uses
+    /// (`ty::is_copy`).
     pub fn copy_of(&mut self, composite: Composite) -> bool {
-        match composite {
-            Composite::Struct(id) => {
-                let index = id.0 as usize;
-                if let Some(copy) = self.struct_copies[index] {
-                    return copy;
-                }
-                let copy = self.struct_def(id).copy.is_some();
-                self.struct_copies[index] = Some(copy);
-                copy
+        self.copy_value(composite).unwrap_or(true)
+    }
+
+    /// Whether the struct or enum `composite` is copy (ADR 0096, 0131): the
+    /// value of its `#[copy]` condition and nothing else, computed once and
+    /// kept; `false` without the attribute. `None` if the condition failed
+    /// (reported, or its cause was) or cannot be computed: the type is then a
+    /// failed value (ADR 0048). An `Option(T)` or `Result(T, E)` is copy by its
+    /// payload types, each asked in turn and not kept: a type computed at
+    /// compile time among them may not be known yet, and counts as copy then
+    /// (`ty::is_copy`). It does not special-case an enum without payloads
+    /// (copy whatever it says): `ty::is_copy` does, and does not ask.
+    ///
+    /// It takes `&mut self` for what the question needs: the members of a made
+    /// type are computed first, its condition with them (ADR 0129, 0131), and
+    /// the condition is evaluated. A condition asked while it is being
+    /// evaluated is `ty::cycle` (`start`).
+    pub fn copy_value(&mut self, composite: Composite) -> Option<bool> {
+        if let Composite::Enum(id) = composite
+            && self.builtin_enum(id).is_some()
+        {
+            let payloads: Vec<hir::Ty> = (self.enum_def(id).variants.iter())
+                .flat_map(|variant| &variant.payload)
+                .map(|value| value.ty)
+                .collect();
+            let mut copy = Some(true);
+            for ty in payloads {
+                copy = match (copy, ty::copy_value(self, ty)) {
+                    (Some(all), Some(this)) => Some(all && this),
+                    _ => None,
+                };
             }
-            Composite::Enum(id) => {
-                let index = id.0 as usize;
-                if let Some(copy) = self.enum_copies[index] {
-                    return copy;
-                }
-                let def = self.enum_def(id);
-                if self.builtin_enum(id).is_some() {
-                    let payloads: Vec<hir::Ty> = (def.variants.iter())
-                        .flat_map(|variant| &variant.payload)
-                        .map(|value| value.ty)
-                        .collect();
-                    return payloads.into_iter().all(|ty| ty::is_copy(self, ty));
-                }
-                let copy = def.copy.is_some();
-                self.enum_copies[index] = Some(copy);
-                copy
-            }
+            return copy;
         }
+        if let Some(made) = self.made_of(composite)
+            && matches!(self.made_members(made), State::NotStarted)
+            && !self.try_compute_members(made)
+        {
+            return None;
+        }
+        match self.copy_state(composite) {
+            State::Done(copy) => copy,
+            State::InProgress => {
+                // Asked again while it is evaluated: a cycle, reported.
+                if let Some(hir::CopyAttr {
+                    cond: hir::CopyCond::Comptime(body),
+                    ..
+                }) = self.copy_attr(composite)
+                {
+                    let (span, what) = self.copy_item(composite, body);
+                    self.start(Item::Copy(composite), span, what);
+                }
+                None
+            }
+            State::NotStarted => self.compute_copy(composite),
+        }
+    }
+
+    /// The struct or enum that a function made, if `composite` is one.
+    fn made_of(&self, composite: Composite) -> Option<Made> {
+        match composite {
+            Composite::Struct(id) => self.made_index(id).map(Made::Struct),
+            Composite::Enum(id) => self.made_enum_index(id).map(Made::Enum),
+        }
+    }
+
+    fn copy_state(&self, composite: Composite) -> State<Option<bool>> {
+        match composite {
+            Composite::Struct(id) => self.struct_copies[id.0 as usize],
+            Composite::Enum(id) => self.enum_copies[id.0 as usize],
+        }
+    }
+
+    fn set_copy_state(&mut self, composite: Composite, state: State<Option<bool>>) {
+        match composite {
+            Composite::Struct(id) => self.struct_copies[id.0 as usize] = state,
+            Composite::Enum(id) => self.enum_copies[id.0 as usize] = state,
+        }
+    }
+
+    /// The `#[copy]` of the struct or enum `composite`, if it has one.
+    pub fn copy_attr(&self, composite: Composite) -> Option<hir::CopyAttr> {
+        match composite {
+            Composite::Struct(id) => self.struct_def(id).copy,
+            Composite::Enum(id) => self.enum_def(id).copy,
+        }
+    }
+
+    /// Where the condition `body` of `composite` is written, and how a cycle
+    /// names it.
+    fn copy_item(&self, composite: Composite, body: FnId) -> (Span, String) {
+        let name = match composite {
+            Composite::Struct(id) => &self.struct_def(id).name,
+            Composite::Enum(id) => &self.enum_def(id).name,
+        };
+        (self.hir.fn_(body).span, format!("whether `{name}` is copy"))
+    }
+
+    /// Computes the condition of `composite`, which has not been (`copy_value`).
+    fn compute_copy(&mut self, composite: Composite) -> Option<bool> {
+        let value = match self.copy_attr(composite).map(|attr| attr.cond) {
+            None => Some(false),
+            Some(hir::CopyCond::Known(value)) => Some(value),
+            Some(hir::CopyCond::Comptime(body)) => self.evaluate_copy(composite, body),
+        };
+        self.set_copy_state(composite, State::Done(value));
+        value
+    }
+
+    /// Evaluates the condition `body` of `composite`, in the instance that made
+    /// the type if a function did (ADR 0131). `None` if it failed, or if the
+    /// instance that made the type is held (ADR 0126), which is reported by
+    /// `conclude_instances`.
+    fn evaluate_copy(&mut self, composite: Composite, body: FnId) -> Option<bool> {
+        let made = self.made_of(composite);
+        let instance = made.map(|made| self.made_instance(made));
+        if instance.is_some_and(|instance| self.held[instance]) {
+            return None;
+        }
+        let (span, what) = self.copy_item(composite, body);
+        if !self.start(Item::Copy(composite), span, what) {
+            return None;
+        }
+        self.set_copy_state(composite, State::InProgress);
+        let before = self.diags.len();
+        let args = match instance {
+            Some(instance) => self.instance_def(instance).args.clone(),
+            None => Vec::new(),
+        };
+        let origin = Origin {
+            what: "the condition of `#[copy]`".to_owned(),
+            span,
+        };
+        let value = self.with_args(args, |q| {
+            let key = q.body_key(body)?;
+            let body = q.mir_instance(key)?;
+            eval::evaluate(q, body, origin)
+        });
+        if let Some(instance) = instance {
+            self.annotate(before, instance);
+        }
+        self.finish(Item::Copy(composite));
+        value.and_then(|value| value.bytes.first().map(|&byte| byte != 0))
+    }
+
+    /// Whether the type that the number `value` names is copy, as `is_copy`
+    /// answers (ADR 0131); `None` if it has no answer (`ty::type_is_copy`).
+    pub fn type_is_copy(&mut self, value: u64) -> Option<bool> {
+        let ty = self.type_of_value(value);
+        ty::type_is_copy(self, ty)
     }
 
     /// How many structs exist: ids `0..struct_count()` are valid. The
@@ -2770,18 +2960,32 @@ impl<'h> Queries<'h> {
         // N)`).
         let made_expr = self.made_expr(made);
         self.with_args(args.clone(), |q| ty::report_member_types(q, made_expr));
+        // The condition of `#[copy]` is computed with the members, in the
+        // instance, so that a failure of the expression is told used or not
+        // (ADR 0131).
+        let composite = match made {
+            Made::Struct(index) => {
+                Composite::Struct(StructId((self.hir.structs.len() + index) as u32))
+            }
+            Made::Enum(index) => Composite::Enum(self.made_enums[index].id),
+        };
+        if let Some(hir::CopyAttr {
+            cond: hir::CopyCond::Comptime(body),
+            ..
+        }) = self.copy_attr(composite)
+        {
+            // The member that asks for another type's members.
+            if let Some(asking) = self.members_nesting.last_mut() {
+                *asking = hir.fn_(body).span;
+            }
+        }
+        self.copy_value(composite);
         // A `#[copy]` whose fields are not all copy, in this instance (ADR
         // 0096, 0129): what the declared types' check does for each, run for
-        // the instance now that it has its members.
-        match made {
-            Made::Struct(index) => {
-                let id = StructId((self.hir.structs.len() + index) as u32);
-                ty::report_struct_copy_fields(self, id);
-            }
-            Made::Enum(index) => {
-                let id = self.made_enums[index].id;
-                ty::report_enum_copy_fields(self, id);
-            }
+        // the instance now that it has its members, when its condition is true.
+        match composite {
+            Composite::Struct(id) => ty::report_struct_copy_fields(self, id),
+            Composite::Enum(id) => ty::report_enum_copy_fields(self, id),
         }
         // The argument of `#[align(N)]` is computed with the members, in the
         // instance, so that a failure of the expression is told used or not;
@@ -2904,7 +3108,7 @@ impl<'h> Queries<'h> {
                     members: State::NotStarted,
                 });
                 self.layouts.push(State::NotStarted);
-                self.struct_copies.push(None);
+                self.struct_copies.push(State::NotStarted);
                 self.mir_structs.push(None);
                 Made::Struct(index)
             }
@@ -3813,10 +4017,14 @@ impl<'h> Queries<'h> {
                     Some(_) => {}
                 }
                 let def = self.struct_def(s.id);
-                // A `#[copy]` that `ty::copy-field-not-copy` rejected: MIR
-                // would mark the type copy with a part that is not.
+                // A condition of `#[copy]` that failed is a failed value
+                // (ADR 0048, 0131); one that `ty::copy-field-not-copy`
+                // rejected would make MIR mark the type copy with a part that
+                // is not.
                 let fields = def.fields.iter().map(|field| field.ty).collect();
-                let copy = self.copy_of(Composite::Struct(s.id));
+                let Some(copy) = self.copy_value(Composite::Struct(s.id)) else {
+                    return true;
+                };
                 if ty::copy_declaration_fails(self, copy, fields) {
                     return true;
                 }
@@ -3838,7 +4046,14 @@ impl<'h> Queries<'h> {
                 // As for a struct: a `#[copy]` that was rejected.
                 // `Option` and `Result` declare nothing: they are copy by
                 // their arguments, which are checked where they are written.
-                let copy = self.builtin_enum(e.id).is_none() && self.copy_of(Composite::Enum(e.id));
+                let copy = if self.builtin_enum(e.id).is_some() {
+                    false
+                } else {
+                    let Some(copy) = self.copy_value(Composite::Enum(e.id)) else {
+                        return true;
+                    };
+                    copy
+                };
                 if ty::copy_declaration_fails(self, copy, values.clone()) {
                     return true;
                 }

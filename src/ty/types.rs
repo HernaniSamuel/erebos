@@ -438,9 +438,9 @@ impl Checker<'_, '_> {
     }
 
     /// `ty::type-at-run-time` for each expression of type `type`, each call
-    /// of a type function and each comparison of types in a body compiled for
-    /// the target, outside a place required at compile time: the operand of
-    /// `comptime` (ADR 0125).
+    /// of a type function, each call of `is_copy` and each comparison of types
+    /// in a body compiled for the target, outside a place required at compile
+    /// time: the operand of `comptime` (ADR 0125, 0131).
     pub(super) fn types_at_run_time(&mut self, f: &Fn, body: &Block) {
         if self.compile_time(f) {
             return;
@@ -468,6 +468,7 @@ impl Checker<'_, '_> {
                 ExprKind::Binary(_, lhs, _, _) if tables.expr_ty(lhs.id) == Ty::Type => {
                     "a comparison of types"
                 }
+                ExprKind::IsCopy(_) => "a call of `is_copy`",
                 ExprKind::Call { callee, .. }
                     if tables.expr_ty(e.id) == Ty::Type && hir.fn_(*callee).is_type_fn() =>
                 {

@@ -1,0 +1,10 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_copy_cond_unevaluated.ers
+---
+--- typeck ---
+entry fn main() -> !
+    expr 21 loop 721..728: !
+panic fn on_panic() -> !
+    expr 22 loop 758..765: !

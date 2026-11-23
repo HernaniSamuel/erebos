@@ -97,6 +97,47 @@ fn the_order_of_items_changes_no_diagnostic_of_an_instance() {
     assert_eq!(a, b);
 }
 
+/// Conditions of `#[copy]` that ask each other are one `ty::cycle`, named at the
+/// condition written first, whichever was asked first (ADR 0131):
+/// `typeck_copy_cond_cycle_a.ers` and `_b.ers` hold the same items with two
+/// structs, and the two instances of one function, written in opposite orders,
+/// and a constant that enters the cycle by the second struct of the first and
+/// by the first of the second. The cycle is told once for the structs, from the
+/// one written first, and once for the instances, from `Flip(false)`, the same
+/// in both but for the file name and the line and column of the call in its
+/// note.
+#[test]
+fn a_cycle_of_copy_conditions_is_named_from_the_first_whatever_asked_first() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ui");
+    let read = |name: &str| {
+        compile(&dir.join(format!("typeck_copy_cond_cycle_{name}.ers"))).replace(
+            &format!("typeck_copy_cond_cycle_{name}"),
+            "typeck_copy_cond_cycle",
+        )
+    };
+    let (a, b) = (read("a"), read("b"));
+    for (text, first, second) in [(&a, "First", "Second"), (&b, "Second", "First")] {
+        assert_eq!(text.matches("ty::cycle").count(), 2, "{text}");
+        let told = format!("whether `{first}` is copy depends on its own value");
+        assert!(text.contains(&told), "{text}");
+        assert!(
+            !text.contains(&format!("whether `{second}` is copy depends")),
+            "{text}"
+        );
+    }
+    let flip = |text: &str| {
+        let at = text.find("whether `Flip(false)` is copy").unwrap();
+        (text[at..].lines())
+            .map(|line| line.find("called at ").map_or(line, |at| &line[..at]))
+            .collect::<Vec<_>>()
+            .join(
+                "
+",
+            )
+    };
+    assert_eq!(flip(&a), flip(&b));
+}
+
 /// Moving the constants that make a type changes no verdict and no output
 /// (ADR 0126, 0129): `typeck_made_types_order_a.ers` and `_b.ers` hold the same
 /// items with the constants written before and after the functions that use

@@ -1,0 +1,35 @@
+// emit: typeck
+// Conditions of `#[copy]` that ask each other are one `ty::cycle` (ADR 0131),
+// reported once, at the condition that comes first in the source, however the
+// cycle was entered: here the constant `Probe` asks `Second` first, which now
+// is written first. `typeck_copy_cond_cycle_a.ers` has the same items with the
+// two structs, and the two instances of `Flip`, in the other order. Every type
+// of the cycle is a failed value, and so is whatever asks about one of them.
+#[copy(is_copy(First))]
+struct Second { a: u32 }
+
+#[copy(is_copy(Second))]
+struct First { a: u32 }
+
+fn Wrap(comptime T: type) -> type {
+    #[copy(is_copy(T))]
+    struct { value: T }
+}
+
+const Probe: type = Wrap(Second);
+
+fn uses(first: First, second: Second, probe: Probe) -> u32 { first.a + second.a }
+
+// Two instances of one function that ask each other.
+fn Flip(comptime B: bool) -> type {
+    #[copy(is_copy(Flip(!B)))]
+    struct { a: u8 }
+}
+
+const OnFalse: type = Flip(false);
+const OnTrue: type = Flip(true);
+
+fn flips(on: OnTrue, off: OnFalse) -> u8 { on.a + off.a }
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

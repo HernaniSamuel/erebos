@@ -5,10 +5,10 @@ use std::collections::HashMap;
 
 use crate::diag::Diagnostic;
 use crate::hir::{
-    ArrayLen, BitFieldDef, BitStructDef, BitStructId, Block, Comptime, ConstDef, ConstId, EnumDef,
-    EnumId, Expr, ExprKind, FieldDef, Fn, FnId, FnKind, FnOwner, HandlerVector, IntTy, LocalId,
-    MadeTypeDef, MadeTypeId, MadeTypeKind, ModuleDef, ModuleId, NeverPosition, PayloadDef,
-    PeripheralByValue, StaticDef, StaticId, StructDef, Ty, UnsizedPosition, VariantDef,
+    ArrayLen, BitFieldDef, BitStructDef, BitStructId, Block, Comptime, ConstDef, ConstId, CopyAttr,
+    CopyCond, EnumDef, EnumId, Expr, ExprKind, FieldDef, Fn, FnId, FnKind, FnOwner, HandlerVector,
+    IntTy, LocalId, MadeTypeDef, MadeTypeId, MadeTypeKind, ModuleDef, ModuleId, NeverPosition,
+    PayloadDef, PeripheralByValue, StaticDef, StaticId, StructDef, Ty, UnsizedPosition, VariantDef,
     VariantValue, Visibility,
 };
 use crate::span::Span;
@@ -23,7 +23,7 @@ use super::{
 struct StructAttrs {
     packed: bool,
     align: Option<(ArrayLen, Span)>,
-    copy: Option<Span>,
+    copy: Option<CopyAttr>,
     linear: Option<Span>,
 }
 
@@ -205,12 +205,12 @@ impl Lowerer<'_> {
         let mut packed: Option<Span> = None;
         let mut align: Option<(ArrayLen, Span)> = None;
         let mut align_attr: Option<Span> = None;
-        let mut copy: Option<Span> = None;
+        let mut copy: Option<CopyAttr> = None;
         let mut linear: Option<Span> = None;
         for attr in attrs {
             let first = match attr.name.name.as_str() {
                 "copy" => {
-                    self.flag_attr(attr, &mut copy);
+                    self.copy_attr(attr, &mut copy);
                     None
                 }
                 "linear" => {
@@ -271,7 +271,7 @@ impl Lowerer<'_> {
                     "resolve::conflicting-attributes",
                     "`#[copy]` and `#[linear]` cannot be combined",
                 )
-                .label(copy, "its values are copied")
+                .label(copy.span, "its values are copied")
                 .label(linear, "its values must not be copied")
                 .help("a linear value must be consumed exactly once, which a copy would defeat (ADR 0101)"),
             );
@@ -297,11 +297,11 @@ impl Lowerer<'_> {
     }
 
     /// `#[interrupts]` (ADR 0089) and, on an enum with payloads, `#[copy]`
-    /// (ADR 0096) are the attributes of an enum; the chip's list is found
-    /// by `lower`, which is told whether the enum has the first. Returns the
-    /// span of `#[copy]`. An enum that a function makes (ADR 0129) takes
+    /// (ADR 0096, 0131) are the attributes of an enum; the chip's list is found
+    /// by `lower`, which is told whether the enum has the first. Returns
+    /// `#[copy]`. An enum that a function makes (ADR 0129) takes
     /// `#[copy]` only: it is no list of the chip's interrupts.
-    fn enum_attrs(&mut self, attrs: &[ast::Attr], payloads: bool, made: bool) -> Option<Span> {
+    fn enum_attrs(&mut self, attrs: &[ast::Attr], payloads: bool, made: bool) -> Option<CopyAttr> {
         let (what, without_payloads) = if made {
             ("a made enum", "a made enum without payloads")
         } else {
@@ -313,7 +313,7 @@ impl Lowerer<'_> {
             match attr.name.name.as_str() {
                 "interrupts" if made => self.misplaced_attr(attr, what),
                 "interrupts" => self.flag_attr(attr, &mut interrupts),
-                "copy" if payloads => self.flag_attr(attr, &mut copy),
+                "copy" if payloads => self.copy_attr(attr, &mut copy),
                 "copy" => self.misplaced_attr(attr, without_payloads),
                 "packed" | "align" | "export" | "naked" | "linear" | "stack" => {
                     self.misplaced_attr(attr, what)
@@ -367,9 +367,43 @@ impl Lowerer<'_> {
         self.diags.push(diag);
     }
 
+    /// `#[copy]` and `#[copy(e)]` (ADR 0096, 0131), given at most once: the
+    /// condition `e` is a `bool` required at compile time, known when it is
+    /// `true` or `false` written, and else a body of its own, in the scope of
+    /// the type's members (`#[copy]` alone is `#[copy(true)]`). `given` holds
+    /// the attribute given already, which a second replaces.
+    fn copy_attr(&mut self, attr: &ast::Attr, given: &mut Option<CopyAttr>) {
+        let cond = match attr.arg.as_deref() {
+            None => CopyCond::Known(true),
+            Some(arg) => match arg.kind {
+                ast::ExprKind::Bool(value) => CopyCond::Known(value),
+                _ => CopyCond::Comptime(self.comptime_value(
+                    arg,
+                    "condition",
+                    Ty::Bool,
+                    Comptime::Copy,
+                )),
+            },
+        };
+        let attribute = CopyAttr {
+            span: attr.span,
+            cond,
+        };
+        if let Some(first) = given.replace(attribute) {
+            self.diags.push(
+                Diagnostic::error(
+                    "resolve::duplicate-attribute",
+                    "`#[copy]` is given more than once",
+                )
+                .label(attr.span, "given again here")
+                .label(first.span, "first given here"),
+            );
+        }
+    }
+
     /// An attribute that takes no argument and is given at most once
     /// (`#[export]`, ADR 0051; `#[naked]`, ADR 0079; `#[interrupts]`,
-    /// ADR 0089; `#[copy]`, ADR 0096; `#[linear]`, ADR 0101); `given` holds the span
+    /// ADR 0089; `#[linear]`, ADR 0101); `given` holds the span
     /// of the one already given.
     fn flag_attr(&mut self, attr: &ast::Attr, given: &mut Option<Span>) {
         let name = &attr.name.name;

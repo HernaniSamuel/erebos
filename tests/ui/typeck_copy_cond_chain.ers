@@ -1,0 +1,14 @@
+// emit: typeck
+// A chain of instances whose conditions each ask the next, which never ends
+// (ADR 0131): the instances are bounded as any chain of instances is (ADR
+// 0126), and the members computed inside each other likewise (ADR 0129).
+// Neither overflows the compiler's stack.
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    #[copy(is_copy(Ring(T, N + 1)))]
+    struct { value: T }
+}
+
+const Endless: type = Ring(u8, 1);
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

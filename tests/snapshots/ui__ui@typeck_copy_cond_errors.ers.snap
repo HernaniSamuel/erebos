@@ -1,0 +1,191 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_copy_cond_errors.ers
+---
+--- errors ---
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_copy_cond_errors.ers:9:8]
+  8 │ 
+  9 │ #[copy(1)]
+    ·        ┬
+    ·        ╰── expected `bool`, found an integer
+ 10 │ struct NotBool { a: u32 }
+    ╰────
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_copy_cond_errors.ers:12:22]
+ 11 │ 
+ 12 │ #[copy(size_of(u8) / 0 == 0)]
+    ·                      ┬
+    ·                      ╰── this divisor is zero
+ 13 │ struct Divides { a: u32 }
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+ty::cycle
+
+  × whether `Selfish()` is copy depends on its own value
+    ╭─[typeck_copy_cond_errors.ers:21:12]
+ 20 │ fn Selfish() -> type {
+ 21 │     #[copy(is_copy(Self))]
+    ·            ──────┬──────
+    ·                  ╰── needed while computing itself
+ 22 │     struct { a: u8 }
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_copy_cond_errors.ers:26:16]
+ 25 │ fn Picky(comptime N: usize) -> type {
+ 26 │     #[copy(8 / (N - 1) == 8)]
+    ·                ───┬───
+    ·                   ╰── this divisor is zero
+ 27 │     struct { a: u8 }
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `Picky(1)`, called at typeck_copy_cond_errors.ers:32:22
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_copy_cond_errors.ers:51:32]
+ 50 │ #[copy]
+ 51 │ struct BadLength { a: [u8; 4 / ZERO] }
+    ·                                ──┬─
+    ·                                  ╰── this divisor is zero
+ 52 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_copy_cond_errors.ers:54:37]
+ 53 │ #[copy(false)]
+ 54 │ struct BadLengthMoved { a: [u8; 4 / ZERO] }
+    ·                                     ──┬─
+    ·                                       ╰── this divisor is zero
+ 55 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_copy_cond_errors.ers:65:8]
+ 64 │ // made and never used, is reported.
+ 65 │ #[copy(2)]
+    ·        ┬
+    ·        ╰── expected `bool`, found an integer
+ 66 │ enum Unused: u8 { A(u8) = 0 }
+    ╰────
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_copy_cond_errors.ers:69:16]
+ 68 │ fn Quiet(comptime N: usize) -> type {
+ 69 │     #[copy(N / 0 == 0)]
+    ·                ┬
+    ·                ╰── this divisor is zero
+ 70 │     struct { a: u8 }
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `Quiet(3)`, called at typeck_copy_cond_errors.ers:73:20
+ty::copy-field-not-copy
+
+  × `Always(Plain)` is `#[copy]`, but the field `value` is not copy
+    ╭─[typeck_copy_cond_errors.ers:78:5]
+ 77 │ fn Always(comptime T: type) -> type {
+ 78 │     #[copy]
+    ·     ───┬───
+    ·        ╰── declared copy here
+ 79 │     struct { value: T }
+    ·              ──┬──
+    ·                ╰── `Plain` is not copy
+ 80 │ }
+    ╰────
+  help: mark `Plain` with `#[copy]` if its values may be duplicated, or remove `#[copy]` from
+        `Always(Plain)` (ADR 0096)
+
+  in `Always(Plain)`, called at typeck_copy_cond_errors.ers:83:22
+analysis::use-after-move
+
+  × use of moved value `cell`
+     ╭─[typeck_copy_cond_errors.ers:109:29]
+ 107 │ fn twice_moved(cell: PlainCell, slot: PlainSlot, moved: Moved) {
+ 108 │     let first: PlainCell = cell;
+     ·                            ──┬─
+     ·                              ╰── moved here
+ 109 │     let second: PlainCell = cell;
+     ·                             ──┬─
+     ·                               ╰── used here, after it was moved
+ 110 │     let third: PlainSlot = slot;
+     ╰────
+  help: a place that was moved is valid again once it is assigned a new value (ADR 0097)
+analysis::use-after-move
+
+  × use of moved value `slot`
+     ╭─[typeck_copy_cond_errors.ers:111:29]
+ 109 │     let second: PlainCell = cell;
+ 110 │     let third: PlainSlot = slot;
+     ·                            ──┬─
+     ·                              ╰── moved here
+ 111 │     let fourth: PlainSlot = slot;
+     ·                             ──┬─
+     ·                               ╰── used here, after it was moved
+ 112 │     let fifth: Moved = moved;
+     ╰────
+  help: a place that was moved is valid again once it is assigned a new value (ADR 0097)
+analysis::use-after-move
+
+  × use of moved value `moved`
+     ╭─[typeck_copy_cond_errors.ers:113:24]
+ 111 │     let fourth: PlainSlot = slot;
+ 112 │     let fifth: Moved = moved;
+     ·                        ──┬──
+     ·                          ╰── moved here
+ 113 │     let sixth: Moved = moved;
+     ·                        ──┬──
+     ·                          ╰── used here, after it was moved
+ 114 │ }
+     ╰────
+  help: a place that was moved is valid again once it is assigned a new value (ADR 0097)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+     ╭─[typeck_copy_cond_errors.ers:119:28]
+ 118 │ // a type.
+ 119 │ fn at_run_time() -> bool { is_copy(u32) }
+     ·                            ──────┬─────
+     ·                                  ╰── a call of `is_copy`
+ 120 │ 
+     ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+     ╭─[typeck_copy_cond_errors.ers:121:52]
+ 120 │ 
+ 121 │ fn generic_at_run_time(comptime T: type) -> bool { is_copy(T) }
+     ·                                                    ─────┬────
+     ·                                                         ╰── a call of `is_copy`
+ 122 │ 
+     ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+
+  in `generic_at_run_time(u8)`, called at typeck_copy_cond_errors.ers:123:29
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_copy_cond_errors.ers:129:46]
+ 128 │ 
+ 129 │ fn not_a_type() -> bool { comptime { is_copy(5) } }
+     ·                                              ┬
+     ·                                              ╰── expected `type`, found an integer
+ 130 │ 
+     ╰────

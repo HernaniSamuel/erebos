@@ -494,7 +494,12 @@ Hir {
                 packed: true,
                 align: None,
                 copy: Some(
-                    1507..1514,
+                    CopyAttr {
+                        span: 1507..1514,
+                        cond: Known(
+                            true,
+                        ),
+                    },
                 ),
                 linear: None,
             },
@@ -559,7 +564,12 @@ Hir {
                     },
                 ],
                 copy: Some(
-                    1581..1588,
+                    CopyAttr {
+                        span: 1581..1588,
+                        cond: Known(
+                            true,
+                        ),
+                    },
                 ),
             },
             fns: [],
