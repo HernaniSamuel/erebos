@@ -669,8 +669,8 @@ impl<'h> Queries<'h> {
     fn canonical_order(&self) -> Vec<InstanceId> {
         let mut with_args: Vec<Vec<(String, InstanceId)>> = vec![Vec::new(); self.hir.fns.len()];
         for (index, instance) in self.fn_instances.iter().enumerate() {
-            if !instance.args.is_empty() {
-                let id = InstanceId(index as u32);
+            let id = InstanceId(index as u32);
+            if self.is_generic_instance(id) {
                 with_args[instance.fn_id.0 as usize].push((self.instance_symbol(id), id));
             }
         }
@@ -740,18 +740,25 @@ impl<'h> Queries<'h> {
         self.generic_uses.get(&id).map_or(&[], Vec::as_slice)
     }
 
-    /// The instances of function `id` that have arguments, sorted by symbol
-    /// (ADR 0126).
+    /// The instances of function `id` that are of a generic function, sorted by
+    /// symbol (ADR 0126): the function has no instance of its own.
     pub fn instances_with_args(&self, id: FnId) -> Vec<InstanceId> {
         let mut found: Vec<(String, InstanceId)> = (self.fn_instances.iter().enumerate())
-            .filter(|(_, instance)| instance.fn_id == id && !instance.args.is_empty())
-            .map(|(index, _)| {
-                let instance = InstanceId(index as u32);
-                (self.instance_symbol(instance), instance)
-            })
+            .filter(|(_, instance)| instance.fn_id == id)
+            .map(|(index, _)| InstanceId(index as u32))
+            .filter(|&instance| self.is_generic_instance(instance))
+            .map(|instance| (self.instance_symbol(instance), instance))
             .collect();
         found.sort();
         found.into_iter().map(|(_, instance)| instance).collect()
+    }
+
+    /// Whether `id` is an instance of a generic function, or of a body that is
+    /// part of one (ADR 0126): the instances that have no own instance. They
+    /// have arguments, but for those of a function of a made type whose
+    /// maker has no parameters and that has none of its own (ADR 0130).
+    fn is_generic_instance(&self, id: InstanceId) -> bool {
+        self.hir.fn_(self.instance_def(id).fn_id).has_instances()
     }
 
     /// The symbol of instance `id` (ADR 0126, "Symbols"): its function's,
@@ -759,15 +766,48 @@ impl<'h> Queries<'h> {
     /// no space. A function without arguments has its own.
     pub fn instance_symbol(&self, id: InstanceId) -> String {
         let instance = self.instance_def(id);
-        let f = self.hir.fn_(instance.fn_id);
-        let name = f.symbol.clone().unwrap_or_else(|| f.path.clone());
-        if instance.args.is_empty() {
+        self.symbol_of(instance.fn_id, &instance.args)
+    }
+
+    /// `instance_symbol` of `f` with the arguments `args`. A function of a
+    /// made type has the symbol of the function that makes the type, with the
+    /// type's arguments in parentheses (empty ones too), a dot, its name, and
+    /// its own arguments if it has any: `ring.Ring(u8,64).get(3)`, and
+    /// `Point3().new` (ADR 0130).
+    fn symbol_of(&self, f: FnId, args: &[InstanceArg]) -> String {
+        let function = self.hir.fn_(f);
+        let spelled = |args: &[InstanceArg]| -> String {
+            let args: Vec<String> = (args.iter())
+                .map(|arg| self.spell_arg(arg).replace("; ", ";").replace(", ", ","))
+                .collect();
+            args.join(",")
+        };
+        let (name, args) = match function.made_type() {
+            Some(made) => {
+                let maker = self.hir.made_types[made.0 as usize].maker;
+                let (type_args, own) =
+                    args.split_at(self.hir.made_prefix(function).min(args.len()));
+                let ty = self.symbol_of(maker, type_args);
+                // `Point3()`: a type made by a function without parameters.
+                let ty = if type_args.is_empty() {
+                    format!("{ty}()")
+                } else {
+                    ty
+                };
+                (format!("{ty}.{}", function.name), own)
+            }
+            None => (
+                function
+                    .symbol
+                    .clone()
+                    .unwrap_or_else(|| function.path.clone()),
+                args,
+            ),
+        };
+        if args.is_empty() {
             return name;
         }
-        let args: Vec<String> = (instance.args.iter())
-            .map(|arg| self.spell_arg(arg).replace("; ", ";").replace(", ", ","))
-            .collect();
-        format!("{name}({})", args.join(","))
+        format!("{name}({})", spelled(args))
     }
 
     /// `instance_symbol` as diagnostics show it, with the path of the
@@ -775,16 +815,44 @@ impl<'h> Queries<'h> {
     /// (ADR 0126).
     pub fn instance_name(&self, id: InstanceId) -> String {
         let instance = self.instance_def(id);
-        let f = self.hir.fn_(instance.fn_id);
-        if instance.args.is_empty() {
-            return f.path.clone();
+        self.name_of(instance.fn_id, &instance.args)
+    }
+
+    /// `instance_name` of `f` with the arguments `args`. A function of a made
+    /// type is shown as its type, `::` and its name, with its own arguments
+    /// after it: `ring::Ring(u8, 64)::get(3)` (ADR 0130).
+    fn name_of(&self, f: FnId, args: &[InstanceArg]) -> String {
+        let function = self.hir.fn_(f);
+        let spelled = |args: &[InstanceArg]| -> String {
+            let args: Vec<String> = args.iter().map(|arg| self.spell_arg(arg)).collect();
+            args.join(", ")
+        };
+        let (name, args) = match function.made_type() {
+            Some(made) => {
+                let maker = self.hir.made_types[made.0 as usize].maker;
+                let (type_args, own) =
+                    args.split_at(self.hir.made_prefix(function).min(args.len()));
+                let ty = self.type_name_of(maker, type_args);
+                (format!("{ty}::{}", function.name), own)
+            }
+            None => (function.path.clone(), args),
+        };
+        if args.is_empty() {
+            return name;
         }
-        let args: Vec<String> = instance
-            .args
-            .iter()
-            .map(|arg| self.spell_arg(arg))
-            .collect();
-        format!("{}({})", f.path, args.join(", "))
+        format!("{name}({})", spelled(args))
+    }
+
+    /// How the type that the function `maker` makes with `args` is shown: the
+    /// function as it is shown, then its arguments in parentheses, empty ones
+    /// too, so that `Point3()` reads as made (ADR 0129).
+    fn type_name_of(&self, maker: FnId, args: &[InstanceArg]) -> String {
+        let name = self.name_of(maker, args);
+        if args.is_empty() {
+            format!("{name}()")
+        } else {
+            name
+        }
     }
 
     /// A `comptime` argument as ADR 0126 spells it: a type as it is shown, an
@@ -828,17 +896,16 @@ impl<'h> Queries<'h> {
         if self.hir.fn_(f).generic_of.is_none() {
             return Some(self.own_instance(f));
         }
-        if self.context.is_empty() {
+        // A function of a made type whose maker has no parameters, and that
+        // has none of its own, has instances without arguments (ADR 0130).
+        let generic = self.hir.fn_(self.hir.fn_(f).generic_of?);
+        if self.context.is_empty() && !generic.comptime_params.is_empty() {
             return None;
         }
         // The context is the arguments of the generic function `f` is part
         // of, or the first ones, while a call is being checked.
         debug_assert!(
-            self.hir
-                .fn_(self.hir.fn_(f).generic_of?)
-                .comptime_params
-                .len()
-                >= self.context.len(),
+            generic.comptime_params.len() >= self.context.len(),
             "the context belongs to the generic function the body is part of"
         );
         let instance = Instance {
@@ -882,7 +949,7 @@ impl<'h> Queries<'h> {
     /// part of; `None` for the code of a non-generic item.
     fn chain_node(&self, id: InstanceId) -> Option<InstanceId> {
         self.generic_instance(id)
-            .filter(|&whole| !self.instance_def(whole).args.is_empty())
+            .filter(|&whole| self.is_generic_instance(whole))
     }
 
     /// The symbol of the instance of a generic function whose code instance
@@ -897,9 +964,10 @@ impl<'h> Queries<'h> {
     /// diagnostics of a body by.
     pub fn generic_symbol_named(&self, symbol: &str) -> Option<String> {
         let found = (self.fn_instances.iter().enumerate()).any(|(index, instance)| {
-            !instance.args.is_empty()
+            let id = InstanceId(index as u32);
+            self.is_generic_instance(id)
                 && self.hir.fn_(instance.fn_id).generic_of.is_none()
-                && self.instance_symbol(InstanceId(index as u32)) == symbol
+                && self.instance_symbol(id) == symbol
         });
         found.then(|| symbol.to_owned())
     }
@@ -1076,7 +1144,7 @@ impl<'h> Queries<'h> {
         }
         for index in 0..self.fn_instances.len() {
             let id = InstanceId(index as u32);
-            if self.instance_def(id).args.is_empty() {
+            if !self.is_generic_instance(id) {
                 continue;
             }
             if let State::NotStarted = self.checked[id] {
@@ -1274,7 +1342,7 @@ impl<'h> Queries<'h> {
                         break;
                     }
                 };
-                if !self.instance_def(id).args.is_empty() && !self.held[id] {
+                if self.is_generic_instance(id) && !self.held[id] {
                     self.check_comptime_exprs(id);
                 }
             }
@@ -1326,8 +1394,7 @@ impl<'h> Queries<'h> {
         let unknown: HashSet<FnId> = (0..self.fn_instances.len())
             .map(|index| InstanceId(index as u32))
             .filter(|&id| {
-                !self.instance_def(id).args.is_empty()
-                    && matches!(self.checked[id], State::NotStarted)
+                self.is_generic_instance(id) && matches!(self.checked[id], State::NotStarted)
             })
             .map(|id| self.generic_function(id))
             .collect();
@@ -1403,7 +1470,7 @@ impl<'h> Queries<'h> {
     fn describe_instance(&self, id: InstanceId) -> String {
         let f = self.hir.fn_(self.instance_fn(id));
         match f.comptime {
-            None if !self.instance_def(id).args.is_empty() => {
+            None if self.is_generic_instance(id) => {
                 format!("the function `{}`", self.instance_name(id))
             }
             _ => describe(self, f),
@@ -2311,12 +2378,42 @@ impl<'h> Queries<'h> {
     /// A function without `comptime` parameters has the one instance it has.
     pub fn made_type_instance(&mut self, made: hir::MadeTypeId) -> InstanceId {
         let maker = self.hir.made_types[made.0 as usize].maker;
-        let args = if self.hir.fn_(maker).has_instances() {
-            self.context.clone()
-        } else {
-            Vec::new()
-        };
+        let args = self.maker_args(maker);
         self.intern_instance(Instance { fn_id: maker, args })
+    }
+
+    /// The arguments of the instance of `maker`, the function that makes a
+    /// type, in the context: the context's first ones, as many as `maker` has
+    /// `comptime` parameters. The context is longer than that in a function
+    /// written in the type, whose instance holds the type's arguments and then
+    /// its own (ADR 0130). Fewer than that, in a context of the first arguments
+    /// only, are all there are.
+    fn maker_args(&self, maker: FnId) -> Vec<InstanceArg> {
+        let function = self.hir.fn_(maker);
+        if !function.has_instances() {
+            return Vec::new();
+        }
+        let count = function.comptime_params.len().min(self.context.len());
+        self.context[..count].to_vec()
+    }
+
+    /// The first `count` arguments of the context: the arguments of the type
+    /// of a function written in a made type, which `Self::f(..)` repeats for
+    /// the function it calls (ADR 0130). `None` if there are fewer.
+    pub fn type_args_in_context(&self, count: usize) -> Option<Vec<InstanceArg>> {
+        self.context.get(..count).map(<[InstanceArg]>::to_vec)
+    }
+
+    /// The made type and the arguments of the instance that made it, if a
+    /// function made the struct or enum `ty` (ADR 0129): what a function of
+    /// that type takes first in its instance (ADR 0130).
+    pub fn made_type_args(&self, ty: hir::Ty) -> Option<Vec<InstanceArg>> {
+        let made = match ty {
+            hir::Ty::Struct(s) => Made::Struct(self.made_index(s.id)?),
+            hir::Ty::Enum(e) => Made::Enum(self.made_enum_index(e.id)?),
+            _ => return None,
+        };
+        Some(self.instance_def(self.made_instance(made)).args.clone())
     }
 
     /// What the expression of the type `made` evaluates to, in the context.
@@ -2334,25 +2431,17 @@ impl<'h> Queries<'h> {
     /// function as it is shown, then its arguments in parentheses, empty
     /// ones too, so that `Point3()` reads as made (ADR 0129).
     fn made_type_name(&self, id: InstanceId) -> String {
-        let name = self.instance_name(id);
-        if self.instance_def(id).args.is_empty() {
-            format!("{name}()")
-        } else {
-            name
-        }
+        let instance = self.instance_def(id);
+        self.type_name_of(instance.fn_id, &instance.args)
     }
 
     /// The type that the maker of `made` makes in the context, if its
     /// instance made it: what `Self` is in its members (ADR 0129). Evaluating
     /// the expression would make the type whether or not the function got as
     /// far as writing it, past an `assert` that failed.
-    fn self_type(&self, made: hir::MadeTypeId) -> Option<hir::Ty> {
+    pub fn self_type(&self, made: hir::MadeTypeId) -> Option<hir::Ty> {
         let maker = self.hir.made_types[made.0 as usize].maker;
-        let args = if self.hir.fn_(maker).has_instances() {
-            self.context.clone()
-        } else {
-            Vec::new()
-        };
+        let args = self.maker_args(maker);
         let instance = *self.fn_instance_ids.get(&Instance { fn_id: maker, args })?;
         let found = *self.made_by_instance.get(&instance)?;
         Some(self.made_ty(found))
@@ -2753,7 +2842,9 @@ impl<'h> Queries<'h> {
                     align: *align,
                     copy: *copy,
                     linear: *linear,
-                    fns: Vec::new(),
+                    // Its functions are those written in the expression,
+                    // whatever the instance (ADR 0130).
+                    fns: definition.fns.clone(),
                 }));
                 let index = self.made_structs.len();
                 self.made_structs.push(MadeStruct {
@@ -2788,7 +2879,7 @@ impl<'h> Queries<'h> {
                     ty,
                     variants: hir::Variants::unset(),
                     copy: *copy,
-                    fns: Vec::new(),
+                    fns: definition.fns.clone(),
                 }));
                 let index = self.made_enums.len();
                 self.made_enums.push(MadeEnum {

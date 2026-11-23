@@ -1,7 +1,9 @@
 // emit: mir
-// A call cannot name a function of a made type yet (ADR 0130): `x.f()` on a
-// value of the type, or through a reference to one, is `ty::unknown-method`
-// whether the function exists or not, until calls to them are type checked.
+// A call names the functions of a made type (ADR 0130): `r.first()` on a
+// reference to one and `v.first()` on a value are the function it has, and
+// `r.absent()` is `ty::unknown-method`, as it is for a declared type, with the
+// methods the type has for help (those with a receiver: `make` has none), and
+// `v.make(0)` is `ty::not-a-method`, whose help names the way to call it.
 fn Ring(comptime T: type, comptime N: usize) -> type {
     struct {
         slots: [T; N],
@@ -9,10 +11,15 @@ fn Ring(comptime T: type, comptime N: usize) -> type {
         pub fn first(&self) -> T {
             self.slots[0]
         }
+
+        pub fn make(fill: T) -> Self {
+            Self { slots: [fill; N] }
+        }
     }
 }
 
 fn called(r: &Ring(u8, 4), v: Ring(u8, 4)) -> u8 {
+    v.make(0);
     r.first() + v.first() + r.absent()
 }
 

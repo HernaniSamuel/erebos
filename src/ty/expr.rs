@@ -100,6 +100,56 @@ impl Checker<'_, '_> {
         Ty::Enum(def.ty)
     }
 
+    /// `Self { field: value, .. }` in a function of the made type `made`: a
+    /// literal of the type of the instance, each value checked against its
+    /// field's type there (ADR 0130). Which fields are written was checked
+    /// when the function was lowered, against the members of the type.
+    pub(super) fn made_struct_lit(
+        &mut self,
+        f: &Fn,
+        made: hir::MadeTypeId,
+        fields: &[(u32, Expr)],
+    ) -> Ty {
+        let Some(Ty::Struct(s)) = self.q.self_type(made) else {
+            // The type of the instance has no members to check against, which
+            // an earlier error explains.
+            for (_, value) in fields {
+                self.check(f, value, Some(Ty::Error));
+            }
+            return Ty::Error;
+        };
+        let def = self.q.struct_def(s.id);
+        for (index, value) in fields {
+            let ty = self.norm(def.fields[*index as usize].ty);
+            self.check(f, value, Some(ty));
+        }
+        Ty::Struct(s)
+    }
+
+    /// `Self::V`, or `Self::V(args)`, in a function of the made type `made`:
+    /// the variant `index` of the enum of the instance, checked as `E::V` is
+    /// (ADR 0130).
+    pub(super) fn made_variant(
+        &mut self,
+        f: &Fn,
+        expr: &Expr,
+        made: hir::MadeTypeId,
+        index: u32,
+        args: Option<&[Expr]>,
+    ) -> Ty {
+        let Some(Ty::Enum(e)) = self.q.self_type(made) else {
+            for arg in args.unwrap_or_default() {
+                self.check(f, arg, Some(Ty::Error));
+            }
+            return Ty::Error;
+        };
+        // Where MIR building finds it, as for a `.V`.
+        self.q.tables[self.instance]
+            .variants
+            .insert(expr.id, (e.id, index));
+        self.variant(f, expr, e.id, index, args)
+    }
+
     /// `.V`, or `.V(args)` when `args` are written: the variant `V` of the
     /// enum that is the expected type, then checked as `E::V` is
     /// (ADR 0044). When it names no variant, which is reported unless the
@@ -244,7 +294,16 @@ impl Checker<'_, '_> {
     pub(super) fn call(&mut self, f: &Fn, expr: &Expr, callee: hir::FnId, args: &[Expr]) -> Ty {
         let target = self.hir.fn_(callee);
         if target.is_generic() {
-            return self.generic_call(f, expr, callee, 0, args);
+            // `Self::f(..)`, the only way a function of a made type is named
+            // before paths through type values (ADR 0130): of the type of the
+            // function it is written in.
+            let Some(type_args) = self.callee_type_args(target, None) else {
+                for arg in args {
+                    self.check(f, arg, Some(Ty::Error));
+                }
+                return Ty::Error;
+            };
+            return self.generic_call(f, expr, callee, 0, type_args, args);
         }
         self.call_args(f, expr, target, 0, args);
         self.norm(target.ret)

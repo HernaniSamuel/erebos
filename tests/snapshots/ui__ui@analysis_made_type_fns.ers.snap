@@ -1,0 +1,60 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/analysis_made_type_fns.ers
+---
+--- errors ---
+analysis::recursion
+
+  × `Ring(u8,4)::walk` calls itself
+    ╭─[analysis_made_type_fns.ers:16:17]
+ 15 │             } else {
+ 16 │                 Self::walk(self, n - 1)
+    ·                 ───────────┬───────────
+    ·                            ╰── `Ring(u8,4)::walk` calls itself here
+ 17 │             }
+    ╰────
+  help: a function that runs on the target may not reach itself, so that its stack has a bound;
+        write the recursion as a loop, keeping what it needs in a fixed-size array if it needs a
+        stack
+
+  the cycle: `Ring(u8,4)::walk` → `Ring(u8,4)::walk`
+  in `Ring(u8, 4)::walk`, called at analysis_made_type_fns.ers:35:5
+analysis::recursion
+
+  × `Ring(u16,4)::walk` calls itself
+    ╭─[analysis_made_type_fns.ers:16:17]
+ 15 │             } else {
+ 16 │                 Self::walk(self, n - 1)
+    ·                 ───────────┬───────────
+    ·                            ╰── `Ring(u16,4)::walk` calls itself here
+ 17 │             }
+    ╰────
+  help: a function that runs on the target may not reach itself, so that its stack has a bound;
+        write the recursion as a loop, keeping what it needs in a fixed-size array if it needs a
+        stack
+
+  the cycle: `Ring(u16,4)::walk` → `Ring(u16,4)::walk`
+  in `Ring(u16, 4)::walk`, called at analysis_made_type_fns.ers:35:17
+analysis::recursion
+
+  × `Ring(u32,4)::ping` and `Ring(u32,4)::pong` call each other
+    ╭─[analysis_made_type_fns.ers:21:13]
+ 20 │         pub fn ping(&self, n: usize) -> usize {
+ 21 │             self.pong(n)
+    ·             ──────┬─────
+    ·                   ╰── `Ring(u32,4)::ping` calls `Ring(u32,4)::pong` here
+ 22 │         }
+ 23 │ 
+ 24 │         pub fn pong(&self, n: usize) -> usize {
+ 25 │             self.ping(n)
+    ·             ──────┬─────
+    ·                   ╰── `Ring(u32,4)::pong` calls `Ring(u32,4)::ping` here
+ 26 │         }
+    ╰────
+  help: a function that runs on the target may not reach itself, so that its stack has a bound;
+        write the recursion as a loop, keeping what it needs in a fixed-size array if it needs a
+        stack
+
+  the cycle: `Ring(u32,4)::ping` → `Ring(u32,4)::pong` → `Ring(u32,4)::ping`
+  in `Ring(u32, 4)::ping`, called at analysis_made_type_fns.ers:35:29

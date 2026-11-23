@@ -1,0 +1,135 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_made_type_fns_called.ers
+---
+--- errors ---
+ty::unknown-field
+
+  × `Ring(u8, 4)` has no field `missing`
+    ╭─[typeck_made_type_fns_called.ers:17:18]
+ 16 │         pub fn forgets(&self) -> u8 {
+ 17 │             self.missing
+    ·                  ───┬───
+    ·                     ╰── unknown field
+ 18 │         }
+    ╰────
+  help: its fields are `slots`
+
+  in `Ring(u8, 4)::forgets`, called at typeck_made_type_fns_called.ers:63:5
+ty::unknown-field
+
+  × `Ring(u8, 2)` has no field `missing`
+    ╭─[typeck_made_type_fns_called.ers:17:18]
+ 16 │         pub fn forgets(&self) -> u8 {
+ 17 │             self.missing
+    ·                  ───┬───
+    ·                     ╰── unknown field
+ 18 │         }
+    ╰────
+  help: its fields are `slots`
+
+  in `Ring(u8, 2)::forgets`, called at typeck_made_type_fns_called.ers:65:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_made_type_fns_called.ers:21:13]
+ 20 │         pub fn returns(&self) -> usize {
+ 21 │             self.slots
+    ·             ─────┬────
+    ·                  ╰── expected `usize`, found `[u8; 4]`
+ 22 │         }
+    ╰────
+
+  in `Ring(u8, 4)::returns`, called at typeck_made_type_fns_called.ers:66:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_made_type_fns_called.ers:25:27]
+ 24 │         pub fn own(&self, comptime I: usize) -> T {
+ 25 │             let x: bool = self.slots[I];
+    ·                           ──────┬──────
+    ·                                 ╰── expected `bool`, found `u8`
+ 26 │             self.slots[I]
+    ╰────
+
+  in `Ring(u8, 4)::own(0)`, called at typeck_made_type_fns_called.ers:67:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_made_type_fns_called.ers:41:27]
+ 40 │         pub fn wrong(&self) -> u16 {
+ 41 │             let x: bool = 1;
+    ·                           ┬
+    ·                           ╰── expected `bool`, found an integer
+ 42 │             self.a
+    ╰────
+
+  in `Plain()::wrong`, called at typeck_made_type_fns_called.ers:68:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_made_type_fns_called.ers:42:13]
+ 41 │             let x: bool = 1;
+ 42 │             self.a
+    ·             ───┬──
+    ·                ╰── expected `u16`, found `u8`
+ 43 │         }
+    ╰────
+  help: integer types never convert implicitly; use `as u16` (ADR 0008)
+
+  in `Plain()::wrong`, called at typeck_made_type_fns_called.ers:68:5
+ty::wrong-payload-count
+
+  × `Slot(u8)::Used` carries 1 value, but 2 were given
+    ╭─[typeck_made_type_fns_called.ers:53:13]
+ 49 │         Free = 0,
+ 50 │         Used(T) = 1,
+    ·         ──┬─
+    ·           ╰── declared here
+ 51 │ 
+ 52 │         pub fn wrong(&self) -> Self {
+ 53 │             Self::Used(true, 1)
+    ·             ─────────┬─────────
+    ·                      ╰── in this variant
+ 54 │         }
+    ╰────
+
+  in `Slot(u8)::wrong`, called at typeck_made_type_fns_called.ers:70:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_made_type_fns_called.ers:53:24]
+ 52 │         pub fn wrong(&self) -> Self {
+ 53 │             Self::Used(true, 1)
+    ·                        ──┬─
+    ·                          ╰── expected `u8`, found `bool`
+ 54 │         }
+    ╰────
+
+  in `Slot(u8)::wrong`, called at typeck_made_type_fns_called.ers:70:5
+ty::move-out-of-place
+
+  × cannot move a value of the non-copy type `Slot(u8)` out of a place through a reference
+    ╭─[typeck_made_type_fns_called.ers:57:13]
+ 56 │         pub fn rejects(&self) -> u8 {
+ 57 │             *self
+    ·             ──┬──
+    ·               ╰── `Slot(u8)` is not copy, and this is a place through a reference
+ 58 │         }
+    ╰────
+  help: mark `Slot(u8)` with `#[copy]` if its values may be duplicated (ADR 0097)
+
+  in `Slot(u8)::rejects`, called at typeck_made_type_fns_called.ers:71:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_made_type_fns_called.ers:57:13]
+ 56 │         pub fn rejects(&self) -> u8 {
+ 57 │             *self
+    ·             ──┬──
+    ·               ╰── expected `u8`, found `Slot(u8)`
+ 58 │         }
+    ╰────
+
+  in `Slot(u8)::rejects`, called at typeck_made_type_fns_called.ers:71:5

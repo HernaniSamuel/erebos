@@ -497,8 +497,18 @@ fn expr_label(q: &Queries, instance: InstanceId, f: &Fn, expr: &Expr) -> String 
         ExprKind::Match { .. } => "match".to_owned(),
         ExprKind::Asm(_) => "asm".to_owned(),
         ExprKind::MadeType(_) => "made type".to_owned(),
-        // In the functions of a made type, which are listed in their instances (ADR 0130).
-        ExprKind::MadeStructLit(..) => "made struct".to_owned(),
-        ExprKind::MadeVariant(..) => "made variant".to_owned(),
+        // In the functions of a made type, which are listed in their instances
+        // (ADR 0130): `Self { .. }` is a literal of the type of the instance,
+        // `Self::V` a variant of its enum.
+        ExprKind::MadeStructLit(..) => match q.tables[instance].expr_ty(expr.id) {
+            Ty::Struct(s) => format!("struct {}", s.name),
+            _ => "made struct".to_owned(),
+        },
+        ExprKind::MadeVariant(..) => match q.tables[instance].variants.get(&expr.id) {
+            Some(&(id, index)) => {
+                format!("variant {}", q.enum_def(id).variant_path(index as usize))
+            }
+            None => "made variant".to_owned(),
+        },
     }
 }

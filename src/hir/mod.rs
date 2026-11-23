@@ -375,6 +375,18 @@ impl Hir {
         &self.fns[id.0 as usize]
     }
 
+    /// How many of the `comptime` parameters of `f`, a function written in a
+    /// made type, come from its type: those of the function that makes it,
+    /// which are the first of `f`'s, before its receiver and its own (ADR
+    /// 0130). 0 for any other function.
+    pub fn made_prefix(&self, f: &Fn) -> usize {
+        f.made_type().map_or(0, |made| {
+            self.fn_(self.made_types[made.0 as usize].maker)
+                .comptime_params
+                .len()
+        })
+    }
+
     /// The name of the variant that `vector` is, of `core::arch::Vector` or of
     /// the chip's list.
     pub fn vector_name(&self, vector: HandlerVector) -> &str {

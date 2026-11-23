@@ -1,0 +1,81 @@
+// emit: typeck
+// The functions of a made type are checked in the instances that calls make
+// (ADR 0130): the type errors that `typeck_made_type_fns_unchecked.ers` leaves
+// alone while nothing calls them are reported once called, once for each
+// instance, with a note that names the instance and where it is called, as for
+// any generic function (ADR 0126). A function of a type whose function has no
+// parameters is one instance, and a call written twice makes it once.
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct {
+        slots: [T; N],
+
+        fn wrong() -> bool {
+            1 + true
+        }
+
+        pub fn forgets(&self) -> u8 {
+            self.missing
+        }
+
+        pub fn returns(&self) -> usize {
+            self.slots
+        }
+
+        pub fn own(&self, comptime I: usize) -> T {
+            let x: bool = self.slots[I];
+            self.slots[I]
+        }
+
+        // Not called: nothing reports it.
+        pub fn silent(&self) -> bool {
+            1
+        }
+    }
+}
+
+fn Plain() -> type {
+    struct {
+        a: u8,
+
+        pub fn wrong(&self) -> u16 {
+            let x: bool = 1;
+            self.a
+        }
+    }
+}
+
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+
+        pub fn wrong(&self) -> Self {
+            Self::Used(true, 1)
+        }
+
+        pub fn rejects(&self) -> u8 {
+            *self
+        }
+    }
+}
+
+fn calls(a: Ring(u8, 4), b: Ring(u8, 2), p: Plain(), s: Slot(u8)) -> usize {
+    a.forgets();
+    a.forgets();
+    b.forgets();
+    a.returns();
+    a.own(0);
+    p.wrong();
+    p.wrong();
+    s.wrong();
+    s.rejects();
+    0
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

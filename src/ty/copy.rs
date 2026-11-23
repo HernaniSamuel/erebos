@@ -166,7 +166,9 @@ impl Checker<'_, '_> {
         if is_copy(self.q, ty) {
             return;
         }
-        if let ExprKind::Variant(_, _, args) | ExprKind::ContextVariant(_, _, args) = &value.kind
+        if let ExprKind::Variant(_, _, args)
+        | ExprKind::ContextVariant(_, _, args)
+        | ExprKind::MadeVariant(_, _, args) = &value.kind
             && args.as_ref().is_none_or(Vec::is_empty)
         {
             return;

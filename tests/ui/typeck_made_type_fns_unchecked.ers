@@ -2,8 +2,8 @@
 // The functions of a made type are lowered with it and checked in no instance
 // yet (ADR 0130): one with a type error is accepted while nothing calls it,
 // whether the function that makes the type has parameters or not, and the MIR
-// of a program that uses the types holds none of them. A call that names one is
-// the next step's (`typeck_made_type_fns_unknown_method.ers`).
+// of a program that uses the types holds none of them. Once a call names one it
+// is checked (`typeck_made_type_fns_called.ers`).
 fn Ring(comptime T: type, comptime N: usize) -> type {
     struct {
         slots: [T; N],

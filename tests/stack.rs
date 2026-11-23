@@ -578,21 +578,36 @@ fn machine_of(text: &str) -> Machine {
 #[test]
 fn the_readers_take_the_symbol_of_an_instance_whole() {
     let report = report_of(&[
-        "main: frame 16, depth 64; calls max(u32), fill(*const u8,4), fill(*mut [u8;4],4)",
+        "main: frame 16, depth 64; calls max(u32), fill(*const u8,4), fill(*mut [u8;4],4), ring.Ring(u8,4).get(3), Point3().new",
         "max(u32): frame 0, depth 16",
         "fill(*const u8,4): frame 16, depth 32; calls pin::Config.get(pin::PinState::High)",
         "fill(*mut [u8;4],4): frame 16, depth 32",
         "pin::Config.get(pin::PinState::High): frame 0, depth 16",
+        "ring.Ring(u8,4).get(3): frame 0, depth 16; calls Slot(ring::Ring(u8,4)).take",
+        "Slot(ring::Ring(u8,4)).take: frame 0, depth 16",
+        "Point3().new: frame 0, depth 16",
     ]);
     assert_eq!(
         report.bodies["main"].calls,
-        ["max(u32)", "fill(*const u8,4)", "fill(*mut [u8;4],4)"]
+        [
+            "max(u32)",
+            "fill(*const u8,4)",
+            "fill(*mut [u8;4],4)",
+            "ring.Ring(u8,4).get(3)",
+            "Point3().new"
+        ]
+    );
+    // The symbol of a function of a made type (ADR 0130), a type's arguments
+    // in parentheses and a made type among them.
+    assert_eq!(
+        report.bodies["ring.Ring(u8,4).get(3)"].calls,
+        ["Slot(ring::Ring(u8,4)).take"]
     );
     assert_eq!(
         report.bodies["fill(*const u8,4)"].calls,
         ["pin::Config.get(pin::PinState::High)"]
     );
-    assert_eq!(report.bodies.len(), 5);
+    assert_eq!(report.bodies.len(), 8);
 
     let machine = machine_of(
         "80000024 <main>:
@@ -622,6 +637,11 @@ fn the_readers_take_the_symbol_of_an_instance_whole() {
 
     let line = "    12: 80000036    28 FUNC    GLOBAL DEFAULT     1 fill(*const u8,4)";
     assert_eq!(function_symbol(line), Some("fill(*const u8,4)".to_owned()));
+    let made = "    13: 80000040    20 FUNC    GLOBAL DEFAULT     1 ring.Ring(u8,4).get(3)";
+    assert_eq!(
+        function_symbol(made),
+        Some("ring.Ring(u8,4).get(3)".to_owned())
+    );
     let plain = "     3: 80000024    12 FUNC    GLOBAL DEFAULT     1 main";
     assert_eq!(function_symbol(plain), Some("main".to_owned()));
     let undefined = "     4: 00000000     0 FUNC    GLOBAL DEFAULT   UND c_function";

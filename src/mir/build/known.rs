@@ -95,7 +95,7 @@ impl Builder<'_, '_> {
                 None => Known::Failed,
             },
             // As `E::V`, once type checking resolved it (ADR 0044).
-            hir::ExprKind::ContextVariant(..) => {
+            hir::ExprKind::ContextVariant(..) | hir::ExprKind::MadeVariant(..) => {
                 let (id, index) = self.q.tables[self.instance].variant(expr.id);
                 match self.discriminant(id, index) {
                     Some(value) => Known::Value(value & mask),

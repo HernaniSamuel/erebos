@@ -4,41 +4,37 @@ expression: output
 input_file: tests/ui/typeck_made_type_fns_unknown_method.ers
 ---
 --- errors ---
-ty::unknown-method
+ty::not-a-method
 
-  × `Ring(u8, 4)` has no method `first`
-    ╭─[typeck_made_type_fns_unknown_method.ers:16:7]
- 15 │ fn called(r: &Ring(u8, 4), v: Ring(u8, 4)) -> u8 {
- 16 │     r.first() + v.first() + r.absent()
-    ·     ┬ ──┬──
-    ·     │   ╰── no such method
-    ·     ╰── `Ring(u8, 4)`, reached through this `&Ring(u8, 4)`
- 17 │ }
+  × `Ring::make` is not a method
+    ╭─[typeck_made_type_fns_unknown_method.ers:22:7]
+ 14 │ 
+ 15 │         pub fn make(fill: T) -> Self {
+    ·                ──┬─
+    ·                  ╰── declared without a receiver
+ 16 │             Self { slots: [fill; N] }
+ 17 │         }
+ 18 │     }
+ 19 │ }
+ 20 │ 
+ 21 │ fn called(r: &Ring(u8, 4), v: Ring(u8, 4)) -> u8 {
+ 22 │     v.make(0);
+    ·       ──┬─
+    ·         ╰── called as a method
+ 23 │     r.first() + v.first() + r.absent()
     ╰────
-  help: `Ring(u8, 4)` has no methods: a method is a function of an `impl` block whose first
-        parameter is `self`, `mut self`, `&self` or `&mut self` (ADR 0113)
-ty::unknown-method
-
-  × `Ring(u8, 4)` has no method `first`
-    ╭─[typeck_made_type_fns_unknown_method.ers:16:19]
- 15 │ fn called(r: &Ring(u8, 4), v: Ring(u8, 4)) -> u8 {
- 16 │     r.first() + v.first() + r.absent()
-    ·                   ──┬──
-    ·                     ╰── no such method
- 17 │ }
-    ╰────
-  help: `Ring(u8, 4)` has no methods: a method is a function of an `impl` block whose first
-        parameter is `self`, `mut self`, `&self` or `&mut self` (ADR 0113)
+  help: a function without a receiver is called through a constant or a `comptime` parameter of
+        type `type` that names its type: `T::make(...)`; to make it a method, give it `self`,
+        `&self` or `&mut self` as its first parameter (ADR 0113, 0114)
 ty::unknown-method
 
   × `Ring(u8, 4)` has no method `absent`
-    ╭─[typeck_made_type_fns_unknown_method.ers:16:31]
- 15 │ fn called(r: &Ring(u8, 4), v: Ring(u8, 4)) -> u8 {
- 16 │     r.first() + v.first() + r.absent()
+    ╭─[typeck_made_type_fns_unknown_method.ers:23:31]
+ 22 │     v.make(0);
+ 23 │     r.first() + v.first() + r.absent()
     ·                             ┬ ───┬──
     ·                             │    ╰── no such method
     ·                             ╰── `Ring(u8, 4)`, reached through this `&Ring(u8, 4)`
- 17 │ }
+ 24 │ }
     ╰────
-  help: `Ring(u8, 4)` has no methods: a method is a function of an `impl` block whose first
-        parameter is `self`, `mut self`, `&self` or `&mut self` (ADR 0113)
+  help: its methods are `first`

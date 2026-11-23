@@ -1,0 +1,62 @@
+// emit: llvm-ir
+// The symbol of a function of a made type (ADR 0130): the symbol of the function
+// that makes the type, with the type's arguments in parentheses, a dot and the
+// function's name, then its own arguments if it has any. The type is made in a
+// nested module, `deep.inner.Pair(u8,u32).first`; one made by a function
+// without parameters is `Point3().new`; a function with its own `comptime`
+// parameter adds it, `deep.inner.Pair(u8,u32).nth(2)`; and a type that is an
+// argument of another is spelled in its parentheses.
+mod deep {
+    pub mod inner {
+        pub fn Pair(comptime A: type, comptime B: type) -> type {
+            struct {
+                pub a: A,
+                pub b: B,
+
+                pub fn first(&self) -> A {
+                    self.a
+                }
+
+                pub fn nth(&self, comptime I: usize) -> usize {
+                    I
+                }
+            }
+        }
+
+        pub fn Point3() -> type {
+            struct {
+                pub x: i32,
+
+                pub fn new(x: i32) -> Self {
+                    Self { x: x }
+                }
+
+                pub fn moved(&self) -> Self {
+                    Self::new(self.x + 1)
+                }
+            }
+        }
+    }
+}
+
+fn Wrap(comptime T: type) -> type {
+    struct {
+        inner: T,
+
+        pub fn get(&self) -> usize {
+            1
+        }
+    }
+}
+
+fn use_pair(p: &deep::inner::Pair(u8, u32), w: &Wrap(deep::inner::Pair(u8, u32))) -> usize {
+    p.first() as usize + p.nth(2) + w.get()
+}
+
+fn use_point(p: &deep::inner::Point3()) -> i32 {
+    let q: deep::inner::Point3() = p.moved();
+    q.x
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

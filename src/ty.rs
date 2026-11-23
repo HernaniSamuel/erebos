@@ -1173,8 +1173,11 @@ impl Checker<'_, '_> {
             // expression runs (ADR 0129).
             ExprKind::MadeType(_) => Ty::Type,
             // Written in a function of a made type, which is checked in the
-            // instances a call makes: step by step, ADR 0130's calls type them.
-            ExprKind::MadeStructLit(..) | ExprKind::MadeVariant(..) => Ty::Error,
+            // instances a call makes: of the type of the instance (ADR 0130).
+            ExprKind::MadeStructLit(made, fields) => self.made_struct_lit(f, *made, fields),
+            ExprKind::MadeVariant(made, index, args) => {
+                self.made_variant(f, expr, *made, *index, args.as_deref())
+            }
             ExprKind::PtrTy { pointee, .. } => self.ptr_type(f, pointee),
             ExprKind::AppliedTy(_, args) => self.applied_type(f, args),
             ExprKind::Array(elems)

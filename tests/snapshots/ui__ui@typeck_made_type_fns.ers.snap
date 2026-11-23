@@ -1,0 +1,247 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_made_type_fns.ers
+---
+--- typeck ---
+fn Ring(u16, 2)() -> type
+    expr 0 made type 441..1597: type
+fn Ring(u8, 4)() -> type
+    expr 0 made type 441..1597: type
+struct Ring(u16, 2) { slots: [u16; 2] at 0, count: usize at 4 } size 8, align 4
+struct Ring(u8, 4) { slots: [u8; 4] at 0, count: usize at 4 } size 8, align 4
+fn Slot(u32)() -> type
+    expr 3 made type 1641..2217: type
+enum Slot(u32): u8 { Free = 0, Used(u32 at 4) = 1 } size 8, align 4
+fn Point3() -> type
+    expr 7 made type 2247..2717: type
+struct Point3() { x: i32 at 0, y: i32 at 4, z: i32 at 8 } size 12, align 4
+fn use_ring(r: &mut Ring(u8, 4), v: Ring(u16, 2)) -> usize
+    let mut w: Ring(u16, 2)
+    let a: u8
+    let b: u16
+    let e: Ring(u8, 4)
+    expr 14 local v 2812..2813: Ring(u16, 2)
+    expr 18 method Ring::push (&mut self) 2819..2828: bool
+    expr 19 local w 2819..2820: Ring(u16, 2)
+    expr 20 int 7 2826..2827: u16
+    expr 21 method Ring::push (&mut self) 2834..2843: bool
+    expr 22 local r 2834..2835: &mut Ring(u8, 4), dereferenced
+    expr 23 int 1 2841..2842: u8
+    expr 24 method Ring::push (&mut self) 2849..2858: bool
+    expr 25 local r 2849..2850: &mut Ring(u8, 4), dereferenced
+    expr 26 int 2 2856..2857: u8
+    expr 27 method Ring::get (&self) 2876..2884: u8
+    expr 28 local r 2876..2877: &mut Ring(u8, 4), dereferenced
+    expr 29 int 1 2882..2883: usize
+    expr 30 method Ring::get (&self) 2903..2911: u16
+    expr 31 local w 2903..2904: Ring(u16, 2)
+    expr 32 int 0 2909..2910: usize
+    expr 33 method Ring::emptied (&self) 2938..2950: Ring(u8, 4)
+    expr 34 local r 2938..2939: &mut Ring(u8, 4), dereferenced
+    expr 35 int 0 2948..2949: u8
+    expr 39 binary + 2956..3027: usize
+    expr 40 binary + 2956..3015: usize
+    expr 41 binary + 2956..3003: usize
+    expr 42 binary + 2956..2990: usize
+    expr 43 binary + 2956..2977: usize
+    expr 44 method Ring::count (&self) 2956..2965: usize
+    expr 45 local r 2956..2957: &mut Ring(u8, 4), dereferenced
+    expr 46 method Ring::count (&self) 2968..2977: usize
+    expr 47 local w 2968..2969: Ring(u16, 2)
+    expr 48 as usize 2980..2990: usize
+    expr 49 local a 2980..2981: u8
+    expr 50 as usize 2993..3003: usize
+    expr 51 local b 2993..2994: u16
+    expr 52 method Ring::fill (&mut self) 3006..3015: usize
+    expr 53 local r 3006..3007: &mut Ring(u8, 4), dereferenced
+    expr 54 int 9 3013..3014: u8
+    expr 55 method Ring::count (&self) 3018..3027: usize
+    expr 56 local e 3018..3019: Ring(u8, 4)
+fn use_slot(s: Slot(u32)) -> bool
+    let mut t: Slot(u32)
+    expr 59 local s 3094..3095: Slot(u32)
+    expr 62 method Slot::put (&mut self) 3101..3109: ()
+    expr 63 local t 3101..3102: Slot(u32)
+    expr 64 int 5 3107..3108: u32
+    expr 65 method Slot::clear (&mut self) 3115..3124: ()
+    expr 66 local t 3115..3116: Slot(u32)
+    expr 67 method Slot::is_free (&self) 3130..3141: bool
+    expr 68 local t 3130..3131: Slot(u32)
+fn use_point(p: Point3()) -> i32
+    let q: Point3()
+    expr 70 method Point3::moved (&self) 3202..3211: Point3()
+    expr 71 local p 3202..3203: Point3()
+    expr 73 binary + 3217..3252: i32
+    expr 74 binary + 3217..3238: i32
+    expr 75 method Point3::sum (&self) 3217..3224: i32
+    expr 76 local q 3217..3218: Point3()
+    expr 77 method Point3::scaled (&self) 3227..3238: i32
+    expr 78 local p 3227..3228: Point3()
+    expr 79 int 3 3236..3237: i32
+    expr 80 method Point3::scaled (&self) 3241..3252: i32
+    expr 81 local p 3241..3242: Point3()
+    expr 82 int 4 3250..3251: i32
+entry fn main() -> !
+    expr 83 loop 3283..3290: !
+panic fn on_panic() -> !
+    expr 84 loop 3325..3332: !
+fn Ring(u8, 4)::new(fill: u8) -> Ring(u8, 4)
+    expr 88 struct Ring(u8, 4) 546..581: Ring(u8, 4)
+    expr 89 repeat 560..569: [u8; 4]
+    expr 90 local fill 561..565: u8
+    expr 92 int 0 578..579: usize
+fn Ring(u16, 2)::push(self: &mut Ring(u16, 2), v: u16) -> bool
+    expr 95 if 652..716: ()
+    expr 96 binary == 655..670: bool
+    expr 97 field count 655..665: usize
+    expr 98 local self 655..659: &mut Ring(u16, 2), dereferenced
+    expr 99 comptime param N 669..670: usize
+    expr 100 return 689..701: !
+    expr 101 bool false 696..701: bool
+    expr 102 assign 729..755: ()
+    expr 103 index 729..751: u16
+    expr 104 field slots 729..739: [u16; 2]
+    expr 105 local self 729..733: &mut Ring(u16, 2), dereferenced
+    expr 106 field count 740..750: usize
+    expr 107 local self 740..744: &mut Ring(u16, 2), dereferenced
+    expr 108 local v 754..755: u16
+    expr 109 assign += 769..784: ()
+    expr 110 field count 769..779: usize
+    expr 111 local self 769..773: &mut Ring(u16, 2), dereferenced
+    expr 112 int 1 783..784: usize
+    expr 113 bool true 798..802: bool
+fn Ring(u8, 4)::push(self: &mut Ring(u8, 4), v: u8) -> bool
+    expr 95 if 652..716: ()
+    expr 96 binary == 655..670: bool
+    expr 97 field count 655..665: usize
+    expr 98 local self 655..659: &mut Ring(u8, 4), dereferenced
+    expr 99 comptime param N 669..670: usize
+    expr 100 return 689..701: !
+    expr 101 bool false 696..701: bool
+    expr 102 assign 729..755: ()
+    expr 103 index 729..751: u8
+    expr 104 field slots 729..739: [u8; 4]
+    expr 105 local self 729..733: &mut Ring(u8, 4), dereferenced
+    expr 106 field count 740..750: usize
+    expr 107 local self 740..744: &mut Ring(u8, 4), dereferenced
+    expr 108 local v 754..755: u8
+    expr 109 assign += 769..784: ()
+    expr 110 field count 769..779: usize
+    expr 111 local self 769..773: &mut Ring(u8, 4), dereferenced
+    expr 112 int 1 783..784: usize
+    expr 113 bool true 798..802: bool
+fn Ring(u16, 2)::count(self: &Ring(u16, 2)) -> usize
+    expr 115 field count 865..875: usize
+    expr 116 local self 865..869: &Ring(u16, 2), dereferenced
+fn Ring(u8, 4)::count(self: &Ring(u8, 4)) -> usize
+    expr 115 field count 865..875: usize
+    expr 116 local self 865..869: &Ring(u8, 4), dereferenced
+fn Ring(u16, 2)::get(0)(self: &Ring(u16, 2)) -> u16
+    expr 119 index 1017..1030: u16
+    expr 120 field slots 1017..1027: [u16; 2]
+    expr 121 local self 1017..1021: &Ring(u16, 2), dereferenced
+    expr 122 comptime param I 1028..1029: usize
+fn Ring(u8, 4)::get(1)(self: &Ring(u8, 4)) -> u8
+    expr 119 index 1017..1030: u8
+    expr 120 field slots 1017..1027: [u8; 4]
+    expr 121 local self 1017..1021: &Ring(u8, 4), dereferenced
+    expr 122 comptime param I 1028..1029: usize
+fn Ring(u8, 4)::fill(self: &mut Ring(u8, 4), v: u8) -> usize
+    let mut pushed: usize
+    expr 125 int 0 1192..1193: usize
+    expr 126 while 1207..1283: ()
+    expr 127 call 1213..1238: bool
+    expr 128 &mut 1224..1234: &mut Ring(u8, 4)
+    expr 129 deref 1229..1234: Ring(u8, 4)
+    expr 130 local self 1230..1234: &mut Ring(u8, 4)
+    expr 131 local v 1236..1237: u8
+    expr 132 assign += 1257..1268: ()
+    expr 133 local pushed 1257..1263: usize
+    expr 134 int 1 1267..1268: usize
+    expr 135 local pushed 1296..1302: usize
+fn Ring(u8, 4)::emptied(self: &Ring(u8, 4), fill: u8) -> Ring(u8, 4)
+    expr 139 call 1447..1462: Ring(u8, 4)
+    expr 140 local fill 1457..1461: u8
+fn Slot(u32)::none() -> Slot(u32)
+    expr 147 variant Slot(u32)::Free 1736..1746: Slot(u32)
+fn Slot(u32)::some(v: u32) -> Slot(u32)
+    expr 151 variant Slot(u32)::Used 1806..1819: Slot(u32)
+    expr 152 local v 1817..1818: u32
+fn Slot(u32)::put(self: &mut Slot(u32), v: u32) -> ()
+    expr 155 assign 1881..1902: ()
+    expr 156 deref 1881..1886: Slot(u32)
+    expr 157 local self 1882..1886: &mut Slot(u32)
+    expr 158 call 1889..1902: Slot(u32)
+    expr 159 local v 1900..1901: u32
+fn Slot(u32)::clear(self: &mut Slot(u32)) -> ()
+    expr 161 assign 1961..1981: ()
+    expr 162 deref 1961..1966: Slot(u32)
+    expr 163 local self 1962..1966: &mut Slot(u32)
+    expr 164 call 1969..1981: Slot(u32)
+fn Slot(u32)::is_free(self: &Slot(u32)) -> bool
+    expr 166 match 2046..2139: bool
+    expr 167 deref 2052..2057: Slot(u32)
+    expr 168 local self 2053..2057: &Slot(u32)
+    expr 169 bool true 2085..2089: bool
+    expr 170 bool false 2119..2124: bool
+fn Point3()::new(x: i32) -> Point3()
+    expr 175 struct Point3() 2354..2379: Point3()
+    expr 176 local x 2364..2365: i32
+    expr 177 int 0 2370..2371: i32
+    expr 178 int 0 2376..2377: i32
+fn Point3()::sum(self: &Point3()) -> i32
+    expr 180 binary + 2438..2462: i32
+    expr 181 binary + 2438..2453: i32
+    expr 182 field x 2438..2444: i32
+    expr 183 local self 2438..2442: &Point3(), dereferenced
+    expr 184 field y 2447..2453: i32
+    expr 185 local self 2447..2451: &Point3(), dereferenced
+    expr 186 field z 2456..2462: i32
+    expr 187 local self 2456..2460: &Point3(), dereferenced
+fn Point3()::moved(self: &Point3()) -> Point3()
+    expr 190 call 2524..2545: Point3()
+    expr 191 binary + 2534..2544: i32
+    expr 192 field x 2534..2540: i32
+    expr 193 local self 2534..2538: &Point3(), dereferenced
+    expr 194 int 1 2543..2544: i32
+fn Point3()::scaled(3)(self: &Point3()) -> i32
+    expr 196 binary * 2624..2638: i32
+    expr 197 method Point3::sum (&self) 2624..2634: i32
+    expr 198 local self 2624..2628: &Point3(), dereferenced
+    expr 199 comptime param K 2637..2638: i32
+fn Point3()::scaled(4)(self: &Point3()) -> i32
+    expr 196 binary * 2624..2638: i32
+    expr 197 method Point3::sum (&self) 2624..2634: i32
+    expr 198 local self 2624..2628: &Point3(), dereferenced
+    expr 199 comptime param K 2637..2638: i32
+comptime fn Free(u32)() -> u8
+    expr 4 int 0 1667..1668: u8
+comptime fn Used(u32)() -> u8
+    expr 6 int 1 1688..1689: u8
+comptime fn type() -> type
+    expr 10 call 2741..2752: type
+    expr 8 type u8 2746..2748: type
+    expr 9 int 4 2750..2751: usize
+comptime fn type() -> type
+    expr 13 call 2757..2769: type
+    expr 11 type u16 2762..2765: type
+    expr 12 int 2 2767..2768: usize
+comptime fn type() -> type
+    expr 17 call 2797..2809: type
+    expr 15 type u16 2802..2805: type
+    expr 16 int 2 2807..2808: usize
+comptime fn type() -> type
+    expr 38 call 2924..2935: type
+    expr 36 type u8 2929..2931: type
+    expr 37 int 4 2933..2934: usize
+comptime fn type() -> type
+    expr 58 call 3046..3055: type
+    expr 57 type u32 3051..3054: type
+comptime fn type() -> type
+    expr 61 call 3082..3091: type
+    expr 60 type u32 3087..3090: type
+comptime fn type() -> type
+    expr 69 call 3161..3169: type
+comptime fn type() -> type
+    expr 72 call 3191..3199: type

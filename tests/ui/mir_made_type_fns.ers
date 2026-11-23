@@ -1,0 +1,68 @@
+// emit: mir
+// The instances of the functions of made types in the MIR (ADR 0126, 0130): one
+// body for each type and function that a call names, with the symbol of ADR
+// 0130, `Ring(u8,4).push`. The bodies come in ADR 0126's order: the functions in
+// the order of HIR, which puts those written in made types after the others
+// (`push`, `get`, `sum`, `count`), and each function's instances sorted by
+// symbol. Two instances of `push`; `get` with an argument of its own
+// (`get(1)`, `get(2)`); `Point3().sum`, of a type that a function without
+// parameters makes; `ring.Ring(u8,4).count`, of a type made in a module, told
+// apart from the root's by its path. `a.push` is called twice with the same
+// arguments, and makes one body.
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct {
+        slots: [T; N],
+        count: usize,
+
+        pub fn push(&mut self, v: T) -> bool {
+            if self.count == N {
+                return false;
+            }
+            self.slots[self.count] = v;
+            self.count += 1;
+            true
+        }
+
+        pub fn get(&self, comptime I: usize) -> T {
+            self.slots[I]
+        }
+    }
+}
+
+fn Point3() -> type {
+    struct {
+        x: i32,
+        y: i32,
+
+        pub fn sum(&self) -> i32 {
+            self.x + self.y
+        }
+    }
+}
+
+mod ring {
+    pub fn Ring(comptime T: type, comptime N: usize) -> type {
+        struct {
+            pub count: usize,
+
+            pub fn count(&self) -> usize {
+                self.count + N
+            }
+        }
+    }
+}
+
+fn use_them(
+    a: &mut Ring(u8, 4),
+    b: &mut Ring(u32, 4),
+    p: &Point3(),
+    m: &ring::Ring(u8, 4),
+) -> usize {
+    a.push(1);
+    a.push(2);
+    b.push(3);
+    a.get(2) as usize + a.get(1) as usize + b.get(1) as usize + p.sum() as usize + m.count()
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

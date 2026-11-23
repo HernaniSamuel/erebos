@@ -1,0 +1,146 @@
+// emit: typeck
+// The functions of a made type are called as the functions of any type are
+// (ADR 0130): `x.f()` on a value of it or a reference to it, `Self::f()`
+// inside it, with `Self { .. }` and `Self::V`. The arguments of its type are
+// never written at the call, and an instance holds them first, then the
+// function's own. A function that no call names is not checked.
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct {
+        slots: [T; N],
+        count: usize,
+
+        pub fn new(fill: T) -> Self {
+            Self { slots: [fill; N], count: 0 }
+        }
+
+        pub fn push(&mut self, v: T) -> bool {
+            if self.count == N {
+                return false;
+            }
+            self.slots[self.count] = v;
+            self.count += 1;
+            true
+        }
+
+        pub fn count(&self) -> usize {
+            self.count
+        }
+
+        // Its own `comptime` parameter, after those of the type.
+        pub fn get(&self, comptime I: usize) -> T {
+            self.slots[I]
+        }
+
+        // `Self::f()`, with the receiver written as an argument.
+        pub fn fill(&mut self, v: T) -> usize {
+            let mut pushed: usize = 0;
+            while Self::push(&mut *self, v) {
+                pushed += 1;
+            }
+            pushed
+        }
+
+        // `Self::f()` of a function that builds a literal of the type.
+        pub fn emptied(&self, fill: T) -> Self {
+            Self::new(fill)
+        }
+
+        // Never called: its error is not reported.
+        fn unused(&self) -> bool {
+            1 + true
+        }
+    }
+}
+
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+
+        pub fn none() -> Self {
+            Self::Free
+        }
+
+        pub fn some(v: T) -> Self {
+            Self::Used(v)
+        }
+
+        pub fn put(&mut self, v: T) {
+            *self = Self::some(v);
+        }
+
+        pub fn clear(&mut self) {
+            *self = Self::none();
+        }
+
+        pub fn is_free(&self) -> bool {
+            match *self {
+                .Free => true,
+                .Used(_) => false,
+            }
+        }
+
+        fn unused() -> u8 {
+            Self::Free
+        }
+    }
+}
+
+fn Point3() -> type {
+    struct {
+        x: i32,
+        y: i32,
+        z: i32,
+
+        pub fn new(x: i32) -> Self {
+            Self { x: x, y: 0, z: 0 }
+        }
+
+        pub fn sum(&self) -> i32 {
+            self.x + self.y + self.z
+        }
+
+        pub fn moved(&self) -> Self {
+            Self::new(self.x + 1)
+        }
+
+        pub fn scaled(&self, comptime K: i32) -> i32 {
+            self.sum() * K
+        }
+
+        fn unused() -> bool {
+            2 + false
+        }
+    }
+}
+
+fn use_ring(r: &mut Ring(u8, 4), v: Ring(u16, 2)) -> usize {
+    let mut w: Ring(u16, 2) = v;
+    w.push(7);
+    r.push(1);
+    r.push(2);
+    let a: u8 = r.get(1);
+    let b: u16 = w.get(0);
+    let e: Ring(u8, 4) = r.emptied(0);
+    r.count() + w.count() + a as usize + b as usize + r.fill(9) + e.count()
+}
+
+fn use_slot(s: Slot(u32)) -> bool {
+    let mut t: Slot(u32) = s;
+    t.put(5);
+    t.clear();
+    t.is_free()
+}
+
+fn use_point(p: Point3()) -> i32 {
+    let q: Point3() = p.moved();
+    q.sum() + p.scaled(3) + p.scaled(4)
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

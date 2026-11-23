@@ -870,14 +870,16 @@ impl Builder<'_, '_> {
             | hir::ExprKind::PtrTy { .. }
             | hir::ExprKind::AppliedTy(..)
             | hir::ExprKind::MadeType(_)
-            | hir::ExprKind::NotAType(_)
-            // Written in the functions of a made type, which no instance builds
-            // yet (ADR 0130).
-            | hir::ExprKind::MadeStructLit(..)
-            | hir::ExprKind::MadeVariant(..) => {
+            | hir::ExprKind::NotAType(_) => {
                 unreachable!(
-                    "a peripheral is only reached through its registers, a type is built by `type_expr`, and the functions of a made type are not built yet"
+                    "a peripheral is only reached through its registers, and a type is built by `type_expr`"
                 )
+            }
+            // `Self::V` in a function of a made type, resolved by type
+            // checking in the instance, as a `.V` is (ADR 0130).
+            hir::ExprKind::MadeVariant(_, _, args) => {
+                let (id, index) = self.q.tables[self.instance].variant(expr.id);
+                self.variant(ty, id, index, args)
             }
             // Resolved by type checking, as `E::V` is by name (ADR 0044).
             hir::ExprKind::ContextVariant(_, _, args) => {
@@ -975,7 +977,9 @@ impl Builder<'_, '_> {
                 self.call(dest, callee, args);
                 self.read_result(dest)
             }
-            hir::ExprKind::StructLit(_, fields) => {
+            // `Self { .. }` in a function of a made type is the literal of the
+            // type of the instance, the type of the expression (ADR 0130).
+            hir::ExprKind::StructLit(_, fields) | hir::ExprKind::MadeStructLit(_, fields) => {
                 let value = Place::local(self.new_local(ty, None));
                 // In the order written, each stored as soon as it is
                 // evaluated (ADR 0018).
@@ -2301,6 +2305,9 @@ impl Builder<'_, '_> {
             Some(instance) => self.q.body_id(instance),
             None => self.q.fn_body_id(function),
         };
+        // The first parameters of a function of a made type are its type's,
+        // which no call writes (ADR 0130).
+        let skip = skip + self.q.hir.made_prefix(f);
         let runtime = (args.iter().enumerate())
             .filter(|(i, _)| !f.comptime_params.contains(&hir::LocalId((skip + i) as u32)))
             .map(|(_, arg)| arg)
@@ -2450,7 +2457,7 @@ impl Builder<'_, '_> {
             {
                 Some((*id, *index))
             }
-            hir::ExprKind::ContextVariant(_, _, args)
+            hir::ExprKind::ContextVariant(_, _, args) | hir::ExprKind::MadeVariant(_, _, args)
                 if args.as_ref().is_none_or(|args| args.is_empty()) =>
             {
                 Some(self.q.tables[self.instance].variant(expr.id))
@@ -3197,9 +3204,11 @@ fn is_simple(expr: &hir::Expr) -> bool {
         | hir::ExprKind::Unit
         | hir::ExprKind::Variant(_, _, None)
         | hir::ExprKind::ContextVariant(_, _, None)
+        | hir::ExprKind::MadeVariant(_, _, None)
         | hir::ExprKind::Local(_) => true,
         hir::ExprKind::Variant(_, _, Some(args))
-        | hir::ExprKind::ContextVariant(_, _, Some(args)) => args.iter().all(is_simple),
+        | hir::ExprKind::ContextVariant(_, _, Some(args))
+        | hir::ExprKind::MadeVariant(_, _, Some(args)) => args.iter().all(is_simple),
         hir::ExprKind::Unary(UnOp::Neg, operand) => matches!(operand.kind, hir::ExprKind::Int(_)),
         _ => false,
     }

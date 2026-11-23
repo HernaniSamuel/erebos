@@ -111,7 +111,13 @@ impl Checker<'_, '_> {
         self.q.tables[self.instance].methods.insert(expr.id, callee);
         self.receiver(f, receiver, &place, through, kind);
         if target.is_generic() {
-            return self.generic_call(f, expr, callee, 1, args);
+            // A function of a made type takes its type's arguments first
+            // (ADR 0130).
+            let Some(type_args) = self.callee_type_args(target, Some(ty)) else {
+                self.unchecked_args(f, args);
+                return Ty::Error;
+            };
+            return self.generic_call(f, expr, callee, 1, type_args, args);
         }
         self.call_args(f, expr, target, 1, args);
         self.norm(target.ret)
@@ -321,6 +327,16 @@ impl Checker<'_, '_> {
 
     /// `ty::not-a-method`: `target`, a function of a type, has no receiver.
     fn not_a_method(&mut self, target: &Fn, name_span: Span) {
+        // A made type has no path of its own to write: it is named by a
+        // constant or a `comptime` parameter of type `type` (ADR 0130).
+        let through = if target.made_type().is_some() {
+            format!(
+                "through a constant or a `comptime` parameter of type `type` that names its type: `T::{}(...)`",
+                target.name
+            )
+        } else {
+            format!("through its type: `{}(...)`", target.path)
+        };
         self.q.diags.push(
             Diagnostic::error(
                 "ty::not-a-method",
@@ -329,8 +345,7 @@ impl Checker<'_, '_> {
             .label(name_span, "called as a method")
             .label(target.name_span, "declared without a receiver")
             .help(format!(
-                "a function without a receiver is called through its type: `{}(...)`; to make it a method, give it `self`, `&self` or `&mut self` as its first parameter (ADR 0113, 0114)",
-                target.path
+                "a function without a receiver is called {through}; to make it a method, give it `self`, `&self` or `&mut self` as its first parameter (ADR 0113, 0114)"
             )),
         );
     }

@@ -1,0 +1,39 @@
+// emit: mir
+// A function of a made type that calls itself is `analysis::recursion` (ADR
+// 0120, 0130), each instance a body of its own in the graph: `walk` calls
+// itself through `Self::walk` in the instances of `Ring(u8, 4)` and `Ring(u16,
+// 4)`, each reported. Two functions of the type that call each other are one
+// cycle in the instance of `Ring(u32, 4)`, and `leaf`, which calls no one, is
+// in none.
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct {
+        count: usize,
+
+        pub fn walk(&self, n: usize) -> usize {
+            if n == 0 {
+                self.count
+            } else {
+                Self::walk(self, n - 1)
+            }
+        }
+
+        pub fn ping(&self, n: usize) -> usize {
+            self.pong(n)
+        }
+
+        pub fn pong(&self, n: usize) -> usize {
+            self.ping(n)
+        }
+
+        pub fn leaf(&self) -> usize {
+            self.count + N
+        }
+    }
+}
+
+fn calls(a: &Ring(u8, 4), b: &Ring(u16, 4), c: &Ring(u32, 4)) -> usize {
+    a.walk(3) + b.walk(2) + c.ping(1) + c.leaf() + a.leaf()
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

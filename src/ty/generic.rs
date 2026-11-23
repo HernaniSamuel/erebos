@@ -56,6 +56,29 @@ impl Checker<'_, '_> {
         Ty::Error
     }
 
+    /// The arguments that the call of `callee`, a function written in a made
+    /// type, takes from the type: those of the instance that made it, which
+    /// are the first of the callee's instance (ADR 0130). `ty` is the type of
+    /// the receiver of a method call; a call that names the function through
+    /// `Self` has none, and repeats the arguments of the function it is
+    /// written in, whose type is the same. Empty for any other function.
+    /// `None` when the type has none, which an earlier error explains.
+    pub(super) fn callee_type_args(&self, callee: &Fn, ty: Option<Ty>) -> Option<Vec<InstanceArg>> {
+        let count = self.hir.made_prefix(callee);
+        if callee.made_type().is_none() {
+            return Some(Vec::new());
+        }
+        let args = match ty {
+            Some(ty) => self.q.made_type_args(ty),
+            None => self.q.type_args_in_context(count),
+        };
+        debug_assert!(
+            args.as_ref().is_none_or(|args| args.len() == count),
+            "the arguments of a made type are those its function takes"
+        );
+        args
+    }
+
     /// A call of the generic function `callee`, whose parameters after the
     /// first `skip` (a method call's receiver) the arguments `args` fill
     /// (ADR 0126). The arguments of `comptime` parameters are evaluated here,
@@ -63,16 +86,21 @@ impl Checker<'_, '_> {
     /// substituted; the others are checked against the instance's signature.
     /// The call is recorded as a call of the instance, whose result type is
     /// returned. `{error}` when an argument or a parameter is wrong, which is
-    /// reported, and no instance is made.
+    /// reported, and no instance is made. For a function written in a made
+    /// type, the first parameters are the type's, whose values `type_args`
+    /// gives (`callee_type_args`): they are never written at the call, and
+    /// `skip` counts the parameters after them.
     pub(super) fn generic_call(
         &mut self,
         f: &Fn,
         expr: &Expr,
         callee: FnId,
         skip: usize,
+        type_args: Vec<InstanceArg>,
         args: &[Expr],
     ) -> Ty {
         let target = self.hir.fn_(callee);
+        let skip = skip + type_args.len();
         let params = &target.params()[skip..];
         if args.len() != params.len() {
             self.wrong_arg_count(expr, target, params.len(), args.len());
@@ -86,7 +114,7 @@ impl Checker<'_, '_> {
             }
             return Ty::Error;
         }
-        let mut values: Vec<InstanceArg> = Vec::new();
+        let mut values: Vec<InstanceArg> = type_args;
         let mut failed = false;
         for (index, (param, arg)) in params.iter().zip(args).enumerate() {
             let local = LocalId((skip + index) as u32);
