@@ -233,6 +233,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "locals",
@@ -363,6 +364,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "values",
@@ -415,6 +417,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "main",
@@ -464,6 +467,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "on_panic",
@@ -513,6 +517,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "Byte",
@@ -564,6 +569,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "Ptr",
@@ -625,6 +631,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "Table",
@@ -689,6 +696,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -734,6 +742,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -790,6 +799,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -835,6 +845,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -880,6 +891,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -925,6 +937,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -981,6 +994,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -1026,6 +1040,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "length",
@@ -1090,6 +1105,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
     ],
     consts: [

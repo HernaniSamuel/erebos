@@ -1,0 +1,176 @@
+// emit: typeck
+// The type of a `comptime` parameter, written as a constant of type `type` or
+// as a call, is computed at the call with the arguments of the `comptime`
+// parameters before it, and none for the first one (ADR 0136). The instance
+// and a function written in a made type use the type computed first: a type
+// is a body of its own, keyed by those arguments.
+enum Mode: u8 {
+    Slow = 0,
+    Fast = 1,
+}
+
+const Switch: type = Mode;
+const Count: type = usize;
+const Kind: type = type;
+const Flag: type = bool;
+
+fn Byte() -> type { u8 }
+
+fn Dir() -> type {
+    enum: u8 {
+        Back = 0,
+        Forward = 1,
+    }
+}
+
+fn Id(comptime T: type) -> type { T }
+
+// The first parameter, typed by a constant of type `type` that is an enum.
+fn pick(comptime m: Switch) -> u8 {
+    match m {
+        .Slow => 0,
+        .Fast => 1,
+    }
+}
+
+// By a call giving an integer type, which is the type of the value read.
+fn byte(comptime n: Byte()) -> u8 { n }
+
+// By a constant that is `usize`, used as a length and in the type of the
+// result.
+fn sized(comptime n: Count) -> [u8; n] { [0; n] }
+
+// By a call giving `bool`, read in a condition.
+fn choose(comptime on: Id(Flag)) -> u8 {
+    if on { 1 } else { 2 }
+}
+
+// By a call giving a made enum, matched.
+fn turn(comptime d: Dir()) -> u8 {
+    match d {
+        .Back => 0,
+        .Forward => 1,
+    }
+}
+
+// The type of a later parameter names an earlier one: computed with it only.
+fn same(comptime T: type, comptime v: Id(T)) -> T { v }
+
+fn sum(comptime T: type, comptime a: Id(T), comptime b: Id(T)) -> T { a + b }
+
+// A type through an alias of `type`, used as a type.
+fn as_kind(comptime T: Kind, x: T) -> T { x }
+
+// A run-time parameter of a type that names the `comptime` one before it.
+fn between(a: u8, comptime n: Count, b: [u8; n]) -> u8 { a + b[0] }
+
+// A constant and a length that name the values.
+const FIRST: u8 = pick(.Fast);
+const SECOND: u8 = byte(3);
+const THIRD: [u8; 4] = sized(4);
+const FOURTH: u8 = turn(.Forward);
+const FIFTH: u32 = sum(u32, 1, 2);
+
+// A made enum, from a function with a `comptime` parameter of a computed
+// type, and `Self` in the functions written in it.
+fn Tagged(comptime T: type, comptime tag: Id(T)) -> type {
+    enum: u8 {
+        Off = 0,
+        On = 1,
+
+        // `Self` as the type of a parameter, alone and through a call.
+        pub fn flip(comptime m: Self) -> u8 {
+            match m {
+                .Off => 1,
+                .On => 0,
+            }
+        }
+
+        pub fn same_as(comptime m: Id(Self)) -> u8 {
+            match m {
+                .Off => 0,
+                .On => 1,
+            }
+        }
+
+        // The type's own parameters, and its own after them.
+        pub fn tag() -> T { tag }
+
+        pub fn plus(comptime extra: Id(T)) -> T { tag + extra }
+    }
+}
+
+// A made struct whose maker has a `comptime` parameter of a computed type, and
+// functions that read it, one with a `comptime` parameter of its own.
+fn Wide(comptime T: type, comptime n: Id(T)) -> type {
+    struct {
+        value: T,
+
+        pub fn new() -> Self { Self { value: n } }
+
+        pub fn get(&self) -> T { self.value }
+
+        pub fn offset(comptime by: Id(T)) -> T { n + by }
+
+        pub fn doubled(&self) -> T { n + n }
+    }
+}
+
+// A function of a declared type: a method with a first `comptime` parameter of
+// a computed type after the receiver, and a function without a receiver.
+struct Store {
+    data: [u8; 4],
+}
+
+impl Store {
+    fn get(&self, comptime i: Count) -> u8 {
+        self.data[i]
+    }
+
+    fn mode(comptime m: Switch) -> u8 {
+        match m {
+            .Slow => 0,
+            .Fast => 1,
+        }
+    }
+}
+
+const TaggedByte: type = Tagged(u8, 5);
+const TaggedWord: type = Tagged(u16, 5);
+const WideOne: type = Wide(u8, 1);
+const WideTwo: type = Wide(u8, 2);
+
+fn calls(store: &Store) {
+    pick(.Slow);
+    pick(.Fast);
+    byte(7);
+    sized(2);
+    sized(3);
+    choose(true);
+    same(u8, 1);
+    same(u16, 2);
+    sum(u8, 1, 2);
+    as_kind(u8, 3);
+    between(1, 2, [3; 2]);
+    TaggedByte::flip(.On);
+    TaggedByte::same_as(.Off);
+    TaggedByte::tag();
+    TaggedByte::plus(1);
+    TaggedWord::plus(1);
+    let a: WideOne = WideOne::new();
+    let b: WideTwo = WideTwo::new();
+    a.get() + b.get() + a.doubled() + b.doubled();
+    WideOne::offset(2);
+    WideTwo::offset(3);
+    store.get(2);
+    store.get(3);
+    Store::mode(.Fast);
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

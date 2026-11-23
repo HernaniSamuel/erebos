@@ -656,6 +656,7 @@ impl Lowerer<'_> {
             owner: None,
             comptime_params: Vec::new(),
             generic_of: None,
+            signature_args: None,
         };
         (def, Some(body))
     }
@@ -705,6 +706,7 @@ impl Lowerer<'_> {
             owner: None,
             comptime_params: Vec::new(),
             generic_of: None,
+            signature_args: None,
         };
         (def, body)
     }
@@ -779,6 +781,7 @@ impl Lowerer<'_> {
                 owner: None,
                 comptime_params: Vec::new(),
                 generic_of: None,
+                signature_args: None,
             });
         }
         let def = EnumDef {
@@ -1100,6 +1103,7 @@ impl Lowerer<'_> {
             owner: None,
             comptime_params: Vec::new(),
             generic_of: None,
+            signature_args: None,
         }
     }
 
@@ -1201,6 +1205,7 @@ impl Lowerer<'_> {
             owner: None,
             comptime_params: Vec::new(),
             generic_of: self.generic.as_ref().map(|generic| generic.fn_id),
+            signature_args: self.signature_args,
         });
         id
     }
@@ -1458,7 +1463,14 @@ impl Lowerer<'_> {
             if param.comptime.is_some() {
                 self.fixed_symbol_param(param, &decl.kind, external, export, naked);
             }
+            // What the type of a `comptime` parameter computes depends on the
+            // arguments before it and on no other (ADR 0136).
+            self.signature_args = match (&self.generic, param.comptime.is_some()) {
+                (Some(generic), true) => Some(generic.params.len()),
+                _ => None,
+            };
             let ty = self.binding_ty(&param.ty, UnsizedPosition::Parameter, param.mutable);
+            self.signature_args = None;
             let local = self.declare(&param.name, ty, param.mutable);
             // Visible to the types of the parameters after it (ADR 0126).
             if param.comptime.is_some()
@@ -1528,6 +1540,7 @@ impl Lowerer<'_> {
             owner,
             comptime_params,
             generic_of: None,
+            signature_args: None,
         }
     }
 
@@ -1647,6 +1660,7 @@ impl Lowerer<'_> {
             owner: None,
             comptime_params: Vec::new(),
             generic_of: None,
+            signature_args: None,
         }
     }
 }

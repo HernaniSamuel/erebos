@@ -1,0 +1,118 @@
+// emit: typeck
+// A function that makes a type may have a `comptime` parameter whose type is
+// computed (ADR 0136), from the parameters before it, as in `W` below, or from
+// none, as in `Level`. The functions written in the made type have the
+// parameters of their type first and then their own: the type of a parameter
+// of the maker is computed once, with the arguments before it, whatever
+// arguments the instance of such a function holds after them (ADR 0130).
+enum Mode: u8 {
+    Slow = 0,
+    Fast = 1,
+}
+
+const B: type = Mode;
+
+fn Id(comptime T: type) -> type { T }
+
+fn W(comptime T: type, comptime n: Id(T)) -> type {
+    struct {
+        value: T,
+
+        pub fn new() -> Self { Self { value: n } }
+
+        pub fn get(&self) -> T { self.value }
+
+        // The parameter of the type, read.
+        pub fn limit() -> T { n }
+
+        // A parameter of its own, whose type names the type's.
+        pub fn shifted(comptime by: Id(T)) -> T { n + by }
+
+        // And one that is computed from both.
+        pub fn scaled(comptime k: Id(T), comptime sum: Id(T)) -> T { n * k + sum }
+
+        // A length that fails for one value of `n`.
+        pub fn divided(&self) -> [u8; 4 / (n as usize)] { [0; 4 / (n as usize)] }
+    }
+}
+
+// A maker whose only parameter is typed by a constant.
+fn Level(comptime n: B) -> type {
+    struct {
+        pub fn fast() -> bool {
+            match n {
+                .Slow => false,
+                .Fast => true,
+            }
+        }
+
+        pub fn named(comptime other: B) -> u8 {
+            match other {
+                .Slow => 0,
+                .Fast => 1,
+            }
+        }
+    }
+}
+
+// A maker that has a parameter after a first one of a computed type.
+fn Pair(comptime T: type, comptime a: Id(T), comptime b: Id(T)) -> type {
+    struct {
+        pub fn total() -> T { a + b }
+
+        pub fn mixed(comptime c: Id(T)) -> T { a + b + c }
+    }
+}
+
+const WTwo: type = W(u8, 2);
+const WThree: type = W(u8, 3);
+const WZero: type = W(u8, 0);
+const Slow: type = Level(.Slow);
+const Fast: type = Level(.Fast);
+const Sum: type = Pair(u16, 1, 2);
+const Other: type = Pair(u16, 4, 5);
+
+fn calls(two: &WTwo, three: &WThree, zero: &WZero) {
+    WTwo::new();
+    WThree::new();
+    WTwo::limit();
+    WThree::limit();
+    WTwo::shifted(1);
+    WThree::shifted(1);
+    WThree::shifted(2);
+    WTwo::scaled(2, 3);
+    WThree::scaled(2, 3);
+    two.get();
+    three.get();
+    two.divided();
+    three.divided();
+    zero.divided();
+    Slow::fast();
+    Fast::fast();
+    Slow::named(.Fast);
+    Fast::named(.Slow);
+    Sum::total();
+    Other::total();
+    Sum::mixed(7);
+    Other::mixed(7);
+}
+
+// The type of a parameter of a function that calls the maker.
+fn through_generic(comptime T: type, comptime n: Id(T), w: &W(T, n)) -> T {
+    w.get() + n
+}
+
+const WSix: type = W(u8, 6);
+
+fn uses_generic() -> u8 {
+    let a: WSix = WSix::new();
+    through_generic(u8, 6, &a)
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

@@ -105,6 +105,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "on_panic",
@@ -154,6 +155,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "SOURCES",
@@ -205,6 +207,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "CONTEXT_STEP",
@@ -256,6 +259,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "length",
@@ -303,6 +307,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "step",
@@ -350,6 +355,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
     ],
     consts: [

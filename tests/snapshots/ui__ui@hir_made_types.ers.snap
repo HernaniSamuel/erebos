@@ -857,6 +857,7 @@ Hir {
                 ),
             ],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "Slot",
@@ -915,6 +916,7 @@ Hir {
                 ),
             ],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "Point3",
@@ -962,6 +964,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "Pair",
@@ -1029,6 +1032,7 @@ Hir {
                 ),
             ],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "Attributed",
@@ -1089,6 +1093,7 @@ Hir {
                 ),
             ],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "Packed",
@@ -1136,6 +1141,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "Marked",
@@ -1194,6 +1200,7 @@ Hir {
                 ),
             ],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "Counter",
@@ -1254,6 +1261,7 @@ Hir {
                 ),
             ],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "Mode",
@@ -1312,6 +1320,7 @@ Hir {
                 ),
             ],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "Bare",
@@ -1359,6 +1368,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "main",
@@ -1408,6 +1418,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "on_panic",
@@ -1457,6 +1468,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "new",
@@ -1549,6 +1561,7 @@ Hir {
                 ),
             ],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "bump",
@@ -1718,6 +1731,7 @@ Hir {
                 ),
             ],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "twice",
@@ -1853,6 +1867,7 @@ Hir {
                 ),
             ],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "raw",
@@ -1981,6 +1996,7 @@ Hir {
                 ),
             ],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "off",
@@ -2059,6 +2075,7 @@ Hir {
                 ),
             ],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "on",
@@ -2161,6 +2178,7 @@ Hir {
                 ),
             ],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "make",
@@ -2240,6 +2258,7 @@ Hir {
             ),
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "SLOTS",
@@ -2291,6 +2310,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "LIMIT",
@@ -2342,6 +2362,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -2389,6 +2410,7 @@ Hir {
                     0,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "length",
@@ -2438,6 +2460,7 @@ Hir {
                     0,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -2487,6 +2510,7 @@ Hir {
                     0,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -2556,6 +2580,7 @@ Hir {
                     0,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "length",
@@ -2607,6 +2632,7 @@ Hir {
                     0,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "Free",
@@ -2656,6 +2682,7 @@ Hir {
                     1,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -2703,6 +2730,7 @@ Hir {
                     1,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "Used",
@@ -2752,6 +2780,7 @@ Hir {
                     1,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -2799,6 +2828,7 @@ Hir {
                     1,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -2848,6 +2878,7 @@ Hir {
                     1,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "Both",
@@ -2916,6 +2947,7 @@ Hir {
                     1,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -2961,6 +2993,7 @@ Hir {
             owner: None,
             comptime_params: [],
             generic_of: None,
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -3008,6 +3041,7 @@ Hir {
                     3,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -3055,6 +3089,7 @@ Hir {
                     3,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "length",
@@ -3106,6 +3141,7 @@ Hir {
                     3,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "length",
@@ -3155,6 +3191,7 @@ Hir {
                     4,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "Empty",
@@ -3204,6 +3241,7 @@ Hir {
                     6,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -3251,6 +3289,7 @@ Hir {
                     6,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "Full",
@@ -3300,6 +3339,7 @@ Hir {
                     6,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "Off",
@@ -3349,6 +3389,7 @@ Hir {
                     8,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -3396,6 +3437,7 @@ Hir {
                     8,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "On",
@@ -3445,6 +3487,7 @@ Hir {
                     8,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -3494,6 +3537,7 @@ Hir {
                     12,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -3543,6 +3587,7 @@ Hir {
                     12,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -3592,6 +3637,7 @@ Hir {
                     13,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -3641,6 +3687,7 @@ Hir {
                     14,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -3690,6 +3737,7 @@ Hir {
                     15,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -3739,6 +3787,7 @@ Hir {
                     16,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -3788,6 +3837,7 @@ Hir {
                     16,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -3837,6 +3887,7 @@ Hir {
                     17,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -3884,6 +3935,7 @@ Hir {
                     17,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -3933,6 +3985,7 @@ Hir {
                     17,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -3982,6 +4035,7 @@ Hir {
                     18,
                 ),
             ),
+            signature_args: None,
         },
         Fn {
             name: "type",
@@ -4031,6 +4085,7 @@ Hir {
                     18,
                 ),
             ),
+            signature_args: None,
         },
     ],
     consts: [

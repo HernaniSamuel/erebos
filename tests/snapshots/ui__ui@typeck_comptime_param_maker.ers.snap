@@ -1,0 +1,32 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_comptime_param_maker.ers
+---
+--- errors ---
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_comptime_param_maker.ers:35:43]
+ 34 │         // A length that fails for one value of `n`.
+ 35 │         pub fn divided(&self) -> [u8; 4 / (n as usize)] { [0; 4 / (n as usize)] }
+    ·                                           ──────┬─────
+    ·                                                 ╰── this divisor is zero
+ 36 │     }
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `W(u8, 0)::divided`, called at typeck_comptime_param_maker.ers:89:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_comptime_param_maker.ers:35:67]
+ 34 │         // A length that fails for one value of `n`.
+ 35 │         pub fn divided(&self) -> [u8; 4 / (n as usize)] { [0; 4 / (n as usize)] }
+    ·                                                                   ──────┬─────
+    ·                                                                         ╰── this divisor is zero
+ 36 │     }
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `W(u8, 0)::divided`, called at typeck_comptime_param_maker.ers:89:5

@@ -1430,6 +1430,14 @@ pub struct Fn {
     /// function. Its instance is that of the function it is part of, and
     /// has the same arguments (ADR 0126).
     pub generic_of: Option<FnId>,
+    /// For a body run at compile time that is lowered inside the type of a
+    /// `comptime` parameter of a generic function, nested bodies too: how
+    /// many `comptime` parameters come before that parameter, a maker's
+    /// first ones among them. The body depends on that many arguments and no
+    /// more, so its instance has those and the same key at a call, in an
+    /// instance and in a function of a made type (ADR 0136). `None` for any
+    /// other body.
+    pub signature_args: Option<usize>,
 }
 
 /// What makes a function a function of a type (ADR 0113).

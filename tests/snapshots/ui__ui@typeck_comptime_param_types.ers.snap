@@ -1,0 +1,381 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_comptime_param_types.ers
+---
+--- typeck ---
+struct Store { data: [u8; 4] at 0 } size 4, align 1
+enum Mode: u8 { Slow = 0, Fast = 1 }
+fn Byte() -> type
+    expr 0 type u8 547..549: type
+fn Dir() -> type
+    expr 1 made type 576..631: type
+enum Dir(): u8 { Back = 0, Forward = 1 }
+fn Id(Tagged(u8, 5))() -> type
+    expr 4 comptime param T 669..670: type
+fn Id(bool)() -> type
+    expr 4 comptime param T 669..670: type
+fn Id(u16)() -> type
+    expr 4 comptime param T 669..670: type
+fn Id(u32)() -> type
+    expr 4 comptime param T 669..670: type
+fn Id(u8)() -> type
+    expr 4 comptime param T 669..670: type
+fn pick(Mode::Fast)() -> u8
+    expr 6 match 790..845: u8
+    expr 7 comptime param m 796..797: Mode
+    expr 8 int 0 817..818: u8
+    expr 9 int 1 837..838: u8
+fn pick(Mode::Slow)() -> u8
+    expr 6 match 790..845: u8
+    expr 7 comptime param m 796..797: Mode
+    expr 8 int 0 817..818: u8
+    expr 9 int 1 837..838: u8
+fn byte(3)() -> u8
+    expr 11 comptime param n 959..960: u8
+fn byte(7)() -> u8
+    expr 11 comptime param n 959..960: u8
+fn sized(2)() -> [u8; 2]
+    expr 14 repeat 1090..1096: [u8; 2]
+    expr 15 int 0 1091..1092: u8
+fn sized(3)() -> [u8; 3]
+    expr 14 repeat 1090..1096: [u8; 3]
+    expr 15 int 0 1091..1092: u8
+fn sized(4)() -> [u8; 4]
+    expr 14 repeat 1090..1096: [u8; 4]
+    expr 15 int 0 1091..1092: u8
+fn choose(true)() -> u8
+    expr 19 if 1194..1216: u8
+    expr 20 comptime param on 1197..1199: bool
+    expr 21 int 1 1202..1203: u8
+    expr 22 block 1211..1216: u8
+    expr 23 int 2 1213..1214: u8
+fn turn(Dir()::Forward)() -> u8
+    expr 25 match 1301..1359: u8
+    expr 26 comptime param d 1307..1308: Dir()
+    expr 27 int 0 1328..1329: u8
+    expr 28 int 1 1351..1352: u8
+fn same(u16, 2)() -> u16
+    expr 32 comptime param v 1493..1494: u16
+fn same(u8, 1)() -> u8
+    expr 32 comptime param v 1493..1494: u8
+fn sum(u32, 1, 2)() -> u32
+    expr 38 binary + 1568..1573: u32
+    expr 39 comptime param a 1568..1569: u32
+    expr 40 comptime param b 1572..1573: u32
+fn sum(u8, 1, 2)() -> u8
+    expr 38 binary + 1568..1573: u8
+    expr 39 comptime param a 1568..1569: u8
+    expr 40 comptime param b 1572..1573: u8
+fn as_kind(u8)(x: u8) -> u8
+    expr 44 local x 1673..1674: u8
+fn between(2)(a: u8, b: [u8; 2]) -> u8
+    expr 47 binary + 1810..1818: u8
+    expr 48 local a 1810..1811: u8
+    expr 49 index 1814..1818: u8
+    expr 50 local b 1814..1815: [u8; 2]
+    expr 51 int 0 1816..1817: usize
+fn Tagged(u16, 5)() -> type
+    expr 54 made type 2223..2805: type
+fn Tagged(u8, 5)() -> type
+    expr 54 made type 2223..2805: type
+enum Tagged(u16, 5): u8 { Off = 0, On = 1 }
+enum Tagged(u8, 5): u8 { Off = 0, On = 1 }
+fn Wide(u8, 1)() -> type
+    expr 59 made type 3019..3255: type
+fn Wide(u8, 2)() -> type
+    expr 59 made type 3019..3255: type
+struct Wide(u8, 1) { value: u8 at 0 } size 1, align 1
+struct Wide(u8, 2) { value: u8 at 0 } size 1, align 1
+fn Store::get(2)(self: &Store) -> u8
+    expr 62 index 3516..3528: u8
+    expr 63 field data 3516..3525: [u8; 4]
+    expr 64 local self 3516..3520: &Store, dereferenced
+    expr 65 comptime param i 3526..3527: usize
+fn Store::get(3)(self: &Store) -> u8
+    expr 62 index 3516..3528: u8
+    expr 63 field data 3516..3525: [u8; 4]
+    expr 64 local self 3516..3520: &Store, dereferenced
+    expr 65 comptime param i 3526..3527: usize
+fn Store::mode(Mode::Fast)() -> u8
+    expr 67 match 3584..3651: u8
+    expr 68 comptime param m 3590..3591: Mode
+    expr 69 int 0 3615..3616: u8
+    expr 70 int 1 3639..3640: u8
+fn calls(store: &Store) -> ()
+    let a: Wide(u8, 1)
+    let b: Wide(u8, 2)
+    expr 71 call 3843..3854: u8
+    expr 72 variant .Slow (Mode::Slow) 3848..3853: Mode
+    expr 73 call 3860..3871: u8
+    expr 74 variant .Fast (Mode::Fast) 3865..3870: Mode
+    expr 75 call 3877..3884: u8
+    expr 76 int 7 3882..3883: u8
+    expr 77 call 3890..3898: [u8; 2]
+    expr 78 int 2 3896..3897: usize
+    expr 79 call 3904..3912: [u8; 3]
+    expr 80 int 3 3910..3911: usize
+    expr 81 call 3918..3930: u8
+    expr 82 bool true 3925..3929: bool
+    expr 83 call 3936..3947: u8
+    expr 84 type u8 3941..3943: type
+    expr 85 int 1 3945..3946: u8
+    expr 86 call 3953..3965: u16
+    expr 87 type u16 3958..3961: type
+    expr 88 int 2 3963..3964: u16
+    expr 89 call 3971..3984: u8
+    expr 90 type u8 3975..3977: type
+    expr 91 int 1 3979..3980: u8
+    expr 92 int 2 3982..3983: u8
+    expr 93 call 3990..4004: u8
+    expr 94 type u8 3998..4000: type
+    expr 95 int 3 4002..4003: u8
+    expr 96 call 4010..4031: u8
+    expr 97 int 1 4018..4019: u8
+    expr 98 int 2 4021..4022: usize
+    expr 99 repeat 4024..4030: [u8; 2]
+    expr 100 int 3 4025..4026: u8
+    expr 101 call Tagged::flip 4037..4058: u8
+    expr 103 variant .On (Tagged(u8, 5)::On) 4054..4057: Tagged(u8, 5)
+    expr 104 call Tagged::same_as 4064..4089: u8
+    expr 106 variant .Off (Tagged(u8, 5)::Off) 4084..4088: Tagged(u8, 5)
+    expr 107 call Tagged::tag 4095..4112: u8
+    expr 109 call Tagged::plus 4118..4137: u8
+    expr 111 int 1 4135..4136: u8
+    expr 112 call Tagged::plus 4143..4162: u16
+    expr 114 int 1 4160..4161: u16
+    expr 115 call Wide::new 4185..4199: Wide(u8, 1)
+    expr 118 call Wide::new 4222..4236: Wide(u8, 2)
+    expr 121 binary + 4242..4287: u8
+    expr 122 binary + 4242..4273: u8
+    expr 123 binary + 4242..4259: u8
+    expr 124 method Wide::get (&self) 4242..4249: u8
+    expr 125 local a 4242..4243: Wide(u8, 1)
+    expr 126 method Wide::get (&self) 4252..4259: u8
+    expr 127 local b 4252..4253: Wide(u8, 2)
+    expr 128 method Wide::doubled (&self) 4262..4273: u8
+    expr 129 local a 4262..4263: Wide(u8, 1)
+    expr 130 method Wide::doubled (&self) 4276..4287: u8
+    expr 131 local b 4276..4277: Wide(u8, 2)
+    expr 132 call Wide::offset 4293..4311: u8
+    expr 134 int 2 4309..4310: u8
+    expr 135 call Wide::offset 4317..4335: u8
+    expr 137 int 3 4333..4334: u8
+    expr 138 method Store::get (&self) 4341..4353: u8
+    expr 139 local store 4341..4346: &Store, dereferenced
+    expr 140 int 2 4351..4352: usize
+    expr 141 method Store::get (&self) 4359..4371: u8
+    expr 142 local store 4359..4364: &Store, dereferenced
+    expr 143 int 3 4369..4370: usize
+    expr 144 call 4377..4395: u8
+    expr 145 variant .Fast (Mode::Fast) 4389..4394: Mode
+entry fn main() -> !
+    expr 146 loop 4427..4434: !
+panic fn on_panic() -> !
+    expr 147 loop 4469..4476: !
+fn Tagged(u8, 5)::flip(Tagged(u8, 5)::On)() -> u8
+    expr 150 match 2398..2474: u8
+    expr 151 comptime param m 2404..2405: Tagged(u8, 5)
+    expr 152 int 1 2432..2433: u8
+    expr 153 int 0 2458..2459: u8
+fn Tagged(u8, 5)::same_as(Tagged(u8, 5)::Off)() -> u8
+    expr 157 match 2551..2627: u8
+    expr 158 comptime param m 2557..2558: Tagged(u8, 5)
+    expr 159 int 0 2585..2586: u8
+    expr 160 int 1 2611..2612: u8
+fn Tagged(u8, 5)::tag() -> u8
+    expr 163 comptime param tag 2729..2732: u8
+fn Tagged(u16, 5)::plus(1)() -> u16
+    expr 168 binary + 2786..2797: u16
+    expr 169 comptime param tag 2786..2789: u16
+    expr 170 comptime param extra 2792..2797: u16
+fn Tagged(u8, 5)::plus(1)() -> u8
+    expr 168 binary + 2786..2797: u8
+    expr 169 comptime param tag 2786..2789: u8
+    expr 170 comptime param extra 2792..2797: u8
+fn Wide(u8, 1)::new() -> Wide(u8, 1)
+    expr 173 struct Wide(u8, 1) 3078..3095: Wide(u8, 1)
+    expr 174 comptime param n 3092..3093: u8
+fn Wide(u8, 2)::new() -> Wide(u8, 2)
+    expr 173 struct Wide(u8, 2) 3078..3095: Wide(u8, 2)
+    expr 174 comptime param n 3092..3093: u8
+fn Wide(u8, 1)::get(self: &Wide(u8, 1)) -> u8
+    expr 177 field value 3132..3142: u8
+    expr 178 local self 3132..3136: &Wide(u8, 1), dereferenced
+fn Wide(u8, 2)::get(self: &Wide(u8, 2)) -> u8
+    expr 177 field value 3132..3142: u8
+    expr 178 local self 3132..3136: &Wide(u8, 2), dereferenced
+fn Wide(u8, 1)::offset(2)() -> u8
+    expr 183 binary + 3195..3201: u8
+    expr 184 comptime param n 3195..3196: u8
+    expr 185 comptime param by 3199..3201: u8
+fn Wide(u8, 2)::offset(3)() -> u8
+    expr 183 binary + 3195..3201: u8
+    expr 184 comptime param n 3195..3196: u8
+    expr 185 comptime param by 3199..3201: u8
+fn Wide(u8, 1)::doubled(self: &Wide(u8, 1)) -> u8
+    expr 188 binary + 3242..3247: u8
+    expr 189 comptime param n 3242..3243: u8
+    expr 190 comptime param n 3246..3247: u8
+fn Wide(u8, 2)::doubled(self: &Wide(u8, 2)) -> u8
+    expr 188 binary + 3242..3247: u8
+    expr 189 comptime param n 3242..3243: u8
+    expr 190 comptime param n 3246..3247: u8
+comptime fn Switch() -> type
+    expr 191 type Mode 443..447: type
+comptime fn Count() -> type
+    expr 192 type usize 469..474: type
+comptime fn Kind() -> type
+    expr 193 type type 495..499: type
+comptime fn Flag() -> type
+    expr 194 type bool 520..524: type
+comptime fn FIRST() -> u8
+    expr 195 call 1889..1900: u8
+    expr 196 variant .Fast (Mode::Fast) 1894..1899: Mode
+comptime fn SECOND() -> u8
+    expr 197 call 1921..1928: u8
+    expr 198 int 3 1926..1927: u8
+comptime fn THIRD() -> [u8; 4]
+    expr 199 call 1953..1961: [u8; 4]
+    expr 200 int 4 1959..1960: usize
+comptime fn FOURTH() -> u8
+    expr 201 call 1982..1996: u8
+    expr 202 variant .Forward (Dir()::Forward) 1987..1995: Dir()
+comptime fn FIFTH() -> u32
+    expr 203 call 2017..2031: u32
+    expr 204 type u32 2021..2024: type
+    expr 205 int 1 2026..2027: u32
+    expr 206 int 2 2029..2030: u32
+comptime fn TaggedByte() -> type
+    expr 207 call 3686..3699: type
+    expr 208 type u8 3693..3695: type
+    expr 209 int 5 3697..3698: u8
+comptime fn TaggedWord() -> type
+    expr 210 call 3726..3740: type
+    expr 211 type u16 3733..3736: type
+    expr 212 int 5 3738..3739: u16
+comptime fn WideOne() -> type
+    expr 213 call 3764..3775: type
+    expr 214 type u8 3769..3771: type
+    expr 215 int 1 3773..3774: u8
+comptime fn WideTwo() -> type
+    expr 216 call 3799..3810: type
+    expr 217 type u8 3804..3806: type
+    expr 218 int 2 3808..3809: u8
+comptime fn Mode::Slow() -> u8
+    expr 219 int 0 402..403: u8
+comptime fn Mode::Fast() -> u8
+    expr 220 int 1 416..417: u8
+comptime fn Back() -> u8
+    expr 2 int 0 602..603: u8
+comptime fn Forward() -> u8
+    expr 3 int 1 623..624: u8
+comptime fn type() -> type
+    expr 5 const Switch 770..776: type
+comptime fn type() -> type
+    expr 10 call 943..949: type
+comptime fn type() -> type
+    expr 12 const Count 1070..1075: type
+comptime fn length(2)() -> usize
+    expr 13 comptime param n 1085..1086: usize
+comptime fn length(3)() -> usize
+    expr 13 comptime param n 1085..1086: usize
+comptime fn length(4)() -> usize
+    expr 13 comptime param n 1085..1086: usize
+comptime fn length(2)() -> usize
+    expr 16 comptime param n 1094..1095: usize
+comptime fn length(3)() -> usize
+    expr 16 comptime param n 1094..1095: usize
+comptime fn length(4)() -> usize
+    expr 16 comptime param n 1094..1095: usize
+comptime fn type() -> type
+    expr 18 call 1172..1180: type
+    expr 17 const Flag 1175..1179: type
+comptime fn type() -> type
+    expr 24 call 1282..1287: type
+comptime fn type(u16)() -> type
+    expr 30 call 1479..1484: type
+    expr 29 comptime param T 1482..1483: type
+comptime fn type(u8)() -> type
+    expr 30 call 1479..1484: type
+    expr 29 comptime param T 1482..1483: type
+comptime fn type(u32)() -> type
+    expr 34 call 1535..1540: type
+    expr 33 comptime param T 1538..1539: type
+comptime fn type(u8)() -> type
+    expr 34 call 1535..1540: type
+    expr 33 comptime param T 1538..1539: type
+comptime fn type(u32, 1)() -> type
+    expr 36 call 1554..1559: type
+    expr 35 comptime param T 1557..1558: type
+comptime fn type(u8, 1)() -> type
+    expr 36 call 1554..1559: type
+    expr 35 comptime param T 1557..1558: type
+comptime fn type() -> type
+    expr 41 const Kind 1654..1658: type
+comptime fn type(u8)() -> type
+    expr 42 comptime param T 1663..1664: type
+comptime fn type(u8)() -> type
+    expr 43 comptime param T 1669..1670: type
+comptime fn type() -> type
+    expr 45 const Count 1783..1788: type
+comptime fn length(2)() -> usize
+    expr 46 comptime param n 1798..1799: usize
+comptime fn type(u16)() -> type
+    expr 53 call 2202..2207: type
+    expr 52 comptime param T 2205..2206: type
+comptime fn type(u8)() -> type
+    expr 53 call 2202..2207: type
+    expr 52 comptime param T 2205..2206: type
+comptime fn Off(u16, 5)() -> u8
+    expr 55 int 0 2248..2249: u8
+comptime fn Off(u8, 5)() -> u8
+    expr 55 int 0 2248..2249: u8
+comptime fn On(u16, 5)() -> u8
+    expr 56 int 1 2264..2265: u8
+comptime fn On(u8, 5)() -> u8
+    expr 56 int 1 2264..2265: u8
+comptime fn type(u8)() -> type
+    expr 58 call 2998..3003: type
+    expr 57 comptime param T 3001..3002: type
+comptime fn type() -> type
+    expr 61 const Count 3493..3498: type
+comptime fn type() -> type
+    expr 66 const Switch 3560..3566: type
+comptime fn type() -> type
+    expr 102 const TaggedByte 4037..4047: type
+comptime fn type() -> type
+    expr 105 const TaggedByte 4064..4074: type
+comptime fn type() -> type
+    expr 108 const TaggedByte 4095..4105: type
+comptime fn type() -> type
+    expr 110 const TaggedByte 4118..4128: type
+comptime fn type() -> type
+    expr 113 const TaggedWord 4143..4153: type
+comptime fn type() -> type
+    expr 116 const WideOne 4185..4192: type
+comptime fn type() -> type
+    expr 117 const WideOne 4175..4182: type
+comptime fn type() -> type
+    expr 119 const WideTwo 4222..4229: type
+comptime fn type() -> type
+    expr 120 const WideTwo 4212..4219: type
+comptime fn type() -> type
+    expr 133 const WideOne 4293..4300: type
+comptime fn type() -> type
+    expr 136 const WideTwo 4317..4324: type
+comptime fn type(u8, 5)() -> type
+    expr 156 call 2521..2529: type
+    expr 155 made type 2524..2528: type
+comptime fn type(u16, 5)() -> type
+    expr 166 call 2772..2777: type
+    expr 165 comptime param T 2775..2776: type
+comptime fn type(u8, 5)() -> type
+    expr 166 call 2772..2777: type
+    expr 165 comptime param T 2775..2776: type
+comptime fn type(u8, 1)() -> type
+    expr 181 call 3181..3186: type
+    expr 180 comptime param T 3184..3185: type
+comptime fn type(u8, 2)() -> type
+    expr 181 call 3181..3186: type
+    expr 180 comptime param T 3184..3185: type

@@ -273,6 +273,7 @@ pub fn lower(
         comptime_floor: None,
         in_comptime: false,
         generic: None,
+        signature_args: None,
         made_types: Vec::new(),
         made_infos: Vec::new(),
         made_fns,
@@ -1887,6 +1888,10 @@ struct Lowerer<'a> {
     /// The generic function being lowered, if it is one: what its bodies
     /// computed at compile time are part of (ADR 0126).
     generic: Option<GenericScope>,
+    /// While the type of a `comptime` parameter is lowered: how many `comptime`
+    /// parameters come before it, which the bodies computed in it are marked
+    /// with (`Fn::signature_args`, ADR 0136).
+    signature_args: Option<usize>,
     /// The type expressions lowered so far (ADR 0129).
     made_types: Vec<MadeTypeDef>,
     /// What the functions written in each of `made_types` see of it, by id

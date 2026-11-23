@@ -905,38 +905,54 @@ impl<'h> Queries<'h> {
     /// arguments if it is part of a generic function. `None` outside one
     /// (ADR 0126).
     fn body_key(&mut self, f: FnId) -> Option<InstanceId> {
-        if self.hir.fn_(f).generic_of.is_none() {
-            return Some(self.own_instance(f));
+        let args = self.body_args(f)?;
+        match args {
+            None => Some(self.own_instance(f)),
+            Some(args) => Some(self.intern_instance(Instance { fn_id: f, args })),
         }
-        // A function of a made type whose maker has no parameters, and that
-        // has none of its own, has instances without arguments (ADR 0130).
-        let generic = self.hir.fn_(self.hir.fn_(f).generic_of?);
-        if self.context.is_empty() && !generic.comptime_params.is_empty() {
-            return None;
-        }
-        // The context is the arguments of the generic function `f` is part
-        // of, or the first ones, while a call is being checked.
-        debug_assert!(
-            generic.comptime_params.len() >= self.context.len(),
-            "the context belongs to the generic function the body is part of"
-        );
-        let instance = Instance {
-            fn_id: f,
-            args: self.context.clone(),
-        };
-        Some(self.intern_instance(instance))
     }
 
     /// [`Queries::body_key`] if the instance exists already.
     fn known_body_key(&self, f: FnId) -> Option<InstanceId> {
-        if self.hir.fn_(f).generic_of.is_none() {
-            return Some(self.own_instance(f));
+        match self.body_args(f)? {
+            None => Some(self.own_instance(f)),
+            Some(args) => {
+                let instance = Instance { fn_id: f, args };
+                self.fn_instance_ids.get(&instance).copied()
+            }
         }
-        let instance = Instance {
-            fn_id: f,
-            args: self.context.clone(),
+    }
+
+    /// The arguments of the instance of the body `f` in the context, or
+    /// `Some(None)` for a body that is no part of a generic function, which
+    /// has the one instance it has, and `None` where there is no instance.
+    ///
+    /// A body that computes the type of a `comptime` parameter depends on
+    /// the arguments before that parameter, as many as it is marked with, and
+    /// is keyed by those: the context has them first, whether it is that of a
+    /// call being checked, of an instance or of a function written in a made
+    /// type (ADR 0136). Any other body has the context's arguments, which
+    /// are all of its function's, or the first ones while a call is being
+    /// checked.
+    fn body_args(&self, f: FnId) -> Option<Option<Vec<InstanceArg>>> {
+        let function = self.hir.fn_(f);
+        let Some(generic) = function.generic_of else {
+            return Some(None);
         };
-        self.fn_instance_ids.get(&instance).copied()
+        if let Some(count) = function.signature_args {
+            return Some(Some(self.context.get(..count)?.to_vec()));
+        }
+        // A function of a made type whose maker has no parameters, and that
+        // has none of its own, has instances without arguments (ADR 0130).
+        let generic = self.hir.fn_(generic);
+        if self.context.is_empty() && !generic.comptime_params.is_empty() {
+            return None;
+        }
+        debug_assert!(
+            generic.comptime_params.len() >= self.context.len(),
+            "the context belongs to the generic function the body is part of"
+        );
+        Some(Some(self.context.clone()))
     }
 
     /// The instance of the generic function that code in instance `id`

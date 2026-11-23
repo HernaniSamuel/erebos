@@ -1,0 +1,1149 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_comptime_param_maker_mir.ers
+---
+--- mir ---
+struct Level(Mode::Fast) {} // size 0, align 1
+struct Level(Mode::Slow) {} // size 0, align 1
+struct Pair(u16, 1, 2) {} // size 0, align 1
+struct Pair(u16, 4, 5) {} // size 0, align 1
+struct W(u8, 2) { 0 value: u8 at 0 } // size 1, align 1
+struct W(u8, 3) { 0 value: u8 at 0 } // size 1, align 1
+struct W(u8, 6) { 0 value: u8 at 0 } // size 1, align 1
+enum Mode: u8 { Slow = 0, Fast = 1 }
+
+comptime fn Id(u16)() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u16;
+        return;
+    }
+}
+
+comptime fn Id(u8)() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u8;
+        return;
+    }
+}
+
+comptime fn W(u8,2)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made W(u8, 2) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn W(u8,3)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made W(u8, 3) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn W(u8,6)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made W(u8, 6) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Level(Mode::Fast)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Level(Mode::Fast) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Level(Mode::Slow)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Level(Mode::Slow) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Pair(u16,1,2)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Pair(u16, 1, 2) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Pair(u16,4,5)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Pair(u16, 4, 5) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn calls(_1: &W(u8, 2), _2: &W(u8, 3)) -> () {
+    let _0: ();
+    let _1: &W(u8, 2); // two
+    let _2: &W(u8, 3); // three
+    let _3: W(u8, 2);
+    let _4: W(u8, 3);
+    let _5: u8;
+    let _6: u8;
+    let _7: u8;
+    let _8: u8;
+    let _9: u8;
+    let _10: u8;
+    let _11: u8;
+    let _12: &W(u8, 2);
+    let _13: u8;
+    let _14: &W(u8, 3);
+    let _15: u8;
+    let _16: &W(u8, 2);
+    let _17: [u8; 2];
+    let _18: &W(u8, 3);
+    let _19: [u8; 1];
+    let _20: bool;
+    let _21: bool;
+    let _22: u8;
+    let _23: u8;
+    let _24: u16;
+    let _25: u16;
+    let _26: u16;
+    let _27: u16;
+
+    bb0: {
+        _3 = call W(u8,2).new();
+        _4 = call W(u8,3).new();
+        _5 = call W(u8,2).limit();
+        _6 = call W(u8,3).limit();
+        _7 = call W(u8,2).shifted(1)();
+        _8 = call W(u8,3).shifted(1)();
+        _9 = call W(u8,3).shifted(2)();
+        _10 = call W(u8,2).scaled(2,3)();
+        _11 = call W(u8,3).scaled(2,3)();
+        _12 = &(*_1);
+        _13 = call W(u8,2).get(copy _12);
+        _14 = &(*_2);
+        _15 = call W(u8,3).get(copy _14);
+        _16 = &(*_1);
+        _17 = call W(u8,2).divided(copy _16);
+        _18 = &(*_2);
+        _19 = call W(u8,3).divided(copy _18);
+        _20 = call Level(Mode::Slow).fast();
+        _21 = call Level(Mode::Fast).fast();
+        _22 = call Level(Mode::Slow).named(Mode::Fast)();
+        _23 = call Level(Mode::Fast).named(Mode::Slow)();
+        _24 = call Pair(u16,1,2).total();
+        _25 = call Pair(u16,4,5).total();
+        _26 = call Pair(u16,1,2).mixed(7)();
+        _27 = call Pair(u16,4,5).mixed(7)();
+        return;
+    }
+}
+
+fn through_generic(u8,6)(_1: &W(u8, 6)) -> u8 {
+    let _0: u8;
+    let _1: &W(u8, 6); // w
+    let _2: &W(u8, 6);
+    let _3: u8;
+    let _4: u8;
+    let _5: u8;
+
+    bb0: {
+        _2 = &(*_1);
+        _3 = call W(u8,6).get(copy _2);
+        _4 = copy _3;
+        _5 = Add(copy _4, const 6_u8);
+        _0 = copy _5;
+        return;
+    }
+}
+
+fn uses_generic() -> u8 {
+    let _0: u8;
+    let _1: W(u8, 6); // a
+    let _2: W(u8, 6);
+    let _3: &W(u8, 6);
+    let _4: u8;
+
+    bb0: {
+        _2 = call W(u8,6).new();
+        _1 = move _2;
+        _3 = &_1;
+        _4 = call through_generic(u8,6)(copy _3);
+        _0 = copy _4;
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+fn W(u8,2).new() -> W(u8, 2) {
+    let _0: W(u8, 2);
+    let _1: W(u8, 2);
+
+    bb0: {
+        _1.0 = const 2_u8;
+        _0 = move _1;
+        return;
+    }
+}
+
+fn W(u8,3).new() -> W(u8, 3) {
+    let _0: W(u8, 3);
+    let _1: W(u8, 3);
+
+    bb0: {
+        _1.0 = const 3_u8;
+        _0 = move _1;
+        return;
+    }
+}
+
+fn W(u8,6).new() -> W(u8, 6) {
+    let _0: W(u8, 6);
+    let _1: W(u8, 6);
+
+    bb0: {
+        _1.0 = const 6_u8;
+        _0 = move _1;
+        return;
+    }
+}
+
+fn W(u8,2).get(_1: &W(u8, 2)) -> u8 {
+    let _0: u8;
+    let _1: &W(u8, 2); // self
+    let _2: u8;
+
+    bb0: {
+        _2 = copy (*_1).0;
+        _0 = copy _2;
+        return;
+    }
+}
+
+fn W(u8,3).get(_1: &W(u8, 3)) -> u8 {
+    let _0: u8;
+    let _1: &W(u8, 3); // self
+    let _2: u8;
+
+    bb0: {
+        _2 = copy (*_1).0;
+        _0 = copy _2;
+        return;
+    }
+}
+
+fn W(u8,6).get(_1: &W(u8, 6)) -> u8 {
+    let _0: u8;
+    let _1: &W(u8, 6); // self
+    let _2: u8;
+
+    bb0: {
+        _2 = copy (*_1).0;
+        _0 = copy _2;
+        return;
+    }
+}
+
+fn W(u8,2).limit() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 2_u8;
+        return;
+    }
+}
+
+fn W(u8,3).limit() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 3_u8;
+        return;
+    }
+}
+
+fn W(u8,2).shifted(1)() -> u8 {
+    let _0: u8;
+    let _1: u8;
+
+    bb0: {
+        _1 = Add(const 2_u8, const 1_u8);
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn W(u8,3).shifted(1)() -> u8 {
+    let _0: u8;
+    let _1: u8;
+
+    bb0: {
+        _1 = Add(const 3_u8, const 1_u8);
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn W(u8,3).shifted(2)() -> u8 {
+    let _0: u8;
+    let _1: u8;
+
+    bb0: {
+        _1 = Add(const 3_u8, const 2_u8);
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn W(u8,2).scaled(2,3)() -> u8 {
+    let _0: u8;
+    let _1: u8;
+    let _2: u8;
+    let _3: u8;
+
+    bb0: {
+        _1 = Mul(const 2_u8, const 2_u8);
+        _2 = copy _1;
+        _3 = Add(copy _2, const 3_u8);
+        _0 = copy _3;
+        return;
+    }
+}
+
+fn W(u8,3).scaled(2,3)() -> u8 {
+    let _0: u8;
+    let _1: u8;
+    let _2: u8;
+    let _3: u8;
+
+    bb0: {
+        _1 = Mul(const 3_u8, const 2_u8);
+        _2 = copy _1;
+        _3 = Add(copy _2, const 3_u8);
+        _0 = copy _3;
+        return;
+    }
+}
+
+fn W(u8,2).divided(_1: &W(u8, 2)) -> [u8; 2] {
+    let _0: [u8; 2];
+    let _1: &W(u8, 2); // self
+    let _2: [u8; 2];
+    let _3: usize;
+    let _4: bool;
+
+    bb0: {
+        _3 = const 0_usize;
+        goto -> bb1;
+    }
+
+    bb1: {
+        _4 = Lt(copy _3, const 2_usize);
+        if copy _4 -> [true: bb2, false: bb3];
+    }
+
+    bb2: {
+        _2[_3] = const 0_u8;
+        _3 = Add(copy _3, const 1_usize);
+        goto -> bb1;
+    }
+
+    bb3: {
+        _0 = copy _2;
+        return;
+    }
+}
+
+fn W(u8,3).divided(_1: &W(u8, 3)) -> [u8; 1] {
+    let _0: [u8; 1];
+    let _1: &W(u8, 3); // self
+    let _2: [u8; 1];
+
+    bb0: {
+        _2[0] = const 0_u8;
+        _0 = copy _2;
+        return;
+    }
+}
+
+fn Level(Mode::Fast).fast() -> bool {
+    let _0: bool;
+    let _1: bool;
+
+    bb0: {
+        switch const 1_u8 -> [0_u8: bb1, 1_u8: bb2, otherwise: bb3];
+    }
+
+    bb1: {
+        _1 = const false;
+        goto -> bb4;
+    }
+
+    bb2: {
+        _1 = const true;
+        goto -> bb4;
+    }
+
+    bb3: {
+        panic(enum value is no variant);
+    }
+
+    bb4: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn Level(Mode::Slow).fast() -> bool {
+    let _0: bool;
+    let _1: bool;
+
+    bb0: {
+        switch const 0_u8 -> [0_u8: bb1, 1_u8: bb2, otherwise: bb3];
+    }
+
+    bb1: {
+        _1 = const false;
+        goto -> bb4;
+    }
+
+    bb2: {
+        _1 = const true;
+        goto -> bb4;
+    }
+
+    bb3: {
+        panic(enum value is no variant);
+    }
+
+    bb4: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn Level(Mode::Fast).named(Mode::Slow)() -> u8 {
+    let _0: u8;
+    let _1: u8;
+
+    bb0: {
+        switch const 0_u8 -> [0_u8: bb1, 1_u8: bb2, otherwise: bb3];
+    }
+
+    bb1: {
+        _1 = const 0_u8;
+        goto -> bb4;
+    }
+
+    bb2: {
+        _1 = const 1_u8;
+        goto -> bb4;
+    }
+
+    bb3: {
+        panic(enum value is no variant);
+    }
+
+    bb4: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn Level(Mode::Slow).named(Mode::Fast)() -> u8 {
+    let _0: u8;
+    let _1: u8;
+
+    bb0: {
+        switch const 1_u8 -> [0_u8: bb1, 1_u8: bb2, otherwise: bb3];
+    }
+
+    bb1: {
+        _1 = const 0_u8;
+        goto -> bb4;
+    }
+
+    bb2: {
+        _1 = const 1_u8;
+        goto -> bb4;
+    }
+
+    bb3: {
+        panic(enum value is no variant);
+    }
+
+    bb4: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn Pair(u16,1,2).total() -> u16 {
+    let _0: u16;
+    let _1: u16;
+
+    bb0: {
+        _1 = Add(const 1_u16, const 2_u16);
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn Pair(u16,4,5).total() -> u16 {
+    let _0: u16;
+    let _1: u16;
+
+    bb0: {
+        _1 = Add(const 4_u16, const 5_u16);
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn Pair(u16,1,2).mixed(7)() -> u16 {
+    let _0: u16;
+    let _1: u16;
+    let _2: u16;
+    let _3: u16;
+
+    bb0: {
+        _1 = Add(const 1_u16, const 2_u16);
+        _2 = copy _1;
+        _3 = Add(copy _2, const 7_u16);
+        _0 = copy _3;
+        return;
+    }
+}
+
+fn Pair(u16,4,5).mixed(7)() -> u16 {
+    let _0: u16;
+    let _1: u16;
+    let _2: u16;
+    let _3: u16;
+
+    bb0: {
+        _1 = Add(const 4_u16, const 5_u16);
+        _2 = copy _1;
+        _3 = Add(copy _2, const 7_u16);
+        _0 = copy _3;
+        return;
+    }
+}
+
+comptime fn B() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Mode;
+        return;
+    }
+}
+
+comptime fn WTwo() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call W(u8,2)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn WThree() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call W(u8,3)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Slow() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Level(Mode::Slow)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Fast() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Level(Mode::Fast)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Sum() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Pair(u16,1,2)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Other() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Pair(u16,4,5)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn WSix() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call W(u8,6)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Mode::Slow() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+comptime fn Mode::Fast() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 1_u8;
+        return;
+    }
+}
+
+comptime fn type(u8)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Id(u8)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Mode;
+        return;
+    }
+}
+
+comptime fn type(u16)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Id(u16)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type(u16,1)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Id(u16)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type(u16,4)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Id(u16)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type W(u8, 2);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type W(u8, 3);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type W(u8, 2);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type W(u8, 3);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type W(u8, 2);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type W(u8, 3);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type W(u8, 2);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type W(u8, 3);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type W(u8, 3);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type W(u8, 2);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type W(u8, 3);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Level(Mode::Slow);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Level(Mode::Fast);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Level(Mode::Slow);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Level(Mode::Fast);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Pair(u16, 1, 2);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Pair(u16, 4, 5);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Pair(u16, 1, 2);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Pair(u16, 4, 5);
+        return;
+    }
+}
+
+comptime fn type(u8)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Id(u8)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type(u8,6)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call W(u8,6)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type W(u8, 6);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type W(u8, 6);
+        return;
+    }
+}
+
+comptime fn type(u8,2)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Id(u8)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type(u8,3)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Id(u8)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type(u8,2)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Id(u8)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type(u8,3)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Id(u8)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type(u8,2,2)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Id(u8)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type(u8,3,2)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Id(u8)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn length(u8,2)() -> usize {
+    let _0: usize;
+    let _1: usize;
+    let _2: bool;
+    let _3: usize;
+
+    bb0: {
+        _1 = const 2_u8 as usize;
+        _2 = Eq(copy _1, const 0_usize);
+        if copy _2 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        panic(division by zero);
+    }
+
+    bb2: {
+        _3 = Div(const 4_usize, copy _1);
+        _0 = copy _3;
+        return;
+    }
+}
+
+comptime fn length(u8,3)() -> usize {
+    let _0: usize;
+    let _1: usize;
+    let _2: bool;
+    let _3: usize;
+
+    bb0: {
+        _1 = const 3_u8 as usize;
+        _2 = Eq(copy _1, const 0_usize);
+        if copy _2 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        panic(division by zero);
+    }
+
+    bb2: {
+        _3 = Div(const 4_usize, copy _1);
+        _0 = copy _3;
+        return;
+    }
+}
+
+comptime fn length(u8,2)() -> usize {
+    let _0: usize;
+    let _1: usize;
+    let _2: bool;
+    let _3: usize;
+
+    bb0: {
+        _1 = const 2_u8 as usize;
+        _2 = Eq(copy _1, const 0_usize);
+        if copy _2 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        panic(division by zero);
+    }
+
+    bb2: {
+        _3 = Div(const 4_usize, copy _1);
+        _0 = copy _3;
+        return;
+    }
+}
+
+comptime fn length(u8,3)() -> usize {
+    let _0: usize;
+    let _1: usize;
+    let _2: bool;
+    let _3: usize;
+
+    bb0: {
+        _1 = const 3_u8 as usize;
+        _2 = Eq(copy _1, const 0_usize);
+        if copy _2 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        panic(division by zero);
+    }
+
+    bb2: {
+        _3 = Div(const 4_usize, copy _1);
+        _0 = copy _3;
+        return;
+    }
+}
+
+comptime fn type(Mode::Fast)() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Mode;
+        return;
+    }
+}
+
+comptime fn type(Mode::Slow)() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Mode;
+        return;
+    }
+}
+
+comptime fn type(u16,1,2)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Id(u16)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type(u16,4,5)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Id(u16)();
+        _0 = copy _1;
+        return;
+    }
+}
