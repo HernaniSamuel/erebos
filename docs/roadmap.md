@@ -211,7 +211,7 @@ updated, and a program on QEMU. The model they share is ADR 0124.
 | Step | Delivers | Program on QEMU |
 |------|----------|-----------------|
 | **M6.1** ✅ Generic functions | `type` and types written as expressions, constants of type `type`, type functions returning types that exist (ADR 0125); `comptime` parameters, instances checked and compiled per set of arguments, their symbols, notes with the chain of instantiations, `ty::instantiation-depth` (ADR 0126); `unsafe` in generic bodies (ADR 0127) | generic functions over integers, structs, references and raw pointers, with `comptime` lengths and type aliases, each instance compared with the same call at compile time, on both targets |
-| **M6.2** Types made by functions | `struct { ... }` and `enum: u8 { ... }` as expressions in a function returning `type`; the same arguments, the same type; functions of such a type written inside it, `Self`; `#[copy(cond)]` and `is_copy`; pointers to types reaching a failed value (ADR 0048) | a generic ring buffer `Ring(T, N)` used with several element types, and pins in typestate `Pin(comptime state: PinState)` |
+| **M6.2** ✅ Types made by functions | `struct { ... }` and `enum: u8 { ... }` as expressions in a function returning `type`; the same arguments, the same type; functions of such a type written inside it, `Self`; `#[copy(cond)]` and `is_copy`; pointers to types reaching a failed value (ADR 0048) | a generic ring buffer `Ring(T, N)` used with several element types, and pins in typestate `Pin(comptime state: PinState)` |
 | **M6.3** `Option` and `Result` in `core` | both become functions of `core` returning enums, with the layout, variants and syntax of ADR 0045; `?` on their instances; `!` as a type argument; `Option(u32)::...` paths | the e2e programs unchanged, the same output, and a driver generic over its error type with an infallible instance `Result(T, !)` |
 | **M6.4** Branches at compile time | `if comptime cond` checks only the taken branch; `compile_error` (ADR 0031); queries on types (`is_integer`, `is_copy`, ...) | a generic function with a branch per kind of type, and instances rejected by `compile_error` as ui tests |
 | **M6.5** Requirements | `where` with `comptime` functions returning `bool`, checked at each instantiation, reported at the call with the requirement's name; the queries on types they need | a driver generic over a bus, with a requirement, and a rejected instance |
@@ -1929,11 +1929,85 @@ Documentation owed:
   size of a type); and
   generic functions are not in the generated programs of ADR 0068 nor in more of
   the snippets of `tests/rejected.rs` than the catalog's entries for the new codes.
-- **Next: M6.2** (types made by functions: `struct { ... }` and `enum: u8 { ... }`
-  as expressions, the same arguments giving the same type, functions of such a
-  type written inside it, `#[copy(cond)]` and `is_copy`, pointers to types that
-  reach a failed value; ADR 0124, and the step's own ADRs 0129 to 0135, accepted
-  on 2026-11-18, with the plan `.claude/plans/M6.2.md`), the second step of M6 (types as values and `comptime` parameters:
-  generics in the Zig model, monomorphized, ADR 0027). The steps of M6 and their
-  model are under "M6 steps"; what each step must settle is listed under "M6" in
-  the pending decisions.
+- **M6.2 done: types made by functions.** A function whose return type is
+  `type` makes a struct or an enum written as an expression, `struct { .. }` or
+  `enum: u8 { .. }`, as its final expression, with `#[packed]`, `#[align(N)]`,
+  `#[linear]` and `#[copy]` before it; every parameter of such a function is
+  `comptime`, and the type is the function's instance, so the same arguments give
+  the same type, shown as `Ring(u8, 64)` (ADR 0129). A made type's members are
+  computed after the type is made, when something needs them or when the loop
+  over instances checks its maker, and the members computed from inside one
+  another nest at most 64 deep (`ty::instantiation-depth`, a report that names no
+  instance); a finite chain through more than 64 makers is the known exception,
+  revisited in M6.4. Its functions are written inside the expression with
+  `Self`, and are generic over the type's arguments followed by their own:
+  made on demand by the calls that name them, checked only when called, with
+  symbols such as `ring.Ring(u8,64).push` (ADR 0130). Outside the type its
+  functions, literals and variants are named through a constant or a `comptime`
+  parameter of type `type` (`ByteRing::new(0)`, `T::new()`, `ByteRing { .. }`,
+  `M::V`), resolved in type checking in each instance with the codes a declared
+  type has, and `ty::not-a-struct`. `#[copy(cond)]` takes a `bool` required at
+  compile time, with the built-in `is_copy(T)`, and a failed condition is a
+  failed value (ADR 0131). A reference is a valid `comptime T: type` argument and
+  the positions of ADR 0105 are checked on each instance's types (ADR 0132);
+  a type built at compile time has at most 1024 names (`ty::type-size`, ADR
+  0133), which closes the `Result(T, T)` abort found while closing M6.1; pointers
+  to types that reach a failed value stay erroneous (ADR 0134, pinned by tests);
+  and a `comptime` expression in a run-time body exempts nothing from ADR 0120
+  (ADR 0135, pinned by tests). The code is in `src/syntax/` (the expression, its
+  attributes and functions), `src/hir/` (made types, `literal.rs`, the paths
+  through type values), `src/ty/` (`type_path.rs`, copy through `query`,
+  reference positions of computed types, the derivation of linear without
+  recursion from one struct to the next), `src/query.rs` and
+  `src/query/composite.rs` (made structs and enums, the schedule of members,
+  copy, the limits, the layout and the walk of ADR 0048 likewise), `src/eval.rs`,
+  `src/mir/` (the form
+  of `MakeType`, `IsCopy`) and `src/main.rs` (the compiler runs on a thread with
+  16 MB of stack, so that 64 nested computations of members do not overflow it).
+  The program on QEMU, `tests/e2e/made_types.ers`, has a ring buffer
+  `Ring(T, N)` with `new`, `push`, `pop` and `count`, `#[copy(is_copy(T))]` and
+  a made enum `Slot(T)` that `pop` returns, used with `u8`, `u32` and a
+  `#[copy]` struct through a constant, a `comptime` parameter and a generic
+  function over a ring, one of its instances copied, and pins in typestate,
+  `Pin(comptime state: PinState)`, whose `into_output` and `into_input`
+  consume a pin and whose `set_high` holds `comptime { assert(state ==
+  PinState::Output); }`; each result is printed and compared with the same
+  computation at compile time where it can run there, on both targets at both
+  levels, and the call that `assert` rejects is the ui test
+  `typeck_made_types_typestate.ers`. The stack oracles of `tests/stack.rs` and
+  the mechanical removal of `unsafe` of `tests/rejected.rs` run over it.
+  `PANICS` fell in two files (`src/syntax/parser.rs` 1 to 0, `src/hir/lower/expr.rs`
+  3 to 2) and rose in none. The rules are in `docs/reference.md`, "Types made by
+  functions". Recorded limits: a bit-field struct through a type value is
+  `ty::not-a-struct`; `ty::invalid-align` of a made struct is told when it is laid
+  out; calls on a type expression (`Ring(u8, 8)::new()`), paths through type
+  values in patterns, one made type per function, a made type in a constant or a
+  branch, and bit-field or peripheral types as expressions are not there. Fixed
+  during the milestone: the walks of layout, of ADR 0048 and of linear recursed on
+  the compiler's stack from one struct to the next, so a chain of a few thousand
+  structs overflowed it (the chain used by value in a body still overflows MIR
+  building at about 320); `offset_of` through a constant of type `type` reached an
+  `unreachable!`; the injections of `tests/rejected.rs` went into the bodies of
+  generic functions, which are checked in no instance when never called. Left
+  open, in `docs/open-findings.md`: a deep type or expression written in the
+  source still overflows the stack of the compiler (the parser, an ADR of its
+  own); the members nested 64 deep take about 22 KB of stack a level in the debug
+  build, which a caller of the library on a default stack may not have; a type
+  refused because its instance is held stays failed if the instance is released
+  later (no program found; M6.4); a maker that nothing evaluates is reported by
+  `--emit=mir` for the values its type holds; the help of a use after a move
+  offers `#[copy]` for a `#[copy(false)]` type; a `comptime` parameter typed by a
+  call or a constant of type `type` stops the compiler with an internal error;
+  `1 + comptime(X) + self.f()` reports a bogus `ty::not-comptime`; and the
+  wording of ADR 0135's context about array lengths, the user's to change. Made
+  types are not in the generated programs of ADR 0068 nor in more of the
+  snippets of `tests/rejected.rs` than the catalog's entries for the new codes.
+  The plan, `.claude/plans/M6.2.md`, keeps the decisions of each step.
+- **Next: M6.3** (`Option` and `Result` in `core`: both become functions of
+  `core` returning enums, with the layout, variants and syntax of ADR 0045;
+  `?` on their instances; `!` as a type argument; `Option(u32)::...` paths and
+  calls on a type expression; ADR 0124), the third step of M6 (types as values
+  and `comptime` parameters: generics in the Zig model, monomorphized, ADR
+  0027). The steps of M6 and their model are under "M6 steps"; what each step
+  must settle is listed under "M6" in the pending decisions. Its ADRs and plan
+  are not written yet.

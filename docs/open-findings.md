@@ -194,9 +194,7 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   `(*r).buf[{ let q: &mut Ring = r; (*q).head }]` says so. The rule is
   textual and dates from the analysis of moves (ADR 0097, 0099). (M5.4a)
 - References have no debug type (`&T` named in the pointer type): there is no
-  debug-info emission in `src/codegen/` to attach it to. The `comptime`
-  parameter and `comptime T: type` positions of ADR 0105 have no check or test,
-  since the language has neither. (M5.4a)
+  debug-info emission in `src/codegen/` to attach it to. (M5.4a)
 - `src/ty.rs` (around lines 959-966): the help "a `&` reference never becomes
   `&mut`..." is also given when the referents differ (`&i32` where `&mut u32`
   is expected), where it misleads; add `want.referent == have.referent` to the
@@ -744,6 +742,20 @@ M3.1 to M3.3 on 2026-10-28; these remain.
 - `tests/e2e/generic_functions.ers` uses `bool` and enum `comptime` values only
   as values, not in array lengths as ADR 0126's e2e list words it; the integer
   case covers the array length. (M6.1, final review)
+- `tests/e2e/stack_measured_riscv32.ers` at `-O` has a timing race of its own:
+  about 1 run in 30 on an idle machine (more under load) gives exit code 2 and
+  "not reached", which fails `the_measured_stack_is_within_the_bound` in
+  `tests/stack.rs`. The compare register starts at 0 and interrupts are enabled
+  before `deepest` arms the timer, so a first machine-timer tick fires early and
+  `TICKS` is already 1 when `deepest` runs; `deepest` then arms `MTIMECMP_LOW =
+  MTIME + 1000` (100 microseconds on QEMU's timer) and reads `critical { TICKS }
+  - 1`, which must still be 0 for `seed / zero` to trap; if the second tick
+  lands before that read, `TICKS` is 2, there is no division by zero and the
+  program reaches "not reached". The write order of `MTIMECMP_HIGH` and `LOW` is
+  not the cause. Fixes: arm the timer once before enabling interrupts (write
+  the low compare word to 0xFFFF_FFFF first), or make the divisor not depend on
+  exactly one tick. The other `stack_measured_*` programs were not checked for
+  the same race. (M6.2 step 18)
 
 ## Docs
 
@@ -940,8 +952,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   two numbers clashing. ADR 0077's list of what the boards offer lacks
   `print_u32` and `print_u64`. Both are the user's to change (accepted ADRs).
   (M5.10, final review)
-- `docs/reference.md`, around line 1709: "not valid syntax: an enum with
-  parameters needs M6" should say M6.2 and M6.3. (M6.1, step 8)
 - `docs/roadmap.md`, the "M6.1 done" status entry has a stray sentence,
   "`Diagnostic` holds several notes.", to merge into the sentence that says
   where the code is, or drop. (M6.1, step 8)

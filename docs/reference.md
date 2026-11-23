@@ -1,4 +1,4 @@
-# Erebos language reference (M6.1)
+# Erebos language reference (M6.2)
 
 This describes the language as the compiler implements it today. The
 reasoning behind each rule lives in the ADRs (`docs/adr/`), cited as
@@ -1706,7 +1706,9 @@ enum Option(T): u8 { None = 0, Some(T) = 1 }
 enum Result(T, E): u8 { Ok(T) = 0, Err(E) = 1 }
 ```
 
-(not valid syntax: an enum with parameters needs M6). Everything "Enums"
+(not valid syntax: an enum with parameters is written as a function that makes
+a type, see "Types made by functions"; `Option` and `Result` become such
+functions in M6.3). Everything "Enums"
 and "`match`" say of an enum with payloads holds for them: their layout
 and how they cross calls, that they are aggregates (no `==`, `as`, fields
 or whole volatile access), that they may be constants, statics, fields,
@@ -1908,10 +1910,10 @@ to own, ADR 0125); enums without payloads; bit-field
 structs; raw pointers, slice pointers included; shared references `&T`,
 whatever `T` is, a reference to a slice `&[T]` included; an array whose element type is copy; `Option(T)` with `T`
 copy; `Result(T, E)` with `T` and `E` copy; and a struct or an enum with
-payloads declared `#[copy]`. Every other type with values is non-copy: a
-struct or an enum with payloads without the attribute, the arrays, `Option`
-and `Result` that contain one, and the mutable references `&mut T` and
-`&mut [T]`. `!`,
+payloads declared `#[copy]`, or `#[copy(e)]` with `e` true. Every other type
+with values is non-copy: a struct or an enum with payloads without the
+attribute or with a false condition, the arrays, `Option` and `Result` that
+contain one, and the mutable references `&mut T` and `&mut [T]`. `!`,
 `[T]` and peripheral types have no values and no kind.
 
 Whether a struct or an enum is copy is what it declares. A type is never
@@ -1920,18 +1922,50 @@ author says otherwise.
 
 - `#[copy]` goes before a struct that is not a bit-field struct, or an enum
   with payloads, with `#[packed]` and `#[align(N)]` if they are there. It
-  changes neither the layout nor the calling convention. It takes no
-  argument (`resolve::attribute-argument`) and is given once
+  changes neither the layout nor the calling convention. It is given once
   (`resolve::duplicate-attribute`). On a bit-field struct, an enum without
   payloads, which are copy already, or any other item it is
   `resolve::misplaced-attribute`.
-- Every field of a `#[copy]` struct and every payload value of a `#[copy]`
-  enum must be of a copy type: one that is not is `ty::copy-field-not-copy`,
+- `#[copy]` is `#[copy(true)]`; `#[copy(e)]` takes a condition `e` of type
+  `bool`, required at compile time (a literal, a constant, a call of a function,
+  `is_copy(T)`). A struct or an enum
+  is copy when its condition is true, and `#[copy(false)]` is valid and the same
+  as no attribute. A condition that is not a `bool` is `ty::mismatched-types`,
+  and one whose evaluation fails reports its own error. The condition of a type
+  made by a function may also name the `comptime` parameters of that function
+  and `Self` (see "Types made by functions"). `#[copy(e)]` with `#[linear]` is
+  `resolve::conflicting-attributes` whatever `e` is. Whether a type is copy
+  reads its condition and nothing else; the condition of a declared type is
+  evaluated when the type is checked, or earlier if something needs it, and
+  every condition is evaluated and its errors reported whether or not the type
+  is used.
+- A condition that is an error, or that needs whether its own type is copy
+  (`#[copy(is_copy(Self))]`, or two types whose conditions ask each other), is
+  a failed value of the type (see "Failed lengths and alignments"): its uses
+  report nothing more, and the code that uses it is not built. A cycle of
+  conditions is `ty::cycle`, reported once, at the condition written first.
+- Every field of a struct and every payload value of an enum whose condition
+  is true must be of a copy type: one that is not is `ty::copy-field-not-copy`,
   at the attribute, once per field or payload value, labelling it and naming
   its type. The help suggests `#[copy]` on the struct or enum that makes the
-  type non-copy, found inside arrays, `Option` and `Result` arguments. The
-  declaration decides: a field whose type is reported is not reported
-  again where it is used as a field of another `#[copy]` type.
+  type non-copy, found inside arrays, `Option` and `Result` arguments, and
+  says that the condition is false for a type that has `#[copy]` with a false
+  condition. The declaration decides: a field whose type is reported is not
+  reported again where it is used as a field of another `#[copy]` type. The
+  check is not made for a condition that is false: `#[copy(is_copy(T))]` on a
+  type made with a `T` that is not copy makes that instance non-copy, and
+  is no error.
+- `is_copy(t)` is a built-in function: `t` is an expression of type `type`, and
+  the result a `bool`, true when the type is copy, by the list above. It is
+  false for `!`, for peripheral types and for `[T]`, which have no kind and
+  no value. The value of a struct or an enum is its condition. Its argument is
+  a value of type `type`, so a call is a compile-time expression: in a body
+  compiled for the target it is written in a place required at compile time
+  (`comptime is_copy(T)`, a constant, an array length), otherwise it is
+  `ty::type-at-run-time`; `is_copy(5)` is `ty::mismatched-types`. `is_copy` is a
+  reserved name, like `len` (`resolve::reserved-name`). It may be called in a
+  `#[copy(..)]` condition, a constant, a `comptime` expression, an argument of
+  a `comptime` parameter and the body of a type function.
 
 ### What moves
 
@@ -2147,8 +2181,8 @@ never copy, so every rule of moves applies to it.
   `#[packed]` and `#[align(N)]` if they are there. It changes neither the
   layout nor the calling convention. It takes no argument
   (`resolve::attribute-argument`) and is given once
-  (`resolve::duplicate-attribute`). With `#[copy]` on the same struct it is
-  `resolve::conflicting-attributes`. On a bit-field struct, an enum with or
+  (`resolve::duplicate-attribute`). With `#[copy]` or `#[copy(e)]` on the same
+  struct it is `resolve::conflicting-attributes`. On a bit-field struct, an enum with or
   without payloads, or any other item it is `resolve::misplaced-attribute`.
 - A type is linear when it is a struct declared `#[linear]`, or holds a linear
   type: a struct with a field of one, an enum with a payload value of one,
@@ -2732,9 +2766,9 @@ holds one of the others, so `-> Option(&u32)`, `-> [&u32; 2]`, `-> *const
 an element, a pointee and a referent, and a return type has no case of its
 own. A `comptime` parameter cannot have a reference type
 (`ty::comptime-parameter-type`, see "Types as values and generic functions"). A
-reference is a valid `comptime T: type` argument (`first(&u8, r)`): the
-positions above are checked on the expressions of the instance, such as
-`[x, x]` with `T = &u8`, and not on the types written with `T` in its body. A type that
+reference is a valid `comptime T: type` argument (`first(&u8, r)`, ADR 0132):
+the positions above are checked on each instance's types as well as on the
+types written (see "References as type arguments"). A type that
 holds a reference is reported once, at the outermost reference that is in a
 forbidden position (`&&u32` as a field is one error, at the whole), and a type
 that failed already, as `&!`, is not reported again.
@@ -3918,6 +3952,9 @@ whose first parameter is the receiver, as if it were written `fn push(r: &mut
 Ring, b: u8)`. It may be an `unsafe fn` (`pub unsafe fn`), and a call to it,
 written `Ring::f(..)` or `r.f(..)`, is an unsafe operation (ADR 0119, see
 "`unsafe`"); `unsafe` before the `impl` itself is `parser::misplaced-unsafe`.
+A type made by a function has no `impl` block: its functions are written inside
+its expression, and are generic over the arguments of the type (see "Types made
+by functions").
 
 **`impl` blocks.**
 
@@ -4358,7 +4395,8 @@ unspecified values.
   function. `--emit=mir` shows it on the line before the function, and
   `--emit=llvm-ir` as the function's `align`.
 - `#[copy]` before a struct (not a bit-field struct) or an enum with payloads
-  declares it copy, and may go with `#[packed]` and `#[align(N)]`. It changes
+  declares it copy, or copy when its condition holds with `#[copy(e)]`, and
+  may go with `#[packed]` and `#[align(N)]`. It changes
   neither the layout nor how the type crosses calls (see "Copies and moves").
 - `#[linear]` before a struct (not a bit-field struct) declares it linear, and
   may go with `#[packed]` and `#[align(N)]`, not with `#[copy]`. It changes
@@ -4489,7 +4527,10 @@ evaluation (a division by zero, a failed `assert`, the step limit, a
 an alignment, `ty::invalid-align` (not a power of two, as `#[align(3)]`,
 too large, or below the struct's natural alignment, as `#[align(2)]`
 would be on `Odd`). The error is reported once, where the value is
-written.
+written. The condition of `#[copy(e)]` that is reported in error is a failed
+value of its type too (see "Which types are copy"), and so is any of these in
+a type made by a function, in the instance whose arguments make it fail:
+that instance's type reaches a failed value, and the others do not.
 
 A register's offset, a register's type in error and a peripheral's
 address are failed values too (ADR 0058): an offset or an address whose
@@ -4567,14 +4608,23 @@ reported, and the function has no alignment.
 Since whether a body is built depends on the lengths and alignments of
 the types it mentions, behind pointers too, a length or alignment of `S`
 computed by a function that takes a `*const S` is a `ty::cycle`, although
-the layout of `S` does not depend on that function; this is revisited in
-M6.2:
+the layout of `S` does not depend on that function:
 
 ```
 const N: usize = f(0 as *const S);
 fn f(p: *const S) -> usize { 4 }
 struct S { x: [u8; N] }
 ```
+
+This is kept (ADR 0134): it is the documented behaviour, for the types made by
+functions as for declared ones, and a program that meets it computes the length
+from something else. A made struct whose length is computed by a function over
+a `*const Self`, an `#[align(N)]` or a `#[copy(e)]` condition likewise, is
+`ty::cycle` in its instance. The cycle needs a member computed by a function
+over a pointer to the type it belongs to: a type that names itself through
+`*const Self` is no cycle, and neither is `#[copy(is_copy(T))]` with a `T` that
+points back at the type, since whether a type is copy reads its condition and
+nothing else.
 
 For the same reason, a register's offset whose computation names a
 pointer to its own peripheral type, as `read status: u32 at (0x4 as *mut
@@ -4791,7 +4841,8 @@ of the function, never of an instance.
 - It may hold variables of type `type` (`let mut t: type = u8;`), assign them,
   branch on them, loop over them and return them. The values of other types it
   computes are ordinary compile-time values (see "Compile-time execution").
-  In M6.1 it returns types that exist; `Reg(true)` above is `u32`.
+  It returns a type that exists (`Reg(true)` above is `u32`) or makes one as
+  its final expression (see "Types made by functions").
 - Its parameters that are not of type `type` need not be `comptime` (`wide:
   bool`): it runs only at compile time, so every argument of a call to it is
   already a value required at compile time. A parameter of type `type` must be
@@ -4842,14 +4893,16 @@ to nor from `type`: a type as the operand of `as` is `ty::invalid-cast`, and
 number, like a pointer into an object: reading its bytes as an integer, through a
 pointer cast, is `eval::pointer-to-int`, with a message that says it is a type.
 
-### How deep a type made at compile time may be (ADR 0128)
+### How deep and how large a type made at compile time may be (ADR 0128, 0133)
 
 A type made at compile time nests at most 64 levels. The depth counts the
 constructors on the longest path: `u8`, a struct, an enum and the other named
 types are 0 (a struct is a name, whatever its fields hold), `*const T`, `*mut
 T`, `&T`, `&mut T`, `[T; N]` and `[T]` are 1 plus the depth of `T`, `Option(T)`
-is 1 plus the depth of `T`, and `Result(T, E)` 1 plus the larger of the depths
-of `T` and `E`. `*const *const u8` is 2. Making a type of 65 levels is
+is 1 plus the depth of `T`, `Result(T, E)` 1 plus the larger of the depths
+of `T` and `E`, and a type made by a function 1 plus the greatest depth of its
+arguments that are types (1 when it has none: `Ring(u8, 4)` is 1,
+`Ring(Ring(u8, 4), 4)` is 2). `*const *const u8` is 2. Making a type of 65 levels is
 `ty::type-depth`, at the expression that makes it (in a type function, the
 `*const t` of the loop), and the type is then `{error}`, which every type
 accepts, so nothing else is reported about it. The limit catches a type
@@ -4865,7 +4918,40 @@ fn Wrap() -> type {
 }
 ```
 
-The limit is for types made at compile time. A type written out in the source
+Depth does not bound everything: a type whose arguments repeat a type doubles
+at each level, and its name written out in full doubles with it. So a type made
+at compile time has at most **1024 names**. The **size** of a type is the number
+of names in it when written out in full: 1 for a leaf (an integer type, `bool`,
+`()`, `type`, `!`, a declared struct, bit-field struct, enum or peripheral
+type), 1 plus the size of `T` for a pointer, a reference, `[T; N]`, `[T]` and
+`Option(T)`, 1 plus the sizes of `T` and `E` for `Result(T, E)`, and 1 plus the
+sizes of its arguments that are types for a type made by a function (arguments
+that are not types count 0). `Result(t, t)` built again and again has size
+2^(k+1) - 1 at level `k`, so the tenth level is the first past the limit:
+
+```
+fn Doubling(levels: u32) -> type {
+    let mut t: type = u8;
+    let mut i: u32 = 0;
+    while i < levels {
+        t = Result(t, t);       // ty::type-size at the tenth level
+        i += 1;
+    }
+    t
+}
+```
+
+Making a type of more than 1024 names is `ty::type-size` ("a type written with
+more than 1024 names"), at the expression that makes it, where `ty::type-depth`
+is reported, and the type is then `{error}`, silently. A type too deep and too
+large is `ty::type-depth` only, which is checked first. For a type made by a
+function, both are reported at its `struct` or `enum` keyword, as a diagnostic
+of the instance that makes it, with its chain. A type made by a
+function with two parameters (`Pair(T, T)`) and type functions nested
+(`R(R(R(..)))`) grow the same way, and meet the limit as a diagnostic, never as
+an abort of the compiler.
+
+The limits are for types made at compile time. A type written out in the source
 nests as deep as the parser can read it, and a deep one still overflows the
 stack of the compiler (see `docs/open-findings.md`).
 
@@ -5153,22 +5239,484 @@ fn first(comptime P: type, p: P) -> u8 {
 
 ### What generic functions do not have yet
 
-- No `struct { ... }` or `enum { ... }` expression: a type function returns
-  types that exist, and a type made by a function, its identity and its
-  functions written inside it come in M6.2, with `#[copy(cond)]` and pointers to
-  types that reach a failed value (ADR 0048).
-- `Option` and `Result` stay built in, with `!` not a type argument (M6.3).
-- No `if comptime`, `compile_error` or queries on types (`is_integer`,
-  `is_copy`, ...), so a body is checked whole in every instance and `T == u8` is
-  written under `comptime` (M6.4); no requirements on type arguments (M6.5).
+- `Option` and `Result` stay built in, with `!` not a type argument (M6.3), and
+  calls on a type expression, `Option(u32)::...` and `Ring(u8, 8)::new()`, wait
+  for M6.3 as well (see "Types made by functions").
+- No `if comptime`, `compile_error` or queries on types other than `is_copy`
+  (`is_integer`, ...), so a body is checked whole in every instance and `T == u8`
+  is written under `comptime` (M6.4); no requirements on type arguments (M6.5).
 - `comptime` parameters have the four kinds of type above.
 - No inference of `comptime` arguments, no default arguments, and no function
   pointers.
-- A reference is a valid type argument (`first(&u8, r)`), the one use ADR 0127's
-  example needs. The positions of "Where a reference may be" are checked on the
-  expressions of an instance, so `[x, x]` with `T = &u8` is
-  `ty::reference-position`; a type written with the parameter (`let mut m: T`,
-  `[T; 2]` in `size_of`) is not looked at again for the instance and is accepted.
+- A reference is a valid type argument (`first(&u8, r)`); see "References as
+  type arguments".
+
+## Types made by functions (ADR 0129 to 0135)
+
+A function whose return type is `type` may **make** a new struct or enum,
+written as an expression in its body, and the same arguments give the same
+type. A generic data structure is one function: each set of arguments is a type
+of its own, with its own layout and functions and no cost at run time.
+
+```
+fn Slot(comptime T: type) -> type {
+    #[copy(is_copy(T))]
+    enum: u8 {
+        Empty = 0,
+        Full(T) = 1,
+    }
+}
+
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    assert(N > 0);                      // statements may come before the type
+    #[copy(is_copy(T))]
+    struct {
+        slots: [T; N],
+        head: usize,
+        pub count: usize,
+
+        pub fn new(fill: T) -> Self {
+            Self { slots: [fill; N], head: 0, count: 0 }
+        }
+
+        pub fn push(&mut self, v: T) -> bool {
+            if self.count == N {
+                return false;
+            }
+            self.slots[(self.head + self.count) % N] = v;
+            self.count += 1;
+            true
+        }
+
+        pub fn pop(&mut self) -> Slot(T) {
+            if self.count == 0 {
+                return .Empty;
+            }
+            let v: T = self.slots[self.head];
+            self.head = (self.head + 1) % N;
+            self.count -= 1;
+            .Full(v)
+        }
+    }
+}
+
+const ByteRing: type = Ring(u8, 8);             // a name for the type
+
+fn fresh(comptime R: type) -> R { R::new(0) }   // through a `comptime` parameter
+
+fn demo() -> usize {
+    let mut r: ByteRing = ByteRing::new(0);     // `ByteRing::new`, see below
+    r.push(7);                                  // `x.f()` as for any type
+    let s: Ring(u8, 8) = fresh(Ring(u8, 8));    // the same type, written again
+    r.count + s.count
+}
+```
+
+### The expression (ADR 0129)
+
+```
+made_type   = { attr } ( made_struct | made_enum )
+made_struct = "struct" "{" [ field { "," field } [ "," ] ] { fn_decl } "}"
+made_enum   = "enum" ":" int_type "{" [ variant { "," variant } [ "," ] ] { fn_decl } "}"
+```
+
+`field` and `variant` are those of the items (see "Structs and arrays",
+"Enums"): a field may be `pub`, a variant has an explicit value and may have
+payloads. The functions after them are described under "Functions of a made
+type". `struct` followed by `{`, and `enum` followed by `:`, begin a made type
+wherever an expression may begin; `struct Name` and `enum Name` in a body stay
+the parser errors they are. An attribute before an expression that is not a made
+type is `parser::unexpected-token`. A made type has no form for a bit-field
+struct or a peripheral type.
+
+- `#[packed]`, `#[align(N)]` and `#[linear]` may be written on a made struct,
+  and `#[copy]` or `#[copy(e)]` on a made struct and on a made enum with
+  payloads, under the rules of the items (see "Layout", "Copies and moves",
+  "Linear values"), and with their errors (`#[copy]` on a made enum without
+  payloads is `resolve::misplaced-attribute`, so is `#[interrupts]` on one).
+- A made type is written only as the **final expression of the body of a
+  function whose return type is written `type`**, outside any nested block, `if`
+  or loop: the value the function returns. Statements may come before it.
+  Anywhere else, a second one in a function included, it is
+  `resolve::made-type-position`, at the `struct` or `enum` keyword, with a help
+  saying so: a nested block, an `if`, a `let`, a `return` (`return struct { .. };`
+  too), a constant (`const Q: type = struct { .. };`), a function that returns
+  another type, or one whose return type is an alias of `type`: the rule reads
+  the return type as written, so that it is checked when the function is
+  lowered, before any constant is evaluated. So a function makes at most one
+  type, and the type it makes is its instance's (below).
+- Every parameter of a function that makes a type is `comptime`, a receiver
+  included: one that is not is `resolve::made-type-parameter`, at the parameter,
+  with a help saying to write `comptime`. So the arguments that tell two made
+  types apart are exactly the instance's. A type function that makes no type
+  keeps the rule of "Type functions": its parameters other than `type` need not
+  be `comptime`. A function of a type (an `impl` function) may make a type as
+  any function may.
+
+### What the members see
+
+The **members** of a made type are its field types, its payload types, the
+values of its variants and the arguments of its attributes (the condition of
+`#[copy(e)]` included). They see the items of the module, the `comptime`
+parameters of the function (constants of the instance, see "`comptime`
+parameters") and `Self`, which names the made type itself. They do not see the
+function's local variables or its parameters that are not `comptime`: naming a
+local is `resolve::unknown-name`, with a help saying that a member sees the
+`comptime` parameters and constants. An item of the module with the name of a
+local is the one seen. They are type positions and places required at compile
+time (see "Compile-time execution").
+
+`Self` in a member is the type, in a type position and as a value of type
+`type`; `Self::name`, and `Self` used as a literal or a call, are
+`resolve::unknown-self` in the members (inside a function of the type they
+mean what they say, see below). `Self` in the function's body, outside the made
+type, keeps its meaning there: `resolve::unknown-self` in a function that is not
+a function of a type.
+
+### The type is the instance (ADR 0129)
+
+**A made type is the instance of the function that makes it.** Two calls with
+the same `comptime` arguments, compared as for any instance (see "Calls and
+instances"), give the same type, from any module and through any path:
+`Ring(u8, 8)`, a constant `const ByteRing: type = Ring(u8, 8);`, a generic
+function given `T = u8`. Two different instances are two different types, even
+with the same fields, and so are two functions that make the same fields: a
+`Ring(u8, 8)` where a `Ring(u8, 4)` is expected is `ty::mismatched-types`, with
+both shown. The type exists from the moment its instance evaluates the
+expression, before its members are computed, so a member may name it:
+`next: *const Self`, or `*const Ring(T, N)` inside `Ring`, is a pointer to the
+type being made. A field holding the type itself by value is
+`ty::infinite-size`, as for an item.
+
+A function that makes a type but that nothing evaluates makes no type: as for a
+generic function never called, only the `resolve::` errors of its members are
+reported, for a non-generic one too (`fn P() -> type { struct { x: &u8 } }`
+reports nothing if `P` is never evaluated).
+
+- **Names.** A made type is shown, in diagnostics and dumps, as its function is
+  shown (by its path from the root module, so two functions of one name in two
+  modules are told apart) followed by its arguments in parentheses:
+  `Ring(u8, 64)`, `ring::Ring(u8, 64)`, `Slot(Ring(u8, 4))`. A function without
+  parameters shows its type with empty parentheses, `Point3()`, so that it reads
+  as made. `--emit=typeck` lists the made types right after the function that
+  makes them, sorted by how they are shown, with their members; the order in
+  which the compiler made them shows nowhere.
+- **Symbols.** As an argument in a symbol, a made type is spelled by the
+  function's full path, then its arguments in parentheses with no space
+  (`ring::Ring(u8,64)`); see "Symbols and dumps of instances".
+- **Depth and size.** A made type counts as `Option` does for the limits of
+  "How deep and how large a type made at compile time may be": its depth is 1
+  plus the greatest depth of its arguments that are types, 1 if it has none, and
+  its size is 1 plus the sizes of those arguments. Both are given when the
+  type is made, so no path numbers a made type as a leaf first. A made type past
+  either limit is `ty::type-depth` or `ty::type-size`, at its `struct` or `enum`
+  keyword, with the chain of its instance, and the instance's value is then
+  `{error}`, silently.
+- **Visibility.** A made type has no name in a module. Its module is the
+  module of the function that makes it, and it is **reachable where that
+  function is visible**: a `pub` function makes types reachable wherever the
+  function can be named, also through a `pub use`, a private one only in its
+  module and descendants; for a function of a type, the reachability of its
+  owner type decides (a `pub` one is reachable where the owner is). Fields
+  without `pub` are visible in that module and its descendants and `pub` fields
+  wherever the type is reachable (see "Visibility"), a variant wherever the type
+  is. The codes are those of the items whatever way the type was named:
+  `ty::private-field` for a field read, `resolve::private-field` for a literal
+  that gives or leaves out one, `ty::private-variant` for a `.V` of an enum that
+  is not reachable, `ty::private-method` for a function.
+
+### When the members are computed (ADR 0129)
+
+A made type's members are computed **after the type is made, never inside the
+evaluation that makes it**: making a type only gives it its number. They are
+computed, once, at the first of: a check or an evaluation that needs them (its
+layout, a field, a variant, whether it is copy or linear, whether it reaches a
+failed value, a type that comes out of a computation holding it), and the loop
+over instances checking the instance that made it (see "Depth, number and chain
+of instances"). So every made type has its members computed and checked, used or
+not, and making a type never computes another's members. What is written in
+the members is not reported while the function is checked, but when they are
+computed, once, with the chain of the instance.
+
+A member's value may need another made type's members
+(`[u8; size_of(Ring(T, N + 1))]`, `#[copy(is_copy(Ring(T, N + 1)))]`, a
+variant's value or an `#[align(N)]` using `size_of` of another instance); the
+evaluation then computes that type's members inside the computation of the
+first. **Such nesting stops at 64 levels**: computing a made type's members
+while 64 computations of members are already in progress, each forced from
+inside the one before, is `ty::instantiation-depth`, with the message
+``members of made types computed more than 64 levels inside each other``, one
+label at the member that asked and no chain notes, once for each member
+position; the member is then a failed value. It names no instance, since which
+instance of an endless chain reaches the 65th level depends on where the chain
+was entered.
+
+A call written in a member (a type function such as `Ring(T, N + 1)`, a
+function that computes a length) is a call edge from the instance that made the
+type, at the call's span, and gives the instances it makes their depth and
+chain as a call in the body does. A chain through one maker, `*const Ring(T, N +
+1)` inside `Ring` or `inner: Ring(T, N + 1)`, is endless until `if comptime`
+(M6.4: a branch does not stop the instances it names), and is bounded as a chain
+of calls is: the instances past depth 64 are `ty::instantiation-depth`, with
+their chain, and no program makes more than 10,000 instances
+(`ty::too-many-instances`), whatever the order in which the compiler meets
+them. The walks of type checking that follow members from one struct or enum to
+the next (the layout, the check of "Failed lengths and alignments" and the
+derivation of linear) keep their own list of types to visit instead of
+recursing on the compiler's stack, so a chain of types, even of several
+thousand declared structs, is a diagnostic or accepted, never an overflow of
+the stack at that point. MIR building does recurse from a struct to the one it
+holds by value, and overflows on a chain of about 320 structs used by value in
+a body (`docs/open-findings.md`).
+
+**The known exception:** a finite chain through more than 64 different makers
+(70 functions `F1` to `F70`, each with a length `size_of(F2())`, ...,
+`size_of(F70())`) nests 70 deep and fails when `F1` is asked first, but passes
+when `F35` was computed before and kept. A chain through one maker is endless
+until `if comptime`, so this is the one case where which type is asked first can
+change a verdict; M6.4 revisits it.
+
+### What is checked in each instance (ADR 0129)
+
+The members are computed in each instance, with the `comptime` parameters bound
+to its arguments, and each check an item's members get applies to them:
+duplicate fields and variants and the other `resolve::` checks (once, when the
+function is lowered, since they need no argument), `ty::infinite-size`,
+`ty::too-large`, `ty::reference-position` (see "References as type arguments"),
+the variants' values and `ty::duplicate-discriminant` for two equal ones in one
+instance, the attributes' rules and the layout of "Layout". What a check finds
+in an instance is reported in the function's body, at the span written there,
+with one note per level of the chain of the instance, as any diagnostic of an
+instance is ("What an instance reports"):
+
+```
+fn Holder(comptime T: type) -> type {
+    struct { r: T }                  // ty::reference-position, in `Holder(&u8)`
+}
+const H: type = Holder(&u8);
+```
+
+- A made type is laid out as the item with the same members would be (see
+  "Layout"), and crosses calls by value with the rules of "Aggregates by value".
+  Code generation sees a struct or an enum.
+- The argument of `#[align(N)]`, of a made struct, may name the `comptime`
+  parameters, unlike the attributes of a function (see "`comptime`
+  parameters"). It is evaluated in each instance with the other members: a
+  failure of the argument itself (`8 / (N - 1)` with `N = 1`) is reported for
+  every instance, used or not. Whether its value is a valid alignment, which
+  needs the struct's natural alignment and so its layout, is reported when the
+  struct is laid out (`ty::invalid-align`, `ty::aligned-in-packed`), not when
+  it is made: a made struct that nothing lays out reports neither. A failed
+  `#[align(N)]` is a failed value of that instance's type (see "Failed lengths
+  and alignments").
+- `#[copy]` without an argument on a made type with a `T` that is not copy is
+  `ty::copy-field-not-copy` in that instance; `#[copy(is_copy(T))]` makes the
+  instance simply not copy (see "Which types are copy"). Linear is derived from
+  the fields in each instance, as for an item.
+- A made type with a failed member (a length in error, a failed `#[align(N)]`
+  or `#[copy(e)]`) reaches a failed value, and counts as erroneous: its uses
+  report nothing more and the code using it is not built (ADR 0048). The
+  other instances are not affected.
+- A maker that nothing evaluates is silent under `--emit=typeck`. Under
+  `--emit=mir`, the MIR of a non-generic maker is built whether or not it is
+  evaluated, so a failing variant value, `#[align(N)]` argument or `#[copy(e)]`
+  condition of its type is reported there (`docs/open-findings.md`); a generic
+  maker is silent.
+
+### Functions of a made type (ADR 0130)
+
+After the fields of a made struct, or the variants of a made enum, come its
+**functions**, as in an `impl` block (see "Functions of a type and methods"):
+functions with a body, `fn` or `pub fn`, `unsafe fn` included, with the
+receivers `self`, `mut self`, `&self` and `&mut self`. Anything else inside (an
+`extern fn`, the entry or panic function, an interrupt handler, a constant, a
+struct, ...) is `parser::impl-item`; a field or a variant after a function is
+`parser::unexpected-token`, so a function after the last member needs a comma
+before it. Attributes are those of a function of an `impl`, less two: `#[naked]`
+and `#[export]` are `resolve::misplaced-attribute`, since these functions have
+instances and a function called by its symbol has none. The argument of the
+function's `#[align(N)]` sees constants only, not the `comptime` parameters of
+the function that makes the type: a function's attributes are evaluated once
+per function, not per instance.
+
+- The functions are in the namespace of the type with its variants: two of one
+  name, or a function and a variant of one name, are `resolve::duplicate-item`;
+  a function may have the name of a field or of a built-in. A parameter of a
+  function, `comptime` or not, with the name of a `comptime` parameter of the
+  function that makes the type is `resolve::duplicate-param`, at the inner one.
+- A function sees the items of the module, `Self` (the made type), the
+  `comptime` parameters of the function that makes the type, and its own
+  parameters; not that function's locals (`resolve::unknown-name`).
+  `Self { .. }` is a literal of the type and `Self::V` a variant of it, with
+  the `resolve::` codes of a literal of a declared type for a missing, unknown,
+  duplicate or private field (the members are lowered once, so these are found
+  when the function is lowered) and `ty::wrong-payload-count` for the number of
+  values of a variant. `Self::f(..)` calls a function of the type. A name the
+  type lacks after `Self::` is `resolve::unknown-function` when called,
+  `resolve::unknown-variant` in an enum and `resolve::unknown-name` in a struct;
+  `Self { .. }` in a made enum is `resolve::unknown-type`. A pattern does not
+  resolve `Self::V`: write `.V`.
+- **Instances, made on demand.** A function of a made type is generic over the
+  `comptime` parameters of the function that makes its type, followed by its
+  own: `push` of `Ring(u8, 64)` and `push` of `Ring(u16, 64)` are two instances,
+  and `get(3)` of `Ring(u8, 64)` a third with its own argument. The type's
+  arguments are part of the type and never written at the call; the function's
+  own `comptime` arguments are written in their places (`ring.get(3)`). An
+  instance is made by a call that names it, and only then: **a function of a
+  made type that no call names is never checked**, it gets name resolution
+  only (its `resolve::` errors are reported, its type errors are not), even when
+  its type is made. Every instance made is checked and compiled for the target
+  as any instance is, with the call edges, depth, chain and diagnostics of
+  "Calls and instances", and is a body of its own for "No recursion" and "The
+  stack bound" (a function of a made type that calls itself is
+  `analysis::recursion` in that instance). A function of a made type whose
+  return type is `type` is a type function.
+- **Names and symbols.** A function of a made type is shown as its type followed
+  by `::` and its name, `ring::Ring(u8, 64)::push`, and an instance with its own
+  arguments adds them, `Ring(u8, 64)::get(3)`; the note of a chain names it so.
+  Its symbol is the symbol of the function that makes the type, the type's
+  arguments in parentheses, a dot, its name, and its own arguments if it has any:
+  `ring.Ring(u8,64).push`, `Ring(u8,64).get(3)`, `Slot(ring::Ring(u8,4)).take`,
+  and `Point3().new` for a function without parameters. A diagnostic that names
+  a function by its declaration and not an instance (`ty::wrong-arg-count`,
+  `ty::private-method`) says `ring::Ring::push`.
+- **Calls.** `x.f(..)`, on a value of a made type or a reference to one (see
+  "The call `x.f(args)`"), and `Self::f(..)` inside the made type, call the
+  function of the type; so does a path through a type value, below. A function
+  without a receiver is called `T::f(..)`, and one with a receiver may be called
+  so with the receiver as the first argument (`T::push(&mut *r, 1)`).
+
+### Paths through type values (ADR 0130)
+
+A path **whose segment before the last names a constant of type `type`, or is a
+`comptime` parameter of type `type`**, names something of the type that value
+denotes, with its last segment:
+
+```
+const ByteRing: type = Ring(u8, 8);
+const ByteSlot: type = Slot(u8);
+
+fn reset(comptime T: type) -> T { T::new(0) }
+
+fn demo() {
+    let r: ByteRing = ByteRing::new(0);                                // a function
+    let p: ByteRing = ByteRing { slots: [0; 8], head: 0, count: 0 };   // a literal
+    let m: Slot(u8) = ByteSlot::Full(3);                               // a variant
+}
+```
+
+- `A::f(..)` calls the function `f` of the type; `A::V` and `A::V(..)` are the
+  variant `V` of an enum, in an expression; `A { .. }` is a struct literal of
+  the type, with the rules of "Structs and arrays" on the fields.
+- `A` is one name, or a path through modules to a constant
+  (`types::Byte::new()`). A `comptime` parameter is always one name; a path of
+  three names before `::` through a parameter is not a type value.
+- The type may be declared or made: `const P: type = Point; P::new()` is
+  `Point::new()`.
+- HIR lowering resolves the segments before the last to the constant or the
+  parameter and keeps the last as a name, since the type is known only once
+  its value is computed; type checking resolves the rest, in each instance, with
+  the instance's chain. **An error keeps the code it has for a declared type
+  named directly**: a missing, unknown or duplicate field and a field that is
+  not visible are `resolve::missing-fields`, `resolve::unknown-field`,
+  `resolve::duplicate-field` and `resolve::private-field` (here reported by type
+  checking), a variant built with the wrong number of values is
+  `ty::wrong-payload-count`, an enum that is not reachable `ty::private-variant`
+  and a function that is not visible `ty::private-method`.
+- Two cases have no counterpart for a declared type: a type that has no function
+  or variant of the name, or none at all (`u8`, a pointer), is
+  `ty::unknown-method` for a call and `ty::unknown-variant` for a variant,
+  naming the type; a literal of a type that is not a struct is
+  `ty::not-a-struct`. A bit-field struct is not a struct for this: its literal
+  is written with its own name.
+- In a pattern, a path through a type value is not resolved: it stays
+  `resolve::not-an-enum` (a constant) or `resolve::unknown-path` (a parameter),
+  and a `.V` pattern matches made enums as any enum. A call in a type position
+  (`let x: T::f() = ..`) is the same error.
+- **Calls on a type expression are not parsed yet:** `Ring(u8, 8)::new(0)` and
+  `Ring(u8, 8) { .. }` are `parser::unexpected-token`, and so are the paths of
+  `Option(u32)::...`. They come with M6.3, so outside the made type a function
+  or a literal is named through a constant or a `comptime` parameter.
+- Generic code may call the functions of a type it is given (`T::new()`) without
+  any declaration of what `T` offers; an instance whose `T` lacks it is
+  rejected in that instance (`ty::unknown-method`).
+
+### `#[copy(cond)]` and `is_copy` (ADR 0131)
+
+A made type is copy for some arguments and not others by the condition of its
+`#[copy(e)]`, which may name `is_copy(T)` and the `comptime` parameters, and is
+evaluated in each instance when its members are computed:
+`Ring(u32, 4)` is copy and `Ring(Transfer, 4)`, with a `Transfer` that is not,
+is not. The rules, `is_copy` and the failures of a condition are under "Which
+types are copy".
+
+### References as type arguments (ADR 0132)
+
+A reference type is a valid argument of a `comptime T: type` parameter
+(`first(&u8, r)`). The positions of "Where a reference may be" are checked on
+each instance's types: every type written with a `comptime` parameter, in a
+signature, a body or the members of a made type, is checked with the parameters
+substituted. With `T = &u8`, `let mut m: T`, `[T; 2]`, `*const T`, `Option(T)`,
+`size_of(T)`, a `mut` parameter `x: T`, a field or a payload `x: T` and `&[T]`
+are each `ty::reference-position`, at the type written with `T`, with the label
+of its position and the chain of the instance; so `Ring(&u8, 4)` is an error at
+its field `slots: [T; N]`. A parameter `x: T` and a `let m: T` stay valid:
+those are the positions a reference may have. A reference computed outside a
+generic function (`const Alias: type = &u8;` and `static S: Alias`) is judged
+the same way.
+
+A return type is that of "Returning a reference": `-> T` with `T = &u8`
+returns a reference under its rules, checked on each instance's signature
+(`fn id(comptime T: type, x: T) -> T` called as `id(&u8, r)` is valid, and an
+instance that breaks the rules, `max(&u8, a, b)` with its two reference
+parameters, is `ty::reference-return`, in that instance with its chain). A
+reference below the top of a return type (`-> Option(T)`, `-> [T; 2]`) is
+`ty::reference-position`. The rules on expressions of a reference type already
+see each instance's types.
+
+### What stays as it was (ADR 0134, 0135)
+
+- **A pointer to a type that reaches a failed value reaches it too** (ADR 0048,
+  kept by ADR 0134): `*const Broken` is erroneous, `size_of(*const Broken)` has
+  no value, and a length or alignment computed by a function that takes a
+  pointer to its own type is a `ty::cycle`, for a made type in its instance as
+  for a declared one (see "Failed lengths and alignments").
+- **A `comptime` expression exempts nothing from "No recursion"** (ADR 0135,
+  as ADR 0120 and 0126): a function that only `comptime` expressions, arguments
+  of `comptime` parameters and array lengths written with `comptime` call is a
+  root if it is compiled for the target, and may not recurse. A recursive
+  computation at compile time is written in a constant's initializer or a type
+  function, which the `comptime` expression calls.
+
+### What types made by functions do not have yet
+
+- One made type per function, as its final expression; no made type in a branch,
+  a loop, a constant or a `let`, and no second type from one function.
+- No bit-field struct or peripheral type as an expression.
+- Calls on a type expression, paths through type values in patterns,
+  `Option` and `Result` as functions of `core`, `!` as a type argument (M6.3).
+- No `if comptime`, `compile_error` or queries on types other than `is_copy`
+  (M6.4): a branch does not stop the instances it names, so a chain of made
+  types through one maker is endless, and a finite one needs the branch.
+- No requirements on type arguments (M6.5): the body of a function of a made
+  type is checked in each instance a call makes, so a library of made types is
+  validated by calling it, and the typestate pattern works by an `assert` that
+  only the wrong instances reach (`PinState` is an enum without payloads, and
+  `set_high` on a `Pin(PinState::Input)` is `eval::assertion-failed`, with the
+  chain naming `Pin(PinState::Input)::set_high`):
+
+```
+fn Pin(comptime state: PinState) -> type {
+    struct {
+        pin: u32,
+
+        pub fn set_high(&mut self) {
+            comptime { assert(state == PinState::Output); };
+            // ...
+        }
+    }
+}
+```
 
 ## Expressions
 
@@ -6265,6 +6813,15 @@ pub fn config(baud: u32) -> Config {
   them with `_`, which names no variant, and proposes nothing else, even
   when other witnesses could be written: one `_` arm covers them all.
 
+**Types made by functions (ADR 0129, 0130).**
+
+- A type made by a function has no name in a module: its module is the module
+  of the function that makes it, and it is reachable wherever that function is
+  visible (a `pub` function, also through a `pub use`; a private one in its
+  module and descendants). Its fields, variants and functions follow the rules
+  above with that module and that reachability, whatever way the type was named,
+  a constant or a `comptime` parameter included. See "Types made by functions".
+
 **What visibility is not.**
 
 - It controls names, not memory: a private static may still be reached
@@ -6302,6 +6859,15 @@ pub fn config(baud: u32) -> Config {
   operand cannot name it (`ty::asm-sym`), and `#[export]`, `extern`, `entry`,
   `interrupt` and `#[naked]` functions are never generic
   (`resolve::generic-fixed-symbol`).
+- The symbol of a **function of a type made by a function** is the symbol of
+  the function that makes the type, the type's arguments spelled in parentheses
+  as above, a dot, its name, and its own arguments in parentheses if it has any:
+  `ring.Ring(u8,64).push`, `Ring(u8,64).get(3)`, `Slot(ring::Ring(u8,4)).take`,
+  and `Point3().new` for a function without parameters (ADR 0130). A made type
+  as an argument is spelled by the function's full path and its arguments:
+  `ring::Ring(u8,64)` (ADR 0129). `#[naked]` and `#[export]` do not apply to
+  these functions (`resolve::misplaced-attribute`), since each instance has its
+  own symbol.
 - **`#[export]`** before a function with a body or a static gives it its
   **own name** as its symbol, whatever its module:
 
@@ -7586,10 +8152,17 @@ call each other with different arguments are a chain, finite by the depth limit
 (`[u8; comptime width(3)]`). The evaluator runs it and drops its body, so the
 program holds nothing the rule can read: a recursive function that only such an
 expression calls has no caller and is a root, and the error is reported for it.
-This was decided with the user on 2026-11-16 (ADR 0120); M6.2 may reopen it.
-The argument of a `comptime` parameter (see "Types as values and generic
-functions") is evaluated as a `comptime` expression is, and exempts nothing
-either.
+This was decided with the user on 2026-11-16 (ADR 0120) and kept in M6.2
+(ADR 0135): whether a function is compile-time only is a property of the bodies
+that call it, not of the expressions the calls are written in, and a function
+compiled for the target is in the executable whether or not it calls anything. A
+recursive computation at compile time is written in a constant's initializer or
+a type function, and called from the `comptime` expression. The argument of a
+`comptime` parameter (see "Types as values and generic functions") is evaluated
+as a `comptime` expression is, and exempts nothing either. The condition of
+`#[copy(e)]`, the values of the variants and the arguments of the attributes of
+a type made by a function are compile-time bodies, so what only they call may
+recurse.
 
 **What is not an edge.** A check that fails calls the panic function (a
 division by zero, an index out of bounds, an `assert`); that call is no edge
@@ -9571,7 +10144,7 @@ Every error has a stable code, shown with the message.
 | `lexer::invalid-byte` | malformed byte literal, or a character or escape not allowed in a byte literal, byte string or string literal |
 | `lexer::unterminated-byte` | byte literal without closing `'` |
 | `lexer::unterminated-byte-string` | `b"` or `"` without its closing `"` on the same line |
-| `parser::unexpected-token` | a token where it cannot appear, such as `_` as a name or a value, `pub` before a variant, or a `use` of a path made only of `crate`, `super` or `core`; in a bit-field struct, a field without `at`, half-open bits (`at 0..1`), a second effect of a kind, an effect word that is none, `write 2 clears`; in an ordinary struct, `at` or `=` after a field's type; a `..` that is not last in a literal; `..=` or `..` alone in an index; in a peripheral type, an entry that starts with neither an access mode nor a name followed by `:`, a `step` without its value or after the read effect or the group, a read effect on a cluster, `over` without a path or after the `;`; `read write` on a bit field, or a mode after its name; in `asm`, a missing template, a word that is no operand or option, a missing `,` or `)`, an empty `options()`, an operand out of its group or after `options(...)`, a name on an operand with an explicit register or on `clobber_abi`; an `interrupt fn` without `at`, `at` on any other function, `extern interrupt fn`, a shorthand or an integer after `at`; a statement that starts with a `critical` block and goes on with an operator |
+| `parser::unexpected-token` | a token where it cannot appear, such as `_` as a name or a value, `pub` before a variant, or a `use` of a path made only of `crate`, `super` or `core`; in a bit-field struct, a field without `at`, half-open bits (`at 0..1`), a second effect of a kind, an effect word that is none, `write 2 clears`; in an ordinary struct, `at` or `=` after a field's type; a `..` that is not last in a literal; `..=` or `..` alone in an index; in a peripheral type, an entry that starts with neither an access mode nor a name followed by `:`, a `step` without its value or after the read effect or the group, a read effect on a cluster, `over` without a path or after the `;`; `read write` on a bit field, or a mode after its name; in `asm`, a missing template, a word that is no operand or option, a missing `,` or `)`, an empty `options()`, an operand out of its group or after `options(...)`, a name on an operand with an explicit register or on `clobber_abi`; an `interrupt fn` without `at`, `at` on any other function, `extern interrupt fn`, a shorthand or an integer after `at`; a statement that starts with a `critical` block and goes on with an operator; an attribute before an expression that is not a made type, a field or a variant after a function inside a made type (ADR 0129, 0130) |
 | `parser::unclosed-block` | `{` without its `}` |
 | `parser::let-without-type` | `let` without `: Type`, also in a pattern |
 | `parser::chained-comparison` | `a < b < c` |
@@ -9584,7 +10157,7 @@ Every error has a stable code, shown with the message.
 | `parser::local-peripheral` | a peripheral type or a peripheral inside a function body: `peripheral` followed by a name |
 | `parser::misplaced-pub` | `pub` on a `comptime` block, a `memory` block, an `impl` block or the entry function |
 | `parser::misplaced-unsafe` | `unsafe` before anything but `fn` with a body (`extern fn`, the entry, panic or interrupt function, an `impl` block, any other item), or in an expression and not followed by `{` (ADR 0119) |
-| `parser::impl-item` | an item other than a function with a body inside an `impl`: a constant, a struct, an `extern fn`, the entry or panic function, an interrupt handler, a static, a module, a `use`, a `comptime` block, a `memory` block, a peripheral item or another `impl` |
+| `parser::impl-item` | an item other than a function with a body inside an `impl` or inside a made type (ADR 0130): a constant, a struct, an `extern fn`, the entry or panic function, an interrupt handler, a static, a module, a `use`, a `comptime` block, a `memory` block, a peripheral item or another `impl` |
 | `parser::misplaced-self` | a receiver (`self`, `mut self`, `&self`, `&mut self`) that is not the first parameter of a function in an `impl`, or is in a function that is not in one |
 | `parser::enum-without-type` | an enum without `: Type` |
 | `parser::variant-without-value` | a variant without `= value` |
@@ -9607,7 +10180,7 @@ Every error has a stable code, shown with the message.
 | `resolve::not-a-vector` | the path after `at` of an `interrupt fn` names something other than a variant of `core::arch::Vector` or of an enum with `#[interrupts]`: a variant of another enum, a struct, a function, a constant, a static, an enum, a module or a peripheral |
 | `resolve::duplicate-vector` | a second `interrupt fn` at one vector (an enum and a variant); once per extra handler, labelling the first |
 | `resolve::duplicate-interrupts` | a second enum with `#[interrupts]` in a program; once per extra enum, labelling the first |
-| `resolve::duplicate-item` | two items, modules or `use` names with one name in one module; two functions of one type with one name, in one `impl` or in two, or a function and a variant of one enum |
+| `resolve::duplicate-item` | two items, modules or `use` names with one name in one module; two functions of one type with one name, in one `impl` or in two, or a function and a variant of one enum; the same inside a made type (ADR 0130) |
 | `resolve::duplicate-symbol` | two items of the program, `core` included, with one symbol |
 | `resolve::duplicate-type` | any item, module or `use` name named like a built-in type: `bool`, an integer type, `Option` or `Result` |
 | `resolve::use-variant` | a `use` naming an enum variant |
@@ -9615,7 +10188,7 @@ Every error has a stable code, shown with the message.
 | `resolve::private-item` | naming an item that is not visible here |
 | `resolve::private-reexport` | `pub use` of an item that is not `pub` |
 | `resolve::private-field` | a struct literal of a struct with a field that is not visible here, unless `..` leaves it out and it has a default or a write effect; for a literal `A { .. }` through a constant or a `comptime` parameter of type `type` (ADR 0130), type checking reports it |
-| `resolve::duplicate-param` | two parameters with one name |
+| `resolve::duplicate-param` | two parameters with one name; a parameter of a function written inside a made type named as a `comptime` parameter of the function that makes the type (ADR 0130) |
 | `resolve::mut-extern-param` | a `mut` parameter in an `extern fn` |
 | `resolve::generic-fixed-symbol` | a `comptime` parameter on `entry`, an `interrupt fn`, the `panic fn`, an `#[export]` function, an `extern fn` or a `#[naked]` function, which the target, C or assembly call by their symbols (ADR 0126) |
 | `resolve::made-type-position` | a `struct { }` or `enum: T { }` expression that is not the final expression of the body of a function whose return type is written `type`: one in a nested block, an `if`, a `let`, a `return`, a constant, a function that returns another type or an alias of `type`, or a second one in a function (ADR 0129) |
@@ -9637,10 +10210,10 @@ Every error has a stable code, shown with the message.
 | `resolve::inconsistent-binding` | a name not bound by every alternative of an or-pattern, or bound with `let mut` by only some |
 | `resolve::reserved-name` | an item, module or `use` named `_start`, `core`, with a name starting with `__`, or like a built-in function (`assert`, `len`, `slice`, `end`, `is_copy`); a module of the root module named `llvm` or `rt`, or a struct, bit-field struct, enum or peripheral type of the root module named `llvm`; a function of a type named `_start` or with a name starting with `__`; a region named `INCLUDE` |
 | `resolve::unknown-attribute` | an attribute that does not exist |
-| `resolve::misplaced-attribute` | an attribute on an item it does not apply to, as `#[packed]` or `#[align(N)]` on a bit-field struct, `#[align(N)]` on an `extern fn`, `#[stack(N)]` on anything but a function, or `#[naked]` on an `extern fn`, the entry function, the panic function, an interrupt handler or anything but a function with a body, `#[interrupts]` on anything but an enum, `#[copy]` on a bit-field struct, an enum without payloads or anything but a struct or an enum, or `#[linear]` on anything but a struct that is not a bit-field struct (an enum included); any attribute on an `impl` block; `#[export]` on a function of a type |
+| `resolve::misplaced-attribute` | an attribute on an item it does not apply to, as `#[packed]` or `#[align(N)]` on a bit-field struct, `#[align(N)]` on an `extern fn`, `#[stack(N)]` on anything but a function, or `#[naked]` on an `extern fn`, the entry function, the panic function, an interrupt handler or anything but a function with a body, `#[interrupts]` on anything but an enum, `#[copy]` on a bit-field struct, an enum without payloads or anything but a struct or an enum, or `#[linear]` on anything but a struct that is not a bit-field struct (an enum included); any attribute on an `impl` block; `#[export]` on a function of a type; `#[naked]` or `#[export]` on a function written inside a made type, and `#[interrupts]` on a made enum (ADR 0129, 0130) |
 | `resolve::attribute-argument` | an attribute with a missing or extra argument |
 | `resolve::duplicate-attribute` | an attribute given twice |
-| `resolve::conflicting-attributes` | `#[packed]` with `#[align(N)]`, or `#[copy]` with `#[linear]` |
+| `resolve::conflicting-attributes` | `#[packed]` with `#[align(N)]`, or `#[copy]` or `#[copy(e)]` with `#[linear]`, whatever `e` is |
 | `resolve::missing-entry`, `resolve::multiple-entries` | not exactly one `entry fn` in the program |
 | `resolve::missing-panic`, `resolve::multiple-panics` | not exactly one `panic fn` in the program |
 | `resolve::duplicate-memory` | a second `memory` block in the program |
@@ -9687,16 +10260,16 @@ Every error has a stable code, shown with the message.
 | `ty::not-a-place` | `&raw` of a value that is not a place, or of a constant or any element, range or field of it |
 | `ty::address-of-immutable` | `&raw mut` of a place that cannot be written, one through a `&` reference included |
 | `ty::mut-borrow-of-immutable` | `&mut` of a place that cannot be written (a variable or parameter without `mut`, a `static`, an `extern static` without `mut`, a byte string, a place through a `&` reference or a `*const` pointer), of a value that is not a place, or of a part of one (`&mut f().x`, `&mut f()[1..3]`) |
-| `ty::reference-position` | a reference type written as the type of a field, a payload value, an array or slice element, a type argument, a layout query operand, a `static`, `extern static` or `const`, a pointee or a referent (`&&T`), or of a `mut` parameter or `let mut`, once per type at the outermost reference, so a reference below the top of a return type (`-> Option(&T)`, `-> &&T`, `-> [&T; 2]`, `-> *const &T`) is reported at the inner one; an expression that makes an array of references, `&`, `&mut` or `&raw` of a reference, the value of a `critical` block, the value of a `break` that leaves a `critical` block, the value of a `return` inside one, a `comptime` expression of a reference type, or `&` of a call that returns a reference (a reference to a reference), at the innermost |
+| `ty::reference-position` | a reference type written as the type of a field, a payload value, an array or slice element, a type argument, a layout query operand, a `static`, `extern static` or `const`, a pointee or a referent (`&&T`), or of a `mut` parameter or `let mut`, once per type at the outermost reference, so a reference below the top of a return type (`-> Option(&T)`, `-> &&T`, `-> [&T; 2]`, `-> *const &T`) is reported at the inner one; an expression that makes an array of references, `&`, `&mut` or `&raw` of a reference, the value of a `critical` block, the value of a `break` that leaves a `critical` block, the value of a `return` inside one, a `comptime` expression of a reference type, or `&` of a call that returns a reference (a reference to a reference), at the innermost; a type written with a `comptime` parameter whose value, in an instance, is a reference where none may be (a field or payload `x: T`, `[T; 2]`, `*const T`, `Option(T)`, `size_of(T)`, a `mut` parameter or `let mut` of `T`), at the type written with it, with the chain of the instance (ADR 0132) |
 | `ty::reference-return` | a function that declares a reference return type (`&T`, `&mut T`, `&[T]`, `&mut [T]`, volatile forms), `extern fn` and `#[export]` included, against its reference parameters (`&self` and `&mut self` among them; parameters that are not references count for nothing): two or more of them; a `&mut` result with one `&` parameter; a `&mut` or volatile result with none; at the return type, with a label at each reference parameter (ADR 0118) |
 | `ty::packed-field-address` | `&raw`, `&` or `&mut` of a possibly misaligned place inside a packed struct |
 | `ty::volatile-too-wide` | volatile access wider than the target's widest access, a bit-field struct on `u64` included |
 | `ty::volatile-aggregate` | volatile access to a whole struct, array or enum with payloads, or to a slice stored in memory |
 | `ty::volatile-packed-field` | volatile access to a possibly misaligned place inside a packed struct, a bit-field struct on `u16` or `u32` included |
 | `ty::too-large` | a value larger than half the address space |
-| `ty::infinite-size` | structs and enums that contain themselves, directly, through each other or through `Option` and `Result`; peripheral types that contain themselves through clusters |
+| `ty::infinite-size` | structs and enums that contain themselves, directly, through each other or through `Option` and `Result`, a made struct or enum that holds itself by value included (ADR 0129); peripheral types that contain themselves through clusters |
 | `ty::unsized` | `[T]` where a size is needed, or `*s` or a range of an array or a slice read or written whole |
-| `ty::copy-field-not-copy` | a field of a `#[copy]` struct, or a payload value of a `#[copy]` enum, whose type is not copy |
+| `ty::copy-field-not-copy` | a field of a `#[copy]` struct, or a payload value of a `#[copy]` enum, whose type is not copy; for `#[copy(e)]`, only when `e` is true, and for a made type in each instance whose condition is true (ADR 0131) |
 | `ty::non-copy-constant` | a `const` whose type is not copy, or a `comptime` expression of a type that is not copy; a static's initializer is neither |
 | `ty::non-copy-repeat` | `[v; N]` with `v` of a type that is not copy, whatever `N` is, unless `v` is a variant written without payload values |
 | `ty::move-out-of-place` | a value of a type that is not copy read whole from an array element (of a temporary's array too, `f().items[i]`), a place through a pointer or a reference (`*p`, `p[i]`, `(*p).f`, `(*s)[i]`, `*r`, `(*r).f`) or a static, or bound by a `match` on such a place; a field of a temporary (`f().x`), and a place that is only named (a discarded place, a `match` scrutinee), are not one |
@@ -9708,11 +10281,11 @@ Every error has a stable code, shown with the message.
 | `ty::end-private-field` | `end(e)` of a `#[linear]` struct with a field that is not visible where `end` is written (ADR 0050); the first such field is labeled |
 | `ty::never-in-memory` | `!` as a pointee, slice element, field, payload type, type argument of `Option` or `Result`, array element, register type, the type of a static, `extern static`, `const` or `comptime` value, a layout query operand, the referent of a reference, or under `&raw`, `&` or `&mut` |
 | `ty::type-in-memory` | `type` as the type of a field, an array or slice element, a payload, a pointee or referent, a type argument of `Option` or `Result`, a register, a bit field, a `static` or `extern static`, the operand of `size_of`, `align_of` or `offset_of`, or the target of `as`; several types in an array literal; a type computed at compile time that is `type`, written in such a position |
-| `ty::type-depth` | a type made at compile time, by a type function, a constant or an instance, that nests more than 64 levels, reported at the expression that makes it, with the type then `{error}` and nothing more reported about it (ADR 0128) |
-| `ty::type-size` | a type made at compile time, by a type function, a constant or an instance, written with more than 1024 names in full (a leaf is 1, a pointer, reference, array, slice or `Option` is 1 plus its operand, a `Result` 1 plus both), reported at the expression that makes it, with the type then `{error}` and nothing more reported about it; a type too deep as well is `ty::type-depth` only (ADR 0133) |
+| `ty::type-depth` | a type made at compile time, by a type function, a constant or an instance, that nests more than 64 levels, reported at the expression that makes it, with the type then `{error}` and nothing more reported about it; a type made by a function counts 1 plus the depth of its type arguments, and is reported at its `struct` or `enum` keyword, with the chain of its instance (ADR 0128, 0129) |
+| `ty::type-size` | a type made at compile time, by a type function, a constant or an instance, written with more than 1024 names in full (a leaf is 1, a pointer, reference, array, slice or `Option` is 1 plus its operand, a `Result` 1 plus both), reported at the expression that makes it, with the type then `{error}` and nothing more reported about it; a type too deep as well is `ty::type-depth` only; a type made by a function counts 1 plus the sizes of its type arguments, and is reported at its `struct` or `enum` keyword, with the chain of its instance (ADR 0133, 0129) |
 | `ty::type-at-run-time` | a parameter of type `type` that is not `comptime`, in any function, and in an instance whose type argument is `type` (`id(type, u8)`, ADR 0126); in a body compiled for the target, a variable of type `type`, a call of a type function, a call of `is_copy`, a comparison of types and any other value of type `type`, outside a place required at compile time |
 | `ty::not-a-type` | a type position naming a constant of a type other than `type`, a function or a static, or a call of a function that does not return `type`; an operand of a pointer, array, slice or reference type, or of `Option` or `Result`, that is not a type; `&volatile e` and `&mut volatile e` with `e` not a type |
-| `ty::invalid-align` | `#[align(N)]` on a struct, static or function with `N` not a power of two, too large or below the natural alignment |
+| `ty::invalid-align` | `#[align(N)]` on a struct, static or function with `N` not a power of two, too large or below the natural alignment; for a made struct, in its instance, when the struct is laid out and not when it is made (ADR 0129) |
 | `ty::aligned-in-packed` | a packed struct containing a type with `#[align(N)]`, at any depth, such as an enum with such a payload |
 | `ty::not-comptime` | a run-time variable where a compile-time value is required, in a `const` operand of `asm` and in the argument of a `comptime` parameter too; `return`, `?`, and a `break` or `continue` that leaves the argument of a `comptime` parameter |
 | `ty::comptime-parameter-type` | a `comptime` parameter whose type is not `type`, an integer type, `bool` or an enum without payloads, found at a call that would make an instance, which then makes none; reported at the parameter, with the chain of the call as notes (ADR 0126) |
