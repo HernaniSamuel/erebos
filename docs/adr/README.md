@@ -155,13 +155,15 @@ Do not write one for local implementation details that the code already explains
 | 0123 | [The stack bound](0123-the-stack-bound.md) | Accepted |
 | 0124 | [Generics in the Zig model: the plan for M6](0124-generics-in-the-zig-model.md) | Accepted |
 | 0125 | [Types as values](0125-types-as-values.md) | Accepted, amended by 0128 |
-| 0126 | [`comptime` parameters and instances](0126-comptime-parameters-and-instances.md) | Accepted, amended by 0129, 0130 |
+| 0126 | [`comptime` parameters and instances](0126-comptime-parameters-and-instances.md) | Accepted, amended by 0129, 0130, 0136 |
 | 0127 | [`unsafe` in generic bodies](0127-unsafe-in-generic-bodies.md) | Accepted |
 | 0128 | [Depth of the types built at compile time](0128-depth-of-the-types-built-at-compile-time.md) | Accepted, amended by 0129, 0133 |
 | 0129 | [Types made by functions](0129-types-made-by-functions.md) | Accepted |
-| 0130 | [Functions of a made type, and paths through type values](0130-functions-of-a-made-type-and-paths-through-type-values.md) | Accepted |
+| 0130 | [Functions of a made type, and paths through type values](0130-functions-of-a-made-type-and-paths-through-type-values.md) | Accepted, amended by 0137 |
 | 0131 | [Copy computed at compile time: `#[copy(cond)]` and `is_copy`](0131-copy-computed-at-compile-time.md) | Accepted |
-| 0132 | [References as type arguments](0132-references-as-type-arguments.md) | Accepted |
+| 0132 | [References as type arguments](0132-references-as-type-arguments.md) | Accepted, amended by 0136 |
 | 0133 | [Size of the types built at compile time](0133-size-of-the-types-built-at-compile-time.md) | Accepted |
 | 0134 | [Pointers to types that reach a failed value stay erroneous](0134-pointers-to-failed-types-stay-erroneous.md) | Accepted |
 | 0135 | [`comptime` expressions in run-time bodies exempt nothing from ADR 0120](0135-comptime-expressions-exempt-nothing-from-recursion.md) | Accepted |
+| 0136 | [Types of the parameters of a generic function](0136-types-of-the-parameters-of-a-generic-function.md) | Accepted |
+| 0137 | [Paths through type values need `type` written](0137-paths-through-type-values-need-type-written.md) | Accepted |

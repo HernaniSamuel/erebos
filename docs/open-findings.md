@@ -411,6 +411,16 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   attribute is written, so the analysis cannot tell. The type checker's own
   help (`ty::suggest_copy`) says the condition is false. Adding the fact to
   `StructRef` and `EnumRef` touches their 27 constructors. (M6.2, step 15)
+- Compile-time evaluations that force one another with ever new arguments
+  overflow the compiler's stack instead of being a diagnostic: the depth limit
+  of ADR 0126 does not stop them, since a held instance that an evaluation calls
+  is forced. Reproducers (each called once with 0): `fn f(comptime N: usize) ->
+  usize { comptime f(N + 1) }`; `let a: [u8; f(N + 1)] = [0; f(N + 1)];` in `f`;
+  `g(f(N + 1))` with `fn g(comptime N: usize) -> usize { N }`; `fn F(comptime N:
+  usize) -> type { let x: F(N + 1) = 0; u8 }`; and `fn F(comptime N: usize,
+  comptime x: F(N + 1, 0)) -> type { u8 }`. The members of made types have a
+  limit of their own (ADR 0129). A decision of M6.4 (roadmap, pending decisions).
+  (Found while planning M6.2-comptime-type-param)
 - `Queries::generic_symbol_named` scans every instance on each evaluation
   failure, so it costs O(instances), up to 10,000 of them. (M6.1, step 5)
 - `release_held` and `conclude_instances` each recompute `shortest_paths` over

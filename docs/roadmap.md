@@ -951,6 +951,15 @@ ADRs:
     and the only order-dependent case is a finite chain through more than 64
     makers, which ADR 0129 accepts as a known exception (deferred from the M6.2
     plan review).
+  - M6.4: a limit on compile-time evaluations nested inside each other. Nothing
+    stops an evaluation that forces another one that forces another, each with
+    new arguments: `fn f(comptime N: usize) -> usize { comptime f(N + 1) }`, a
+    length `[u8; f(N + 1)]`, an argument `g(f(N + 1))`, a `let x: F(N + 1)` in a
+    type function and a parameter of type `F(N + 1, 0)` (ADR 0136) overflow the
+    compiler's stack (an entry of `docs/open-findings.md`). ADR 0126's depth
+    stops none of them, since a held instance that an evaluation calls is
+    forced; ADR 0129's 64 nested computations of members are the precedent, and
+    the question above about order is the same one.
   - M6.5: requirements on type arguments (ADR 0027). The direction discussed,
     which ADR 0124 keeps: a requirement is a `comptime` function returning
     `bool`, named in the signature (as `where is_bus(B)`) and checked at each
