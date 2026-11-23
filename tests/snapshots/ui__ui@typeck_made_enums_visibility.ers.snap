@@ -1,0 +1,87 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_made_enums_visibility.ers
+---
+--- errors ---
+ty::private-variant
+
+  × `.Free` names a variant of `ring::Hidden(u8)`, which cannot be named here
+    ╭─[typeck_made_enums_visibility.ers:12:9]
+ 11 │     fn Hidden(comptime T: type) -> type {
+ 12 │         enum: u8 { Free = 0, Used(T) = 1 }
+    ·         ──┬─
+    ·           ╰── `ring::Hidden(u8)` is declared here
+ 13 │     }
+    ╰────
+    ╭─[typeck_made_enums_visibility.ers:42:10]
+ 41 │     fn build() -> super::ring::HiddenByte {
+ 42 │         .Free
+    ·          ──┬─
+    ·            ╰── not visible here
+ 43 │     }
+    ╰────
+  help: the variants of an enum are visible only where a path can name the enum, and none written
+        in module `other` can name `ring::Hidden(u8)`: make its values with a function of its
+        module, or offer the enum with `pub` or `pub use` (ADR 0050)
+ty::private-variant
+
+  × `.Free` names a variant of `ring::Hidden(u8)`, which cannot be named here
+    ╭─[typeck_made_enums_visibility.ers:12:9]
+ 11 │     fn Hidden(comptime T: type) -> type {
+ 12 │         enum: u8 { Free = 0, Used(T) = 1 }
+    ·         ──┬─
+    ·           ╰── `ring::Hidden(u8)` is declared here
+ 13 │     }
+    ╰────
+    ╭─[typeck_made_enums_visibility.ers:51:14]
+ 50 │         match h {
+ 51 │             .Free => 0,
+    ·              ──┬─
+    ·                ╰── not visible here
+ 52 │             _ => 1,
+    ╰────
+  help: the variants of an enum are visible only where a path can name the enum, and none written
+        in module `other` can name `ring::Hidden(u8)`: match its values with `_`, which names no
+        variant, or offer the enum with `pub` or `pub use` (ADR 0050)
+ty::private-variant
+
+  × `.Free` names a variant of `ring::Hidden(u8)`, which cannot be named here
+    ╭─[typeck_made_enums_visibility.ers:12:9]
+ 11 │     fn Hidden(comptime T: type) -> type {
+ 12 │         enum: u8 { Free = 0, Used(T) = 1 }
+    ·         ──┬─
+    ·           ╰── `ring::Hidden(u8)` is declared here
+ 13 │     }
+    ╰────
+    ╭─[typeck_made_enums_visibility.ers:58:14]
+ 57 │         match h {
+ 58 │             .Free => 0,
+    ·              ──┬─
+    ·                ╰── not visible here
+ 59 │             .Used(let x: u8) => x as u32,
+    ╰────
+  help: the variants of an enum are visible only where a path can name the enum, and none written
+        in module `other` can name `ring::Hidden(u8)`: match its values with `_`, which names no
+        variant, or offer the enum with `pub` or `pub use` (ADR 0050)
+ty::private-variant
+
+  × `.Used` names a variant of `ring::Hidden(u8)`, which cannot be named here
+    ╭─[typeck_made_enums_visibility.ers:12:9]
+ 11 │     fn Hidden(comptime T: type) -> type {
+ 12 │         enum: u8 { Free = 0, Used(T) = 1 }
+    ·         ──┬─
+    ·           ╰── `ring::Hidden(u8)` is declared here
+ 13 │     }
+    ╰────
+    ╭─[typeck_made_enums_visibility.ers:59:14]
+ 58 │             .Free => 0,
+ 59 │             .Used(let x: u8) => x as u32,
+    ·              ──┬─
+    ·                ╰── not visible here
+ 60 │         }
+    ╰────
+  help: the variants of an enum are visible only where a path can name the enum, and none written
+        in module `other` can name `ring::Hidden(u8)`: match its values with `_`, which names no
+        variant, or offer the enum with `pub` or `pub use` (ADR 0050)

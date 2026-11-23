@@ -720,7 +720,7 @@ impl Lowerer<'_> {
             // Filled in once every `use` is resolved, by `reachability`.
             reachable: Vec::new(),
             ty,
-            variants,
+            variants: variants.into(),
             copy,
             // Filled in by `lower`, from the `impl` blocks.
             fns: Vec::new(),

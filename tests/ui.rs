@@ -172,6 +172,120 @@ fn the_order_of_items_changes_nothing_a_made_type_reports_or_dumps() {
     }
 }
 
+/// Moving a made enum against a made struct and the `Option` and `Result`
+/// instances that hold them changes no verdict and no output (ADR 0045, 0126,
+/// 0129): `typeck_made_enums_order_a.ers` and `_b.ers` hold the same items,
+/// the second in the opposite order, functions and constants alike. What the
+/// instances that fail report is the same set of diagnostics, each with its
+/// chain, though they come in the order of the constants that make them, which
+/// is the order of the source; without them, the structs and enums are dumped
+/// with the same members and layouts, and listed in MIR in the same order.
+#[test]
+fn the_order_of_items_changes_nothing_a_made_enum_reports_or_dumps() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ui");
+    let read = |name: &str| {
+        fs::read_to_string(dir.join(format!("typeck_made_enums_order_{name}.ers")))
+            .unwrap()
+            .replace("\r\n", "\n")
+    };
+    let (a, b) = (read("a"), read("b"));
+    let wrong = [
+        "const WrongRing: type = Ring(&u8, 2);\n",
+        "const WrongSlot: type = Slot(&u8);\n",
+        "const Clash: type = Flag(0);\n",
+    ];
+    for text in [&a, &b] {
+        assert!(wrong.iter().all(|line| text.contains(line)));
+    }
+    let run = |text: &str, stage: Stage| {
+        let path = Path::new("typeck_made_enums_order.ers");
+        driver::dump(
+            path,
+            text,
+            stage,
+            driver::DEFAULT_TARGET,
+            OptLevel::None,
+            false,
+        )
+    };
+    // What is reported: each diagnostic with its message, its labels and the
+    // instance that made it, the set of them being the same. The source
+    // excerpts and the call sites differ with the positions of the items.
+    let errors = |text: &str| {
+        let shown = run(text, Stage::Typeck).unwrap_err();
+        let mut found: Vec<String> = Vec::new();
+        for line in shown.lines() {
+            if line.starts_with("ty::") {
+                found.push(line.to_owned());
+                continue;
+            }
+            let kept = if line.contains('×') || line.trim_start().starts_with("help:") {
+                Some(line.trim())
+            } else if let Some((_, label)) = line.split_once("╰── ") {
+                Some(label)
+            } else if line.starts_with("  in `") {
+                Some(line.find("called at ").map_or(line, |at| &line[..at]))
+            } else {
+                None
+            };
+            if let (Some(kept), Some(last)) = (kept, found.last_mut()) {
+                last.push('\n');
+                last.push_str(kept);
+            }
+        }
+        found.sort();
+        found
+    };
+    let (found_a, found_b) = (errors(&a), errors(&b));
+    assert_eq!(found_a.len(), 3, "{found_a:?}");
+    for instance in ["`Ring(&u8, 2)`", "`Slot(&u8)`", "`Flag(0)`"] {
+        let told = format!("in {instance}");
+        assert_eq!(found_a.iter().filter(|d| d.contains(&told)).count(), 1);
+    }
+    assert_eq!(found_a, found_b);
+    // What is dumped, without them.
+    let (mut a, mut b) = (a, b);
+    for line in wrong {
+        a = a.replace(line, "");
+        b = b.replace(line, "");
+    }
+    for stage in [Stage::Typeck, Stage::Mir] {
+        let heads = |text: &str| {
+            let dump = run(text, stage).unwrap();
+            let kinds = ["struct ", "enum ", "fn "];
+            let mut heads: Vec<String> = (dump.lines())
+                .filter(|line| kinds.iter().any(|kind| line.starts_with(kind)))
+                .map(str::to_owned)
+                .collect();
+            // The order the types are listed in.
+            let types: Vec<String> = (heads.iter())
+                .filter(|line| !line.starts_with("fn "))
+                .cloned()
+                .collect();
+            heads.sort();
+            (types, heads)
+        };
+        let (types_a, heads_a) = heads(&a);
+        let (types_b, heads_b) = heads(&b);
+        for shown in [
+            "struct Ring(u8, 4) ",
+            "enum Slot(u8): ",
+            "enum Option(Slot(u32)): ",
+        ] {
+            assert!(
+                types_a.iter().any(|line| line.starts_with(shown)),
+                "{shown}: {types_a:?}"
+            );
+        }
+        // MIR lists the types by name, whatever the order of their functions;
+        // the dump of types puts each after its function.
+        if stage == Stage::Mir {
+            assert_eq!(types_a, types_b);
+        }
+        assert_eq!(heads_a, heads_b);
+    }
+}
+
 /// An endless chain of made types gives the same diagnostics whichever type
 /// of it is asked for first (ADR 0126, 0129): `typeck_made_types_order_c.ers`
 /// asks for `Ring(u8, 4)` first and `_d.ers` for `Ring(u8, 10)`. The members

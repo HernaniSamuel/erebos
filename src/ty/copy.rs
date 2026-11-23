@@ -216,7 +216,7 @@ pub fn report_copy_fields(q: &mut Queries) {
         let Some(attr) = def.copy else {
             continue;
         };
-        for variant in &def.variants {
+        for variant in def.variants.iter() {
             let many = variant.payload.len() > 1;
             for (index, payload) in variant.payload.iter().enumerate() {
                 let value = if many {

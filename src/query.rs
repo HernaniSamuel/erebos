@@ -82,8 +82,8 @@ enum Item {
     Value(InstanceId),
     /// The value of a variant (ADR 0035).
     Discriminant(EnumId, u32),
-    /// The members of a struct that a function made (ADR 0129).
-    Members(StructId),
+    /// The members of a struct or an enum that a function made (ADR 0129).
+    Members(Made),
     Layout(StructId),
     /// The layout of an enum with payloads (ADR 0039).
     EnumLayout(EnumId),
@@ -178,7 +178,41 @@ struct MadeStruct {
     members: State<()>,
 }
 
+/// An enum that a function made (ADR 0129), as a struct is: its definition is
+/// complete but for its variants, set when its members are computed.
+struct MadeEnum {
+    made: hir::MadeTypeId,
+    instance: InstanceId,
+    id: EnumId,
+    def: &'static EnumDef,
+    members: State<()>,
+}
+
+/// A struct or an enum that a function made, by its index among the made
+/// structs or among the made enums.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Made {
+    Struct(usize),
+    Enum(usize),
+}
+
+/// An enum that is no declared one, numbered after the declared enums: an
+/// `Option(T)` or `Result(T, E)` (ADR 0045) or an enum that a function made
+/// (ADR 0129).
+struct EnumInstance {
+    origin: EnumOrigin,
+    def: &'static EnumDef,
+}
+
+enum EnumOrigin {
+    /// A built-in enum with its normalized type arguments.
+    Builtin(BuiltinEnum, Vec<hir::Ty>),
+    /// The made enum with this index in `made_enums`.
+    Made(usize),
+}
+
 /// The progress of one item through a query.
+#[derive(Clone, Copy)]
 enum State<T> {
     NotStarted,
     InProgress,
@@ -347,9 +381,10 @@ pub struct Queries<'h> {
     /// its type; `None` without one, or if it failed or does not fit in its
     /// field (reported).
     bit_defaults: Vec<Vec<State<Option<u64>>>>,
-    /// Each `Option(T)` and `Result(T, E)` made so far, numbered after the
-    /// declared enums, with its type arguments (ADR 0045).
-    instances: Vec<(BuiltinEnum, Vec<hir::Ty>, &'static EnumDef)>,
+    /// Each `Option(T)` and `Result(T, E)` made so far, with its type
+    /// arguments (ADR 0045), and each enum that a function made (ADR 0129),
+    /// numbered after the declared enums.
+    instances: Vec<EnumInstance>,
     /// Those of them too large for the target while their arguments have
     /// layouts: having no declaration, they are reported where they are
     /// written (ADR 0045).
@@ -357,9 +392,14 @@ pub struct Queries<'h> {
     /// Each struct that a function made so far, numbered after the declared
     /// ones, in the order they were made, which no output shows (ADR 0129).
     made_structs: Vec<MadeStruct>,
-    /// The index in `made_structs` of the struct made by each instance of a
-    /// function that makes one.
-    made_struct_ids: HashMap<InstanceId, usize>,
+    /// Each enum that a function made so far, numbered with the instances of
+    /// the built-in enums, after the declared ones (ADR 0129).
+    made_enums: Vec<MadeEnum>,
+    /// The type made by each instance of a function that makes one.
+    made_by_instance: HashMap<InstanceId, Made>,
+    /// The structs and enums made so far, in the order they were made: what
+    /// the loop over instances goes through to compute their members.
+    made_order: Vec<Made>,
     /// The computations of members in progress (ADR 0129), outermost first,
     /// each with the span of the member it is computing: the member that asks
     /// is the last. Their number is what the limit on nesting counts.
@@ -490,7 +530,9 @@ impl<'h> Queries<'h> {
             instances: Vec::new(),
             too_large_instances: Vec::new(),
             made_structs: Vec::new(),
-            made_struct_ids: HashMap::new(),
+            made_enums: Vec::new(),
+            made_by_instance: HashMap::new(),
+            made_order: Vec::new(),
             members_nesting: Vec::new(),
             nesting_reported: Vec::new(),
 
@@ -1146,12 +1188,25 @@ impl<'h> Queries<'h> {
         for &block in &hir.comptime_blocks {
             self.comptime_block(block);
         }
+        // The value of a variant of a made enum is computed with the type,
+        // when a function makes it, whatever its integer type (ADR 0129).
+        let made_values: HashSet<FnId> = (hir.made_types.iter())
+            .filter_map(|made| match &made.kind {
+                hir::MadeTypeKind::Enum { variants, .. } => Some(variants),
+                hir::MadeTypeKind::Struct { .. } => None,
+            })
+            .flatten()
+            .filter_map(|variant| match variant.value {
+                VariantValue::Comptime(body) => Some(body),
+                VariantValue::Known(_) => None,
+            })
+            .collect();
         for (id, f) in hir.fns() {
-            // A `usize`: the value of a variant of a made enum is of the
-            // enum's integer type, and is computed with the type (ADR 0129).
+            // A `usize`, the type of what is asked for: a length, a count.
             if f.comptime == Some(Comptime::Value)
                 && f.generic_of.is_none()
                 && f.ret == hir::Ty::Int(hir::IntTy::Usize)
+                && !made_values.contains(&id)
             {
                 self.array_len(ArrayLen::Comptime(id));
             }
@@ -1210,17 +1265,18 @@ impl<'h> Queries<'h> {
         self.conclude_instances();
     }
 
-    /// Computes the members of the first made struct from number `*from` on
+    /// Computes the members of the first made type from number `*from` on
     /// that has none and whose instance is not held, and moves `*from` past
     /// it; `false` if there is none (ADR 0129: the loop over instances
     /// computes the members of every type its instances made, used or not).
     fn compute_pending_members(&mut self, from: &mut usize) -> bool {
-        while *from < self.made_structs.len() {
-            let index = *from;
+        while *from < self.made_order.len() {
+            let made = self.made_order[*from];
             *from += 1;
-            let made = &self.made_structs[index];
-            if matches!(made.members, State::NotStarted) && !self.held[made.instance] {
-                self.compute_members(index);
+            if matches!(self.made_members(made), State::NotStarted)
+                && !self.held[self.made_instance(made)]
+            {
+                self.compute_members(made);
                 return true;
             }
         }
@@ -1436,6 +1492,11 @@ impl<'h> Queries<'h> {
     /// The value of a variant (ADR 0035), computed once, as the bits of the
     /// enum's integer type.
     pub fn discriminant(&mut self, id: EnumId, index: u32) -> Option<u64> {
+        // The variants of an enum that a function made are there once its
+        // members are computed (ADR 0129).
+        if !self.enum_members(id) {
+            return None;
+        }
         let def = self.enum_def(id);
         let variant = &def.variants[index as usize];
         let body = match variant.value {
@@ -1454,7 +1515,22 @@ impl<'h> Queries<'h> {
             return None;
         }
         self.discriminants[slot.0][slot.1] = State::InProgress;
-        let value = self.mir_body(body).and_then(|body| {
+        // The body of a variant of a made enum is part of the function that
+        // makes it, in the instance that made the type (ADR 0129).
+        let body = match self.made_enum_index(id) {
+            None => self.mir_body(body),
+            Some(made) => {
+                let args = self
+                    .instance_def(self.made_enums[made].instance)
+                    .args
+                    .clone();
+                self.with_args(args, |q| {
+                    let key = q.body_key(body)?;
+                    q.mir_instance(key)
+                })
+            }
+        };
+        let value = body.and_then(|body| {
             let origin = Origin { what, span };
             eval::evaluate(self, body, origin)
         });
@@ -1496,6 +1572,11 @@ impl<'h> Queries<'h> {
         }
         if let Some(ok) = self.enums_ok[id.0 as usize] {
             return ok;
+        }
+        // A made enum's variants are there once its members are computed; if
+        // they cannot be, nothing is said here (ADR 0129).
+        if !self.enum_members(id) {
+            return false;
         }
         let mut ok = true;
         let mut seen: Vec<(u64, usize)> = Vec::new();
@@ -1915,7 +1996,7 @@ impl<'h> Queries<'h> {
         // `Self` in the members of a made type is that type, which exists
         // when its members are looked at (ADR 0129): found, not evaluated.
         if let Some(made) = self.hir.fn_(id).made_self() {
-            return self.self_struct(made).unwrap_or(hir::Ty::Error);
+            return self.self_type(made).unwrap_or(hir::Ty::Error);
         }
         let Some(key) = self.body_key(id) else {
             return hir::Ty::Error;
@@ -1999,7 +2080,9 @@ impl<'h> Queries<'h> {
         match ty {
             hir::Ty::Ptr(_) | hir::Ty::Ref(_) | hir::Ty::Array(..) | hir::Ty::Slice(_) => false,
             hir::Ty::Struct(s) => self.made_index(s.id).is_none(),
-            hir::Ty::Enum(e) => self.builtin_enum(e.id).is_none(),
+            hir::Ty::Enum(e) => {
+                self.builtin_enum(e.id).is_none() && self.made_enum_index(e.id).is_none()
+            }
             _ => true,
         }
     }
@@ -2069,7 +2152,7 @@ impl<'h> Queries<'h> {
             // No operand: its depth and size are those of the instance's
             // arguments (ADR 0129).
             mir::TypeForm::Made { made, instance, .. } => {
-                return self.make_struct(hir::MadeTypeId(made), InstanceId(instance));
+                return self.make_made(hir::MadeTypeId(made), InstanceId(instance));
             }
         };
         Ok(self.type_value(ty, depth, size))
@@ -2112,19 +2195,26 @@ impl<'h> Queries<'h> {
     /// made the first time they are given (ADR 0045): two are one type
     /// when their arguments are.
     fn instance(&mut self, builtin: BuiltinEnum, args: Vec<hir::Ty>) -> hir::EnumTy {
-        if let Some((_, _, def)) = self
-            .instances
-            .iter()
-            .find(|(made, made_args, _)| *made == builtin && *made_args == args)
-        {
-            return def.ty;
+        if let Some(found) = self.instances.iter().find(|found| {
+            matches!(&found.origin, EnumOrigin::Builtin(made, made_args)
+                if *made == builtin && *made_args == args)
+        }) {
+            return found.def.ty;
         }
         let id = EnumId((self.hir.enums.len() + self.instances.len()) as u32);
         let def: &'static EnumDef = Box::leak(Box::new(builtin.def(id, &args)));
-        self.instances.push((builtin, args, def));
+        self.push_enum(EnumOrigin::Builtin(builtin, args), def, 0);
+        def.ty
+    }
+
+    /// Adds the enum `def`, numbered after the others, with the room for its
+    /// layout, its MIR type and the values of its `variants` variants.
+    fn push_enum(&mut self, origin: EnumOrigin, def: &'static EnumDef, variants: usize) {
+        self.instances.push(EnumInstance { origin, def });
         self.enum_layouts.push(State::NotStarted);
         self.mir_enums.push(None);
-        def.ty
+        self.discriminants.push(vec![State::NotStarted; variants]);
+        self.enums_ok.push(None);
     }
 
     /// The definition of the enum `id`: a declared one, or an `Option(T)`
@@ -2132,7 +2222,7 @@ impl<'h> Queries<'h> {
     pub fn enum_def(&self, id: EnumId) -> &'h EnumDef {
         let hir = self.hir;
         match (id.0 as usize).checked_sub(hir.enums.len()) {
-            Some(index) => self.instances[index].2,
+            Some(index) => self.instances[index].def,
             None => &hir.enums[id.0 as usize],
         }
     }
@@ -2201,19 +2291,15 @@ impl<'h> Queries<'h> {
         self.intern_instance(Instance { fn_id: maker, args })
     }
 
-    /// What the expression of the type `made` evaluates to, in the context:
-    /// `None` for an enum, which is built in a later step.
-    pub fn made_type_form(&mut self, made: hir::MadeTypeId) -> Option<mir::TypeForm> {
-        let hir::MadeTypeKind::Struct { .. } = self.hir.made_types[made.0 as usize].kind else {
-            return None;
-        };
+    /// What the expression of the type `made` evaluates to, in the context.
+    pub fn made_type_form(&mut self, made: hir::MadeTypeId) -> mir::TypeForm {
         let instance = self.made_type_instance(made);
         let name: &'static str = self.made_type_name(instance).leak();
-        Some(mir::TypeForm::Made {
+        mir::TypeForm::Made {
             made: made.0,
             instance: instance.0,
             name,
-        })
+        }
     }
 
     /// How diagnostics and dumps show the type that instance `id` makes: the
@@ -2228,17 +2314,11 @@ impl<'h> Queries<'h> {
         }
     }
 
-    /// The index in `made_structs` of the struct that instance `instance`
-    /// made, if it was made.
-    fn made_struct_of(&self, instance: InstanceId) -> Option<usize> {
-        self.made_struct_ids.get(&instance).copied()
-    }
-
-    /// The struct that the maker of `made` makes in the context, if its
+    /// The type that the maker of `made` makes in the context, if its
     /// instance made it: what `Self` is in its members (ADR 0129). Evaluating
     /// the expression would make the type whether or not the function got as
     /// far as writing it, past an `assert` that failed.
-    fn self_struct(&self, made: hir::MadeTypeId) -> Option<hir::Ty> {
+    fn self_type(&self, made: hir::MadeTypeId) -> Option<hir::Ty> {
         let maker = self.hir.made_types[made.0 as usize].maker;
         let args = if self.hir.fn_(maker).has_instances() {
             self.context.clone()
@@ -2246,73 +2326,136 @@ impl<'h> Queries<'h> {
             Vec::new()
         };
         let instance = *self.fn_instance_ids.get(&Instance { fn_id: maker, args })?;
-        let index = self.made_struct_of(instance)?;
-        Some(self.made_ty(index))
+        let found = *self.made_by_instance.get(&instance)?;
+        Some(self.made_ty(found))
     }
 
-    /// The type of the made struct number `index`.
-    fn made_ty(&self, index: usize) -> hir::Ty {
-        let def: &'static StructDef = self.made_structs[index].def;
-        hir::Ty::Struct(hir::StructTy {
-            id: StructId((self.hir.structs.len() + index) as u32),
-            name: def.name.as_str(),
-        })
+    /// The type of a struct or enum that a function made.
+    fn made_ty(&self, made: Made) -> hir::Ty {
+        match made {
+            Made::Struct(index) => {
+                let def: &'static StructDef = self.made_structs[index].def;
+                hir::Ty::Struct(hir::StructTy {
+                    id: StructId((self.hir.structs.len() + index) as u32),
+                    name: def.name.as_str(),
+                })
+            }
+            Made::Enum(index) => hir::Ty::Enum(self.made_enums[index].def.ty),
+        }
     }
 
-    /// The struct a function made, with the members computed, once (ADR
-    /// 0129): its field types normalized in the instance that made it, the
-    /// `comptime` parameters bound to its arguments and `Self` the struct.
-    /// `false` if they are being computed already, a cycle reported by
-    /// `start`: a reader that needs them cannot have them. A declared struct
-    /// has its members.
+    /// The progress of the members of a type that a function made.
+    fn made_members(&self, made: Made) -> State<()> {
+        match made {
+            Made::Struct(index) => self.made_structs[index].members,
+            Made::Enum(index) => self.made_enums[index].members,
+        }
+    }
+
+    fn set_made_members(&mut self, made: Made, state: State<()>) {
+        match made {
+            Made::Struct(index) => self.made_structs[index].members = state,
+            Made::Enum(index) => self.made_enums[index].members = state,
+        }
+    }
+
+    /// The instance of the function that made the type.
+    fn made_instance(&self, made: Made) -> InstanceId {
+        match made {
+            Made::Struct(index) => self.made_structs[index].instance,
+            Made::Enum(index) => self.made_enums[index].instance,
+        }
+    }
+
+    /// The type expression that made the type.
+    fn made_expr(&self, made: Made) -> hir::MadeTypeId {
+        match made {
+            Made::Struct(index) => self.made_structs[index].made,
+            Made::Enum(index) => self.made_enums[index].made,
+        }
+    }
+
+    /// How the type is shown.
+    fn made_name(&self, made: Made) -> &'static str {
+        match made {
+            Made::Struct(index) => self.made_structs[index].def.name.as_str(),
+            Made::Enum(index) => self.made_enums[index].def.name.as_str(),
+        }
+    }
+
+    /// The members of the struct `id`, computed once if a function made it
+    /// (ADR 0129; see `members_of`). A declared struct has its members.
     fn struct_members(&mut self, id: StructId) -> bool {
-        let Some(index) = self.made_index(id) else {
-            return true;
-        };
-        match self.made_structs[index].members {
+        match self.made_index(id) {
+            Some(index) => self.members_of(Made::Struct(index)),
+            None => true,
+        }
+    }
+
+    /// `struct_members`, for an enum.
+    fn enum_members(&mut self, id: EnumId) -> bool {
+        match self.made_enum_index(id) {
+            Some(index) => self.members_of(Made::Enum(index)),
+            None => true,
+        }
+    }
+
+    /// The members of a type that a function made, computed once (ADR 0129):
+    /// its field types or its payload types normalized in the instance that
+    /// made it, the `comptime` parameters bound to its arguments and `Self`
+    /// the type. `false` if they are being computed already, a cycle reported
+    /// by `start`: a reader that needs them cannot have them.
+    fn members_of(&mut self, made: Made) -> bool {
+        match self.made_members(made) {
             State::Done(()) => true,
-            State::NotStarted => self.try_compute_members(index),
+            State::NotStarted => self.try_compute_members(made),
             State::InProgress => {
-                let (made, def) = (self.made_structs[index].made, self.made_structs[index].def);
-                let span = self.hir.made_types[made.0 as usize].keyword;
-                let what = format!("the type `{}`", def.name);
-                self.start(Item::Members(id), span, what);
+                let span = self.hir.made_types[self.made_expr(made).0 as usize].keyword;
+                let what = format!("the type `{}`", self.made_name(made));
+                self.start(Item::Members(made), span, what);
                 false
             }
         }
     }
 
-    /// `struct_members`, for a type that is only being handed on: those being
+    /// `members_of`, for a type that is only being handed on: those being
     /// computed are left alone, as the type may be one of their own parts
-    /// (`*const Self`). `false` if the members of a struct are wanted and
+    /// (`*const Self`). `false` if the members of a type are wanted and
     /// cannot be had (`try_compute_members`).
-    fn force_struct_members(&mut self, id: StructId) -> bool {
-        match self.made_index(id) {
-            Some(index) if matches!(self.made_structs[index].members, State::NotStarted) => {
-                self.try_compute_members(index)
-            }
+    fn force_made_members(&mut self, made: Made) -> bool {
+        match self.made_members(made) {
+            State::NotStarted => self.try_compute_members(made),
             _ => true,
         }
     }
 
-    /// The members of the structs that `ty` is made of, computed, for a type
-    /// that comes out of a computation (`computed_type_raw`,
-    /// `comptime_argument`): a made struct is numbered when its function
+    /// The members of the structs and enums that `ty` is made of, computed,
+    /// for a type that comes out of a computation (`computed_type_raw`,
+    /// `comptime_argument`): a made type is numbered when its function
     /// evaluates the expression, never with members, and what receives the
-    /// type reads them. A struct is not looked into: its own fields were
-    /// computed with it. `false` if some could not be computed: the type is
-    /// then a failed value, and no reader gets a struct without members.
+    /// type reads them. A struct or an enum is not looked into: its own parts
+    /// were computed with it. `false` if some could not be computed: the type
+    /// is then a failed value, and no reader gets a type without members.
     fn force_members_in(&mut self, ty: hir::Ty) -> bool {
-        if self.made_structs.is_empty() {
+        if self.made_order.is_empty() {
             return true;
         }
         match ty {
-            hir::Ty::Struct(s) => self.force_struct_members(s.id),
+            hir::Ty::Struct(s) => match self.made_index(s.id) {
+                Some(index) => self.force_made_members(Made::Struct(index)),
+                None => true,
+            },
             hir::Ty::Ptr(ptr) => self.force_members_in(*ptr.pointee),
             hir::Ty::Ref(r) => self.force_members_in(*r.referent),
             hir::Ty::Array(elem, _) | hir::Ty::Slice(elem) => self.force_members_in(*elem),
-            // An `Option(T)` or `Result(T, E)` holds its arguments.
-            hir::Ty::Enum(e) if self.builtin_enum(e.id).is_some() => {
+            hir::Ty::Enum(e) => {
+                if let Some(index) = self.made_enum_index(e.id) {
+                    return self.force_made_members(Made::Enum(index));
+                }
+                // An `Option(T)` or `Result(T, E)` holds its arguments.
+                if self.builtin_enum(e.id).is_none() {
+                    return true;
+                }
                 let parts: Vec<hir::Ty> = (self.enum_def(e.id).variants.iter())
                     .flat_map(|variant| &variant.payload)
                     .map(|value| value.ty)
@@ -2323,25 +2466,25 @@ impl<'h> Queries<'h> {
         }
     }
 
-    /// Computes the members of the made struct number `index`, which has not
-    /// been, if it may be now (ADR 0129). Not when 64 computations of members
+    /// Computes the members of the made type `made`, which has not been, if
+    /// it may be now (ADR 0129). Not when 64 computations of members
     /// are in progress, each forced from inside the one before: that is
     /// `ty::instantiation-depth`, told once for the member that asked, which
-    /// is a failed value. Not when the instance that made the struct is held
+    /// is a failed value. Not when the instance that made the type is held
     /// (ADR 0126): the depth that instances may have bounds the members too,
     /// the instance is reported by `conclude_instances`, and the loop over
     /// instances computes the members if the instance is released. Which
     /// instance meets either limit depends on where a chain was entered; no
     /// verdict does, as the chain of one maker is endless.
-    fn try_compute_members(&mut self, index: usize) -> bool {
+    fn try_compute_members(&mut self, made: Made) -> bool {
         if self.members_nesting.len() >= MAX_INSTANCE_DEPTH as usize {
             self.report_members_nesting();
             return false;
         }
-        if self.held[self.made_structs[index].instance] {
+        if self.held[self.made_instance(made)] {
             return false;
         }
-        self.compute_members(index);
+        self.compute_members(made);
         true
     }
 
@@ -2370,73 +2513,118 @@ impl<'h> Queries<'h> {
         );
     }
 
-    /// Computes the members of the made struct number `index`, which has not
-    /// been. Evaluating a field type may need other made types' members,
+    /// Computes the members of the made type `made`, which has not been.
+    /// Evaluating a field or payload type may need other made types' members,
     /// which are computed inside this one, up to a limit
     /// (`try_compute_members`).
-    fn compute_members(&mut self, index: usize) {
+    fn compute_members(&mut self, made: Made) {
         let hir = self.hir;
-        let id = StructId((hir.structs.len() + index) as u32);
-        let (made, instance, def) = {
-            let made = &self.made_structs[index];
-            (made.made, made.instance, made.def)
-        };
-        let definition = &hir.made_types[made.0 as usize];
-        let hir::MadeTypeKind::Struct { fields } = &definition.kind else {
-            return;
-        };
-        let what = format!("the type `{}`", def.name);
-        let started = self.start(Item::Members(id), definition.keyword, what);
+        let expr = &hir.made_types[self.made_expr(made).0 as usize];
+        let what = format!("the type `{}`", self.made_name(made));
+        let started = self.start(Item::Members(made), expr.keyword, what);
         debug_assert!(started, "members not started are not in progress");
-        self.made_structs[index].members = State::InProgress;
+        self.set_made_members(made, State::InProgress);
+        let instance = self.made_instance(made);
         let args = self.instance_def(instance).args.clone();
         let before = self.diags.len();
-        self.members_nesting.push(definition.keyword);
-        let normalized: Vec<hir::FieldDef> = self.with_args(args.clone(), |q| {
-            fields
-                .iter()
-                .map(|field| {
-                    // The member that asks for another type's members.
-                    if let Some(asking) = q.members_nesting.last_mut() {
-                        *asking = field.span;
-                    }
-                    hir::FieldDef {
-                        name: field.name.clone(),
-                        span: field.span,
-                        vis: field.vis,
-                        ty: q.normalize(field.ty),
-                    }
-                })
-                .collect()
-        });
-        def.fields.set(normalized);
-        self.finish(Item::Members(id));
-        self.made_structs[index].members = State::Done(());
+        self.members_nesting.push(expr.keyword);
+        match (made, &expr.kind) {
+            (Made::Struct(index), hir::MadeTypeKind::Struct { fields }) => {
+                let normalized: Vec<hir::FieldDef> = self.with_args(args.clone(), |q| {
+                    fields
+                        .iter()
+                        .map(|field| {
+                            // The member that asks for another type's members.
+                            if let Some(asking) = q.members_nesting.last_mut() {
+                                *asking = field.span;
+                            }
+                            hir::FieldDef {
+                                name: field.name.clone(),
+                                span: field.span,
+                                vis: field.vis,
+                                ty: q.normalize(field.ty),
+                            }
+                        })
+                        .collect()
+                });
+                self.made_structs[index].def.fields.set(normalized);
+            }
+            (Made::Enum(index), hir::MadeTypeKind::Enum { variants, .. }) => {
+                let normalized: Vec<hir::VariantDef> = self.with_args(args.clone(), |q| {
+                    variants
+                        .iter()
+                        .map(|variant| hir::VariantDef {
+                            name: variant.name.clone(),
+                            span: variant.span,
+                            payload: (variant.payload.iter())
+                                .map(|value| {
+                                    // The member that asks for another type's
+                                    // members.
+                                    if let (Some(asking), Some(span)) =
+                                        (q.members_nesting.last_mut(), value.span)
+                                    {
+                                        *asking = span;
+                                    }
+                                    hir::PayloadDef {
+                                        span: value.span,
+                                        ty: q.normalize(value.ty),
+                                    }
+                                })
+                                .collect(),
+                            value: variant.value,
+                        })
+                        .collect()
+                });
+                self.made_enums[index].def.variants.set(normalized);
+            }
+            // `new_made` makes a struct of a struct expression and an enum of an
+            // enum expression.
+            _ => debug_assert!(false, "a made type has the members of its kind"),
+        }
+        self.finish(Item::Members(made));
+        self.set_made_members(made, State::Done(()));
         // What is written in the members is reported here, in the instance,
         // once the type has its members: not when the function is checked,
         // which would have to evaluate the type it makes (`*const Ring(T,
         // N)`).
-        self.with_args(args, |q| ty::report_member_types(q, made));
+        let made_expr = self.made_expr(made);
+        self.with_args(args, |q| ty::report_member_types(q, made_expr));
+        // The values of a made enum's variants are computed with it, each in
+        // the instance, and the ones that repeat are told (ADR 0035, 0129).
+        if let Made::Enum(index) = made {
+            let id = self.made_enums[index].id;
+            let def = self.made_enums[index].def;
+            for (variant, found) in def.variants.iter().enumerate() {
+                // The member that asks for another type's members.
+                if let (Some(asking), Some(span)) = (self.members_nesting.last_mut(), found.span) {
+                    *asking = span;
+                }
+                self.discriminant(id, variant as u32);
+            }
+            self.enum_ok(id);
+        }
         self.members_nesting.pop();
         self.annotate(before, instance);
     }
 
-    /// Adds to `diag`, found in the struct `id`, the instance that made it,
-    /// if it made it with arguments: what the chain of the diagnostic is
-    /// told by (ADR 0126, 0129).
-    fn in_made_instance(&self, diag: Diagnostic, id: StructId) -> Diagnostic {
-        match self.made_index(id) {
-            Some(index) => {
-                diag.in_instance(self.instance_symbol(self.made_structs[index].instance))
-            }
+    /// Adds to `diag`, found in the struct or enum `composite`, the instance
+    /// that made it, if a function made it: what the chain of the diagnostic
+    /// is told by (ADR 0126, 0129).
+    fn in_made_instance(&self, diag: Diagnostic, composite: Composite) -> Diagnostic {
+        let made = match composite {
+            Composite::Struct(id) => self.made_index(id).map(Made::Struct),
+            Composite::Enum(id) => self.made_enum_index(id).map(Made::Enum),
+        };
+        match made {
+            Some(made) => diag.in_instance(self.instance_symbol(self.made_instance(made))),
             None => diag,
         }
     }
 
-    /// The struct that `form` makes in `instance`, `made` being its type
-    /// expression, or why it makes none: its depth and size are those of its
-    /// type arguments (ADR 0129, 0133), known now, before the members.
-    fn make_struct(
+    /// The type that the expression `made` makes in `instance`, or why it
+    /// makes none: its depth and size are those of the instance's type
+    /// arguments (ADR 0129, 0133), known now, before the members.
+    fn make_made(
         &mut self,
         made: hir::MadeTypeId,
         instance: InstanceId,
@@ -2458,53 +2646,103 @@ impl<'h> Queries<'h> {
         if size > ty::MAX_TYPE_SIZE {
             return Err(ty::MadeTypeFailure::TooLarge);
         }
-        let index = match self.made_struct_of(instance) {
-            Some(index) => index,
-            None => self.new_made_struct(made, instance),
+        let found = match self.made_by_instance.get(&instance) {
+            Some(&found) => found,
+            None => self.new_made(made, instance),
         };
-        Ok(self.type_value(self.made_ty(index), depth, size))
+        Ok(self.type_value(self.made_ty(found), depth, size))
     }
 
-    /// Makes the struct of `made` in `instance`: its number, its definition
-    /// without fields, and the room for its layout and MIR type.
-    fn new_made_struct(&mut self, made: hir::MadeTypeId, instance: InstanceId) -> usize {
+    /// Makes the type of `made` in `instance`: its number, its definition
+    /// without members, and the room for its layout and MIR type.
+    fn new_made(&mut self, made: hir::MadeTypeId, instance: InstanceId) -> Made {
         let hir = self.hir;
         let definition = &hir.made_types[made.0 as usize];
-        let index = self.made_structs.len();
         // Leaked, as the definitions of `Option(T)` and `Result(T, E)` are:
         // the name travels in every `hir::Ty` of the type.
         let name: &'static str = self.made_type_name(instance).leak();
-        let def: &'static StructDef = Box::leak(Box::new(StructDef {
-            name: name.to_owned(),
-            name_span: definition.keyword,
-            module: definition.module,
-            vis: hir.fn_(definition.maker).vis,
-            // Where its function is visible (ADR 0129).
-            reachable: definition.reachable.clone(),
-            fields: hir::FieldDefs::unset(),
-            packed: false,
-            align: None,
-            copy: None,
-            linear: None,
-            fns: Vec::new(),
-        }));
-        self.made_structs.push(MadeStruct {
-            made,
-            instance,
-            def,
-            members: State::NotStarted,
-        });
-        self.made_struct_ids.insert(instance, index);
-        self.layouts.push(State::NotStarted);
-        self.mir_structs.push(None);
-        index
+        let vis = hir.fn_(definition.maker).vis;
+        let found = match &definition.kind {
+            hir::MadeTypeKind::Struct { .. } => {
+                let def: &'static StructDef = Box::leak(Box::new(StructDef {
+                    name: name.to_owned(),
+                    name_span: definition.keyword,
+                    module: definition.module,
+                    vis,
+                    // Where its function is visible (ADR 0129).
+                    reachable: definition.reachable.clone(),
+                    fields: hir::FieldDefs::unset(),
+                    packed: false,
+                    align: None,
+                    copy: None,
+                    linear: None,
+                    fns: Vec::new(),
+                }));
+                let index = self.made_structs.len();
+                self.made_structs.push(MadeStruct {
+                    made,
+                    instance,
+                    def,
+                    members: State::NotStarted,
+                });
+                self.layouts.push(State::NotStarted);
+                self.mir_structs.push(None);
+                Made::Struct(index)
+            }
+            hir::MadeTypeKind::Enum { int, variants, .. } => {
+                let id = EnumId((hir.enums.len() + self.instances.len()) as u32);
+                let ty = hir::EnumTy {
+                    id,
+                    name,
+                    int: *int,
+                    payloads: variants.iter().any(|variant| !variant.payload.is_empty()),
+                };
+                let def: &'static EnumDef = Box::leak(Box::new(EnumDef {
+                    name: name.to_owned(),
+                    name_span: Some(definition.keyword),
+                    module: definition.module,
+                    vis,
+                    reachable: definition.reachable.clone(),
+                    ty,
+                    variants: hir::Variants::unset(),
+                    copy: None,
+                    fns: Vec::new(),
+                }));
+                let index = self.made_enums.len();
+                self.made_enums.push(MadeEnum {
+                    made,
+                    instance,
+                    id,
+                    def,
+                    members: State::NotStarted,
+                });
+                self.push_enum(EnumOrigin::Made(index), def, variants.len());
+                Made::Enum(index)
+            }
+        };
+        self.made_by_instance.insert(instance, found);
+        self.made_order.push(found);
+        found
     }
 
     /// Which of `Option` and `Result` the enum `id` is an instance of, if
     /// it is one (ADR 0045).
     pub fn builtin_enum(&self, id: EnumId) -> Option<BuiltinEnum> {
         let index = (id.0 as usize).checked_sub(self.hir.enums.len())?;
-        Some(self.instances[index].0)
+        match self.instances[index].origin {
+            EnumOrigin::Builtin(builtin, _) => Some(builtin),
+            EnumOrigin::Made(_) => None,
+        }
+    }
+
+    /// The index among the made enums of the enum `id`, if a function made
+    /// it (ADR 0129).
+    fn made_enum_index(&self, id: EnumId) -> Option<usize> {
+        let index = (id.0 as usize).checked_sub(self.hir.enums.len())?;
+        match self.instances[index].origin {
+            EnumOrigin::Made(made) => Some(made),
+            EnumOrigin::Builtin(..) => None,
+        }
     }
 
     /// The enums whose values a `match` on a value of type `scrutinee`
@@ -2591,9 +2829,45 @@ impl<'h> Queries<'h> {
     /// dumps list them: the order they are made in follows the schedule
     /// (ADR 0028, 0045).
     pub fn instances_by_name(&self) -> Vec<EnumId> {
-        let mut instances: Vec<&EnumDef> = self.instances.iter().map(|(_, _, def)| *def).collect();
+        let mut instances: Vec<&EnumDef> = (self.instances.iter())
+            .filter(|found| matches!(found.origin, EnumOrigin::Builtin(..)))
+            .map(|found| found.def)
+            .collect();
         instances.sort_by(|a, b| a.name.cmp(&b.name));
         instances.into_iter().map(|def| def.ty.id).collect()
+    }
+
+    /// The enums the MIR lists: the declared ones, then the `Option(T)` and
+    /// `Result(T, E)` and the enums that functions made, with their members
+    /// computed, by how they are shown (ADR 0045, 0129).
+    fn mir_enum_order(&self) -> Vec<EnumId> {
+        let mut others: Vec<&EnumDef> = (self.instances.iter())
+            .filter(|found| match found.origin {
+                EnumOrigin::Builtin(..) => true,
+                EnumOrigin::Made(made) => matches!(self.made_enums[made].members, State::Done(())),
+            })
+            .map(|found| found.def)
+            .collect();
+        others.sort_by(|a, b| a.name.cmp(&b.name));
+        (0..self.hir.enums.len())
+            .map(|id| EnumId(id as u32))
+            .chain(others.into_iter().map(|def| def.ty.id))
+            .collect()
+    }
+
+    /// The enums that the function `maker` made with their members computed,
+    /// by how they are shown (ADR 0129): no output lists them in the order
+    /// they were made.
+    pub fn made_enums_of(&self, maker: FnId) -> Vec<EnumId> {
+        let mut found: Vec<&EnumDef> = (self.made_enums.iter())
+            .filter(|made| {
+                self.hir.made_types[made.made.0 as usize].maker == maker
+                    && matches!(made.members, State::Done(()))
+            })
+            .map(|made| made.def)
+            .collect();
+        found.sort_by(|a, b| a.name.cmp(&b.name));
+        found.into_iter().map(|def| def.ty.id).collect()
     }
 
     /// Reports each `Option(T)` and `Result(T, E)` written that is too
@@ -2722,14 +2996,14 @@ impl<'h> Queries<'h> {
                 diag = diag.label(span, "part of the cycle");
             }
         }
-        // A cycle through a struct a function made is found in the instance
-        // that made it (ADR 0126, 0129).
-        let made = cycle.iter().find_map(|c| match *c {
-            Composite::Struct(id) if self.made_index(id).is_some() => Some(id),
-            _ => None,
+        // A cycle through a struct or an enum a function made is found in the
+        // instance that made it (ADR 0126, 0129).
+        let made = cycle.iter().find(|c| match **c {
+            Composite::Struct(id) => self.made_index(id).is_some(),
+            Composite::Enum(id) => self.made_enum_index(id).is_some(),
         });
-        if let Some(id) = made {
-            diag = self.in_made_instance(diag, id);
+        if let Some(&composite) = made {
+            diag = self.in_made_instance(diag, composite);
         }
         self.diags.push(diag);
     }
@@ -3400,11 +3674,9 @@ impl<'h> Queries<'h> {
         }
         let handlers = self.handlers();
         // The declared enums, then the `Option(T)` and `Result(T, E)` the
-        // program uses, by name (ADR 0045).
-        let ids: Vec<EnumId> = (0..self.hir.enums.len())
-            .map(|id| EnumId(id as u32))
-            .chain(self.instances_by_name())
-            .collect();
+        // program uses and the enums that functions made, by name (ADR 0045,
+        // 0129).
+        let ids = self.mir_enum_order();
         let enums = ids
             .into_iter()
             .map(|id| {

@@ -1,0 +1,59 @@
+// emit: typeck
+// A made struct, a made enum and the `Option` and `Result` instances that
+// hold them (ADR 0045, 0129), with the constants that make the types written
+// before the functions that use them at run time: `typeck_made_enums_order_b.ers`
+// has the same items in the opposite order. Nothing they report or dump depends
+// on the order of the items (ADR 0126): the members of every made type are
+// computed in one schedule, whichever kind it is, and the types come after
+// their function, by how they are shown.
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct {
+        slots: [T; N],
+        pub count: usize,
+        next: *const Self,
+    }
+}
+
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+    }
+}
+
+fn Flag(comptime B: u8) -> type {
+    enum: u8 { Off = 0, On = B }
+}
+
+const Bytes: type = Ring(u8, 4);
+const Cell: type = Slot(u8);
+const Wrapped: type = Slot(Ring(u8, 2));
+const Maybe: type = Option(Slot(u32));
+const Outcome: type = Result(Ring(u8, 8), Slot(u8));
+// What fails in an instance, reported once whatever the order.
+const WrongRing: type = Ring(&u8, 2);
+const WrongSlot: type = Slot(&u8);
+const Clash: type = Flag(0);
+
+fn count(r: *const Bytes) -> usize {
+    unsafe { (*r).count }
+}
+
+fn cell(c: Cell) -> u8 {
+    match c {
+        .Free => 0,
+        .Used(let x: u8) => x,
+    }
+}
+
+fn wrapped(w: *const Wrapped, m: Maybe, o: Outcome) -> bool {
+    true
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

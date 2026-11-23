@@ -1,0 +1,220 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_made_enums.ers
+---
+--- typeck ---
+fn Slot(u32)() -> type
+    expr 0 made type 513..568: type
+fn Slot(u8)() -> type
+    expr 0 made type 513..568: type
+enum Slot(u32): u8 { Free = 0, Used(u32 at 4) = 1 } size 8, align 4
+enum Slot(u8): u8 { Free = 0, Used(u8 at 1) = 1 } size 2, align 1
+fn Cell(u16, 2)() -> type
+    expr 4 made type 727..798: type
+fn Cell(u8, 2)() -> type
+    expr 4 made type 727..798: type
+fn Cell(u8, 3)() -> type
+    expr 4 made type 727..798: type
+enum Cell(u16, 2): u8 { Empty = 0, Full(u16 at 2, *const Cell(u16, 2) at 4) = 2 } size 8, align 4
+enum Cell(u8, 2): u8 { Empty = 0, Full(u8 at 1, *const Cell(u8, 2) at 4) = 2 } size 8, align 4
+enum Cell(u8, 3): u8 { Empty = 0, Full(u8 at 1, *const Cell(u8, 3) at 4) = 3 } size 8, align 4
+fn Mode() -> type
+    expr 9 made type 950..1024: type
+enum Mode(): i8 { Back = -1, Stop = 0, Forward = 1 }
+fn other::Slot(u8)() -> type
+    expr 14 made type 1144..1178: type
+enum other::Slot(u8): u8 { Gone = 0, Here(u8 at 1) = 1 } size 2, align 1
+fn pass(Slot(u8))() -> type
+    expr 18 comptime param T 1474..1475: type
+fn take(s: Slot(u8)) -> u32
+    let x: u8
+    expr 20 match 1558..1631: u32
+    expr 21 local s 1564..1565: Slot(u8)
+    expr 22 int 0 1585..1586: u32
+    expr 23 as u32 1616..1624: u32
+    expr 24 local x 1616..1617: u8
+fn first(s: Slot(u8)) -> bool
+    expr 26 match 1677..1738: bool
+    expr 27 local s 1683..1684: Slot(u8)
+    expr 28 bool true 1707..1711: bool
+    expr 29 bool false 1726..1731: bool
+fn build() -> u32
+    let used: Slot(u8)
+    let free: Slot(u8)
+    expr 30 variant .Used (Slot(u8)::Used) 1787..1795: Slot(u8)
+    expr 31 int 3 1793..1794: u8
+    expr 33 variant .Free (Slot(u8)::Free) 1822..1827: Slot(u8)
+    expr 35 binary + 1833..1856: u32
+    expr 36 call 1833..1843: u32
+    expr 37 local used 1838..1842: Slot(u8)
+    expr 38 call 1846..1856: u32
+    expr 39 local free 1851..1855: Slot(u8)
+fn turn(d: Mode()) -> i8
+    expr 41 match 1894..1973: i8
+    expr 42 local d 1900..1901: Mode()
+    expr 43 neg 1921..1923: i8
+    expr 44 int 1 1922..1923: i8
+    expr 45 int 0 1942..1943: i8
+    expr 46 int 1 1965..1966: i8
+fn words(s: Slot(u32), c: Cell(u16, 2)) -> u32
+    let x: u32
+    expr 49 match 2021..2088: u32
+    expr 50 local s 2027..2028: Slot(u32)
+    expr 51 int 0 2048..2049: u32
+    expr 52 local x 2080..2081: u32
+fn full(c: Cell(u16, 2)) -> bool
+    expr 54 match 2123..2192: bool
+    expr 55 local c 2129..2130: Cell(u16, 2)
+    expr 56 bool false 2151..2156: bool
+    expr 57 bool true 2181..2185: bool
+entry fn main() -> !
+    expr 58 loop 2711..2718: !
+panic fn on_panic() -> !
+    expr 59 loop 2753..2760: !
+comptime fn other::Bytes() -> type
+    expr 60 call 1214..1229: type
+    expr 61 type u8 1226..1228: type
+comptime fn other::Local() -> type
+    expr 62 call 1259..1267: type
+    expr 63 type u8 1264..1266: type
+comptime fn ByteSlot() -> type
+    expr 64 call 1295..1303: type
+    expr 65 type u8 1300..1302: type
+comptime fn SameSlot() -> type
+    expr 66 call 1328..1336: type
+    expr 67 type u8 1333..1335: type
+comptime fn WordSlot() -> type
+    expr 68 call 1361..1370: type
+    expr 69 type u32 1366..1369: type
+comptime fn Pair() -> type
+    expr 70 call 1391..1403: type
+    expr 71 type u16 1396..1399: type
+    expr 72 int 2 1401..1402: u8
+comptime fn Direction() -> type
+    expr 73 call 1429..1435: type
+comptime fn ThroughGeneric() -> type
+    expr 74 call 1507..1521: type
+    expr 75 call 1512..1520: type
+    expr 76 type u8 1517..1519: type
+comptime fn comptime() -> ()
+    expr 77 assert 2211..2239: ()
+    expr 78 binary == 2218..2238: bool
+    expr 79 call 2218..2226: type
+    expr 80 type u8 2223..2225: type
+    expr 81 call 2230..2238: type
+    expr 82 type u8 2235..2237: type
+    expr 83 assert 2245..2274: ()
+    expr 84 binary != 2252..2273: bool
+    expr 85 call 2252..2260: type
+    expr 86 type u8 2257..2259: type
+    expr 87 call 2264..2273: type
+    expr 88 type u32 2269..2272: type
+    expr 89 assert 2280..2308: ()
+    expr 90 binary == 2287..2307: bool
+    expr 91 const ByteSlot 2287..2295: type
+    expr 92 const SameSlot 2299..2307: type
+    expr 93 assert 2314..2348: ()
+    expr 94 binary == 2321..2347: bool
+    expr 95 const ByteSlot 2321..2329: type
+    expr 96 const ThroughGeneric 2333..2347: type
+    expr 97 assert 2354..2386: ()
+    expr 98 binary == 2361..2385: bool
+    expr 99 const ByteSlot 2361..2369: type
+    expr 100 const other::Bytes 2373..2385: type
+    expr 101 assert 2392..2424: ()
+    expr 102 binary != 2399..2423: bool
+    expr 103 const ByteSlot 2399..2407: type
+    expr 104 const other::Local 2411..2423: type
+    expr 105 assert 2430..2464: ()
+    expr 106 binary != 2437..2463: bool
+    expr 107 call 2437..2448: type
+    expr 108 type u8 2442..2444: type
+    expr 109 int 2 2446..2447: u8
+    expr 110 call 2452..2463: type
+    expr 111 type u8 2457..2459: type
+    expr 112 int 3 2461..2462: u8
+    expr 113 assert 2470..2500: ()
+    expr 114 binary == 2477..2499: bool
+    expr 115 size_of(_) 2477..2494: usize
+    expr 117 int 2 2498..2499: usize
+    expr 118 assert 2506..2537: ()
+    expr 119 binary == 2513..2536: bool
+    expr 120 align_of(_) 2513..2531: usize
+    expr 122 int 1 2535..2536: usize
+    expr 123 assert 2543..2573: ()
+    expr 124 binary == 2550..2572: bool
+    expr 125 size_of(_) 2550..2567: usize
+    expr 127 int 8 2571..2572: usize
+    expr 128 assert 2579..2610: ()
+    expr 129 binary == 2586..2609: bool
+    expr 130 align_of(_) 2586..2604: usize
+    expr 132 int 4 2608..2609: usize
+    expr 133 assert 2616..2642: ()
+    expr 134 binary == 2623..2641: bool
+    expr 135 size_of(_) 2623..2636: usize
+    expr 137 int 8 2640..2641: usize
+    expr 138 assert 2648..2679: ()
+    expr 139 binary == 2655..2678: bool
+    expr 140 size_of(_) 2655..2673: usize
+    expr 142 int 1 2677..2678: usize
+comptime fn Free(u32)() -> u8
+    expr 1 int 0 539..540: u8
+comptime fn Free(u8)() -> u8
+    expr 1 int 0 539..540: u8
+comptime fn Used(u32)() -> u8
+    expr 3 int 1 560..561: u8
+comptime fn Used(u8)() -> u8
+    expr 3 int 1 560..561: u8
+comptime fn Empty(u16, 2)() -> u8
+    expr 5 int 0 754..755: u8
+comptime fn Empty(u8, 2)() -> u8
+    expr 5 int 0 754..755: u8
+comptime fn Empty(u8, 3)() -> u8
+    expr 5 int 0 754..755: u8
+comptime fn Full(u16, 2)() -> u8
+    expr 8 comptime param TAG 788..791: u8
+comptime fn Full(u8, 2)() -> u8
+    expr 8 comptime param TAG 788..791: u8
+comptime fn Full(u8, 3)() -> u8
+    expr 8 comptime param TAG 788..791: u8
+comptime fn Back() -> i8
+    expr 10 neg 976..978: i8
+    expr 11 int 1 977..978: i8
+comptime fn Stop() -> i8
+    expr 12 int 0 995..996: i8
+comptime fn Forward() -> i8
+    expr 13 int 1 1016..1017: i8
+comptime fn Gone(u8)() -> u8
+    expr 15 int 0 1162..1163: u8
+comptime fn Here(u8)() -> u8
+    expr 17 int 1 1175..1176: u8
+comptime fn type() -> type
+    expr 19 const ByteSlot 1535..1543: type
+comptime fn type() -> type
+    expr 25 const ThroughGeneric 1647..1661: type
+comptime fn type() -> type
+    expr 32 const ByteSlot 1776..1784: type
+comptime fn type() -> type
+    expr 34 const ByteSlot 1811..1819: type
+comptime fn type() -> type
+    expr 40 const Direction 1871..1880: type
+comptime fn type() -> type
+    expr 47 const WordSlot 1989..1997: type
+comptime fn type() -> type
+    expr 48 const Pair 2002..2006: type
+comptime fn type() -> type
+    expr 53 const Pair 2103..2107: type
+comptime fn type() -> type
+    expr 116 const ByteSlot 2485..2493: type
+comptime fn type() -> type
+    expr 121 const ByteSlot 2522..2530: type
+comptime fn type() -> type
+    expr 126 const WordSlot 2558..2566: type
+comptime fn type() -> type
+    expr 131 const WordSlot 2595..2603: type
+comptime fn type() -> type
+    expr 136 const Pair 2631..2635: type
+comptime fn type() -> type
+    expr 141 const Direction 2663..2672: type

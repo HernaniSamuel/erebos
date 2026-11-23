@@ -1,0 +1,117 @@
+// emit: typeck
+// Enums made by functions (ADR 0129). A made enum is the instance of the
+// function that makes it, as a made struct is: the same arguments give the
+// same type, through a constant, an alias and a generic function. Its payload
+// types and the values of its variants are computed in the instance, with the
+// `comptime` parameters bound, and `Self` is the type. It is built with `.V`,
+// matched, and laid out as the enum with the same variants would be.
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+    }
+}
+
+// A variant's value names a `comptime` parameter; with `Self` behind a
+// pointer in a payload.
+fn Cell(comptime T: type, comptime TAG: u8) -> type {
+    enum: u8 {
+        Empty = 0,
+        Full(T, *const Self) = TAG,
+    }
+}
+
+// An enum without payloads, from a function without parameters, with a
+// negative value: it shows with empty parentheses.
+fn Mode() -> type {
+    enum: i8 {
+        Back = -1,
+        Stop = 0,
+        Forward = 1,
+    }
+}
+
+pub mod other {
+    // Its own `Slot`, which is not the root's.
+    pub fn Slot(comptime T: type) -> type {
+        enum: u8 { Gone = 0, Here(T) = 1 }
+    }
+
+    pub const Bytes: type = super::Slot(u8);
+    pub const Local: type = Slot(u8);
+}
+
+const ByteSlot: type = Slot(u8);
+const SameSlot: type = Slot(u8);
+const WordSlot: type = Slot(u32);
+const Pair: type = Cell(u16, 2);
+const Direction: type = Mode();
+
+fn pass(comptime T: type) -> type { T }
+const ThroughGeneric: type = pass(Slot(u8));
+
+fn take(s: ByteSlot) -> u32 {
+    match s {
+        .Free => 0,
+        .Used(let x: u8) => x as u32,
+    }
+}
+
+fn first(s: ThroughGeneric) -> bool {
+    match s {
+        .Used(3) => true,
+        _ => false,
+    }
+}
+
+fn build() -> u32 {
+    let used: ByteSlot = .Used(3);
+    let free: ByteSlot = .Free;
+    take(used) + take(free)
+}
+
+fn turn(d: Direction) -> i8 {
+    match d {
+        .Back => -1,
+        .Stop => 0,
+        .Forward => 1,
+    }
+}
+
+fn words(s: WordSlot, c: Pair) -> u32 {
+    match s {
+        .Free => 0,
+        .Used(let x: u32) => x,
+    }
+}
+
+fn full(c: Pair) -> bool {
+    match c {
+        .Empty => false,
+        .Full(_, _) => true,
+    }
+}
+
+comptime {
+    assert(Slot(u8) == Slot(u8));
+    assert(Slot(u8) != Slot(u32));
+    assert(ByteSlot == SameSlot);
+    assert(ByteSlot == ThroughGeneric);
+    assert(ByteSlot == other::Bytes);
+    assert(ByteSlot != other::Local);
+    assert(Cell(u8, 2) != Cell(u8, 3));
+    assert(size_of(ByteSlot) == 2);
+    assert(align_of(ByteSlot) == 1);
+    assert(size_of(WordSlot) == 8);
+    assert(align_of(WordSlot) == 4);
+    assert(size_of(Pair) == 8);
+    assert(size_of(Direction) == 1);
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

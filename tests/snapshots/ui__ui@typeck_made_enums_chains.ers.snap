@@ -1,0 +1,112 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_made_enums_chains.ers
+---
+--- errors ---
+ty::instantiation-depth
+
+  × members of made types computed more than 64 levels inside each other
+    ╭─[typeck_made_enums_chains.ers:12:14]
+ 11 │         End = 0,
+ 12 │         Next([u8; size_of(More(N + 1))]) = 1,
+    ·              ─────────────┬────────────
+    ·                           ╰── this member needs the members of another made type
+ 13 │     }
+    ╰────
+  help: the members of a made type that need those of another, which need those of a third, are
+        limited to a fixed depth so that compiling ends, as a chain of calls is (ADR 0126, 0129)
+ty::instantiation-depth
+
+  × `More(64)` is more than 64 instances deep
+    ╭─[typeck_made_enums_chains.ers:12:27]
+ 11 │         End = 0,
+ 12 │         Next([u8; size_of(More(N + 1))]) = 1,
+    ·                           ─────┬─────
+    ·                                ╰── this call makes `More(64)`
+ 13 │     }
+    ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `More(63)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(62)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(61)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(60)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(59)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(58)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(57)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(56)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(55)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(54)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(53)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(52)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(51)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(50)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(49)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(48)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(47)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(46)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(45)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(44)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(43)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(42)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(41)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(40)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(39)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(38)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(37)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(36)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(35)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(34)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(33)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(32)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(31)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(30)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(29)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(28)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(27)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(26)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(25)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(24)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(23)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(22)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(21)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(20)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(19)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(18)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(17)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(16)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(15)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(14)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(13)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(12)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(11)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(10)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(9)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(8)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(7)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(6)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(5)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(4)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(3)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(2)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(1)`, called at typeck_made_enums_chains.ers:12:27
+  in `More(0)`, called at typeck_made_enums_chains.ers:16:21
+ty::reference-position
+
+  × a reference cannot be a payload type
+    ╭─[typeck_made_enums_chains.ers:21:21]
+ 20 │ fn Holder(comptime T: type) -> type {
+ 21 │     enum: u8 { Held(T) = 0 }
+    ·                     ┬
+    ·                     ╰── `&u8` is a reference
+ 22 │ }
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `Holder(&u8)`, called at typeck_made_enums_chains.ers:24:22

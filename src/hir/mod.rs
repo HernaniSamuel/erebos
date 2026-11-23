@@ -1070,7 +1070,9 @@ pub struct EnumDef {
     /// declared nowhere, which is reachable from every module.
     pub reachable: Vec<ModuleId>,
     pub ty: EnumTy,
-    pub variants: Vec<VariantDef>,
+    /// Set when the enum is lowered; for a made enum, once its members are
+    /// computed (ADR 0129).
+    pub variants: Variants,
     /// `#[copy]` on an enum with payloads, with the span of the attribute
     /// (ADR 0096). `None` for an `Option(T)` or a `Result(T, E)`, which are
     /// copy when their arguments are, and for an enum without payloads, which
@@ -1080,6 +1082,53 @@ pub struct EnumDef {
     /// within one, as written; they share its namespace with its variants
     /// (ADR 0113). None for an `Option(T)` or a `Result(T, E)`.
     pub fns: Vec<FnId>,
+}
+
+/// The variants of an enum, read as a slice. A declared enum has them from its
+/// lowering. A made enum exists, with its number, before its members are
+/// computed (ADR 0129), and `Queries` sets them once, when they are: the
+/// definition is shared by everything that holds the type, as a made struct's
+/// (`FieldDefs`). Until it is set it reads as no variants, which no reader
+/// meets: the queries that give a type to a reader compute its members first (a
+/// read before that fails a `debug_assert`).
+#[derive(Default)]
+pub struct Variants(std::sync::OnceLock<Vec<VariantDef>>);
+
+impl Variants {
+    /// Variants not computed yet, those of a made enum.
+    pub fn unset() -> Variants {
+        Variants::default()
+    }
+
+    /// Sets the variants, once; a second call changes nothing.
+    pub fn set(&self, variants: Vec<VariantDef>) {
+        let _ = self.0.set(variants);
+    }
+}
+
+impl From<Vec<VariantDef>> for Variants {
+    fn from(variants: Vec<VariantDef>) -> Variants {
+        Variants(std::sync::OnceLock::from(variants))
+    }
+}
+
+impl std::ops::Deref for Variants {
+    type Target = [VariantDef];
+
+    fn deref(&self) -> &[VariantDef] {
+        debug_assert!(
+            self.0.get().is_some(),
+            "the variants of a made enum are read before its members are computed"
+        );
+        self.0.get().map_or(&[], Vec::as_slice)
+    }
+}
+
+/// Printed as the list of variants, as a `Vec` is.
+impl fmt::Debug for Variants {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(self.0.get().map_or(&[][..], Vec::as_slice), f)
+    }
 }
 
 impl EnumDef {
@@ -1230,7 +1279,8 @@ impl BuiltinEnum {
                     .collect(),
                 value: VariantValue::Known(value),
             })
-            .collect();
+            .collect::<Vec<_>>()
+            .into();
         EnumDef {
             name,
             name_span: None,

@@ -1,0 +1,33 @@
+// emit: typeck
+// A chain of made enums, each naming the next in a payload's length (ADR
+// 0129): the members of one need those of the next, to know its size, so
+// they are computed inside each other. Past 64 levels it is reported once, at
+// the payload that asked, with no instance named, and the instances past depth
+// 64 are `ty::instantiation-depth` with their chain; the program ends in
+// diagnostics, never in an overflow. The members of an instance that is made
+// and not used are computed, and what is wrong in them reported.
+fn More(comptime N: usize) -> type {
+    enum: u8 {
+        End = 0,
+        Next([u8; size_of(More(N + 1))]) = 1,
+    }
+}
+
+const Start: type = More(0);
+const StartSize: usize = size_of(Start);
+
+// A payload that is wrong in an instance made and not read.
+fn Holder(comptime T: type) -> type {
+    enum: u8 { Held(T) = 0 }
+}
+
+const Unread: type = Holder(&u8);
+const Read: type = Holder(u8);
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

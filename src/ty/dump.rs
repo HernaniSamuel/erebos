@@ -157,61 +157,7 @@ pub fn dump(q: &mut Queries) -> String {
         .chain(q.instances_by_name())
         .collect();
     for id in ids {
-        let def = q.enum_def(id);
-        // Each payload value with its offset, and the enum's size, if it
-        // has a layout (ADR 0039).
-        let layout = if def.ty.payloads {
-            q.enum_layout(id)
-        } else {
-            None
-        };
-        let variants: Vec<String> = def
-            .variants
-            .iter()
-            .enumerate()
-            .map(|(index, variant)| {
-                let payload: Vec<String> = variant
-                    .payload
-                    .iter()
-                    .enumerate()
-                    .map(|(j, value)| {
-                        let ty = q.normalize(value.ty);
-                        match &layout {
-                            Some(layout) => format!("{ty} at {}", layout.offsets[index][j]),
-                            None => ty.to_string(),
-                        }
-                    })
-                    .collect();
-                let payload = if payload.is_empty() {
-                    String::new()
-                } else {
-                    format!("({})", payload.join(", "))
-                };
-                match q.discriminant(id, index as u32) {
-                    Some(value) => format!(
-                        "{}{payload} = {}",
-                        variant.name,
-                        def.ty.int.display_bits(value)
-                    ),
-                    None => format!("{}{payload} = ?", variant.name),
-                }
-            })
-            .collect();
-        let size = match &layout {
-            Some(layout) => format!(
-                " size {}, align {}",
-                layout.layout.size, layout.layout.align
-            ),
-            None => String::new(),
-        };
-        writeln!(
-            out,
-            "enum {}: {} {{ {} }}{size}",
-            def.name,
-            def.ty.int,
-            variants.join(", ")
-        )
-        .unwrap();
+        dump_enum(q, &mut out, id);
     }
     for (fn_id, f) in hir.fns().filter(|(_, f)| !hir.in_core(f.module)) {
         // A generic function is checked in its instances, which follow it,
@@ -228,8 +174,71 @@ pub fn dump(q: &mut Queries) -> String {
         for id in q.made_structs_of(fn_id) {
             dump_struct(q, &mut out, id);
         }
+        for id in q.made_enums_of(fn_id) {
+            dump_enum(q, &mut out, id);
+        }
     }
     out
+}
+
+/// The line of the enum `id`, with its variants, their payload values at their
+/// offsets and their values, and its size if it has payloads.
+fn dump_enum(q: &mut Queries, out: &mut String, id: EnumId) {
+    let def = q.enum_def(id);
+    // Each payload value with its offset, and the enum's size, if it
+    // has a layout (ADR 0039).
+    let layout = if def.ty.payloads {
+        q.enum_layout(id)
+    } else {
+        None
+    };
+    let variants: Vec<String> = def
+        .variants
+        .iter()
+        .enumerate()
+        .map(|(index, variant)| {
+            let payload: Vec<String> = variant
+                .payload
+                .iter()
+                .enumerate()
+                .map(|(j, value)| {
+                    let ty = q.normalize(value.ty);
+                    match &layout {
+                        Some(layout) => format!("{ty} at {}", layout.offsets[index][j]),
+                        None => ty.to_string(),
+                    }
+                })
+                .collect();
+            let payload = if payload.is_empty() {
+                String::new()
+            } else {
+                format!("({})", payload.join(", "))
+            };
+            match q.discriminant(id, index as u32) {
+                Some(value) => format!(
+                    "{}{payload} = {}",
+                    variant.name,
+                    def.ty.int.display_bits(value)
+                ),
+                None => format!("{}{payload} = ?", variant.name),
+            }
+        })
+        .collect();
+    let size = match &layout {
+        Some(layout) => format!(
+            " size {}, align {}",
+            layout.layout.size, layout.layout.align
+        ),
+        None => String::new(),
+    };
+    writeln!(
+        out,
+        "enum {}: {} {{ {} }}{size}",
+        def.name,
+        def.ty.int,
+        variants.join(", ")
+    )
+    .unwrap();
 }
 
 /// The line of the struct `id`, with its fields at their offsets and its size,

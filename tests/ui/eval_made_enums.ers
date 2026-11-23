@@ -1,0 +1,61 @@
+// emit: mir
+// A `match` on an enum made by a function works at compile time as on a
+// declared one (ADR 0129, 0027, 0036): a variant with a payload, one
+// without, a variant whose value names a `comptime` parameter, and an enum
+// of a function without parameters. The variants' values are those of the
+// instance.
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+    }
+}
+
+fn Level(comptime TOP: i8) -> type {
+    enum: i8 {
+        Low = -1,
+        Mid = 0,
+        High = TOP,
+    }
+}
+
+fn Mode() -> type {
+    enum: u8 { Off = 0, Run = 1 }
+}
+
+const ByteSlot: type = Slot(u8);
+const Range: type = Level(5);
+const Switch: type = Mode();
+
+fn describe(s: ByteSlot) -> u8 {
+    match s {
+        .Free => 10,
+        .Used(let x: u8) => x + 1,
+    }
+}
+
+fn level(l: Range) -> i8 {
+    match l {
+        .Low => -1,
+        .Mid => 0,
+        .High => 5,
+    }
+}
+
+fn mode(m: Switch) -> u8 {
+    match m {
+        .Off => 0,
+        .Run => 1,
+    }
+}
+
+// Expected: 10, 4; -1, 5; 1.
+fn answers() -> u8 {
+    let d: [u8; 2] = [comptime describe(.Free), comptime describe(.Used(3))];
+    let l: [i8; 2] = [comptime level(.Low), comptime level(.High)];
+    let m: u8 = comptime mode(.Run);
+    0
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

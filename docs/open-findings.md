@@ -421,6 +421,19 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   nothing; this is a reason to settle the choice above together with the
   "Tests of a program's own code" idea of the roadmap. (Found 2026-11-19,
   measuring a small program written as a tutorial after M6.1.)
+- A `comptime` parameter whose type is written as a call or as a constant of
+  type `type` stops the compiler with `internal error: entered unreachable
+  code: every body of a well-typed program is built` (`src/query.rs`, in
+  `into_mir`), instead of a diagnostic or a program. Two reproducers: `const
+  Switch: type = Mode;` with `enum Mode: u8 { Slow = 0, Fast = 1 }` and
+  `fn pick(comptime m: Switch) -> u8 { match m { .Slow => 0, .Fast => 1 } }`
+  called as `pick(.Fast)`, which fails on commit 1e96b2d (before step 9, with a
+  declared enum); and `fn Byte() -> type { u8 }` with `fn pick(comptime n:
+  Byte()) -> u8 { n }` called as `pick(3)`, which fails on the tree of step 9
+  (the same with a made enum, `comptime m: Mode()`). The same parameter typed
+  by the name of the enum (`comptime m: Mode`) works. The instance with such a
+  parameter is probably left unbuilt without a report; not diagnosed. (Found in
+  M6.2, step 9)
 
 ## Tests
 

@@ -1,0 +1,315 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/eval_made_enums.ers
+---
+--- mir ---
+enum Level(5): i8 { Low = -1, Mid = 0, High = 5 }
+enum Mode(): u8 { Off = 0, Run = 1 }
+enum Slot(u8): u8 { 0 Free = 0, 1 Used(0 u8 at 1) = 1 } // size 2, align 1
+
+comptime fn Slot(u8)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Slot(u8) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Level(5)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Level(5) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Mode() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Mode() ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn describe(_1: Slot(u8)) -> u8 {
+    let _0: u8;
+    let _1: Slot(u8); // s
+    let _2: u8; // x
+    let _3: u8;
+    let _4: u8;
+
+    bb0: {
+        switch copy _1.tag -> [0_u8: bb1, 1_u8: bb4, otherwise: bb3];
+    }
+
+    bb1: {
+        _3 = const 10_u8;
+        goto -> bb5;
+    }
+
+    bb2: {
+        _4 = Add(copy _2, const 1_u8);
+        _3 = copy _4;
+        goto -> bb5;
+    }
+
+    bb3: {
+        panic(enum value is no variant);
+    }
+
+    bb4: {
+        _2 = copy (_1 as 1).0;
+        goto -> bb2;
+    }
+
+    bb5: {
+        _0 = copy _3;
+        return;
+    }
+}
+
+fn level(_1: i8) -> i8 {
+    let _0: i8;
+    let _1: i8; // l
+    let _2: i8;
+    let _3: i8;
+
+    bb0: {
+        _2 = copy _1;
+        switch copy _2 -> [-1_i8: bb1, 0_i8: bb2, 5_i8: bb3, otherwise: bb4];
+    }
+
+    bb1: {
+        _3 = const -1_i8;
+        goto -> bb5;
+    }
+
+    bb2: {
+        _3 = const 0_i8;
+        goto -> bb5;
+    }
+
+    bb3: {
+        _3 = const 5_i8;
+        goto -> bb5;
+    }
+
+    bb4: {
+        panic(enum value is no variant);
+    }
+
+    bb5: {
+        _0 = copy _3;
+        return;
+    }
+}
+
+fn mode(_1: u8) -> u8 {
+    let _0: u8;
+    let _1: u8; // m
+    let _2: u8;
+    let _3: u8;
+
+    bb0: {
+        _2 = copy _1;
+        switch copy _2 -> [0_u8: bb1, 1_u8: bb2, otherwise: bb3];
+    }
+
+    bb1: {
+        _3 = const 0_u8;
+        goto -> bb4;
+    }
+
+    bb2: {
+        _3 = const 1_u8;
+        goto -> bb4;
+    }
+
+    bb3: {
+        panic(enum value is no variant);
+    }
+
+    bb4: {
+        _0 = copy _3;
+        return;
+    }
+}
+
+fn answers() -> u8 {
+    let _0: u8;
+    let _1: [u8; 2]; // d
+    let _2: [i8; 2]; // l
+    let _3: u8; // m
+    let _4: [u8; 2];
+    let _5: [i8; 2];
+
+    bb0: {
+        _4[0] = const 10_u8;
+        _4[1] = const 4_u8;
+        _1 = copy _4;
+        _5[0] = const -1_i8;
+        _5[1] = const 5_i8;
+        _2 = copy _5;
+        _3 = const 1_u8;
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+comptime fn ByteSlot() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Slot(u8)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Range() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Level(5)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Switch() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Mode();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Free(u8)() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+comptime fn Used(u8)() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 1_u8;
+        return;
+    }
+}
+
+comptime fn Low(5)() -> i8 {
+    let _0: i8;
+
+    bb0: {
+        _0 = const -1_i8;
+        return;
+    }
+}
+
+comptime fn Mid(5)() -> i8 {
+    let _0: i8;
+
+    bb0: {
+        _0 = const 0_i8;
+        return;
+    }
+}
+
+comptime fn High(5)() -> i8 {
+    let _0: i8;
+
+    bb0: {
+        _0 = const 5_i8;
+        return;
+    }
+}
+
+comptime fn Off() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+comptime fn Run() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 1_u8;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Slot(u8);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Level(5);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Mode();
+        return;
+    }
+}

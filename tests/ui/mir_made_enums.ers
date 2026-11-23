@@ -1,0 +1,46 @@
+// emit: mir
+// An enum made by a function (ADR 0129) in MIR: the enums the program uses
+// follow the declared ones, by how they are shown, with their variants and
+// values, whether or not a variant has a payload; the body of the function
+// that makes one holds the operation that makes it, and its instances have
+// symbols like any instance of a generic function. A value of one is passed,
+// built and matched like one of a declared enum.
+enum Plain: u8 { A = 0, B = 1 }
+
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+    }
+}
+
+fn Mode(comptime FAST: u8) -> type {
+    enum: u8 { Slow = 0, Fast = FAST }
+}
+
+const ByteSlot: type = Slot(u8);
+const WordSlot: type = Slot(u32);
+const Quick: type = Mode(2);
+
+fn bytes(s: ByteSlot) -> u8 {
+    match s {
+        .Free => 0,
+        .Used(let x: u8) => x,
+    }
+}
+
+fn words(s: WordSlot, m: Quick, p: Plain) -> u32 {
+    let again: WordSlot = .Used(7);
+    match m {
+        .Slow => 0,
+        .Fast => 1,
+    }
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

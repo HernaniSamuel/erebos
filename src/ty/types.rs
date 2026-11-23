@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use crate::diag::Diagnostic;
 use crate::hir::{
     ArrayLen, Block, Comptime, ComputedUse, Expr, ExprId, ExprKind, Fn, FnId, LocalId, MadeTypeId,
-    MadeTypeKind, NeverPosition, Ty, TypeInMemory, UnsizedPosition,
+    NeverPosition, Ty, TypeInMemory, UnsizedPosition,
 };
 use crate::query::{Queries, ReportScope};
 use crate::span::Span;
@@ -244,23 +244,6 @@ impl Checker<'_, '_> {
             },
             _ => false,
         }
-    }
-
-    /// A made type expression (ADR 0129) has type `type`. A struct is built
-    /// when the function that makes it runs; an enum is built in a later step
-    /// of the milestone, and until then reported with `ty::made-type-unbuilt`,
-    /// a diagnostic of that step and of no other.
-    pub(super) fn made_type(&mut self, expr: &Expr, id: MadeTypeId) -> Ty {
-        if let MadeTypeKind::Enum { .. } = self.hir.made_types[id.0 as usize].kind {
-            self.q.diags.push(
-                Diagnostic::error(
-                    "ty::made-type-unbuilt",
-                    "enums made by functions are built in a later step",
-                )
-                .label(expr.span, "a made enum, lowered but not yet built"),
-            );
-        }
-        Ty::Type
     }
 
     /// A part of a type written as an expression: an expression of type

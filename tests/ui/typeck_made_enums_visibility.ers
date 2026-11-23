@@ -1,0 +1,82 @@
+// emit: typeck
+// The variants of a made enum are visible wherever the type is reachable
+// (ADR 0129, 0050), which is where its function is visible: `.V` of a made
+// enum whose function is private to its module is `ty::private-variant` in a
+// sibling module, in an expression and in a pattern, while the variants of the
+// enum of a `pub` function are named from there. A pattern that names no
+// variant, `_`, is accepted whatever the type's visibility.
+pub mod ring {
+    // A private function: its enums are reachable in `ring` and the modules
+    // inside.
+    fn Hidden(comptime T: type) -> type {
+        enum: u8 { Free = 0, Used(T) = 1 }
+    }
+
+    pub fn Shown(comptime T: type) -> type {
+        enum: u8 { Free = 0, Used(T) = 1 }
+    }
+
+    pub const HiddenByte: type = Hidden(u8);
+    pub const ShownByte: type = Shown(u8);
+
+    fn inside(h: HiddenByte) -> u32 {
+        match h {
+            .Free => 0,
+            .Used(let x: u8) => x as u32,
+        }
+    }
+
+    mod nested {
+        fn below(h: super::HiddenByte) -> bool {
+            let free: super::HiddenByte = .Free;
+            match h {
+                .Free => true,
+                .Used(_) => false,
+            }
+        }
+    }
+}
+
+pub mod other {
+    fn build() -> super::ring::HiddenByte {
+        .Free
+    }
+
+    fn build_shown() -> super::ring::ShownByte {
+        .Used(2)
+    }
+
+    fn read(h: super::ring::HiddenByte) -> u32 {
+        match h {
+            .Free => 0,
+            _ => 1,
+        }
+    }
+
+    fn read_all(h: super::ring::HiddenByte) -> u32 {
+        match h {
+            .Free => 0,
+            .Used(let x: u8) => x as u32,
+        }
+    }
+
+    fn read_shown(s: super::ring::ShownByte) -> u32 {
+        match s {
+            .Free => 0,
+            .Used(let x: u8) => x as u32,
+        }
+    }
+
+    // Passing a value on names no variant.
+    fn pass_on(h: super::ring::HiddenByte) -> super::ring::HiddenByte {
+        h
+    }
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

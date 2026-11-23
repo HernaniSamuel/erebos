@@ -1,0 +1,75 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_made_enums_errors.ers
+---
+--- errors ---
+ty::reference-position
+
+  × a reference cannot be a payload type
+    ╭─[typeck_made_enums_errors.ers:12:14]
+ 11 │         Free = 0,
+ 12 │         Used(T) = 1,
+    ·              ┬
+    ·              ╰── `&u8` is a reference
+ 13 │     }
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `Slot(&u8)`, called at typeck_made_enums_errors.ers:56:20
+ty::duplicate-discriminant
+
+  × `Flag(0)::On` has the same value as `Flag(0)::Off`
+    ╭─[typeck_made_enums_errors.ers:20:9]
+ 18 │     enum: u8 {
+ 19 │         Off = 0,
+    ·         ─┬─
+    ·          ╰── is 0 too
+ 20 │         On = B,
+    ·         ─┬
+    ·          ╰── is 0
+ 21 │     }
+    ╰────
+  help: each variant names a value of its own, so that a `match` can tell them apart (ADR 0035)
+
+  in `Flag(0)`, called at typeck_made_enums_errors.ers:57:21
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_made_enums_errors.ers:27:21]
+ 26 │     enum: u8 {
+ 27 │         Half = 10 / D,
+    ·                     ┬
+    ·                     ╰── this divisor is zero
+ 28 │         Rest = 1,
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `Share(0)`, called at typeck_made_enums_errors.ers:60:22
+ty::infinite-size
+
+  × `Loop(u8)` contains itself
+    ╭─[typeck_made_enums_errors.ers:34:5]
+ 33 │ fn Loop(comptime T: type) -> type {
+ 34 │     enum: u8 {
+    ·     ──┬─
+    ·       ╰── would have infinite size
+ 35 │         Stop = 0,
+    ╰────
+  help: contain a pointer instead, such as `*mut Loop(u8)` (ADR 0021, 0039)
+
+  in `Loop(u8)`, called at typeck_made_enums_errors.ers:61:23
+ty::non-exhaustive-match
+
+  × non-exhaustive `match`: `Slot(u8)::Used(_)` not covered
+    ╭─[typeck_made_enums_errors.ers:65:11]
+ 64 │ fn partial(s: ByteSlot) -> u32 {
+ 65 │     match s {
+    ·           ┬
+    ·           ╰── missing: `Slot(u8)::Used(_)`
+ 66 │         .Free => 0,
+    ╰────
+  help: add `Slot(u8)::Used(_) => ...`, or a `_` arm (ADR 0037)

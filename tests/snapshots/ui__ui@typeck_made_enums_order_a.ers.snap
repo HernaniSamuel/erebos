@@ -1,0 +1,51 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_made_enums_order_a.ers
+---
+--- errors ---
+ty::reference-position
+
+  × a reference cannot be an array element
+    ╭─[typeck_made_enums_order_a.ers:11:17]
+ 10 │     struct {
+ 11 │         slots: [T; N],
+    ·                 ┬
+    ·                 ╰── `&u8` is a reference
+ 12 │         pub count: usize,
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `Ring(&u8, 2)`, called at typeck_made_enums_order_a.ers:34:25
+ty::reference-position
+
+  × a reference cannot be a payload type
+    ╭─[typeck_made_enums_order_a.ers:20:14]
+ 19 │         Free = 0,
+ 20 │         Used(T) = 1,
+    ·              ┬
+    ·              ╰── `&u8` is a reference
+ 21 │     }
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `Slot(&u8)`, called at typeck_made_enums_order_a.ers:35:25
+ty::duplicate-discriminant
+
+  × `Flag(0)::On` has the same value as `Flag(0)::Off`
+    ╭─[typeck_made_enums_order_a.ers:25:25]
+ 24 │ fn Flag(comptime B: u8) -> type {
+ 25 │     enum: u8 { Off = 0, On = B }
+    ·                ─┬─      ─┬
+    ·                 │        ╰── is 0
+    ·                 ╰── is 0 too
+ 26 │ }
+    ╰────
+  help: each variant names a value of its own, so that a `match` can tell them apart (ADR 0035)
+
+  in `Flag(0)`, called at typeck_made_enums_order_a.ers:36:21

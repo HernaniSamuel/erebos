@@ -1,0 +1,83 @@
+// emit: typeck
+// What is wrong with enums made by functions (ADR 0129). What an enum's
+// members find is reported in the instance that made it, with the call that
+// made it: a value that two variants share in one instance only, a value that
+// cannot be computed in one, a reference as a payload (ADR 0105, 0132), an
+// enum that holds itself by value. A `match` on a made enum is checked as on
+// a declared one, the missing variant shown as the type shows it. Nothing is
+// said of a function that nothing evaluates.
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+    }
+}
+
+// Two variants with one value, when `B` is 0.
+fn Flag(comptime B: u8) -> type {
+    enum: u8 {
+        Off = 0,
+        On = B,
+    }
+}
+
+// A value that divides by its parameter.
+fn Share(comptime D: u8) -> type {
+    enum: u8 {
+        Half = 10 / D,
+        Rest = 1,
+    }
+}
+
+// `Self` by value: infinite size, found in the instance that made it.
+fn Loop(comptime T: type) -> type {
+    enum: u8 {
+        Stop = 0,
+        Again(Self) = 1,
+    }
+}
+
+// Not made: nothing evaluates it, and what is written in it is not reported.
+fn Never() -> type {
+    enum: u8 {
+        A = 0,
+        B = 0,
+        C(&u8) = 1,
+    }
+}
+
+// Nor is a value of `usize`, which the loop over lengths would compute for a
+// function that is not generic.
+fn Unseen() -> type {
+    enum: usize { A = 1 / 0 }
+}
+
+const ByteSlot: type = Slot(u8);
+const Refs: type = Slot(&u8);
+const Clash: type = Flag(0);
+const Apart: type = Flag(1);
+const Whole: type = Share(1);
+const ByZero: type = Share(0);
+const Looping: type = Loop(u8);
+const LoopingSize: usize = size_of(Looping);
+
+fn partial(s: ByteSlot) -> u32 {
+    match s {
+        .Free => 0,
+    }
+}
+
+fn apart(a: Apart) -> u8 {
+    match a {
+        .Off => 0,
+        .On => 1,
+    }
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

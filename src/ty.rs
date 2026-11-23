@@ -1166,7 +1166,9 @@ impl Checker<'_, '_> {
             ExprKind::TypeValue(Ty::Error) => Ty::Error,
             ExprKind::TypeValue(_) => Ty::Type,
             ExprKind::NotAType(what) => self.not_a_type_path(expr, what),
-            ExprKind::MadeType(id) => self.made_type(expr, *id),
+            // A struct or an enum made when the function that holds the
+            // expression runs (ADR 0129).
+            ExprKind::MadeType(_) => Ty::Type,
             ExprKind::PtrTy { pointee, .. } => self.ptr_type(f, pointee),
             ExprKind::AppliedTy(_, args) => self.applied_type(f, args),
             ExprKind::Array(elems)
@@ -1700,7 +1702,7 @@ fn payload_count(
 fn unknown_variant(def: &hir::EnumDef, name: &str, span: Span, module: ModuleId) -> Diagnostic {
     // A variant declared twice was reported, and is listed once.
     let mut names: Vec<String> = Vec::new();
-    for variant in &def.variants {
+    for variant in def.variants.iter() {
         let listed = format!("`{}`", variant.name);
         if !names.contains(&listed) {
             names.push(listed);

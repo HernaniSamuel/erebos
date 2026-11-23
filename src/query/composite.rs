@@ -168,6 +168,11 @@ impl<'h> Queries<'h> {
                 }))
             }
             Composite::Enum(id) => {
+                // The variants of an enum that a function made are computed
+                // when its layout is first asked for (ADR 0129).
+                if !self.enum_members(id) {
+                    return None;
+                }
                 let def = self.enum_def(id);
                 let what = format!("the layout of `{}`", def.name);
                 if !self.start_at(Item::EnumLayout(id), def.name_span, what) {
@@ -253,7 +258,8 @@ impl<'h> Queries<'h> {
                             .help(format!(
                                 "objects are limited to {MAX_SIZE} bytes on this target"
                             ));
-                    self.diags.push(self.in_made_instance(diag, frame.id));
+                    self.diags
+                        .push(self.in_made_instance(diag, Composite::Struct(frame.id)));
                 }
                 frame.complete = false;
                 continue;
@@ -310,7 +316,8 @@ impl<'h> Queries<'h> {
                         .help(format!(
                             "objects are limited to {MAX_SIZE} bytes on this target"
                         ));
-                self.diags.push(self.in_made_instance(diag, frame.id));
+                self.diags
+                    .push(self.in_made_instance(diag, Composite::Struct(frame.id)));
                 None
             }
             // A field without a layout was reported where it was found.
@@ -365,7 +372,9 @@ impl<'h> Queries<'h> {
                 // the payload value alone is too large.
                 frame.inner_failed_any |= inner_failed;
                 if !inner_failed && let Some(span) = value.span {
-                    self.diags.push(too_large_payload(ty, span));
+                    let diag = too_large_payload(ty, span);
+                    self.diags
+                        .push(self.in_made_instance(diag, Composite::Enum(frame.id)));
                 }
                 frame.complete = false;
                 continue;
@@ -392,13 +401,13 @@ impl<'h> Queries<'h> {
                 None
             }
             (true, None, Some(name_span)) => {
-                self.diags.push(
-                    Diagnostic::error("ty::too-large", format!("`{}` is too large", def.name))
-                        .label(name_span, "does not fit in the address space")
-                        .help(format!(
-                            "objects are limited to {MAX_SIZE} bytes on this target; an enum is as large as its largest variant, with its tag, rounded up to its alignment (ADR 0039)"
-                        )),
-                );
+                let diag = Diagnostic::error("ty::too-large", format!("`{}` is too large", def.name))
+                    .label(name_span, "does not fit in the address space")
+                    .help(format!(
+                        "objects are limited to {MAX_SIZE} bytes on this target; an enum is as large as its largest variant, with its tag, rounded up to its alignment (ADR 0039)"
+                    ));
+                self.diags
+                    .push(self.in_made_instance(diag, Composite::Enum(frame.id)));
                 None
             }
             // A payload value without a layout was reported where it was

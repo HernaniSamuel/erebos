@@ -1756,6 +1756,15 @@ struct Block {
     /// It is the body of a naked function, which is one `asm` expression and
     /// nothing else (ADR 0079): a statement added to it is its own error.
     naked: bool,
+    /// It is the body of a function with `comptime` parameters, which is
+    /// checked in the instances a program makes and not otherwise (ADR 0126): a
+    /// statement added to one that nothing instantiates is never checked.
+    generic: bool,
+}
+
+/// The words of the header of a block.
+fn header_words(header: &str) -> impl Iterator<Item = &str> {
+    header.split(|k: char| !k.is_alphanumeric() && k != '_')
 }
 
 /// The names of the functions of `text` that return `!`, and `exit` of the
@@ -1857,6 +1866,7 @@ fn statement_boundaries(text: &str) -> Vec<usize> {
                     maybe_unchecked: !function && names_a_constant(&header),
                     dead: false,
                     naked: function && header.contains("#[naked]"),
+                    generic: function && header_words(&header).any(|w| w == "comptime"),
                 });
                 code.push(c);
                 header.clear();
@@ -1881,7 +1891,9 @@ fn statement_boundaries(text: &str) -> Vec<usize> {
         }
         let diverging = diverges(&code, &never);
         let usable = stack.iter().any(|b| b.function)
-            && !stack.iter().any(|b| b.maybe_unchecked || b.dead || b.naked);
+            && !stack
+                .iter()
+                .any(|b| b.maybe_unchecked || b.dead || b.naked || b.generic);
         if line.ends_with('\n') && usable {
             match last {
                 Some(('{', true)) => points.push(offset + line.len()),
@@ -2390,6 +2402,27 @@ fn other(a: u32) {
         .map(|p| text[..*p].matches('\n').count() + 1)
         .collect();
     assert_eq!(lines, vec![8, 9]);
+}
+
+/// The body of a function with `comptime` parameters is checked only in the
+/// instances a program makes, so no place is inside it.
+#[test]
+fn a_generic_body_has_no_statement_boundaries() {
+    let text = "fn generic(comptime N: usize) -> u32 {
+    let a = 1;
+    a
+}
+
+fn other(a: u32) {
+    let b = a;
+}
+";
+    let points = statement_boundaries(text);
+    let lines: Vec<usize> = points
+        .iter()
+        .map(|p| text[..*p].matches('\n').count() + 1)
+        .collect();
+    assert_eq!(lines, vec![7, 8]);
 }
 
 /// The codes of the table of the section "Diagnostics" of the reference.
