@@ -465,6 +465,33 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   Reproducer: `const X: u32 = 2; struct S { n: u32 } impl S { fn f(&self) -> u32
   { self.n } fn g(&self) -> u32 { 1 + comptime(X) + self.f() } }`. Found by the
   review of step 12, outside it; step 13 does not touch it. (M6.2, step 12)
+- The functions after a made type's members are recognized by token kind
+  (`at_made_type_item` in `src/syntax/parser.rs`), which leaves out
+  `memory { .. }` and `peripheral X`, recognized by text. `struct { a: u8,
+  memory { region ram: 0x2000_0000 size 4 } fn f() {} }` gives a misleading
+  `parser::unexpected-token` ("expected `:`, found `{`") and a second "expected
+  an item, found `}`", where the same `memory {}` after a function is
+  `parser::impl-item`. Diagnostic only, no panic. Found by the review of step
+  11. (M6.2, step 11)
+- A field or variant written after a function of a made type
+  (`parser::unexpected-token`, "expected `fn` or `}`") labels `pub` but names
+  the token after it ("found identifier"): `report_unexpected_help` is given the
+  span of the first token, taken before `attrs_and_vis` runs, and the text of
+  the current one. Cosmetic. (M6.2, step 11)
+- The scopes that a function of a made type hides (`made_info` in
+  `src/hir/lower/item.rs`) are those of the immediate maker. In a made function
+  that makes a type itself, a variable of the outermost function gets the plain
+  `resolve::unknown-name` or `resolve::unknown-function`, not the help that says
+  a made type does not see the function's variables. Still an error; the
+  resolve snapshot has no nested case. (M6.2, step 11)
+- `Queries::instances_with_args` (`src/query.rs`) now means "instances of
+  generic functions", which may have no arguments (`Point3().sum`); a name such
+  as `generic_instances_of` would say so. (M6.2, step 12)
+- The field help of `ty::unknown-method` through a type value reads "read it as
+  `x.x`" when the field is named `x`; correct, but odd. (M6.2, step 13)
+- `a_cycle_of_copy_conditions_is_named_from_the_first_whatever_asked_first` in
+  `tests/ui.rs` joins lines in its `flip` closure with a string literal that
+  holds a real line break; `"\n"` would read better. (M6.2, step 15)
 
 ## Tests
 
