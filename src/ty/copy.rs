@@ -2,6 +2,7 @@
 
 use crate::diag::Diagnostic;
 use crate::hir::{Comptime, EnumId, Expr, ExprKind, Fn, StructId, Ty, VariantDef};
+use crate::layout::Composite;
 use crate::query::Queries;
 use crate::span::Span;
 
@@ -15,7 +16,10 @@ use super::{Checker, is_linear};
 /// `#[copy]` makes the declaration true. `type` is copy: a type is a value with
 /// nothing to own (ADR 0125). `!`, peripheral types, `[T]` and `{error}` have
 /// no values to move, and are copy here so that they report nothing more.
-pub fn is_copy(q: &Queries, ty: Ty) -> bool {
+///
+/// A struct or an enum is asked of `query` (`Queries::copy_of`, ADR 0131),
+/// which may have to evaluate to answer: hence `&mut`.
+pub fn is_copy(q: &mut Queries, ty: Ty) -> bool {
     match ty {
         Ty::Unit
         | Ty::Never
@@ -30,22 +34,19 @@ pub fn is_copy(q: &Queries, ty: Ty) -> bool {
         | Ty::Error => true,
         // A type computed at compile time is the type it denotes; one that
         // failed was reported (ADR 0125).
-        Ty::Computed(id) => q
-            .computed_type_if_known(id)
-            .is_none_or(|computed| is_copy(q, computed)),
+        Ty::Computed(id) => match q.computed_type_if_known(id) {
+            Some(computed) => is_copy(q, computed),
+            None => true,
+        },
         // A shared reference is copy, a mutable one is not (ADR 0105).
         Ty::Ref(r) => !r.mutable,
         Ty::Array(elem, _) => is_copy(q, *elem),
-        Ty::Struct(s) => q.struct_def(s.id).copy.is_some(),
+        Ty::Struct(s) => q.copy_of(Composite::Struct(s.id)),
         Ty::Applied(applied) => applied.args.iter().all(|&arg| is_copy(q, arg)),
         Ty::Enum(e) if !e.payloads => true,
-        Ty::Enum(e) => {
-            let def = q.enum_def(e.id);
-            match q.builtin_enum(e.id) {
-                Some(_) => payload_types(&def.variants).all(|ty| is_copy(q, ty)),
-                None => def.copy.is_some(),
-            }
-        }
+        // `Option(T)` and `Result(T, E)` by their payload types, the others by
+        // their declaration.
+        Ty::Enum(e) => q.copy_of(Composite::Enum(e.id)),
     }
 }
 
@@ -58,7 +59,7 @@ fn payload_types(variants: &[VariantDef]) -> impl Iterator<Item = Ty> {
 /// The type to mark `#[copy]` so that `ty`, which is not copy, becomes copy:
 /// the first struct or enum with payloads of the program that makes it
 /// non-copy, skipping what is copy already (ADR 0096).
-fn culprit(q: &Queries, ty: Ty) -> Option<Ty> {
+fn culprit(q: &mut Queries, ty: Ty) -> Option<Ty> {
     if is_copy(q, ty) {
         return None;
     }
@@ -81,7 +82,7 @@ fn culprit(q: &Queries, ty: Ty) -> Option<Ty> {
 /// A help saying what to do instead of copying a value of the non-copy
 /// `ty`: mark the type that makes it non-copy `#[copy]`, or `instead`. A
 /// linear type is never copy, so the mark is not offered for it (ADR 0101).
-fn copy_help(q: &Queries, ty: Ty, instead: &str) -> String {
+fn copy_help(q: &mut Queries, ty: Ty, instead: &str) -> String {
     // Whatever is not copy holds a struct or an enum with payloads of the
     // program, which `#[copy]` would make copy.
     let inner = culprit(q, ty).unwrap_or(ty);

@@ -430,6 +430,12 @@ pub struct Queries<'h> {
     /// Whether each enum, once checked, has every value computed and no
     /// two alike (ADR 0035).
     enums_ok: Vec<Option<bool>>,
+    /// Whether each struct is copy, once asked (`copy_of`, ADR 0131); indexed
+    /// as `layouts`.
+    struct_copies: Vec<Option<bool>>,
+    /// Whether each enum with payloads that is no `Option` or `Result` is
+    /// copy, once asked; indexed as `enums_ok`.
+    enum_copies: Vec<Option<bool>>,
     /// The alignment of each static; `None` if its type has no layout
     /// (reported).
     static_aligns: Vec<Option<Option<u64>>>,
@@ -549,6 +555,8 @@ impl<'h> Queries<'h> {
                 .map(|e| e.variants.iter().map(|_| State::NotStarted).collect())
                 .collect(),
             enums_ok: vec![None; hir.enums.len()],
+            struct_copies: vec![None; hir.structs.len()],
+            enum_copies: vec![None; hir.enums.len()],
             static_aligns: vec![None; hir.statics.len()],
             fn_aligns: vec![None; hir.fns.len()],
             mir_statics: vec![None; hir.statics.len()],
@@ -2310,6 +2318,7 @@ impl<'h> Queries<'h> {
         self.mir_enums.push(None);
         self.discriminants.push(vec![State::NotStarted; variants]);
         self.enums_ok.push(None);
+        self.enum_copies.push(None);
     }
 
     /// The definition of the enum `id`: a declared one, or an `Option(T)`
@@ -2331,6 +2340,47 @@ impl<'h> Queries<'h> {
         match (id.0 as usize).checked_sub(self.hir.structs.len()) {
             Some(index) => self.made_structs[index].def,
             None => self.hir.struct_(id),
+        }
+    }
+
+    /// Whether the struct or enum `composite` is copy (ADR 0096, 0131),
+    /// computed once and kept: a struct, or an enum with payloads, by its
+    /// `#[copy]`, declared or made, and an `Option(T)` or `Result(T, E)` by
+    /// its payload types, each asked in turn (not kept: a type computed at
+    /// compile time among them may not be known yet, and counts as copy then,
+    /// `ty::is_copy`). It takes `&mut self` for what the question will need:
+    /// the members of a made type, and the evaluation of a condition, are
+    /// computed on the way (ADR 0131). It does not special-case an enum
+    /// without payloads (copy whatever it says): `ty::is_copy` does, and does
+    /// not ask.
+    pub fn copy_of(&mut self, composite: Composite) -> bool {
+        match composite {
+            Composite::Struct(id) => {
+                let index = id.0 as usize;
+                if let Some(copy) = self.struct_copies[index] {
+                    return copy;
+                }
+                let copy = self.struct_def(id).copy.is_some();
+                self.struct_copies[index] = Some(copy);
+                copy
+            }
+            Composite::Enum(id) => {
+                let index = id.0 as usize;
+                if let Some(copy) = self.enum_copies[index] {
+                    return copy;
+                }
+                let def = self.enum_def(id);
+                if self.builtin_enum(id).is_some() {
+                    let payloads: Vec<hir::Ty> = (def.variants.iter())
+                        .flat_map(|variant| &variant.payload)
+                        .map(|value| value.ty)
+                        .collect();
+                    return payloads.into_iter().all(|ty| ty::is_copy(self, ty));
+                }
+                let copy = def.copy.is_some();
+                self.enum_copies[index] = Some(copy);
+                copy
+            }
         }
     }
 
@@ -2854,6 +2904,7 @@ impl<'h> Queries<'h> {
                     members: State::NotStarted,
                 });
                 self.layouts.push(State::NotStarted);
+                self.struct_copies.push(None);
                 self.mir_structs.push(None);
                 Made::Struct(index)
             }
@@ -3193,11 +3244,12 @@ impl<'h> Queries<'h> {
             .expect("MIR is only built for well-typed programs");
         // The kind is what type checking reads (`ty::is_copy`, ADR 0098), and
         // whether the struct is `#[linear]` (ADR 0103).
+        let copy = self.copy_of(Composite::Struct(id));
         let s = StructRef::new(
             def.name.clone(),
             layout.layout,
             def.packed,
-            def.copy.is_some(),
+            copy,
             def.linear.is_some(),
         );
         self.mir_structs[id.0 as usize] = Some(s);
@@ -3764,7 +3816,8 @@ impl<'h> Queries<'h> {
                 // A `#[copy]` that `ty::copy-field-not-copy` rejected: MIR
                 // would mark the type copy with a part that is not.
                 let fields = def.fields.iter().map(|field| field.ty).collect();
-                if ty::copy_declaration_fails(self, def.copy.is_some(), fields) {
+                let copy = self.copy_of(Composite::Struct(s.id));
+                if ty::copy_declaration_fails(self, copy, fields) {
                     return true;
                 }
                 (def.fields.iter().rev()).for_each(|field| todo.push(LayoutVisit::Part(field.ty)));
@@ -3783,7 +3836,10 @@ impl<'h> Queries<'h> {
                     .map(|value| value.ty)
                     .collect();
                 // As for a struct: a `#[copy]` that was rejected.
-                if ty::copy_declaration_fails(self, def.copy.is_some(), values.clone()) {
+                // `Option` and `Result` declare nothing: they are copy by
+                // their arguments, which are checked where they are written.
+                let copy = self.builtin_enum(e.id).is_none() && self.copy_of(Composite::Enum(e.id));
+                if ty::copy_declaration_fails(self, copy, values.clone()) {
                     return true;
                 }
                 (values.into_iter().rev()).for_each(|value| todo.push(LayoutVisit::Part(value)));
