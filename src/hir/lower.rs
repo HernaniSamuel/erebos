@@ -1849,6 +1849,9 @@ struct GenericScope {
     fn_id: FnId,
     /// The locals of its `comptime` parameters declared so far, in order.
     params: Vec<LocalId>,
+    /// The type of each of `params`, which the bodies computed inside the
+    /// function cannot read from its locals (ADR 0130).
+    types: Vec<Ty>,
 }
 
 struct Lowerer<'a> {

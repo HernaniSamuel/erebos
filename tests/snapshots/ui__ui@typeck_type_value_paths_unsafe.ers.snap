@@ -1,0 +1,57 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_type_value_paths_unsafe.ers
+---
+--- errors ---
+ty::unsafe-required
+
+  × calling `unsafe fn Counter::make` needs an `unsafe` block
+    ╭─[typeck_type_value_paths_unsafe.ers:40:25]
+ 39 │ fn unprotected() -> u32 {
+ 40 │     let a: Counter = C::make(1);
+    ·                         ──┬─
+    ·                           ╰── this calls `unsafe fn Counter::make`
+ 41 │     let b: Cells = Cells::make(2);
+    ╰────
+  help: the caller vouches for the contract of an `unsafe fn`: call it inside an `unsafe { }`
+        block, after checking that its contract holds (ADR 0119)
+ty::unsafe-required
+
+  × calling `unsafe fn Cell::make` needs an `unsafe` block
+    ╭─[typeck_type_value_paths_unsafe.ers:41:27]
+ 40 │     let a: Counter = C::make(1);
+ 41 │     let b: Cells = Cells::make(2);
+    ·                           ──┬─
+    ·                             ╰── this calls `unsafe fn Cell::make`
+ 42 │     let c: Counter = C::safe(3);
+    ╰────
+  help: the caller vouches for the contract of an `unsafe fn`: call it inside an `unsafe { }`
+        block, after checking that its contract holds (ADR 0119)
+ty::unsafe-required
+
+  × calling `unsafe fn through` needs an `unsafe` block
+    ╭─[typeck_type_value_paths_unsafe.ers:44:22]
+ 43 │     let d: Counter = build(Counter);
+ 44 │     let e: Counter = through(Counter);
+    ·                      ────────┬───────
+    ·                              ╰── this calls `unsafe fn through`
+ 45 │     a.n
+    ╰────
+  help: the caller vouches for the contract of an `unsafe fn`: call it inside an `unsafe { }`
+        block, after checking that its contract holds (ADR 0119)
+ty::unsafe-required
+
+  × calling `unsafe fn Counter::make` needs an `unsafe` block
+    ╭─[typeck_type_value_paths_unsafe.ers:58:8]
+ 57 │ unsafe fn through(comptime T: type) -> T {
+ 58 │     T::make(0)
+    ·        ──┬─
+    ·          ╰── this calls `unsafe fn Counter::make`
+ 59 │ }
+    ╰────
+  help: the caller vouches for the contract of an `unsafe fn`: call it inside an `unsafe { }`
+        block, after checking that its contract holds (ADR 0119); the body of an `unsafe fn` is
+        not an `unsafe` block, so it needs its own
+
+  in `through(Counter)`, called at typeck_type_value_paths_unsafe.ers:44:22

@@ -1362,6 +1362,7 @@ impl Lowerer<'_> {
             self.generic = Some(GenericScope {
                 fn_id: self.current_fn,
                 params: Vec::new(),
+                types: Vec::new(),
             });
         }
         let mut param_names: HashMap<&str, Span> = HashMap::new();
@@ -1430,6 +1431,7 @@ impl Lowerer<'_> {
                 && let Some(generic) = &mut self.generic
             {
                 generic.params.push(local);
+                generic.types.push(ty);
             }
         }
         let ret = match early_ret {
@@ -1508,6 +1510,7 @@ impl Lowerer<'_> {
             let local = self.declare(&name, *ty, false);
             if let Some(generic) = &mut self.generic {
                 generic.params.push(local);
+                generic.types.push(*ty);
             }
         }
     }

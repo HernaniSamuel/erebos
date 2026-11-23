@@ -173,6 +173,15 @@ impl Checker<'_, '_> {
         {
             return;
         }
+        // `A::V` through a type value, when it names a variant (ADR 0130).
+        if let ExprKind::TypePath { args, .. } = &value.kind
+            && args.as_ref().is_none_or(Vec::is_empty)
+            && self.q.tables[self.instance]
+                .type_path_variant(value.id)
+                .is_some()
+        {
+            return;
+        }
         let help = copy_help(
             self.q,
             ty,

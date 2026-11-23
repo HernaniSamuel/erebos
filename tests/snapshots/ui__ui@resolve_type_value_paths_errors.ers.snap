@@ -1,0 +1,151 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/resolve_type_value_paths_errors.ers
+---
+--- errors ---
+resolve::not-an-enum
+
+  × `N` is neither a module, an enum nor a type with functions
+    ╭─[resolve_type_value_paths_errors.ers:29:20]
+ 28 │ fn not_a_type_value(comptime K: usize, comptime T: type, flag: bool) {
+ 29 │     let a: Point = N::new(1);
+    ·                    ┬
+    ·                    ╰── a constant
+ 30 │     let b: Point = K::new(1);
+    ╰────
+  help: `::` follows a module, to name one of its items, an enum, to name one of its variants or
+        functions, or a struct, bit-field struct or peripheral type, to name one of its functions,
+        as in `Mode::Run` or `Ring::new()` (ADR 0035, 0049, 0113)
+resolve::unknown-path
+
+  × cannot find `K`
+    ╭─[resolve_type_value_paths_errors.ers:30:20]
+ 29 │     let a: Point = N::new(1);
+ 30 │     let b: Point = K::new(1);
+    ·                    ┬
+    ·                    ╰── not found in the root module
+ 31 │     let c: Point = N { x: 1 };
+    ╰────
+resolve::unknown-type
+
+  × unknown struct `N`
+    ╭─[resolve_type_value_paths_errors.ers:31:20]
+ 30 │     let b: Point = K::new(1);
+ 31 │     let c: Point = N { x: 1 };
+    ·                    ┬
+    ·                    ╰── a constant, not a struct
+ 32 │     let d: Point = K { x: 1 };
+    ╰────
+resolve::unknown-type
+
+  × unknown struct `K`
+    ╭─[resolve_type_value_paths_errors.ers:32:20]
+ 31 │     let c: Point = N { x: 1 };
+ 32 │     let d: Point = K { x: 1 };
+    ·                    ┬
+    ·                    ╰── not a struct
+ 33 │     let e: Mode = N::Idle;
+    ╰────
+resolve::not-an-enum
+
+  × `N` is neither a module, an enum nor a type with functions
+    ╭─[resolve_type_value_paths_errors.ers:33:19]
+ 32 │     let d: Point = K { x: 1 };
+ 33 │     let e: Mode = N::Idle;
+    ·                   ┬
+    ·                   ╰── a constant
+ 34 │     let f: Point = flag::new(1);
+    ╰────
+  help: `::` follows a module, to name one of its items, an enum, to name one of its variants or
+        functions, or a struct, bit-field struct or peripheral type, to name one of its functions,
+        as in `Mode::Run` or `Ring::new()` (ADR 0035, 0049, 0113)
+resolve::unknown-path
+
+  × cannot find `flag`
+    ╭─[resolve_type_value_paths_errors.ers:34:20]
+ 33 │     let e: Mode = N::Idle;
+ 34 │     let f: Point = flag::new(1);
+    ·                    ──┬─
+    ·                      ╰── not found in the root module
+ 35 │     let g: Point = Missing::new(1);
+    ╰────
+resolve::unknown-path
+
+  × cannot find `Missing`
+    ╭─[resolve_type_value_paths_errors.ers:35:20]
+ 34 │     let f: Point = flag::new(1);
+ 35 │     let g: Point = Missing::new(1);
+    ·                    ───┬───
+    ·                       ╰── not found in the root module
+ 36 │     let h: Point = types::Point::new(1);
+    ╰────
+resolve::unknown-path
+
+  × cannot find `types`
+    ╭─[resolve_type_value_paths_errors.ers:36:20]
+ 35 │     let g: Point = Missing::new(1);
+ 36 │     let h: Point = types::Point::new(1);
+    ·                    ──┬──
+    ·                      ╰── not found in the root module
+ 37 │     let i: Point = Byte::new::more(1);
+    ╰────
+resolve::not-an-enum
+
+  × `Byte` is neither a module, an enum nor a type with functions
+    ╭─[resolve_type_value_paths_errors.ers:37:20]
+ 36 │     let h: Point = types::Point::new(1);
+ 37 │     let i: Point = Byte::new::more(1);
+    ·                    ──┬─
+    ·                      ╰── a constant
+ 38 │     let j: Point = Point::new::more(1);
+    ╰────
+  help: `::` follows a module, to name one of its items, an enum, to name one of its variants or
+        functions, or a struct, bit-field struct or peripheral type, to name one of its functions,
+        as in `Mode::Run` or `Ring::new()` (ADR 0035, 0049, 0113)
+resolve::not-an-enum
+
+  × `Point::new` is neither a module, an enum nor a type with functions
+    ╭─[resolve_type_value_paths_errors.ers:38:27]
+ 37 │     let i: Point = Byte::new::more(1);
+ 38 │     let j: Point = Point::new::more(1);
+    ·                           ─┬─
+    ·                            ╰── a function of `Point`
+ 39 │     let k: Point = T::new::more(1);
+    ╰────
+  help: `::` follows a module, to name one of its items, an enum, to name one of its variants or
+        functions, or a struct, bit-field struct or peripheral type, to name one of its functions,
+        as in `Mode::Run` or `Ring::new()` (ADR 0035, 0049, 0113)
+resolve::unknown-path
+
+  × cannot find `T`
+    ╭─[resolve_type_value_paths_errors.ers:39:20]
+ 38 │     let j: Point = Point::new::more(1);
+ 39 │     let k: Point = T::new::more(1);
+    ·                    ┬
+    ·                    ╰── not found in the root module
+ 40 │ }
+    ╰────
+resolve::not-an-enum
+
+  × `M` is neither a module, an enum nor a type with functions
+    ╭─[resolve_type_value_paths_errors.ers:44:9]
+ 43 │     match m {
+ 44 │         M::Idle => 0,
+    ·         ┬
+    ·         ╰── a constant
+ 45 │         _ => 1,
+    ╰────
+  help: `::` follows a module, to name one of its items, an enum, to name one of its variants or
+        functions, or a struct, bit-field struct or peripheral type, to name one of its functions,
+        as in `Mode::Run` or `Ring::new()` (ADR 0035, 0049, 0113)
+resolve::unknown-path
+
+  × cannot find `E`
+    ╭─[resolve_type_value_paths_errors.ers:51:9]
+ 50 │     match m {
+ 51 │         E::Idle => 0,
+    ·         ┬
+    ·         ╰── not found in the root module
+ 52 │         _ => 1,
+    ╰────

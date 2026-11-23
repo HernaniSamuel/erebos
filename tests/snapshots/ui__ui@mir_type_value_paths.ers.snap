@@ -1,0 +1,320 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/mir_type_value_paths.ers
+---
+--- mir ---
+struct Point { 0 x: i32 at 0, 1 y: i32 at 4 } // size 8, align 4
+struct Ring(u16) { 0 v: u16 at 0 } // size 2, align 2
+struct Ring(u8) { 0 v: u8 at 0 } // size 1, align 1
+enum Mode: u8 { 0 Idle = 0, 1 Busy(0 u8 at 1) = 1 } // size 2, align 1
+
+fn Point.new(_1: i32) -> Point {
+    let _0: Point;
+    let _1: i32; // x
+    let _2: Point;
+
+    bb0: {
+        _2.0 = copy _1;
+        _2.1 = const 0_i32;
+        _0 = move _2;
+        return;
+    }
+}
+
+comptime fn Ring(u16)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Ring(u16) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Ring(u8)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Ring(u8) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn reset(Point)() -> Point {
+    let _0: Point;
+    let _1: Point;
+
+    bb0: {
+        _1 = call Point.new(const 1_i32);
+        _0 = move _1;
+        return;
+    }
+}
+
+fn reset(Ring(u16))() -> Ring(u16) {
+    let _0: Ring(u16);
+    let _1: Ring(u16);
+
+    bb0: {
+        _1 = call Ring(u16).new(const 1_u16);
+        _0 = move _1;
+        return;
+    }
+}
+
+fn reset(Ring(u8))() -> Ring(u8) {
+    let _0: Ring(u8);
+    let _1: Ring(u8);
+
+    bb0: {
+        _1 = call Ring(u8).new(const 1_u8);
+        _0 = move _1;
+        return;
+    }
+}
+
+fn build() -> u8 {
+    let _0: u8;
+    let _1: Ring(u8); // a
+    let _2: Ring(u16); // b
+    let _3: Point; // c
+    let _4: Ring(u8); // d
+    let _5: Point; // e
+    let _6: Mode; // f
+    let _7: Mode; // g
+    let _8: Ring(u8);
+    let _9: Ring(u16);
+    let _10: Point;
+    let _11: Ring(u8);
+    let _12: Point;
+    let _13: Mode;
+    let _14: Mode;
+    let _15: u8;
+    let _16: u8;
+    let _17: u16;
+    let _18: u8;
+    let _19: u8;
+    let _20: u8;
+    let _21: i32;
+    let _22: u8;
+    let _23: u8;
+    let _24: u8;
+    let _25: u8;
+    let _26: u8;
+    let _27: u8;
+    let _28: i32;
+    let _29: u8;
+    let _30: u8;
+
+    bb0: {
+        _8 = call reset(Ring(u8))();
+        _1 = move _8;
+        _9 = call reset(Ring(u16))();
+        _2 = move _9;
+        _10 = call reset(Point)();
+        _3 = move _10;
+        _11 = call Ring(u8).new(const 2_u8);
+        _4 = move _11;
+        _12.1 = const 3_i32;
+        _12.0 = const 4_i32;
+        _5 = move _12;
+        (_13 as 1).0 = const 5_u8;
+        _13.tag = const 1_u8;
+        _6 = move _13;
+        _14.tag = const 0_u8;
+        _7 = move _14;
+        _15 = copy _1.0;
+        _16 = copy _15;
+        _17 = copy _2.0;
+        _18 = copy _17 as u8;
+        _19 = Add(copy _16, copy _18);
+        _20 = copy _19;
+        _21 = copy _3.0;
+        _22 = copy _21 as u8;
+        _23 = Add(copy _20, copy _22);
+        _24 = copy _23;
+        _25 = copy _4.0;
+        _26 = Add(copy _24, copy _25);
+        _27 = copy _26;
+        _28 = copy _5.0;
+        _29 = copy _28 as u8;
+        _30 = Add(copy _27, copy _29);
+        _0 = copy _30;
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+    let _1: u8;
+
+    bb0: {
+        _1 = call build();
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+fn Ring(u16).new(_1: u16) -> Ring(u16) {
+    let _0: Ring(u16);
+    let _1: u16; // v
+    let _2: Ring(u16);
+
+    bb0: {
+        _2.0 = copy _1;
+        _0 = move _2;
+        return;
+    }
+}
+
+fn Ring(u8).new(_1: u8) -> Ring(u8) {
+    let _0: Ring(u8);
+    let _1: u8; // v
+    let _2: Ring(u8);
+
+    bb0: {
+        _2.0 = copy _1;
+        _0 = move _2;
+        return;
+    }
+}
+
+comptime fn Bytes() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Ring(u8)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Words() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Ring(u16)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn P() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Point;
+        return;
+    }
+}
+
+comptime fn M() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Mode;
+        return;
+    }
+}
+
+comptime fn Mode::Idle() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+comptime fn Mode::Busy() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 1_u8;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Ring(u8);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Ring(u16);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Ring(u8);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Ring(u8);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Point;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Mode;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Mode;
+        return;
+    }
+}

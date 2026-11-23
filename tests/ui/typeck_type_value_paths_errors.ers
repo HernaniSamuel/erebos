@@ -1,0 +1,240 @@
+// emit: typeck
+// What the type checker rejects of paths through type values (ADR 0130): each
+// error has the code it has for a declared type named directly, and the two
+// cases with no counterpart there, a type that has no function or variant of
+// the name (`ty::unknown-method`, `ty::unknown-variant`) and a literal of a
+// type that is no struct (`ty::not-a-struct`). The generic functions are
+// called with the types that fail, so each error carries the chain of its
+// instance. (A path through a type value in a pattern is rejected by name
+// resolution: `resolve_type_value_paths_errors.ers`.)
+mod other {
+    pub struct Secret {
+        pub open: u8,
+        hidden: u8,
+    }
+
+    impl Secret {
+        pub fn new() -> Secret {
+            Secret { open: 0, hidden: 0 }
+        }
+
+        fn locked() -> u8 {
+            0
+        }
+    }
+
+    pub fn Pair(comptime T: type) -> type {
+        struct {
+            pub a: T,
+            b: T,
+
+            pub fn new(v: T) -> Self {
+                Self { a: v, b: v }
+            }
+
+            fn private() -> u8 {
+                0
+            }
+        }
+    }
+
+    pub const Hidden: type = Secret;
+    pub const PairByte: type = Pair(u8);
+
+    // Not reachable from outside the module, though a `pub` constant names
+    // each: its variants and its `pub` field are not visible there.
+    enum Hid: u8 {
+        A = 0,
+        B(u8) = 1,
+    }
+
+    struct Closed {
+        pub a: u8,
+    }
+
+    pub const H: type = Hid;
+    pub const Sealed: type = Closed;
+}
+
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+impl Point {
+    fn new(x: i32) -> Point {
+        Point { x: x, y: 0 }
+    }
+}
+
+enum Mode: u8 {
+    Idle = 0,
+    Busy(u32) = 1,
+}
+
+struct Flags: u8 {
+    pub on: bool at 0 = false,
+}
+
+const P: type = Point;
+const M: type = Mode;
+const Byte: type = u8;
+const F: type = Flags;
+
+struct Fielded {
+    x: u8,
+}
+
+struct Bare {
+    a: u8,
+}
+
+enum Level: u8 {
+    Low = 0,
+    High = 1,
+}
+
+impl Level {
+    fn new() -> Level {
+        Level::Low
+    }
+}
+
+const Fd: type = Fielded;
+const Br: type = Bare;
+const Lv: type = Level;
+const NT: type = !;
+
+// A type that has no function of the name: a built-in, a struct, an enum.
+fn missing(comptime T: type) -> T {
+    T::origin()
+}
+
+// The help of a call with no function of the name names what the type has: a
+// field, no function at all, functions and variants together, and `!`, which has
+// none.
+fn helps() {
+    Fd::x();
+    Br::f();
+    Lv::missing();
+    NT::f();
+}
+
+// A name that is a function, used as a value, and a name that is none.
+fn not_a_value() -> Point {
+    let p: Point = P::new;
+    P::origin
+}
+
+fn unknown_variants() -> Mode {
+    let a: Mode = M::Missing;
+    let b: Mode = M::Missing(1);
+    let c: Mode = Byte::Missing;
+    M::Idle
+}
+
+fn payloads() -> Mode {
+    let a: Mode = M::Busy(1, 2);
+    let b: Mode = M::Busy;
+    let c: Mode = M::Idle(1);
+    M::Busy(true)
+}
+
+// The function `new` of a type takes one argument.
+fn arguments() -> Point {
+    let a: Point = P::new();
+    let b: Point = P::new(1, 2);
+    P::new(true)
+}
+
+// Not visible from here: a private function of a type of another module,
+// through a constant, through a path and through a parameter.
+fn private_function() -> u8 {
+    let a: u8 = other::Hidden::locked();
+    let b: u8 = other::PairByte::private();
+    reach(other::Hidden) + other::PairByte::private()
+}
+
+fn reach(comptime T: type) -> u8 {
+    T::locked()
+}
+
+// A variant of an enum, and a `pub` field of a struct, that no path written
+// here can name, through the constant that does.
+fn not_reachable() -> u8 {
+    let a: other::H = other::H::A;
+    let b: other::H = other::H::B(1);
+    let c: other::Sealed = other::Sealed { a: 1 };
+    0
+}
+
+// A literal through a constant, with a missing, an unknown, a duplicate and
+// a private field.
+fn literals() -> Point {
+    let a: Point = P { x: 1 };
+    let b: Point = P { x: 1, y: 2, z: 3 };
+    let c: Point = P { x: 1, x: 2, y: 3 };
+    let d: other::Hidden = other::Hidden { open: 1 };
+    let e: other::Hidden = other::Hidden { open: 1, hidden: 2 };
+    let f: other::PairByte = other::PairByte { a: 1, b: 2 };
+    P { x: 1, y: 2, .. }
+}
+
+// A literal of a type that is no struct, through a constant and through a
+// parameter.
+fn not_structs() -> u8 {
+    let a: Mode = M { x: 1 };
+    let b: u8 = Byte { x: 1 };
+    let c: Flags = F { on: true };
+    shape(Mode);
+    shape(i32);
+    shape(Point);
+    0
+}
+
+fn shape(comptime T: type) {
+    let v: T = T { x: 1 };
+}
+
+// Values of the wrong type, and a path through an erroneous type: nothing
+// more is reported of the arguments and the fields.
+const Failed: type = *const type;
+
+fn wrong_values() {
+    let a: Point = P { x: true, y: 2 };
+    let b: Point = P::new(true);
+    let c: Point = Failed::new(true);
+    let d: Point = Failed { x: true };
+}
+
+// The error is in a function reached through the type, and reported in each
+// instance that has it: here the two instances fail differently.
+fn Counter(comptime N: usize) -> type {
+    struct {
+        n: usize,
+
+        pub fn start() -> Self {
+            let a: [u8; N] = true;
+            Self { n: 0 }
+        }
+    }
+}
+
+const Three: type = Counter(3);
+const Seven: type = Counter(7);
+
+fn instances() {
+    let a: Three = Three::start();
+    let b: Seven = Seven::start();
+}
+
+entry fn main() -> ! {
+    missing(u8);
+    missing(Point);
+    missing(Mode);
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

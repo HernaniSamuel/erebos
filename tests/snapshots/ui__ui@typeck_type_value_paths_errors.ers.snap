@@ -1,0 +1,892 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_type_value_paths_errors.ers
+---
+--- errors ---
+ty::unknown-method
+
+  × `u8` has no function `origin`
+     ╭─[typeck_type_value_paths_errors.ers:110:8]
+ 109 │ fn missing(comptime T: type) -> T {
+ 110 │     T::origin()
+     ·     ┬  ───┬──
+     ·     │     ╰── no such function
+     ·     ╰── `u8`, named here
+ 111 │ }
+     ╰────
+  help: only a struct, a bit-field struct, an enum or a peripheral type has functions, declared in
+        an `impl` block or written in a made type (ADR 0113, 0130)
+
+  in `missing(u8)`, called at typeck_type_value_paths_errors.ers:232:5
+ty::unknown-method
+
+  × `Point` has no function `origin`
+     ╭─[typeck_type_value_paths_errors.ers:110:8]
+ 109 │ fn missing(comptime T: type) -> T {
+ 110 │     T::origin()
+     ·     ┬  ───┬──
+     ·     │     ╰── no such function
+     ·     ╰── `Point`, named here
+ 111 │ }
+     ╰────
+  help: its functions are `new`
+
+  in `missing(Point)`, called at typeck_type_value_paths_errors.ers:233:5
+ty::unknown-method
+
+  × `Mode` has no function or variant `origin`
+     ╭─[typeck_type_value_paths_errors.ers:110:8]
+ 109 │ fn missing(comptime T: type) -> T {
+ 110 │     T::origin()
+     ·     ┬  ───┬──
+     ·     │     ╰── no such function or variant
+     ·     ╰── `Mode`, named here
+ 111 │ }
+     ╰────
+  help: its variants are `Idle`, `Busy`
+
+  in `missing(Mode)`, called at typeck_type_value_paths_errors.ers:234:5
+ty::unknown-method
+
+  × `Fielded` has no function `x`
+     ╭─[typeck_type_value_paths_errors.ers:117:9]
+ 116 │ fn helps() {
+ 117 │     Fd::x();
+     ·     ─┬  ┬
+     ·      │  ╰── no such function
+     ·      ╰── `Fielded`, named here
+ 118 │     Br::f();
+     ╰────
+  help: `x` is a field of `Fielded`, not a function, and a field is not called; read it as `x.x`
+        (ADR 0114)
+ty::unknown-method
+
+  × `Bare` has no function `f`
+     ╭─[typeck_type_value_paths_errors.ers:118:9]
+ 117 │     Fd::x();
+ 118 │     Br::f();
+     ·     ─┬  ┬
+     ·      │  ╰── no such function
+     ·      ╰── `Bare`, named here
+ 119 │     Lv::missing();
+     ╰────
+  help: `Bare` has no functions
+ty::unknown-method
+
+  × `Level` has no function or variant `missing`
+     ╭─[typeck_type_value_paths_errors.ers:119:9]
+ 118 │     Br::f();
+ 119 │     Lv::missing();
+     ·     ─┬  ───┬───
+     ·      │     ╰── no such function or variant
+     ·      ╰── `Level`, named here
+ 120 │     NT::f();
+     ╰────
+  help: its functions are `new`; its variants are `Low`, `High`
+ty::unknown-method
+
+  × `!` has no function `f`
+     ╭─[typeck_type_value_paths_errors.ers:120:9]
+ 119 │     Lv::missing();
+ 120 │     NT::f();
+     ·     ─┬  ┬
+     ·      │  ╰── no such function
+     ·      ╰── `!`, named here
+ 121 │ }
+     ╰────
+  help: only a struct, a bit-field struct, an enum or a peripheral type has functions, declared in
+        an `impl` block or written in a made type (ADR 0113, 0130)
+ty::unknown-variant
+
+  × `Point` has no variant `new`
+     ╭─[typeck_type_value_paths_errors.ers:125:23]
+ 124 │ fn not_a_value() -> Point {
+ 125 │     let p: Point = P::new;
+     ·                    ┬  ─┬─
+     ·                    │   ╰── unknown variant
+     ·                    ╰── `Point`, named here
+ 126 │     P::origin
+     ╰────
+  help: `new` is a function of `Point`, which is not a value: call it, `A::new(...)` (ADR 0130)
+ty::unknown-variant
+
+  × `Point` has no variant `origin`
+     ╭─[typeck_type_value_paths_errors.ers:126:8]
+ 125 │     let p: Point = P::new;
+ 126 │     P::origin
+     ·     ┬  ───┬──
+     ·     │     ╰── unknown variant
+     ·     ╰── `Point`, named here
+ 127 │ }
+     ╰────
+  help: `Point` is not an enum, so it has no variants (ADR 0130)
+ty::unknown-variant
+
+  × `Mode` has no variant `Missing`
+     ╭─[typeck_type_value_paths_errors.ers:130:22]
+  69 │ 
+  70 │ enum Mode: u8 {
+     ·      ──┬─
+     ·        ╰── `Mode` is declared here
+  71 │     Idle = 0,
+  72 │     Busy(u32) = 1,
+  73 │ }
+  74 │ 
+  75 │ struct Flags: u8 {
+  76 │     pub on: bool at 0 = false,
+  77 │ }
+  78 │ 
+  79 │ const P: type = Point;
+  80 │ const M: type = Mode;
+  81 │ const Byte: type = u8;
+  82 │ const F: type = Flags;
+  83 │ 
+  84 │ struct Fielded {
+  85 │     x: u8,
+  86 │ }
+  87 │ 
+  88 │ struct Bare {
+  89 │     a: u8,
+  90 │ }
+  91 │ 
+  92 │ enum Level: u8 {
+  93 │     Low = 0,
+  94 │     High = 1,
+  95 │ }
+  96 │ 
+  97 │ impl Level {
+  98 │     fn new() -> Level {
+  99 │         Level::Low
+ 100 │     }
+ 101 │ }
+ 102 │ 
+ 103 │ const Fd: type = Fielded;
+ 104 │ const Br: type = Bare;
+ 105 │ const Lv: type = Level;
+ 106 │ const NT: type = !;
+ 107 │ 
+ 108 │ // A type that has no function of the name: a built-in, a struct, an enum.
+ 109 │ fn missing(comptime T: type) -> T {
+ 110 │     T::origin()
+ 111 │ }
+ 112 │ 
+ 113 │ // The help of a call with no function of the name names what the type has: a
+ 114 │ // field, no function at all, functions and variants together, and `!`, which has
+ 115 │ // none.
+ 116 │ fn helps() {
+ 117 │     Fd::x();
+ 118 │     Br::f();
+ 119 │     Lv::missing();
+ 120 │     NT::f();
+ 121 │ }
+ 122 │ 
+ 123 │ // A name that is a function, used as a value, and a name that is none.
+ 124 │ fn not_a_value() -> Point {
+ 125 │     let p: Point = P::new;
+ 126 │     P::origin
+ 127 │ }
+ 128 │ 
+ 129 │ fn unknown_variants() -> Mode {
+ 130 │     let a: Mode = M::Missing;
+     ·                   ┬  ───┬───
+     ·                   │     ╰── unknown variant
+     ·                   ╰── `Mode`, named here
+ 131 │     let b: Mode = M::Missing(1);
+     ╰────
+  help: its variants are `Idle`, `Busy`
+ty::unknown-method
+
+  × `Mode` has no function or variant `Missing`
+     ╭─[typeck_type_value_paths_errors.ers:131:22]
+ 130 │     let a: Mode = M::Missing;
+ 131 │     let b: Mode = M::Missing(1);
+     ·                   ┬  ───┬───
+     ·                   │     ╰── no such function or variant
+     ·                   ╰── `Mode`, named here
+ 132 │     let c: Mode = Byte::Missing;
+     ╰────
+  help: its variants are `Idle`, `Busy`
+ty::unknown-variant
+
+  × `u8` has no variant `Missing`
+     ╭─[typeck_type_value_paths_errors.ers:132:25]
+ 131 │     let b: Mode = M::Missing(1);
+ 132 │     let c: Mode = Byte::Missing;
+     ·                   ──┬─  ───┬───
+     ·                     │      ╰── unknown variant
+     ·                     ╰── `u8`, named here
+ 133 │     M::Idle
+     ╰────
+  help: `u8` is not an enum, so it has no variants (ADR 0130)
+ty::wrong-payload-count
+
+  × `Mode::Busy` carries 1 value, but 2 were given
+     ╭─[typeck_type_value_paths_errors.ers:137:19]
+  71 │     Idle = 0,
+  72 │     Busy(u32) = 1,
+     ·     ──┬─
+     ·       ╰── declared here
+  73 │ }
+  74 │ 
+  75 │ struct Flags: u8 {
+  76 │     pub on: bool at 0 = false,
+  77 │ }
+  78 │ 
+  79 │ const P: type = Point;
+  80 │ const M: type = Mode;
+  81 │ const Byte: type = u8;
+  82 │ const F: type = Flags;
+  83 │ 
+  84 │ struct Fielded {
+  85 │     x: u8,
+  86 │ }
+  87 │ 
+  88 │ struct Bare {
+  89 │     a: u8,
+  90 │ }
+  91 │ 
+  92 │ enum Level: u8 {
+  93 │     Low = 0,
+  94 │     High = 1,
+  95 │ }
+  96 │ 
+  97 │ impl Level {
+  98 │     fn new() -> Level {
+  99 │         Level::Low
+ 100 │     }
+ 101 │ }
+ 102 │ 
+ 103 │ const Fd: type = Fielded;
+ 104 │ const Br: type = Bare;
+ 105 │ const Lv: type = Level;
+ 106 │ const NT: type = !;
+ 107 │ 
+ 108 │ // A type that has no function of the name: a built-in, a struct, an enum.
+ 109 │ fn missing(comptime T: type) -> T {
+ 110 │     T::origin()
+ 111 │ }
+ 112 │ 
+ 113 │ // The help of a call with no function of the name names what the type has: a
+ 114 │ // field, no function at all, functions and variants together, and `!`, which has
+ 115 │ // none.
+ 116 │ fn helps() {
+ 117 │     Fd::x();
+ 118 │     Br::f();
+ 119 │     Lv::missing();
+ 120 │     NT::f();
+ 121 │ }
+ 122 │ 
+ 123 │ // A name that is a function, used as a value, and a name that is none.
+ 124 │ fn not_a_value() -> Point {
+ 125 │     let p: Point = P::new;
+ 126 │     P::origin
+ 127 │ }
+ 128 │ 
+ 129 │ fn unknown_variants() -> Mode {
+ 130 │     let a: Mode = M::Missing;
+ 131 │     let b: Mode = M::Missing(1);
+ 132 │     let c: Mode = Byte::Missing;
+ 133 │     M::Idle
+ 134 │ }
+ 135 │ 
+ 136 │ fn payloads() -> Mode {
+ 137 │     let a: Mode = M::Busy(1, 2);
+     ·                   ──────┬──────
+     ·                         ╰── in this variant
+ 138 │     let b: Mode = M::Busy;
+     ╰────
+ty::wrong-payload-count
+
+  × `Mode::Busy` carries 1 value, but none are given
+     ╭─[typeck_type_value_paths_errors.ers:138:19]
+  71 │     Idle = 0,
+  72 │     Busy(u32) = 1,
+     ·     ──┬─
+     ·       ╰── declared here
+  73 │ }
+  74 │ 
+  75 │ struct Flags: u8 {
+  76 │     pub on: bool at 0 = false,
+  77 │ }
+  78 │ 
+  79 │ const P: type = Point;
+  80 │ const M: type = Mode;
+  81 │ const Byte: type = u8;
+  82 │ const F: type = Flags;
+  83 │ 
+  84 │ struct Fielded {
+  85 │     x: u8,
+  86 │ }
+  87 │ 
+  88 │ struct Bare {
+  89 │     a: u8,
+  90 │ }
+  91 │ 
+  92 │ enum Level: u8 {
+  93 │     Low = 0,
+  94 │     High = 1,
+  95 │ }
+  96 │ 
+  97 │ impl Level {
+  98 │     fn new() -> Level {
+  99 │         Level::Low
+ 100 │     }
+ 101 │ }
+ 102 │ 
+ 103 │ const Fd: type = Fielded;
+ 104 │ const Br: type = Bare;
+ 105 │ const Lv: type = Level;
+ 106 │ const NT: type = !;
+ 107 │ 
+ 108 │ // A type that has no function of the name: a built-in, a struct, an enum.
+ 109 │ fn missing(comptime T: type) -> T {
+ 110 │     T::origin()
+ 111 │ }
+ 112 │ 
+ 113 │ // The help of a call with no function of the name names what the type has: a
+ 114 │ // field, no function at all, functions and variants together, and `!`, which has
+ 115 │ // none.
+ 116 │ fn helps() {
+ 117 │     Fd::x();
+ 118 │     Br::f();
+ 119 │     Lv::missing();
+ 120 │     NT::f();
+ 121 │ }
+ 122 │ 
+ 123 │ // A name that is a function, used as a value, and a name that is none.
+ 124 │ fn not_a_value() -> Point {
+ 125 │     let p: Point = P::new;
+ 126 │     P::origin
+ 127 │ }
+ 128 │ 
+ 129 │ fn unknown_variants() -> Mode {
+ 130 │     let a: Mode = M::Missing;
+ 131 │     let b: Mode = M::Missing(1);
+ 132 │     let c: Mode = Byte::Missing;
+ 133 │     M::Idle
+ 134 │ }
+ 135 │ 
+ 136 │ fn payloads() -> Mode {
+ 137 │     let a: Mode = M::Busy(1, 2);
+ 138 │     let b: Mode = M::Busy;
+     ·                   ───┬───
+     ·                      ╰── built without its values
+ 139 │     let c: Mode = M::Idle(1);
+     ╰────
+  help: a variant with a payload is built with its values, as in `Mode::Busy(...)`; it is not a
+        function (ADR 0039)
+ty::wrong-payload-count
+
+  × `Mode::Idle` carries no values, but 1 was given
+     ╭─[typeck_type_value_paths_errors.ers:139:19]
+  70 │ enum Mode: u8 {
+  71 │     Idle = 0,
+     ·     ──┬─
+     ·       ╰── declared here
+  72 │     Busy(u32) = 1,
+  73 │ }
+  74 │ 
+  75 │ struct Flags: u8 {
+  76 │     pub on: bool at 0 = false,
+  77 │ }
+  78 │ 
+  79 │ const P: type = Point;
+  80 │ const M: type = Mode;
+  81 │ const Byte: type = u8;
+  82 │ const F: type = Flags;
+  83 │ 
+  84 │ struct Fielded {
+  85 │     x: u8,
+  86 │ }
+  87 │ 
+  88 │ struct Bare {
+  89 │     a: u8,
+  90 │ }
+  91 │ 
+  92 │ enum Level: u8 {
+  93 │     Low = 0,
+  94 │     High = 1,
+  95 │ }
+  96 │ 
+  97 │ impl Level {
+  98 │     fn new() -> Level {
+  99 │         Level::Low
+ 100 │     }
+ 101 │ }
+ 102 │ 
+ 103 │ const Fd: type = Fielded;
+ 104 │ const Br: type = Bare;
+ 105 │ const Lv: type = Level;
+ 106 │ const NT: type = !;
+ 107 │ 
+ 108 │ // A type that has no function of the name: a built-in, a struct, an enum.
+ 109 │ fn missing(comptime T: type) -> T {
+ 110 │     T::origin()
+ 111 │ }
+ 112 │ 
+ 113 │ // The help of a call with no function of the name names what the type has: a
+ 114 │ // field, no function at all, functions and variants together, and `!`, which has
+ 115 │ // none.
+ 116 │ fn helps() {
+ 117 │     Fd::x();
+ 118 │     Br::f();
+ 119 │     Lv::missing();
+ 120 │     NT::f();
+ 121 │ }
+ 122 │ 
+ 123 │ // A name that is a function, used as a value, and a name that is none.
+ 124 │ fn not_a_value() -> Point {
+ 125 │     let p: Point = P::new;
+ 126 │     P::origin
+ 127 │ }
+ 128 │ 
+ 129 │ fn unknown_variants() -> Mode {
+ 130 │     let a: Mode = M::Missing;
+ 131 │     let b: Mode = M::Missing(1);
+ 132 │     let c: Mode = Byte::Missing;
+ 133 │     M::Idle
+ 134 │ }
+ 135 │ 
+ 136 │ fn payloads() -> Mode {
+ 137 │     let a: Mode = M::Busy(1, 2);
+ 138 │     let b: Mode = M::Busy;
+ 139 │     let c: Mode = M::Idle(1);
+     ·                   ─────┬────
+     ·                        ╰── in this variant
+ 140 │     M::Busy(true)
+     ╰────
+  help: a variant without payload is named without parentheses: `Mode::Idle` (ADR 0039)
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_type_value_paths_errors.ers:140:13]
+ 139 │     let c: Mode = M::Idle(1);
+ 140 │     M::Busy(true)
+     ·             ──┬─
+     ·               ╰── expected `u32`, found `bool`
+ 141 │ }
+     ╰────
+ty::wrong-arg-count
+
+  × `Point::new` takes 1 argument, but 0 were given
+    ╭─[typeck_type_value_paths_errors.ers:65:8]
+ 64 │ impl Point {
+ 65 │     fn new(x: i32) -> Point {
+    ·        ─┬─
+    ·         ╰── declared here
+ 66 │         Point { x: x, y: 0 }
+    ╰────
+     ╭─[typeck_type_value_paths_errors.ers:145:20]
+ 144 │ fn arguments() -> Point {
+ 145 │     let a: Point = P::new();
+     ·                    ────┬───
+     ·                        ╰── in this call
+ 146 │     let b: Point = P::new(1, 2);
+     ╰────
+ty::wrong-arg-count
+
+  × `Point::new` takes 1 argument, but 2 were given
+    ╭─[typeck_type_value_paths_errors.ers:65:8]
+ 64 │ impl Point {
+ 65 │     fn new(x: i32) -> Point {
+    ·        ─┬─
+    ·         ╰── declared here
+ 66 │         Point { x: x, y: 0 }
+    ╰────
+     ╭─[typeck_type_value_paths_errors.ers:146:20]
+ 145 │     let a: Point = P::new();
+ 146 │     let b: Point = P::new(1, 2);
+     ·                    ──────┬─────
+     ·                          ╰── in this call
+ 147 │     P::new(true)
+     ╰────
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_type_value_paths_errors.ers:147:12]
+ 146 │     let b: Point = P::new(1, 2);
+ 147 │     P::new(true)
+     ·            ──┬─
+     ·              ╰── expected `i32`, found `bool`
+ 148 │ }
+     ╰────
+ty::private-method
+
+  × `other::Secret::locked` is private
+    ╭─[typeck_type_value_paths_errors.ers:21:12]
+ 20 │ 
+ 21 │         fn locked() -> u8 {
+    ·            ───┬──
+    ·               ╰── declared here without `pub`
+ 22 │             0
+    ╰────
+     ╭─[typeck_type_value_paths_errors.ers:153:32]
+ 152 │ fn private_function() -> u8 {
+ 153 │     let a: u8 = other::Hidden::locked();
+     ·                                ───┬──
+     ·                                   ╰── not visible here
+ 154 │     let b: u8 = other::PairByte::private();
+     ╰────
+  help: a private function of a type is visible only in module `other`, which declares the type,
+        and the modules inside it; declare it `pub` to call it elsewhere (ADR 0050, 0113)
+ty::private-method
+
+  × `other::Pair::private` is private
+    ╭─[typeck_type_value_paths_errors.ers:35:16]
+ 34 │ 
+ 35 │             fn private() -> u8 {
+    ·                ───┬───
+    ·                   ╰── declared here without `pub`
+ 36 │                 0
+    ╰────
+     ╭─[typeck_type_value_paths_errors.ers:154:34]
+ 153 │     let a: u8 = other::Hidden::locked();
+ 154 │     let b: u8 = other::PairByte::private();
+     ·                                  ───┬───
+     ·                                     ╰── not visible here
+ 155 │     reach(other::Hidden) + other::PairByte::private()
+     ╰────
+  help: a private function of a type is visible only in module `other`, which declares the type,
+        and the modules inside it; declare it `pub` to call it elsewhere (ADR 0050, 0113)
+ty::private-method
+
+  × `other::Pair::private` is private
+    ╭─[typeck_type_value_paths_errors.ers:35:16]
+ 34 │ 
+ 35 │             fn private() -> u8 {
+    ·                ───┬───
+    ·                   ╰── declared here without `pub`
+ 36 │                 0
+    ╰────
+     ╭─[typeck_type_value_paths_errors.ers:155:45]
+ 154 │     let b: u8 = other::PairByte::private();
+ 155 │     reach(other::Hidden) + other::PairByte::private()
+     ·                                             ───┬───
+     ·                                                ╰── not visible here
+ 156 │ }
+     ╰────
+  help: a private function of a type is visible only in module `other`, which declares the type,
+        and the modules inside it; declare it `pub` to call it elsewhere (ADR 0050, 0113)
+ty::private-method
+
+  × `other::Secret::locked` is private
+    ╭─[typeck_type_value_paths_errors.ers:21:12]
+ 20 │ 
+ 21 │         fn locked() -> u8 {
+    ·            ───┬──
+    ·               ╰── declared here without `pub`
+ 22 │             0
+    ╰────
+     ╭─[typeck_type_value_paths_errors.ers:159:8]
+ 158 │ fn reach(comptime T: type) -> u8 {
+ 159 │     T::locked()
+     ·        ───┬──
+     ·           ╰── not visible here
+ 160 │ }
+     ╰────
+  help: a private function of a type is visible only in module `other`, which declares the type,
+        and the modules inside it; declare it `pub` to call it elsewhere (ADR 0050, 0113)
+
+  in `reach(other::Secret)`, called at typeck_type_value_paths_errors.ers:155:5
+ty::private-variant
+
+  × `other::Hid::A` names a variant of `other::Hid`, which cannot be named here
+    ╭─[typeck_type_value_paths_errors.ers:46:10]
+ 45 │     // each: its variants and its `pub` field are not visible there.
+ 46 │     enum Hid: u8 {
+    ·          ─┬─
+    ·           ╰── `other::Hid` is declared here
+ 47 │         A = 0,
+    ╰────
+     ╭─[typeck_type_value_paths_errors.ers:165:33]
+ 164 │ fn not_reachable() -> u8 {
+ 165 │     let a: other::H = other::H::A;
+     ·                                 ┬
+     ·                                 ╰── not visible here
+ 166 │     let b: other::H = other::H::B(1);
+     ╰────
+  help: the variants of an enum are visible only where a path can name the enum, and none written
+        in the root module can name `other::Hid`: make its values with a function of its module,
+        or offer the enum with `pub` or `pub use` (ADR 0050)
+ty::private-variant
+
+  × `other::Hid::B` names a variant of `other::Hid`, which cannot be named here
+    ╭─[typeck_type_value_paths_errors.ers:46:10]
+ 45 │     // each: its variants and its `pub` field are not visible there.
+ 46 │     enum Hid: u8 {
+    ·          ─┬─
+    ·           ╰── `other::Hid` is declared here
+ 47 │         A = 0,
+    ╰────
+     ╭─[typeck_type_value_paths_errors.ers:166:33]
+ 165 │     let a: other::H = other::H::A;
+ 166 │     let b: other::H = other::H::B(1);
+     ·                                 ┬
+     ·                                 ╰── not visible here
+ 167 │     let c: other::Sealed = other::Sealed { a: 1 };
+     ╰────
+  help: the variants of an enum are visible only where a path can name the enum, and none written
+        in the root module can name `other::Hid`: make its values with a function of its module,
+        or offer the enum with `pub` or `pub use` (ADR 0050)
+resolve::private-field
+
+  × the field `a` of `other::Closed` is not visible here
+    ╭─[typeck_type_value_paths_errors.ers:52:13]
+ 51 │     struct Closed {
+ 52 │         pub a: u8,
+    ·             ┬
+    ·             ╰── declared `pub` here
+ 53 │     }
+    ╰────
+     ╭─[typeck_type_value_paths_errors.ers:167:28]
+ 166 │     let b: other::H = other::H::B(1);
+ 167 │     let c: other::Sealed = other::Sealed { a: 1 };
+     ·                            ───────────┬──────────┬
+     ·                                       │          ╰── not visible here
+     ·                                       ╰── cannot be built here
+ 168 │     0
+     ╰────
+  help: a `pub` field is visible wherever a path can name its struct, and none written here can
+        name `other::Closed`: offer the struct with `pub` or `pub use` (ADR 0050)
+resolve::missing-fields
+
+  × missing fields in `Point`: `y`
+     ╭─[typeck_type_value_paths_errors.ers:174:20]
+ 173 │ fn literals() -> Point {
+ 174 │     let a: Point = P { x: 1 };
+     ·                    ─────┬────
+     ·                         ╰── every field must be given (ADR 0021)
+ 175 │     let b: Point = P { x: 1, y: 2, z: 3 };
+     ╰────
+resolve::unknown-field
+
+  × `Point` has no field `z`
+    ╭─[typeck_type_value_paths_errors.ers:59:8]
+ 58 │ 
+ 59 │ struct Point {
+    ·        ──┬──
+    ·          ╰── `Point` is declared here
+ 60 │     x: i32,
+    ╰────
+     ╭─[typeck_type_value_paths_errors.ers:175:36]
+ 174 │     let a: Point = P { x: 1 };
+ 175 │     let b: Point = P { x: 1, y: 2, z: 3 };
+     ·                                    ┬
+     ·                                    ╰── unknown field
+ 176 │     let c: Point = P { x: 1, x: 2, y: 3 };
+     ╰────
+resolve::duplicate-field
+
+  × the field `x` is given more than once
+     ╭─[typeck_type_value_paths_errors.ers:176:30]
+ 175 │     let b: Point = P { x: 1, y: 2, z: 3 };
+ 176 │     let c: Point = P { x: 1, x: 2, y: 3 };
+     ·                        ┬     ┬
+     ·                        │     ╰── given again here
+     ·                        ╰── first given here
+ 177 │     let d: other::Hidden = other::Hidden { open: 1 };
+     ╰────
+resolve::private-field
+
+  × the field `hidden` of `other::Secret` is private
+    ╭─[typeck_type_value_paths_errors.ers:13:9]
+ 12 │         pub open: u8,
+ 13 │         hidden: u8,
+    ·         ───┬──
+    ·            ╰── declared here without `pub`
+ 14 │     }
+    ╰────
+     ╭─[typeck_type_value_paths_errors.ers:177:28]
+ 176 │     let c: Point = P { x: 1, x: 2, y: 3 };
+ 177 │     let d: other::Hidden = other::Hidden { open: 1 };
+     ·                            ────────────┬────────────
+     ·                                        ╰── cannot be built here
+ 178 │     let e: other::Hidden = other::Hidden { open: 1, hidden: 2 };
+     ╰────
+  help: a struct literal gives every field (ADR 0021), and a private field is visible only in
+        module `other` and the modules inside it: build the struct with a function of that module,
+        or declare the field `pub` (ADR 0050)
+resolve::private-field
+
+  × the field `hidden` of `other::Secret` is private
+    ╭─[typeck_type_value_paths_errors.ers:13:9]
+ 12 │         pub open: u8,
+ 13 │         hidden: u8,
+    ·         ───┬──
+    ·            ╰── declared here without `pub`
+ 14 │     }
+    ╰────
+     ╭─[typeck_type_value_paths_errors.ers:178:28]
+ 177 │     let d: other::Hidden = other::Hidden { open: 1 };
+ 178 │     let e: other::Hidden = other::Hidden { open: 1, hidden: 2 };
+     ·                            ──────────────────┬─────────────────┬
+     ·                                              │                 ╰── not visible here
+     ·                                              ╰── cannot be built here
+ 179 │     let f: other::PairByte = other::PairByte { a: 1, b: 2 };
+     ╰────
+  help: a struct literal gives every field (ADR 0021), and a private field is visible only in
+        module `other` and the modules inside it: build the struct with a function of that module,
+        or declare the field `pub` (ADR 0050)
+resolve::private-field
+
+  × the field `b` of `other::Pair(u8)` is private
+    ╭─[typeck_type_value_paths_errors.ers:29:13]
+ 28 │             pub a: T,
+ 29 │             b: T,
+    ·             ┬
+    ·             ╰── declared here without `pub`
+ 30 │ 
+    ╰────
+     ╭─[typeck_type_value_paths_errors.ers:179:30]
+ 178 │     let e: other::Hidden = other::Hidden { open: 1, hidden: 2 };
+ 179 │     let f: other::PairByte = other::PairByte { a: 1, b: 2 };
+     ·                              ───────────────┬──────────────┬
+     ·                                             │              ╰── not visible here
+     ·                                             ╰── cannot be built here
+ 180 │     P { x: 1, y: 2, .. }
+     ╰────
+  help: a struct literal gives every field (ADR 0021), and a private field is visible only in
+        module `other` and the modules inside it: build the struct with a function of that module,
+        or declare the field `pub` (ADR 0050)
+resolve::missing-default
+
+  × the fields of `Point` have no defaults
+     ╭─[typeck_type_value_paths_errors.ers:180:21]
+ 179 │     let f: other::PairByte = other::PairByte { a: 1, b: 2 };
+ 180 │     P { x: 1, y: 2, .. }
+     ·                     ─┬
+     ·                      ╰── `Point` is not a bit-field struct
+ 181 │ }
+     ╰────
+  help: `..` gives the fields it leaves out their defaults, which only the fields of a bit-field
+        struct have (ADR 0059); a literal of `Point` gives every field (ADR 0021)
+ty::not-a-struct
+
+  × `Mode` is not a struct
+     ╭─[typeck_type_value_paths_errors.ers:186:19]
+ 185 │ fn not_structs() -> u8 {
+ 186 │     let a: Mode = M { x: 1 };
+     ·                   ┬
+     ·                   ╰── `Mode`, which is an enum, not a struct
+ 187 │     let b: u8 = Byte { x: 1 };
+     ╰────
+  help: the values of an enum are its variants, written `A::V` or `A::V(...)` (ADR 0130)
+ty::not-a-struct
+
+  × `u8` is not a struct
+     ╭─[typeck_type_value_paths_errors.ers:187:17]
+ 186 │     let a: Mode = M { x: 1 };
+ 187 │     let b: u8 = Byte { x: 1 };
+     ·                 ──┬─
+     ·                   ╰── `u8`, which is not a struct
+ 188 │     let c: Flags = F { on: true };
+     ╰────
+  help: only a struct has a literal `A { .. }` (ADR 0021, 0130)
+ty::not-a-struct
+
+  × `Flags` is not a struct
+     ╭─[typeck_type_value_paths_errors.ers:188:20]
+ 187 │     let b: u8 = Byte { x: 1 };
+ 188 │     let c: Flags = F { on: true };
+     ·                    ┬
+     ·                    ╰── `Flags`, which is a bit-field struct, not a struct
+ 189 │     shape(Mode);
+     ╰────
+  help: a literal of a bit-field struct is written with its own name, not through a constant or a
+        `comptime` parameter (ADR 0059, 0130)
+ty::not-a-struct
+
+  × `Mode` is not a struct
+     ╭─[typeck_type_value_paths_errors.ers:196:16]
+ 195 │ fn shape(comptime T: type) {
+ 196 │     let v: T = T { x: 1 };
+     ·                ┬
+     ·                ╰── `Mode`, which is an enum, not a struct
+ 197 │ }
+     ╰────
+  help: the values of an enum are its variants, written `A::V` or `A::V(...)` (ADR 0130)
+
+  in `shape(Mode)`, called at typeck_type_value_paths_errors.ers:189:5
+ty::not-a-struct
+
+  × `i32` is not a struct
+     ╭─[typeck_type_value_paths_errors.ers:196:16]
+ 195 │ fn shape(comptime T: type) {
+ 196 │     let v: T = T { x: 1 };
+     ·                ┬
+     ·                ╰── `i32`, which is not a struct
+ 197 │ }
+     ╰────
+  help: only a struct has a literal `A { .. }` (ADR 0021, 0130)
+
+  in `shape(i32)`, called at typeck_type_value_paths_errors.ers:190:5
+resolve::missing-fields
+
+  × missing fields in `Point`: `y`
+     ╭─[typeck_type_value_paths_errors.ers:196:16]
+ 195 │ fn shape(comptime T: type) {
+ 196 │     let v: T = T { x: 1 };
+     ·                ─────┬────
+     ·                     ╰── every field must be given (ADR 0021)
+ 197 │ }
+     ╰────
+
+  in `shape(Point)`, called at typeck_type_value_paths_errors.ers:191:5
+ty::type-in-memory
+
+  × `type` is not a type of memory
+     ╭─[typeck_type_value_paths_errors.ers:201:29]
+ 200 │ // more is reported of the arguments and the fields.
+ 201 │ const Failed: type = *const type;
+     ·                             ──┬─
+     ·                               ╰── `type` as the pointee of a pointer
+ 202 │ 
+     ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_type_value_paths_errors.ers:204:27]
+ 203 │ fn wrong_values() {
+ 204 │     let a: Point = P { x: true, y: 2 };
+     ·                           ──┬─
+     ·                             ╰── expected `i32`, found `bool`
+ 205 │     let b: Point = P::new(true);
+     ╰────
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_type_value_paths_errors.ers:205:27]
+ 204 │     let a: Point = P { x: true, y: 2 };
+ 205 │     let b: Point = P::new(true);
+     ·                           ──┬─
+     ·                             ╰── expected `i32`, found `bool`
+ 206 │     let c: Point = Failed::new(true);
+     ╰────
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_type_value_paths_errors.ers:217:30]
+ 216 │         pub fn start() -> Self {
+ 217 │             let a: [u8; N] = true;
+     ·                              ──┬─
+     ·                                ╰── expected `[u8; 3]`, found `bool`
+ 218 │             Self { n: 0 }
+     ╰────
+
+  in `Counter(3)::start`, called at typeck_type_value_paths_errors.ers:227:20
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_type_value_paths_errors.ers:217:30]
+ 216 │         pub fn start() -> Self {
+ 217 │             let a: [u8; N] = true;
+     ·                              ──┬─
+     ·                                ╰── expected `[u8; 7]`, found `bool`
+ 218 │             Self { n: 0 }
+     ╰────
+
+  in `Counter(7)::start`, called at typeck_type_value_paths_errors.ers:228:20

@@ -9614,16 +9614,16 @@ Every error has a stable code, shown with the message.
 | `resolve::use-cycle` | `use` declarations that can only be resolved through themselves |
 | `resolve::private-item` | naming an item that is not visible here |
 | `resolve::private-reexport` | `pub use` of an item that is not `pub` |
-| `resolve::private-field` | a struct literal of a struct with a field that is not visible here, unless `..` leaves it out and it has a default or a write effect |
+| `resolve::private-field` | a struct literal of a struct with a field that is not visible here, unless `..` leaves it out and it has a default or a write effect; for a literal `A { .. }` through a constant or a `comptime` parameter of type `type` (ADR 0130), type checking reports it |
 | `resolve::duplicate-param` | two parameters with one name |
 | `resolve::mut-extern-param` | a `mut` parameter in an `extern fn` |
 | `resolve::generic-fixed-symbol` | a `comptime` parameter on `entry`, an `interrupt fn`, the `panic fn`, an `#[export]` function, an `extern fn` or a `#[naked]` function, which the target, C or assembly call by their symbols (ADR 0126) |
 | `resolve::made-type-position` | a `struct { }` or `enum: T { }` expression that is not the final expression of the body of a function whose return type is written `type`: one in a nested block, an `if`, a `let`, a `return`, a constant, a function that returns another type or an alias of `type`, or a second one in a function (ADR 0129) |
 | `resolve::made-type-parameter` | a parameter, a receiver included, that is not `comptime` in a function that makes a type (ADR 0129) |
-| `resolve::duplicate-field` | a field declared, or given in a literal, twice |
-| `resolve::unknown-field` | a struct literal names a field the struct does not have |
-| `resolve::missing-fields` | a struct literal leaves fields out; its help offers `..` when every field left out of a bit-field struct has a default or a write effect |
-| `resolve::missing-default` | `..` in a literal that leaves out a visible field without a default or a write effect, or `..` in a literal of an ordinary struct |
+| `resolve::duplicate-field` | a field declared, or given in a literal, twice; in a literal through a type value (ADR 0130), type checking reports the second |
+| `resolve::unknown-field` | a struct literal names a field the struct does not have; in a literal through a type value (ADR 0130), type checking reports it |
+| `resolve::missing-fields` | a struct literal leaves fields out; its help offers `..` when every field left out of a bit-field struct has a default or a write effect; in a literal through a type value (ADR 0130), type checking reports it |
+| `resolve::missing-default` | `..` in a literal that leaves out a visible field without a default or a write effect, or `..` in a literal of an ordinary struct, also in one through a type value, which type checking reports (ADR 0130) |
 | `resolve::bit-struct-type` | a bit-field struct whose type after `:` is not `u8`, `u16`, `u32` or `u64` |
 | `resolve::empty-bit-struct` | a bit-field struct without fields |
 | `resolve::write-effect-default` | a default on a field with a write effect |
@@ -9661,7 +9661,7 @@ Every error has a stable code, shown with the message.
 | `ty::mismatched-types` | a value of the wrong type, a `&T` where a `&mut T` is expected, a reference to an array that does not convert (another element type, a `&[T; N]` for a `&mut [T]`, a raw slice for a reference), a volatile reference where one that is not is expected and the other way (neither converts to the other, with a help), a method called on a volatile place with `&self` or `&mut self`, which no receiver takes (with a help), a bound of a range that is not a `usize`, a reference given to `slice`, an `assert` message that is not a `&[u8]` or does not convert to one (with a help naming `&b"..."`, `&p` or `&*msg` when it is a raw slice or a pointer to an array of `u8`), or a `.V` where the expected type, or the position's type, is not an enum |
 | `ty::untyped-literal` | a literal or array literal with no expected type |
 | `ty::untyped-variant` | a `.V` with no expected type, as a `match` scrutinee, the operand of `as` or `?`, or an expression statement |
-| `ty::unknown-variant` | a `.V` where the expected enum, or the position's enum, has no variant of that name |
+| `ty::unknown-variant` | a `.V` where the expected enum, or the position's enum, has no variant of that name; `A::V` through a constant or a `comptime` parameter of type `type` (ADR 0130) where the type is no enum, or has no variant of that name, or only a function (which is not a value) |
 | `ty::literal-out-of-range` | literal does not fit its type |
 | `ty::invalid-operand` | operator applied to a type it does not accept, such as a comparison of slices, of references or of enums with payloads, or any operator on bit-field structs |
 | `ty::negate-unsigned` | unary `-` on an unsigned value |
@@ -9676,10 +9676,11 @@ Every error has a stable code, shown with the message.
 | `ty::no-fields` | field access on a value with neither fields nor registers, or on a reference to one |
 | `ty::unknown-field` | field access to a field the struct does not have |
 | `ty::private-field` | a place or `offset_of` naming a field that is not visible here |
-| `ty::unknown-method` | `x.f()` where the type of `x`, or what it refers to, has no function `f`; a field called, a raw pointer (never followed), `x.len()` on a slice or an array |
+| `ty::unknown-method` | `x.f()` where the type of `x`, or what it refers to, has no function `f`; a field called, a raw pointer (never followed), `x.len()` on a slice or an array; `A::f(..)` through a constant or a `comptime` parameter of type `type` (ADR 0130) whose type has no function or variant `f`, or none at all (`u8`, a pointer) |
 | `ty::not-a-method` | `x.f()` where `f` is a function of the type without a receiver |
-| `ty::private-method` | `x.f()` where `f` is not visible here, a `pub` `f` of a type that is not reachable here included |
-| `ty::private-variant` | `.V` naming a variant of an enum that is not reachable here |
+| `ty::private-method` | `x.f()` or `A::f(..)` through a type value (ADR 0130) where `f` is not visible here, a `pub` `f` of a type that is not reachable here included |
+| `ty::private-variant` | `.V`, or `A::V` through a type value (ADR 0130), naming a variant of an enum that is not reachable here |
+| `ty::not-a-struct` | a struct literal `A { .. }` through a constant or a `comptime` parameter of type `type` (ADR 0130) whose type is not a struct: an enum, a bit-field struct, an integer, a pointer, `type` |
 | `ty::write-through-const` | assignment through a `*const` pointer or a `&` reference |
 | `ty::not-assignable` | assignment to something that is not a place, or to part of a temporary; an `inout` operand of `asm` without `=>` whose expression is not a place |
 | `ty::assign-immutable` | assignment to a variable without `mut`, a `static`, an `extern static` without `mut`, or a byte string |
@@ -9721,7 +9722,7 @@ Every error has a stable code, shown with the message.
 | `ty::duplicate-discriminant` | two variants of an enum with one value |
 | `ty::match-type` | a `match` on a type other than an integer, `bool` or enum, a bit-field struct included |
 | `ty::constant-pattern-type` | a constant pattern of a type other than an integer, `bool` or an enum without payloads |
-| `ty::wrong-payload-count` | a variant, written `E::V` or `.V`, built or matched with a number of values other than its payload's, or one without payload written with parentheses |
+| `ty::wrong-payload-count` | a variant, written `E::V`, `.V` or `A::V` through a type value (ADR 0130), built or matched with a number of values other than its payload's, or one without payload written with parentheses |
 | `ty::non-exhaustive-match` | a `match` whose arms leave values unmatched |
 | `ty::unreachable-pattern` | an arm, or an alternative, that matches no value the patterns before it leave |
 | `ty::try-operand` | `?` on a value that is neither an `Option` nor a `Result` |

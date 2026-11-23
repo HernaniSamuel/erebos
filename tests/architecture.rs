@@ -127,7 +127,7 @@ const PANICS: &[(&str, usize)] = &[
     ("src/diag.rs", 2),
     ("src/eval.rs", 28),
     ("src/hir/lower.rs", 9),
-    ("src/hir/lower/expr.rs", 3),
+    ("src/hir/lower/expr.rs", 2),
     ("src/hir/lower/hardware.rs", 1),
     ("src/hir/lower/pattern.rs", 3),
     ("src/hir/lower/resolve.rs", 8),

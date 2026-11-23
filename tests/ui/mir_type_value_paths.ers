@@ -1,0 +1,60 @@
+// emit: mir
+// A path through a type value calls the function it names in each instance
+// (ADR 0130): `T::new(1)` is `Ring(u8).new`, `Ring(u16).new` or `Point.new`
+// by the type `reset` is given, one body for each, and `Bytes::new(2)` is the
+// first. A variant through a constant is built as `E::V` is, and a literal
+// through a constant as `P { .. }` is, in the order its fields are written.
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+impl Point {
+    fn new(x: i32) -> Point {
+        Point { x: x, y: 0 }
+    }
+}
+
+enum Mode: u8 {
+    Idle = 0,
+    Busy(u8) = 1,
+}
+
+fn Ring(comptime T: type) -> type {
+    struct {
+        v: T,
+
+        pub fn new(v: T) -> Self {
+            Self { v: v }
+        }
+    }
+}
+
+const Bytes: type = Ring(u8);
+const Words: type = Ring(u16);
+const P: type = Point;
+const M: type = Mode;
+
+fn reset(comptime T: type) -> T {
+    T::new(1)
+}
+
+fn build() -> u8 {
+    let a: Bytes = reset(Bytes);
+    let b: Words = reset(Words);
+    let c: Point = reset(Point);
+    let d: Bytes = Bytes::new(2);
+    let e: Point = P { y: 3, x: 4 };
+    let f: Mode = M::Busy(5);
+    let g: Mode = M::Idle;
+    a.v + b.v as u8 + c.x as u8 + d.v + e.x as u8
+}
+
+entry fn main() -> ! {
+    build();
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

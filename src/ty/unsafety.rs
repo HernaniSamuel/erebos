@@ -489,6 +489,29 @@ impl Unsafety<'_, '_> {
                     in_error(receiver) || args.iter().any(in_error),
                 )
             }
+            // A call through a type value: the function it names, which an
+            // unsafe one makes an unsafe operation. A variant, the other thing
+            // it may name, is not one.
+            ExprKind::TypePath {
+                args: Some(args),
+                name_span,
+                ..
+            } => {
+                let tables = &self.q.tables[self.instance];
+                let Some(callee) = tables.type_path_fn(expr.id) else {
+                    // Found nothing, which was reported: it counts as unsafe
+                    // for the blocks around it, as a method call that found
+                    // no method does.
+                    if tables.type_path_variant(expr.id).is_none() {
+                        self.mark_used();
+                    }
+                    return;
+                };
+                let Some(operation) = call_operation(self.q.hir.fn_(callee)) else {
+                    return;
+                };
+                (operation, *name_span, args.iter().any(in_error))
+            }
             ExprKind::Asm(_) => {
                 let mut operands = Vec::new();
                 children_of(expr, &mut operands);
@@ -606,6 +629,7 @@ fn children_of<'a>(expr: &'a Expr, out: &mut Vec<&'a Expr>) {
         | ExprKind::Variant(_, _, None)
         | ExprKind::ContextVariant(_, _, None)
         | ExprKind::MadeVariant(_, _, None)
+        | ExprKind::TypePath { args: None, .. }
         | ExprKind::Local(_)
         | ExprKind::ComptimeParam(_)
         | ExprKind::MadeType(_)
@@ -632,7 +656,13 @@ fn children_of<'a>(expr: &'a Expr, out: &mut Vec<&'a Expr>) {
         | ExprKind::AppliedTy(_, args)
         | ExprKind::Variant(_, _, Some(args))
         | ExprKind::MadeVariant(_, _, Some(args))
+        | ExprKind::TypePath {
+            args: Some(args), ..
+        }
         | ExprKind::ContextVariant(_, _, Some(args)) => out.extend(args),
+        ExprKind::TypeLit { fields, .. } => {
+            out.extend(fields.iter().map(|(_, _, value)| value));
+        }
         ExprKind::MethodCall { receiver, args, .. } => {
             out.push(receiver);
             out.extend(args);

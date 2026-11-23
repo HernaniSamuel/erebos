@@ -1,0 +1,50 @@
+// emit: hir
+// A path whose names before the last are a constant of type `type`, alone or
+// behind a path of modules, or one `comptime` parameter of type `type`, lowers
+// to a path through a type value (ADR 0130): the body that computes the type
+// and the last name, which type checking resolves in each instance. A call is
+// `TypePath` with its arguments, a variant without parentheses `TypePath`
+// without, and a literal `TypeLit`. A `use` brings a constant in as it does
+// any other.
+mod types {
+    pub struct Point {
+        pub x: i32,
+    }
+
+    impl Point {
+        pub fn new(x: i32) -> Point {
+            Point { x: x }
+        }
+    }
+
+    pub enum Mode: u8 {
+        Idle = 0,
+        Busy(u8) = 1,
+    }
+
+    pub const P: type = Point;
+    pub const M: type = Mode;
+}
+
+use types::P as Aliased;
+
+const Local: type = types::Point;
+
+fn parameters(comptime T: type, comptime N: usize) -> T {
+    let a: T = T::new(1);
+    let b: T = T { x: 2 };
+    T::new(N as i32)
+}
+
+fn constants() -> types::Point {
+    let a: types::Point = Local::new(1);
+    let b: types::Point = types::P::new(2);
+    let c: types::Point = Aliased::new(3);
+    let d: types::Point = Local { x: 4 };
+    let e: types::Mode = types::M::Idle;
+    let f: types::Mode = types::M::Busy(1);
+    Local::new(5)
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

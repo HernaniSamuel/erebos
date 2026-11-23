@@ -208,6 +208,12 @@ impl Diagnostics {
         self.list.is_empty()
     }
 
+    /// Drops the diagnostics after the first `len`: what a lookup that is
+    /// only a probe reported.
+    pub fn truncate(&mut self, len: usize) {
+        self.list.truncate(len);
+    }
+
     pub fn append(&mut self, other: Diagnostics) {
         self.list.extend(other.list);
         if other.chains.is_some() {

@@ -1,0 +1,267 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_type_value_paths.ers
+---
+--- typeck ---
+struct types::Point { x: i32 at 0, y: i32 at 4 } size 8, align 4
+enum types::Mode: u8 { Idle = 0, Busy(u32 at 4) = 1 } size 8, align 4
+fn types::Point::new(x: i32) -> types::Point
+    expr 0 struct types::Point 643..663: types::Point
+    expr 1 local x 654..655: i32
+    expr 2 int 0 660..661: i32
+fn types::Point::sum(self: &types::Point) -> i32
+    expr 3 binary + 722..737: i32
+    expr 4 field x 722..728: i32
+    expr 5 local self 722..726: &types::Point, dereferenced
+    expr 6 field y 731..737: i32
+    expr 7 local self 731..735: &types::Point, dereferenced
+fn types::Ring(u8, 4)() -> type
+    expr 8 made type 898..1424: type
+fn types::Ring(u8, 8)() -> type
+    expr 8 made type 898..1424: type
+struct types::Ring(u8, 4) { slots: [u8; 4] at 0, count: usize at 4 } size 8, align 4
+struct types::Ring(u8, 8) { slots: [u8; 8] at 0, count: usize at 8 } size 12, align 4
+fn Slot(u32)() -> type
+    expr 11 made type 1687..1742: type
+enum Slot(u32): u8 { Free = 0, Used(u32 at 4) = 1 } size 8, align 4
+fn Wrapper(types::Ring(u8, 8))() -> type
+    expr 15 made type 1900..2214: type
+struct Wrapper(types::Ring(u8, 8)) { inner: types::Ring(u8, 8) at 0 } size 12, align 4
+fn reset(types::Ring(u8, 4))() -> types::Ring(u8, 4)
+    expr 18 call types::Ring::new 2546..2555: types::Ring(u8, 4)
+    expr 20 int 0 2553..2554: u8
+fn pushed(types::Ring(u8, 4))(r: &mut types::Ring(u8, 4)) -> bool
+    expr 22 call types::Ring::push 2688..2707: bool
+    expr 24 &mut 2696..2703: &mut types::Ring(u8, 4)
+    expr 25 deref 2701..2703: types::Ring(u8, 4)
+    expr 26 local r 2702..2703: &mut types::Ring(u8, 4)
+    expr 27 int 1 2705..2706: u8
+fn made(types::Point)() -> types::Point
+    expr 29 struct types::Point 2793..2809: types::Point
+    expr 31 int 1 2800..2801: i32
+    expr 32 int 2 2806..2807: i32
+fn variant(types::Mode)() -> types::Mode
+    expr 34 variant types::Mode::Busy 2853..2863: types::Mode
+    expr 36 int 3 2861..2862: u32
+fn through_constants() -> usize
+    let r: types::Ring(u8, 4)
+    let ring: types::Ring(u8, 8)
+    let mut again: types::Ring(u8, 4)
+    let p: types::Point
+    let q: types::Point
+    let direct: types::Point
+    let m: types::Mode
+    let busy: types::Mode
+    let t: types::Mode
+    let s: Slot(u32)
+    let free: Slot(u32)
+    let c: types::Point
+    let v: types::Mode
+    let w: Wrapper(types::Ring(u8, 8))
+    let e: types::Ring(u8, 8)
+    let inner: usize
+    expr 37 call types::Ring::new 2926..2945: types::Ring(u8, 4)
+    expr 39 int 0 2943..2944: u8
+    expr 41 call types::Ring::new 2972..2988: types::Ring(u8, 8)
+    expr 43 int 7 2986..2987: u8
+    expr 45 call 3023..3041: types::Ring(u8, 4)
+    expr 46 const types::Byte 3029..3040: type
+    expr 48 call 3047..3078: bool
+    expr 49 const types::Byte 3054..3065: type
+    expr 50 &mut 3067..3077: &mut types::Ring(u8, 4)
+    expr 51 local again 3072..3077: types::Ring(u8, 4)
+    expr 52 call types::Point::new 3095..3104: types::Point
+    expr 54 int 3 3102..3103: i32
+    expr 56 struct types::Point 3121..3137: types::Point
+    expr 58 int 1 3128..3129: i32
+    expr 59 int 2 3134..3135: i32
+    expr 61 call types::Point::new 3170..3190: types::Point
+    expr 63 int 1 3188..3189: i32
+    expr 64 variant types::Mode::Idle 3207..3214: types::Mode
+    expr 67 variant types::Mode::Busy 3234..3244: types::Mode
+    expr 69 int 4 3242..3243: u32
+    expr 71 variant types::Mode::Idle 3271..3289: types::Mode
+    expr 73 variant Slot(u32)::Used 3312..3328: Slot(u32)
+    expr 75 int 5 3326..3327: u32
+    expr 77 variant Slot(u32)::Free 3354..3367: Slot(u32)
+    expr 80 call 3395..3413: types::Point
+    expr 81 type types::Point 3400..3412: type
+    expr 82 call 3440..3460: types::Mode
+    expr 83 type types::Mode 3448..3459: type
+    expr 84 call Wrapper::new 3487..3505: Wrapper(types::Ring(u8, 8))
+    expr 87 call types::Ring::new 3525..3537: types::Ring(u8, 8)
+    expr 89 int 0 3535..3536: u8
+    expr 91 method Wrapper::size (&self) 3562..3570: usize
+    expr 92 local w 3562..3563: Wrapper(types::Ring(u8, 8))
+    expr 93 binary + 3576..3728: usize
+    expr 94 binary + 3576..3709: usize
+    expr 95 binary + 3576..3685: usize
+    expr 96 binary + 3576..3666: usize
+    expr 97 binary + 3576..3647: usize
+    expr 98 binary + 3576..3631: usize
+    expr 99 binary + 3576..3616: usize
+    expr 100 binary + 3576..3608: usize
+    expr 101 binary + 3576..3593: usize
+    expr 102 method types::Ring::count (&self) 3576..3585: usize
+    expr 103 local r 3576..3577: types::Ring(u8, 4)
+    expr 104 const EMPTY 3588..3593: usize
+    expr 105 as usize 3596..3608: usize
+    expr 106 const SUM 3596..3599: i32
+    expr 107 local inner 3611..3616: usize
+    expr 108 method types::Ring::count (&self) 3619..3631: usize
+    expr 109 local ring 3619..3623: types::Ring(u8, 8)
+    expr 110 method types::Ring::count (&self) 3634..3647: usize
+    expr 111 local again 3634..3639: types::Ring(u8, 4)
+    expr 112 as usize 3650..3666: usize
+    expr 113 method types::Point::sum (&self) 3650..3657: i32
+    expr 114 local p 3650..3651: types::Point
+    expr 115 as usize 3669..3685: usize
+    expr 116 method types::Point::sum (&self) 3669..3676: i32
+    expr 117 local q 3669..3670: types::Point
+    expr 118 as usize 3688..3709: usize
+    expr 119 method types::Point::sum (&self) 3688..3700: i32
+    expr 120 local direct 3688..3694: types::Point
+    expr 121 as usize 3712..3728: usize
+    expr 122 method types::Point::sum (&self) 3712..3719: i32
+    expr 123 local c 3712..3713: types::Point
+entry fn main() -> !
+    expr 124 loop 3759..3766: !
+panic fn on_panic() -> !
+    expr 125 loop 3801..3808: !
+fn types::Ring(u8, 4)::new(fill: u8) -> types::Ring(u8, 4)
+    expr 129 struct types::Ring(u8, 4) 1027..1062: types::Ring(u8, 4)
+    expr 130 repeat 1041..1050: [u8; 4]
+    expr 131 local fill 1042..1046: u8
+    expr 133 int 0 1059..1060: usize
+fn types::Ring(u8, 8)::new(fill: u8) -> types::Ring(u8, 8)
+    expr 129 struct types::Ring(u8, 8) 1027..1062: types::Ring(u8, 8)
+    expr 130 repeat 1041..1050: [u8; 8]
+    expr 131 local fill 1042..1046: u8
+    expr 133 int 0 1059..1060: usize
+fn types::Ring(u8, 4)::push(self: &mut types::Ring(u8, 4), v: u8) -> bool
+    expr 136 if 1145..1217: ()
+    expr 137 binary == 1148..1163: bool
+    expr 138 field count 1148..1158: usize
+    expr 139 local self 1148..1152: &mut types::Ring(u8, 4), dereferenced
+    expr 140 comptime param N 1162..1163: usize
+    expr 141 return 1186..1198: !
+    expr 142 bool false 1193..1198: bool
+    expr 143 assign 1234..1260: ()
+    expr 144 index 1234..1256: u8
+    expr 145 field slots 1234..1244: [u8; 4]
+    expr 146 local self 1234..1238: &mut types::Ring(u8, 4), dereferenced
+    expr 147 field count 1245..1255: usize
+    expr 148 local self 1245..1249: &mut types::Ring(u8, 4), dereferenced
+    expr 149 local v 1259..1260: u8
+    expr 150 assign += 1278..1293: ()
+    expr 151 field count 1278..1288: usize
+    expr 152 local self 1278..1282: &mut types::Ring(u8, 4), dereferenced
+    expr 153 int 1 1292..1293: usize
+    expr 154 bool true 1311..1315: bool
+fn types::Ring(u8, 4)::count(self: &types::Ring(u8, 4)) -> usize
+    expr 156 field count 1390..1400: usize
+    expr 157 local self 1390..1394: &types::Ring(u8, 4), dereferenced
+fn types::Ring(u8, 8)::count(self: &types::Ring(u8, 8)) -> usize
+    expr 156 field count 1390..1400: usize
+    expr 157 local self 1390..1394: &types::Ring(u8, 8), dereferenced
+fn Wrapper(types::Ring(u8, 8))::new() -> Wrapper(types::Ring(u8, 8))
+    expr 160 struct Wrapper(types::Ring(u8, 8)) 1971..1996: Wrapper(types::Ring(u8, 8))
+    expr 161 call types::Ring::new 1985..1994: types::Ring(u8, 8)
+    expr 163 int 0 1992..1993: u8
+fn Wrapper(types::Ring(u8, 8))::size(self: &Wrapper(types::Ring(u8, 8))) -> usize
+    expr 165 size_of(_) 2058..2068: usize
+fn Wrapper(types::Ring(u8, 8))::elem() -> type
+    expr 168 comptime param T 2197..2198: type
+comptime fn types::Byte() -> type
+    expr 169 call 1459..1470: type
+    expr 170 type u8 1464..1466: type
+    expr 171 int 4 1468..1469: usize
+comptime fn types::Alias() -> type
+    expr 172 type types::Point 1500..1505: type
+comptime fn types::Modes() -> type
+    expr 173 type types::Mode 1535..1539: type
+comptime fn ByteRing() -> type
+    expr 174 call 1567..1585: type
+    expr 175 type u8 1579..1581: type
+    expr 176 int 8 1583..1584: usize
+comptime fn P() -> type
+    expr 177 type types::Point 1603..1615: type
+comptime fn M() -> type
+    expr 178 type types::Mode 1633..1644: type
+comptime fn U32Slot() -> type
+    expr 179 call 1768..1777: type
+    expr 180 type u32 1773..1776: type
+comptime fn WrappedRing() -> type
+    expr 181 call 2244..2261: type
+    expr 182 const ByteRing 2252..2260: type
+comptime fn Elem() -> type
+    expr 183 call Wrapper::elem 2282..2301: type
+comptime fn EMPTY() -> usize
+    expr 185 method types::Ring::count (&self) 2369..2393: usize
+    expr 186 call types::Ring::new 2369..2385: types::Ring(u8, 8)
+    expr 188 int 0 2383..2384: u8
+comptime fn SUM() -> i32
+    expr 189 method types::Point::sum (&self) 2412..2427: i32
+    expr 190 call types::Point::new 2412..2421: types::Point
+    expr 192 int 3 2419..2420: i32
+comptime fn types::Mode::Idle() -> u8
+    expr 193 int 0 794..795: u8
+comptime fn types::Mode::Busy() -> u8
+    expr 194 int 1 817..818: u8
+comptime fn Free(u32)() -> u8
+    expr 12 int 0 1713..1714: u8
+comptime fn Used(u32)() -> u8
+    expr 14 int 1 1734..1735: u8
+comptime fn type() -> type
+    expr 38 const types::Byte 2926..2937: type
+comptime fn type() -> type
+    expr 40 const types::Byte 2912..2923: type
+comptime fn type() -> type
+    expr 42 const ByteRing 2972..2980: type
+comptime fn type() -> type
+    expr 44 const ByteRing 2961..2969: type
+comptime fn type() -> type
+    expr 47 const types::Byte 3009..3020: type
+comptime fn type() -> type
+    expr 53 const P 3095..3096: type
+comptime fn type() -> type
+    expr 55 const P 3091..3092: type
+comptime fn type() -> type
+    expr 57 const P 3121..3122: type
+comptime fn type() -> type
+    expr 60 const P 3117..3118: type
+comptime fn type() -> type
+    expr 62 const types::Alias 3170..3182: type
+comptime fn type() -> type
+    expr 65 const M 3207..3208: type
+comptime fn type() -> type
+    expr 66 const M 3203..3204: type
+comptime fn type() -> type
+    expr 68 const M 3234..3235: type
+comptime fn type() -> type
+    expr 70 const M 3230..3231: type
+comptime fn type() -> type
+    expr 72 const types::Modes 3271..3283: type
+comptime fn type() -> type
+    expr 74 const U32Slot 3312..3319: type
+comptime fn type() -> type
+    expr 76 const U32Slot 3302..3309: type
+comptime fn type() -> type
+    expr 78 const U32Slot 3354..3361: type
+comptime fn type() -> type
+    expr 79 const U32Slot 3344..3351: type
+comptime fn type() -> type
+    expr 85 const WrappedRing 3487..3498: type
+comptime fn type() -> type
+    expr 86 const WrappedRing 3473..3484: type
+comptime fn type() -> type
+    expr 88 const Elem 3525..3529: type
+comptime fn type() -> type
+    expr 90 const Elem 3518..3522: type
+comptime fn type() -> type
+    expr 184 const WrappedRing 2282..2293: type
+comptime fn type() -> type
+    expr 187 const ByteRing 2369..2377: type
+comptime fn type() -> type
+    expr 191 const P 2412..2413: type

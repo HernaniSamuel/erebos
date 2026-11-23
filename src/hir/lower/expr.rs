@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 
 use crate::diag::Diagnostic;
+use crate::hir::literal;
 use crate::hir::{
     Asm, AsmOperand, AsmOperandKind, AsmOption, AsmReg, AsmSym, BitStructId, Block, BuiltinEnum,
     EnumId, Expr, ExprId, ExprKind, FnId, IntTy, Local, LocalId, MadeTypeId, MadeTypeKind,
@@ -27,6 +28,27 @@ impl Lowerer<'_> {
         inits: &[ast::FieldInit],
         rest: Option<Span>,
     ) -> ExprKind {
+        // A constant or a `comptime` parameter of type `type` names the
+        // struct: which one it is, if any, is for type checking to find in
+        // each instance (ADR 0130).
+        if let Some(ty) = self.type_value_named(&path.segments) {
+            let fields = inits
+                .iter()
+                .map(|init| {
+                    (
+                        init.name.name.clone(),
+                        init.name.span,
+                        self.expr(&init.value),
+                    )
+                })
+                .collect();
+            return ExprKind::TypeLit {
+                ty,
+                ty_span: path.span,
+                fields,
+                rest,
+            };
+        }
         let of = match self.made_literal(path) {
             Some(of) => of,
             None => match self.lookup_path(path) {
@@ -81,23 +103,18 @@ impl Lowerer<'_> {
         let mut given: Vec<Option<Span>> = vec![None; decl.fields.len()];
         for (init, (index, _)) in inits.iter().zip(&fields) {
             match index {
-                None => self.diags.push(
-                    Diagnostic::error(
-                        "resolve::unknown-field",
-                        format!("`{name}` has no field `{}`", init.name.name),
-                    )
-                    .label(init.name.span, "unknown field")
-                    .label(decl.name_span, format!("`{name}` is declared here")),
-                ),
+                None => self.diags.push(literal::unknown_field(
+                    name,
+                    &init.name.name,
+                    init.name.span,
+                    decl.name_span,
+                )),
                 Some(i) => match given[*i as usize] {
-                    Some(first) => self.diags.push(
-                        Diagnostic::error(
-                            "resolve::duplicate-field",
-                            format!("the field `{}` is given more than once", init.name.name),
-                        )
-                        .label(init.name.span, "given again here")
-                        .label(first, "first given here"),
-                    ),
+                    Some(first) => self.diags.push(literal::duplicate_field(
+                        &init.name.name,
+                        init.name.span,
+                        first,
+                    )),
                     None => given[*i as usize] = Some(init.name.span),
                 },
             }
@@ -107,16 +124,7 @@ impl Lowerer<'_> {
         if let Some(rest) = rest
             && !bit_struct
         {
-            self.diags.push(
-                Diagnostic::error(
-                    "resolve::missing-default",
-                    format!("the fields of `{name}` have no defaults"),
-                )
-                .label(rest, format!("`{name}` is not a bit-field struct"))
-                .help(format!(
-                    "`..` gives the fields it leaves out their defaults, which only the fields of a bit-field struct have (ADR 0059); a literal of `{name}` gives every field (ADR 0021)"
-                )),
-            );
+            self.diags.push(literal::no_defaults(name, rest));
         }
         // A field declared twice was reported; only its first counts.
         let first = |i: usize| {
@@ -153,11 +161,7 @@ impl Lowerer<'_> {
             .collect();
         match rest {
             None if !missing.is_empty() => {
-                let mut diag = Diagnostic::error(
-                    "resolve::missing-fields",
-                    format!("missing fields in `{name}`: {}", named(&missing).join(", ")),
-                )
-                .label(expr.span, "every field must be given (ADR 0021)");
+                let mut diag = literal::missing_fields(name, &named(&missing), expr.span);
                 if bit_struct && missing.iter().all(|field| field.fillable) {
                     diag = diag.help("each field left out has a default or a write effect: end the literal with `..` to give each its default, or the value whose write has no effect (ADR 0059)");
                 }
@@ -257,43 +261,19 @@ impl Lowerer<'_> {
         bit_struct: bool,
         rest: Option<Span>,
     ) {
-        let names: Vec<String> = private
+        let fields: Vec<literal::PrivateField> = private
             .iter()
-            .map(|(field, _)| format!("`{}`", field.name.name))
+            .map(|(field, given)| literal::PrivateField {
+                name: &field.name.name,
+                declared: field.name.span,
+                given: *given,
+                public: false,
+            })
             .collect();
-        let message = match names.split_last() {
-            Some((last, [])) => format!("the field {last} of `{name}` is private"),
-            Some((last, others)) => format!(
-                "the fields {} and {last} of `{name}` are private",
-                others.join(", ")
-            ),
-            None => unreachable!("a struct with a private field"),
-        };
-        let mut diag = Diagnostic::error("resolve::private-field", message)
-            .label(path.span, "cannot be built here");
-        for (field, given) in private {
-            if let Some(given) = given {
-                diag = diag.label(*given, "not visible here");
-            }
-            // Left out by `..`, it would need a default.
-            let declared = if bit_struct && rest.is_some() && given.is_none() {
-                "declared here without `pub` or a default"
-            } else {
-                "declared here without `pub`"
-            };
-            diag = diag.label(field.name.span, declared);
-        }
         let module = self.module_name(module);
-        let help = if bit_struct {
-            format!(
-                "a literal of a bit-field struct gives every field, or ends with `..`, which leaves out only fields with a default or a write effect (ADR 0059); a private field is visible only in {module} and the modules inside it: build the value with a function of that module, or declare the field `pub` (ADR 0050)"
-            )
-        } else {
-            format!(
-                "a struct literal gives every field (ADR 0021), and a private field is visible only in {module} and the modules inside it: build the struct with a function of that module, or declare the field `pub` (ADR 0050)"
-            )
-        };
-        self.diags.push(diag.help(help));
+        self.diags.push(literal::private_fields(
+            name, &module, path.span, &fields, bit_struct, rest,
+        ));
     }
 
     /// An expression of kind `kind` written at `span`, with an id of its own.
@@ -388,6 +368,57 @@ impl Lowerer<'_> {
             .find_map(|(depth, scope)| scope.get(name).map(|&local| (local, depth)))
     }
 
+    /// The type value that `segments`, the names of a path, are, if they
+    /// name a constant of type `type`, alone or behind a path of modules, or
+    /// are one `comptime` parameter of type `type` (ADR 0130): the body that
+    /// computes it, whose value type checking finds in each instance. `None`
+    /// for any other path, which the caller resolves as it always has. A
+    /// constant that is not visible here is reported (`resolve::private-item`)
+    /// and still names its type.
+    pub(super) fn type_value_named(&mut self, segments: &[ast::Ident]) -> Option<Ty> {
+        let (first, last) = (segments.first()?, segments.last()?);
+        let span = first.span.to(last.span);
+        if let [name] = segments
+            && let Some((local, depth)) = self.find_local_scope(&name.name)
+        {
+            let index = self.comptime_param(local, depth)?;
+            let is_type = self
+                .generic
+                .as_ref()
+                .and_then(|generic| generic.types.get(index as usize))
+                == Some(&Ty::Type);
+            return is_type.then(|| self.computed_value(span, ExprKind::ComptimeParam(index)));
+        }
+        // Looked up without reporting what is not a constant: that is the
+        // caller's to report, as the error of its position.
+        let reported = self.diags.len();
+        let path = ast::Path {
+            segments: segments.to_vec(),
+            span,
+        };
+        match self.lookup_path(&path) {
+            Named::Item(Def::Const(id))
+                if matches!(self.const_decls[id.0 as usize].0.ty.kind, ast::TyKind::Type) =>
+            {
+                Some(self.computed_value(span, ExprKind::Const(id)))
+            }
+            _ => {
+                self.diags.truncate(reported);
+                None
+            }
+        }
+    }
+
+    /// `A::name`, where `A`, the path before the last name, is a type value
+    /// (`type_value_named`): the type value, with where `A` is written and
+    /// the name (ADR 0130).
+    fn type_value_path(&mut self, path: &ast::Path) -> Option<(Ty, Span, ast::Ident)> {
+        let (last, init) = path.segments.split_last()?;
+        let span = init.first()?.span.to(init.last()?.span);
+        let ty = self.type_value_named(init)?;
+        Some((ty, span, last.clone()))
+    }
+
     /// A path used as a value: a local, shadowing an item of the same name,
     /// a constant, a static, a peripheral (ADR 0058), or `Enum::Variant`
     /// (ADR 0035).
@@ -455,6 +486,17 @@ impl Lowerer<'_> {
                 }
                 None => None,
             };
+        }
+        // `A::V` through a constant or a `comptime` parameter of type `type`
+        // (ADR 0130).
+        if let Some((ty, ty_span, name)) = self.type_value_path(path) {
+            return Some(ExprKind::TypePath {
+                ty,
+                ty_span,
+                name: name.name,
+                name_span: name.span,
+                args: None,
+            });
         }
         let named = self.lookup_path(path);
         let message = if path.segments.len() == 1 {
@@ -572,6 +614,11 @@ impl Lowerer<'_> {
                 Some(MadeName::Variant((id, index))) => Some(Callee::MadeVariant(id, index)),
                 None => None,
             };
+        }
+        // `A::f(..)` and `A::V(..)` through a constant or a `comptime`
+        // parameter of type `type` (ADR 0130).
+        if let Some((ty, ty_span, name)) = self.type_value_path(path) {
+            return Some(Callee::TypeValue(ty, ty_span, name));
         }
         let diag = Diagnostic::error(
             "resolve::unknown-function",
@@ -786,6 +833,13 @@ impl Lowerer<'_> {
                     Some(Callee::MadeVariant(id, index)) => {
                         ExprKind::MadeVariant(id, index, Some(args))
                     }
+                    Some(Callee::TypeValue(ty, ty_span, name)) => ExprKind::TypePath {
+                        ty,
+                        ty_span,
+                        name: name.name,
+                        name_span: name.span,
+                        args: Some(args),
+                    },
                     // Reported; lowering errors stop the pipeline.
                     None => ExprKind::Unit,
                 }
@@ -1209,4 +1263,7 @@ enum Callee {
     Variant(EnumId, u32),
     /// `Self::V` in a function of the made enum (ADR 0130).
     MadeVariant(MadeTypeId, u32),
+    /// `A::name(..)`, through the type value `A`, written at the span (ADR
+    /// 0130).
+    TypeValue(Ty, Span, ast::Ident),
 }

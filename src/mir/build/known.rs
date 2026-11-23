@@ -102,6 +102,17 @@ impl Builder<'_, '_> {
                     None => Known::Failed,
                 }
             }
+            // Through a type value, once type checking found what it names
+            // (ADR 0130); a call is not known.
+            hir::ExprKind::TypePath { .. } => {
+                match self.q.tables[self.instance].type_path_variant(expr.id) {
+                    Some((id, index)) => match self.discriminant(id, index) {
+                        Some(value) => Known::Value(value & mask),
+                        None => Known::Failed,
+                    },
+                    None => Known::Unknown,
+                }
+            }
             hir::ExprKind::SizeOf(_) | hir::ExprKind::AlignOf(_) | hir::ExprKind::OffsetOf(..) => {
                 Known::Value(self.layout_query(expr))
             }

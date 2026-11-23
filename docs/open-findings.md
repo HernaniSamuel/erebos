@@ -448,6 +448,15 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   by the name of the enum (`comptime m: Mode`) works. The instance with such a
   parameter is probably left unbuilt without a report; not diagnosed. (Found in
   M6.2, step 9)
+- `1 + comptime(X) + self.f()` reports a bogus `ty::not-comptime` ("`self` is
+  only known at run time") at `self`, in a plain `impl` as well as in a
+  function of a made type. The parser takes the whole rest of the binary
+  expression as the operand of `comptime` (`--emit=ast` shows
+  `Comptime(Binary(Add, (X), self.f()))` for `comptime(X) + self.f()`), so
+  `self.f()` is lowered as compile-time code (`Lowerer::comptime_operand`).
+  Reproducer: `const X: u32 = 2; struct S { n: u32 } impl S { fn f(&self) -> u32
+  { self.n } fn g(&self) -> u32 { 1 + comptime(X) + self.f() } }`. Found by the
+  review of step 12, outside it; step 13 does not touch it. (M6.2, step 12)
 
 ## Tests
 

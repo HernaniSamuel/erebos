@@ -624,6 +624,12 @@ fn injected_f(comptime injected_n: usize) {}"
          fn injected_f(s: &injected_m::InjS) {\n    s.injected_secret();\n}"
     ),
     s!(
+        "ty::not-a-struct",
+        Mir,
+        Items,
+        "const INJ_T: type = u8;\nfn injected_f() {\n    let injected_s: u8 = INJ_T { a: 1 };\n}"
+    ),
+    s!(
         "ty::unknown-field",
         Mir,
         Items,

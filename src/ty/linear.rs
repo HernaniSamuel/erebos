@@ -433,6 +433,7 @@ fn operands_of<'a>(expr: &'a Expr, operands: &mut Vec<&'a Expr>, blocks: &mut Ve
         | ExprKind::Variant(_, _, None)
         | ExprKind::ContextVariant(_, _, None)
         | ExprKind::MadeVariant(_, _, None)
+        | ExprKind::TypePath { args: None, .. }
         | ExprKind::Local(_)
         | ExprKind::ComptimeParam(_)
         | ExprKind::MadeType(_)
@@ -459,7 +460,13 @@ fn operands_of<'a>(expr: &'a Expr, operands: &mut Vec<&'a Expr>, blocks: &mut Ve
         | ExprKind::AppliedTy(_, args)
         | ExprKind::Variant(_, _, Some(args))
         | ExprKind::MadeVariant(_, _, Some(args))
+        | ExprKind::TypePath {
+            args: Some(args), ..
+        }
         | ExprKind::ContextVariant(_, _, Some(args)) => operands.extend(args),
+        ExprKind::TypeLit { fields, .. } => {
+            operands.extend(fields.iter().map(|(_, _, value)| value));
+        }
         ExprKind::MethodCall { receiver, args, .. } => {
             operands.push(receiver);
             operands.extend(args);

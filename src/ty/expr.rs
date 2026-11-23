@@ -205,7 +205,7 @@ impl Checker<'_, '_> {
             }
             return Ty::Error;
         };
-        self.reachable_variant(f, id, name, name_span, false);
+        self.reachable_variant(f, id, &format!(".{name}"), name_span, false);
         self.q.tables[self.instance]
             .variants
             .insert(expr.id, (id, index));

@@ -1,0 +1,145 @@
+// emit: typeck
+// A path through a type value (ADR 0130): a constant of type `type`, alone or
+// behind a path of modules, or a `comptime` parameter of type `type`, before
+// the last name of a path. `A::f(..)` calls a function of the type, `A::V` and
+// `A::V(..)` are a variant of the enum it is, and `A { .. }` a literal of the
+// struct. The type is declared or made, and what the path names is found in
+// each instance: `T::new()` is the function of each type `reset` is called
+// with.
+mod types {
+    pub struct Point {
+        pub x: i32,
+        pub y: i32,
+    }
+
+    impl Point {
+        pub fn new(x: i32) -> Point {
+            Point { x: x, y: 0 }
+        }
+
+        pub fn sum(&self) -> i32 {
+            self.x + self.y
+        }
+    }
+
+    pub enum Mode: u8 {
+        Idle = 0,
+        Busy(u32) = 1,
+    }
+
+    pub fn Ring(comptime T: type, comptime N: usize) -> type {
+        struct {
+            pub slots: [T; N],
+            pub count: usize,
+
+            pub fn new(fill: T) -> Self {
+                Self { slots: [fill; N], count: 0 }
+            }
+
+            pub fn push(&mut self, v: T) -> bool {
+                if self.count == N {
+                    return false;
+                }
+                self.slots[self.count] = v;
+                self.count += 1;
+                true
+            }
+
+            pub fn count(&self) -> usize {
+                self.count
+            }
+        }
+    }
+
+    pub const Byte: type = Ring(u8, 4);
+    pub const Alias: type = Point;
+    pub const Modes: type = Mode;
+}
+
+const ByteRing: type = types::Ring(u8, 8);
+const P: type = types::Point;
+const M: type = types::Mode;
+
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+    }
+}
+
+const U32Slot: type = Slot(u32);
+
+// A function of a made type that names a function of its own type argument.
+fn Wrapper(comptime T: type) -> type {
+    struct {
+        inner: T,
+
+        pub fn new() -> Self {
+            Self { inner: T::new(0) }
+        }
+
+        pub fn size(&self) -> usize {
+            size_of(T)
+        }
+
+        // A type function: its value is a type, which a constant names.
+        pub fn elem() -> type {
+            T
+        }
+    }
+}
+
+const WrappedRing: type = Wrapper(ByteRing);
+const Elem: type = WrappedRing::elem();
+
+// Evaluated while the program is compiled.
+const EMPTY: usize = ByteRing::new(0).count();
+const SUM: i32 = P::new(3).sum();
+
+// `T::new()` for each type `reset` is given: a made type, a declared struct.
+fn reset(comptime T: type) -> T {
+    T::new(0)
+}
+
+// A function of the type, called with the receiver written as an argument.
+fn pushed(comptime T: type, r: &mut T) -> bool {
+    T::push(&mut *r, 1)
+}
+
+// A literal through a `comptime` parameter.
+fn made(comptime T: type) -> T {
+    T { x: 1, y: 2 }
+}
+
+fn variant(comptime E: type) -> E {
+    E::Busy(3)
+}
+
+fn through_constants() -> usize {
+    let r: types::Byte = types::Byte::new(0);
+    let ring: ByteRing = ByteRing::new(7);
+    let mut again: types::Byte = reset(types::Byte);
+    pushed(types::Byte, &mut again);
+    let p: P = P::new(3);
+    let q: P = P { x: 1, y: 2 };
+    let direct: types::Point = types::Alias::new(1);
+    let m: M = M::Idle;
+    let busy: M = M::Busy(4);
+    let t: types::Mode = types::Modes::Idle;
+    let s: U32Slot = U32Slot::Used(5);
+    let free: U32Slot = U32Slot::Free;
+    let c: types::Point = made(types::Point);
+    let v: types::Mode = variant(types::Mode);
+    let w: WrappedRing = WrappedRing::new();
+    let e: Elem = Elem::new(0);
+    let inner: usize = w.size();
+    r.count() + EMPTY + SUM as usize + inner + ring.count() + again.count() + p.sum() as usize + q.sum() as usize + direct.sum() as usize + c.sum() as usize
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

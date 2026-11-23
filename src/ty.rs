@@ -31,6 +31,7 @@ pub use linear::{has_linear_elements, is_linear, report_linear_arrays, report_li
 use place::{Unmovable, is_place};
 use reference::is_reference;
 pub use reference::report_reference_types;
+use type_path::Through;
 pub use types::{
     MAX_TYPE_DEPTH, MAX_TYPE_SIZE, MadeTypeFailure, made_type_failure, report_computed_uses,
     report_instance_computed_uses, report_member_types, report_types_in_memory,
@@ -47,6 +48,7 @@ mod method;
 mod pattern;
 mod place;
 mod reference;
+mod type_path;
 mod types;
 mod unsafety;
 mod usefulness;
@@ -72,8 +74,12 @@ pub struct Tables {
     derefed: HashSet<ExprId>,
     /// The function each method call `x.f(args)` calls (ADR 0114). Its
     /// receiver is made from `x` as that function's receiver says, and from
-    /// `*x` when `x` is in `derefed`.
+    /// `*x` when `x` is in `derefed`. A call `A::f(args)` through a type value
+    /// has its function here too, with no receiver of its own (ADR 0130).
     methods: HashMap<ExprId, FnId>,
+    /// The index of the field that each field written in a literal `A { .. }`
+    /// through a type value gives, in the order written (ADR 0130).
+    literal_fields: HashMap<ExprId, Vec<u32>>,
     /// The bit-field struct and the field index of each access to a bit
     /// field, read or written (ADR 0059).
     bit_fields: HashMap<ExprId, (BitStructId, u32)>,
@@ -136,6 +142,24 @@ impl Tables {
     /// The function that the method call `id` calls (ADR 0114).
     pub fn method(&self, id: ExprId) -> FnId {
         self.methods[&id]
+    }
+
+    /// The function that the call `id` through a type value, `A::f(args)`,
+    /// calls, if it names one and not a variant (ADR 0130).
+    pub fn type_path_fn(&self, id: ExprId) -> Option<FnId> {
+        self.methods.get(&id).copied()
+    }
+
+    /// The enum and the variant that the expression `id` through a type value,
+    /// `A::V` or `A::V(args)`, names, if it names one (ADR 0130).
+    pub fn type_path_variant(&self, id: ExprId) -> Option<(EnumId, u32)> {
+        self.variants.get(&id).copied()
+    }
+
+    /// The index of the field that each field written in the literal `id`
+    /// through a type value gives, in the order written (ADR 0130).
+    pub fn literal_fields(&self, id: ExprId) -> &[u32] {
+        self.literal_fields.get(&id).map_or(&[], Vec::as_slice)
     }
 
     /// The type of the place that the base `id` of a field, an index or a
@@ -1178,6 +1202,29 @@ impl Checker<'_, '_> {
             ExprKind::MadeVariant(made, index, args) => {
                 self.made_variant(f, expr, *made, *index, args.as_deref())
             }
+            // Through a constant or a `comptime` parameter of type `type`:
+            // what it names is found in the instance (ADR 0130).
+            ExprKind::TypePath {
+                ty,
+                ty_span,
+                name,
+                name_span,
+                args,
+            } => {
+                let path = Through {
+                    ty: *ty,
+                    ty_span: *ty_span,
+                    name,
+                    name_span: *name_span,
+                };
+                self.type_path(f, expr, path, args.as_deref())
+            }
+            ExprKind::TypeLit {
+                ty,
+                ty_span,
+                fields,
+                rest,
+            } => self.type_lit(f, expr, *ty, *ty_span, fields, *rest),
             ExprKind::PtrTy { pointee, .. } => self.ptr_type(f, pointee),
             ExprKind::AppliedTy(_, args) => self.applied_type(f, args),
             ExprKind::Array(elems)

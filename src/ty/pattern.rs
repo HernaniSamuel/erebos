@@ -508,23 +508,24 @@ impl Checker<'_, '_> {
             }
             return None;
         };
-        self.reachable_variant(f, enum_id, name, name_span, true);
+        self.reachable_variant(f, enum_id, &format!(".{name}"), name_span, true);
         self.q.tables[self.instance]
             .pattern_variants
             .insert(id, (enum_id, index));
         self.variant_pattern(f, pattern, ty, enum_id, index, subs)
     }
 
-    /// Reports `.name`, written at `span` in the body `f`, in a pattern if
-    /// `pattern`, which names a variant of the enum `id`, if that enum is
-    /// not reachable from the module of `f`: only there may its variants be
-    /// named (ADR 0050). It still names the variant, so nothing more is
-    /// reported about it.
+    /// Reports `written`, a variant as it is written (`.name`, or `A::name`
+    /// through a type value, ADR 0130), at `span` in the body `f`, in a
+    /// pattern if `pattern`, which names a variant of the enum `id`, if that
+    /// enum is not reachable from the module of `f`: only there may its
+    /// variants be named (ADR 0050). It still names the variant, so nothing
+    /// more is reported about it.
     pub(super) fn reachable_variant(
         &mut self,
         f: &Fn,
         id: EnumId,
-        name: &str,
+        written: &str,
         span: Span,
         pattern: bool,
     ) {
@@ -541,7 +542,7 @@ impl Checker<'_, '_> {
         let mut diag = Diagnostic::error(
             "ty::private-variant",
             format!(
-                "`.{name}` names a variant of `{}`, which cannot be named here",
+                "`{written}` names a variant of `{}`, which cannot be named here",
                 def.name
             ),
         )

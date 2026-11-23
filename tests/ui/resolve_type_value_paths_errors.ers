@@ -1,0 +1,57 @@
+// emit: hir
+// A path through a constant that is no type value stays what it was (ADR
+// 0130): a constant of another type, a `comptime` parameter that is no type, a
+// function and a variable are not before `::`. In a pattern, a path through a
+// type value is not resolved: `resolve::not-an-enum` for a constant, and
+// `resolve::unknown-path` for a `comptime` parameter, which no module has.
+const Byte: type = u8;
+const N: u32 = 3;
+
+struct Point {
+    x: i32,
+}
+
+impl Point {
+    fn new(x: i32) -> Point {
+        Point { x: x }
+    }
+}
+
+enum Mode: u8 {
+    Idle = 0,
+    Busy(u8) = 1,
+}
+
+const M: type = Mode;
+const P: type = Point;
+
+fn not_a_type_value(comptime K: usize, comptime T: type, flag: bool) {
+    let a: Point = N::new(1);
+    let b: Point = K::new(1);
+    let c: Point = N { x: 1 };
+    let d: Point = K { x: 1 };
+    let e: Mode = N::Idle;
+    let f: Point = flag::new(1);
+    let g: Point = Missing::new(1);
+    let h: Point = types::Point::new(1);
+    let i: Point = Byte::new::more(1);
+    let j: Point = Point::new::more(1);
+    let k: Point = T::new::more(1);
+}
+
+fn patterns(comptime E: type, m: Mode) -> u8 {
+    match m {
+        M::Idle => 0,
+        _ => 1,
+    }
+}
+
+fn parameter_patterns(comptime E: type, m: Mode) -> u8 {
+    match m {
+        E::Idle => 0,
+        _ => 1,
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

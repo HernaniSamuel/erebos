@@ -2,6 +2,7 @@
 //! types become resolved [`Ty`]s, and every expression gets an [`ExprId`]
 //! that later layers use as a key.
 
+pub mod literal;
 mod lower;
 
 pub use lower::lower;
@@ -1949,6 +1950,29 @@ pub enum ExprKind {
     /// arguments if written with parentheses (ADR 0130): as `Variant`, of the
     /// enum the instance's type is.
     MadeVariant(MadeTypeId, u32, Option<Vec<Expr>>),
+    /// `A::name(args)`, or `A::name` without parentheses, where `A` is a
+    /// constant of type `type` or a `comptime` parameter of type `type`, alone
+    /// or behind a path of modules (ADR 0130). `ty` is the body computing the
+    /// type value, written at `ty_span`; what `name` is, a function of the
+    /// type, or a variant of the enum it is, is found by type checking in each
+    /// instance, which records it.
+    TypePath {
+        ty: Ty,
+        ty_span: Span,
+        name: String,
+        name_span: Span,
+        args: Option<Vec<Expr>>,
+    },
+    /// `A { field: value, ... }`, with `A` as in `TypePath` (ADR 0130): each
+    /// field by its name, with the span of the name, in the order written;
+    /// type checking finds the struct and the index of each field. `rest` is
+    /// the span of a `..` ending the literal.
+    TypeLit {
+        ty: Ty,
+        ty_span: Span,
+        fields: Vec<(String, Span, Expr)>,
+        rest: Option<Span>,
+    },
 }
 
 /// An `asm` expression (ADR 0079), with its names resolved: the type
@@ -2114,6 +2138,7 @@ impl Expr {
             | ExprKind::Variant(_, _, None)
             | ExprKind::ContextVariant(_, _, None)
             | ExprKind::MadeVariant(_, _, None)
+            | ExprKind::TypePath { args: None, .. }
             | ExprKind::Local(_)
             | ExprKind::ComptimeParam(_)
             | ExprKind::MadeType(_)
@@ -2132,9 +2157,17 @@ impl Expr {
             | ExprKind::AppliedTy(_, args)
             | ExprKind::Variant(_, _, Some(args))
             | ExprKind::MadeVariant(_, _, Some(args))
+            | ExprKind::TypePath {
+                args: Some(args), ..
+            }
             | ExprKind::ContextVariant(_, _, Some(args)) => {
                 for arg in args {
                     arg.walk(f);
+                }
+            }
+            ExprKind::TypeLit { fields, .. } => {
+                for (_, _, value) in fields {
+                    value.walk(f);
                 }
             }
             ExprKind::Repeat(e, _)

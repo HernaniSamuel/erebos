@@ -11,8 +11,8 @@ use super::{Checker, PlaceInfo, is_copy};
 /// The functions of a type, and the module they are visible from (ADR 0113):
 /// where the type is declared, and whether a path written in the module of the
 /// call can name the type.
-struct TypeFns<'h> {
-    fns: &'h [FnId],
+pub(super) struct TypeFns<'h> {
+    pub(super) fns: &'h [FnId],
     module: ModuleId,
     reachable: bool,
 }
@@ -21,7 +21,7 @@ impl Checker<'_, '_> {
     /// The functions of the type `ty`, if it is one that can have any: a
     /// struct, a bit-field struct, an enum or a peripheral type (ADR 0113).
     /// `from` is the module the call is written in.
-    fn type_fns(&self, ty: Ty, from: ModuleId) -> Option<TypeFns<'_>> {
+    pub(super) fn type_fns(&self, ty: Ty, from: ModuleId) -> Option<TypeFns<'_>> {
         let hir = self.hir;
         Some(match ty {
             Ty::Struct(s) => {
@@ -125,7 +125,7 @@ impl Checker<'_, '_> {
 
     /// Checks the arguments of a call that has no function to check them
     /// against: against `{error}`, which keeps them quiet.
-    fn unchecked_args(&mut self, f: &Fn, args: &[Expr]) {
+    pub(super) fn unchecked_args(&mut self, f: &Fn, args: &[Expr]) {
         for arg in args {
             self.check(f, arg, Some(Ty::Error));
         }
@@ -134,7 +134,7 @@ impl Checker<'_, '_> {
     /// Whether the function `target` of the type `ty` is visible in `from`
     /// (ADR 0050, 0113): a private one where a private item of the type's
     /// module would be, a `pub` one wherever the type is reachable.
-    fn fn_visible(&self, target: &Fn, ty: Ty, from: ModuleId) -> bool {
+    pub(super) fn fn_visible(&self, target: &Fn, ty: Ty, from: ModuleId) -> bool {
         let Some(type_fns) = self.type_fns(ty, from) else {
             return true;
         };
@@ -311,7 +311,7 @@ impl Checker<'_, '_> {
     }
 
     /// Whether the type `ty` has a field, or a register, named `name`.
-    fn has_field(&self, ty: Ty, name: &str) -> bool {
+    pub(super) fn has_field(&self, ty: Ty, name: &str) -> bool {
         let hir = self.hir;
         match ty {
             Ty::Struct(s) => (self.q.struct_def(s.id).fields.iter()).any(|f| f.name == name),
@@ -352,7 +352,7 @@ impl Checker<'_, '_> {
 
     /// `ty::private-method`: `target`, a function of the type `ty`, is not
     /// visible in the module `from` where it is called (ADR 0050, 0113).
-    fn private_method(&mut self, target: &Fn, ty: Ty, name_span: Span, from: ModuleId) {
+    pub(super) fn private_method(&mut self, target: &Fn, ty: Ty, name_span: Span, from: ModuleId) {
         let hir = self.hir;
         let diag = match target.vis {
             Visibility::Private => Diagnostic::error(

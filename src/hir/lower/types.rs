@@ -455,8 +455,14 @@ impl Lowerer<'_> {
     /// The type that the body computing `kind`, written at `path`, is the
     /// value of (ADR 0125).
     fn computed_path(&mut self, path: &ast::Path, kind: ExprKind) -> Ty {
-        let id = self.computed_body(path.span, "type", Ty::Type, Comptime::Type, |this| {
-            this.new_expr(kind, path.span)
+        self.computed_value(path.span, kind)
+    }
+
+    /// The type that the body computing `kind`, written at `span`, is the value
+    /// of (ADR 0125): the type a path through a type value names (ADR 0130).
+    pub(super) fn computed_value(&mut self, span: Span, kind: ExprKind) -> Ty {
+        let id = self.computed_body(span, "type", Ty::Type, Comptime::Type, |this| {
+            this.new_expr(kind, span)
         });
         Ty::Computed(id)
     }

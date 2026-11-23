@@ -510,5 +510,22 @@ fn expr_label(q: &Queries, instance: InstanceId, f: &Fn, expr: &Expr) -> String 
             }
             None => "made variant".to_owned(),
         },
+        // Through a type value, with what it names in the instance (ADR 0130).
+        ExprKind::TypePath { name, .. } => {
+            match (
+                q.tables[instance].type_path_fn(expr.id),
+                q.tables[instance].type_path_variant(expr.id),
+            ) {
+                (Some(callee), _) => format!("call {}", hir.fn_(callee).path),
+                (None, Some((id, index))) => {
+                    format!("variant {}", q.enum_def(id).variant_path(index as usize))
+                }
+                (None, None) => format!("type path {name}"),
+            }
+        }
+        ExprKind::TypeLit { .. } => match q.tables[instance].expr_ty(expr.id) {
+            Ty::Struct(s) => format!("struct {}", s.name),
+            _ => "type literal".to_owned(),
+        },
     }
 }

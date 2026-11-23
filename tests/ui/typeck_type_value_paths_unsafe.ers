@@ -1,0 +1,67 @@
+// emit: typeck
+// A call through a type value to an `unsafe fn` is an unsafe operation as any
+// other call to one is (ADR 0119, 0130): `ty::unsafe-required` outside an
+// `unsafe` block, one error per call, whether the function is of a declared
+// type or of a made one, named through a constant or a `comptime` parameter.
+// Inside a block it is accepted, and the block is used.
+struct Counter {
+    n: u32,
+}
+
+impl Counter {
+    unsafe fn make(n: u32) -> Counter {
+        Counter { n: n }
+    }
+
+    fn safe(n: u32) -> Counter {
+        Counter { n: n }
+    }
+}
+
+fn Cell(comptime T: type) -> type {
+    struct {
+        v: T,
+
+        unsafe fn make(v: T) -> Self {
+            Self { v: v }
+        }
+    }
+}
+
+const C: type = Counter;
+const Cells: type = Cell(u8);
+
+// Safe to call: the call inside it is in a block.
+fn build(comptime T: type) -> T {
+    unsafe { T::make(0) }
+}
+
+fn unprotected() -> u32 {
+    let a: Counter = C::make(1);
+    let b: Cells = Cells::make(2);
+    let c: Counter = C::safe(3);
+    let d: Counter = build(Counter);
+    let e: Counter = through(Counter);
+    a.n
+}
+
+fn protected() -> u32 {
+    let a: Counter = unsafe { C::make(1) };
+    let b: Cells = unsafe { Cells::make(2) };
+    let d: Counter = build(Counter);
+    let e: Counter = unsafe { through(Counter) };
+    a.n
+}
+
+// The body of an `unsafe fn` is not a block.
+unsafe fn through(comptime T: type) -> T {
+    T::make(0)
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

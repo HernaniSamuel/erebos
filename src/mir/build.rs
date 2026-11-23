@@ -881,6 +881,44 @@ impl Builder<'_, '_> {
                 let (id, index) = self.q.tables[self.instance].variant(expr.id);
                 self.variant(ty, id, index, args)
             }
+            // `A::f(..)` and `A::V(..)` through a type value: a call of the
+            // function type checking found in the instance, or the variant
+            // (ADR 0130).
+            hir::ExprKind::TypePath { args, .. } => {
+                match self.q.tables[self.instance].type_path_fn(expr.id) {
+                    Some(function) => {
+                        let args = args.as_deref().unwrap_or_default();
+                        let (callee, runtime) = self.callee_of(expr, function, 0, args);
+                        let args = self.operands_of(&runtime);
+                        let dest = self.result_place(ty);
+                        self.call(dest, callee, args);
+                        self.read_result(dest)
+                    }
+                    None => {
+                        let (id, index) = self.q.tables[self.instance].variant(expr.id);
+                        self.variant(ty, id, index, args)
+                    }
+                }
+            }
+            // `A { .. }` through a type value: the literal of the struct it
+            // is in the instance, each field at the index type checking found
+            // (ADR 0130).
+            hir::ExprKind::TypeLit { fields, .. } => {
+                let value = Place::local(self.new_local(ty, None));
+                let indices = self.q.tables[self.instance]
+                    .literal_fields(expr.id)
+                    .to_vec();
+                for (index, (_, _, init)) in indices.iter().zip(fields) {
+                    let init = self.expr(init);
+                    self.assign(value.project(PlaceElem::Field(*index)), Rvalue::Use(init));
+                }
+                if let Ty::Struct(s) = ty
+                    && s.def().linear
+                {
+                    self.push(Statement::New(value, self.span));
+                }
+                self.read(value)
+            }
             // Resolved by type checking, as `E::V` is by name (ADR 0044).
             hir::ExprKind::ContextVariant(_, _, args) => {
                 let (id, index) = self.q.tables[self.instance].variant(expr.id);
@@ -2461,6 +2499,12 @@ impl Builder<'_, '_> {
                 if args.as_ref().is_none_or(|args| args.is_empty()) =>
             {
                 Some(self.q.tables[self.instance].variant(expr.id))
+            }
+            // `A::V` through a type value, when it names a variant.
+            hir::ExprKind::TypePath { args, .. }
+                if args.as_ref().is_none_or(|args| args.is_empty()) =>
+            {
+                self.q.tables[self.instance].type_path_variant(expr.id)
             }
             _ => None,
         }
