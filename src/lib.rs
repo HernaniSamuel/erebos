@@ -2,7 +2,6 @@
 //! output of the layer before it.
 
 pub mod analysis;
-pub mod builtin;
 pub mod codegen;
 pub mod diag;
 pub mod driver;

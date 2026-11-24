@@ -1,0 +1,77 @@
+// emit: ast
+// What does not parse as a path through a call (ADR 0140): the text before `::`
+// is a path and its arguments, or such a call followed by others. After a
+// method call, parentheses, an index, a variant named by its context, a
+// literal or a block, `::` is no token anything takes. A name is needed after
+// `::`, and a name without arguments is no type to take `::` again. In a
+// pattern, a call before `::` is not one. The parser resumes at the next item,
+// so each case has a function.
+fn after_a_method_call() {
+    x.f()::g();
+}
+
+fn after_parentheses() {
+    (Ring(u8, 8))::new(0);
+}
+
+fn after_an_index() {
+    items[0]::g();
+}
+
+fn after_a_context_variant() {
+    .None(1)::g();
+}
+
+fn after_a_literal() {
+    1::g();
+}
+
+fn after_a_block() {
+    {}::g();
+}
+
+fn no_name_in_an_argument() {
+    h(Ring(u8, 8)::new(0)::);
+}
+
+fn no_name() {
+    Ring(u8, 8)::;
+}
+
+fn no_name_after_a_call() {
+    Ring(u8, 8)::new(0)::;
+}
+
+fn not_a_name() {
+    Ring(u8, 8)::(1);
+}
+
+fn after_a_name() {
+    Option(u32)::None::x;
+}
+
+fn after_a_name_with_parentheses() {
+    Ring(u8, 8)::new::f();
+}
+
+fn in_a_pattern(x: Option(u8)) {
+    match x {
+        Option(u8)::None => {}
+        _ => {}
+    }
+}
+
+fn in_a_pattern_with_values(x: Option(u8)) {
+    match x {
+        Option(u8)::Some(let v: u8) => {}
+        _ => {}
+    }
+}
+
+fn a_literal_after_a_call() {
+    Ring(u8, 8) { count: 0 };
+}
+
+fn a_literal_after_a_path() {
+    Ring(u8, 8)::new(0) { count: 0 };
+}

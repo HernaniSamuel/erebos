@@ -1227,8 +1227,8 @@ impl fmt::Debug for Variants {
 impl EnumDef {
     /// Whether it is an instance of `core::Option` or `core::Result`
     /// (ADR 0139), made from their definitions in `core`: no diagnostic points
-    /// into `core`, so it has no span of its own, its variants have no path and
-    /// its values are known. Every other enum, declared or made by a function of
+    /// into `core`, so it has no span of its own, its variants are shown as `.V`
+    /// and its values are known. Every other enum, declared or made by a function of
     /// the program, has the span of its name or of its `enum` keyword.
     pub fn of_core(&self) -> bool {
         self.name_span.is_none()
@@ -1241,7 +1241,7 @@ impl EnumDef {
     }
 
     /// How diagnostics write its variant `index`: `E::V`, or `.V` for a
-    /// variant of `Option` or `Result`, which has no path (ADR 0044, 0139).
+    /// variant of `Option` or `Result` (ADR 0044, 0139, 0140).
     pub fn variant_path(&self, index: usize) -> String {
         let variant = &self.variants[index].name;
         if self.of_core() {

@@ -42,10 +42,12 @@ type the next name is looked up in, `Pair(u8, u16)::First()::max()`.
 - **What comes before `::` is a type position** (ADR 0125): it is read, checked
   and evaluated exactly as the same text is in `let x: Ring(u8, 8)`. So its
   value is required at compile time and may name constants and `comptime`
-  parameters, and no variable (`ty::not-comptime`), for `Option(t)` too; a call
-  of a function that does not return `type`, of a variant or of a built-in such
-  as `len` has the error it has there (`ty::not-a-type`, ...). It needs no
-  `comptime`, and is not `ty::type-at-run-time`.
+  parameters, and no variable: `ty::not-comptime` in the arguments of a type
+  function, and `resolve::unknown-type` in those of `Option` and `Result`,
+  which are read as types, as in `let a: Option(t)`; a call of a function that
+  does not return `type`, of a variant or of a built-in such as `len` has the
+  error it has there (`ty::not-a-type`, ...). It needs no `comptime`, and is not
+  `ty::type-at-run-time`.
 - **What comes after is ADR 0130's path through a type value**, resolved in type
   checking, in each instance, with its rules, codes and visibility:
   `ty::unknown-method`, `ty::unknown-variant`, `ty::wrong-payload-count`,
@@ -150,9 +152,9 @@ members of a made type.
   declared type that a type function returns; generic arguments of the function
   itself (`Ring(u8, 8)::get(3)`); in a generic function, with arguments that
   name its parameters; each code above, with the instance's chain; a variable in
-  the arguments (`ty::not-comptime`), `Option(t)::None` with a variable
-  included; a call that gives `u8`, with `::f()`; a call of a function that
-  returns `u32`; `P::First()`, `T::First()` and `Pair(..)::First()` as the type
+  the arguments of a type function (`ty::not-comptime`), and `Option(t)::None`
+  with a variable (`resolve::unknown-type`, as in a type position); a call that
+  gives `u8`, with `::f()`; a call of a function that returns `u32`; `P::First()`, `T::First()` and `Pair(..)::First()` as the type
   of a parameter, a return, a `let`, a field of another type, a length's
   `size_of` and a `comptime` parameter, and `Self::First()` in the signature and
   the body of a function of a made type; one that returns a value of type `u32`

@@ -1,0 +1,50 @@
+// emit: hir
+// A path through a call (ADR 0140) is a path through a type value (ADR 0130)
+// whose type is written as a type position writes it: the first call is a
+// type, `Option(u32)` or a call of a function that returns `type`, and each
+// call after it is a body of its own that computes the type its function gives.
+// What the last name is, a function, a variant or nothing, is not decided here:
+// a name no type has is accepted in a function nobody calls, as any path
+// through a type value is. `core::Option` and the name a `use` gives it make
+// the same type as `Option` does.
+use core::Result as Res;
+
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct {
+        slots: [T; N],
+
+        pub fn new(fill: T) -> Self {
+            Self { slots: [fill; N] }
+        }
+
+        pub fn Element() -> type {
+            T
+        }
+    }
+}
+
+const Width: usize = 8;
+
+fn forms() {
+    let a: u8 = Ring(u8, 8)::new(0);
+    let b: u8 = Ring(u8, Width)::new(0);
+    let c: u8 = Ring(Ring(u8, 2), 4)::new(0);
+    let d: u8 = Ring(u8, 8)::Element()::new(0);
+    let e: u8 = Ring(u8, 8)::Element()::Element()::new(0);
+    let f: u8 = Option(u32)::None;
+    let g: u8 = Option(u32)::Some(3);
+    let h: u8 = Result(u8, !)::Ok(1);
+    let i: u8 = core::Option(u32)::None;
+    let j: u8 = Res(u8, u16)::Err(1);
+    let k: u8 = Option(Ring(u8, 8)::Element())::None;
+}
+
+// Never called: nothing looks the name up.
+fn unknown_name() {
+    let a: u8 = Ring(u8, 8)::nothing(1);
+    let b: u8 = Ring(u8, 8)::Nothing;
+    let c: u8 = Option(u8)::Missing;
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

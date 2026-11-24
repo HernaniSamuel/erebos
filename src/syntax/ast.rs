@@ -586,6 +586,27 @@ pub struct Expr {
     pub span: Span,
 }
 
+/// `path(args)` followed by calls of the types it gives, `::name(args)`: what a
+/// path through a call begins with (ADR 0140).
+#[derive(Debug)]
+pub struct TypeCall {
+    pub path: Path,
+    pub args: Vec<Expr>,
+    /// The `)` that closes `args`.
+    pub close: Span,
+    /// The calls after the first, each of a function of the type before it.
+    pub then: Vec<TypeCallThen>,
+}
+
+/// `::name(args)` in a [`TypeCall`].
+#[derive(Debug)]
+pub struct TypeCallThen {
+    pub name: Ident,
+    pub args: Vec<Expr>,
+    /// The `)` that closes `args`.
+    pub close: Span,
+}
+
 #[derive(Debug)]
 pub enum ExprKind {
     /// Integer literal; `value` is `None` if the lexer rejected it.
@@ -627,6 +648,15 @@ pub enum ExprKind {
     /// `Enum::Variant(args)` (ADR 0039). What the path names is resolved
     /// later.
     Call(Path, Vec<Expr>),
+    /// A call followed by `::` and a name: `Ring(u8, 8)::new(0)`,
+    /// `Option(u32)::None`, `Pair(u8, u16)::First()::max()` (ADR 0140). `head`
+    /// is the type the calls give, read as a type position is, `name` what is
+    /// named in it, with `args` if written with parentheses.
+    CallPath {
+        head: TypeCall,
+        name: Ident,
+        args: Option<Vec<Expr>>,
+    },
     /// `Name { field: value, ... }`, fields in the order written, and the
     /// span of a final `..`, which leaves the other fields out (ADR 0059).
     StructLit(Path, Vec<FieldInit>, Option<Span>),

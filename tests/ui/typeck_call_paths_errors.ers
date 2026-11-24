@@ -1,0 +1,125 @@
+// emit: typeck
+// What type checking rejects in a path through a call (ADR 0140): the codes of
+// a path through a constant (ADR 0130) for what is named in the type, each in
+// every instance that has it, with the chain, and the errors of a type
+// position for what the calls give: a function that does not return `type`
+// (`ty::not-a-type`), a type function that fails, reported once. (A variable
+// in the arguments is `ty::not-comptime`, found in lowering:
+// `resolve_call_paths_errors.ers`.)
+mod other {
+    pub fn Pair(comptime T: type) -> type {
+        struct {
+            pub a: T,
+
+            pub fn new(v: T) -> Self {
+                Self { a: v }
+            }
+
+            fn private() -> u8 {
+                0
+            }
+        }
+    }
+
+    enum Hid: u8 {
+        A = 0,
+        B(u8) = 1,
+    }
+
+    pub fn Hidden() -> type {
+        Hid
+    }
+}
+
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct {
+        slots: [T; N],
+
+        pub fn new(fill: T) -> Self {
+            Self { slots: [fill; N] }
+        }
+    }
+}
+
+fn Byte() -> type {
+    u8
+}
+
+fn Number() -> u32 {
+    1
+}
+
+fn Unit() {
+}
+
+fn Broken(comptime N: usize) -> type {
+    let a: [u8; N] = true;
+    u8
+}
+
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+    }
+}
+
+fn names() {
+    Ring(u8, 8)::missing(1);
+    Ring(u8, 8)::Missing;
+    Ring(u8, 8)::new;
+    Slot(u8)::Missing;
+    Slot(u8)::Missing(1);
+    Slot(u8)::Free(1);
+    Slot(u8)::Used;
+    Slot(u8)::Used(1, 2);
+    Slot(u8)::Used(true);
+    Option(u8)::Missing;
+    Option(u8)::Some(1, 2);
+    Option(u8)::Some(true);
+    Result(u8, u16)::Err;
+    Result(u8, u16)::new(1);
+    Byte()::f();
+    Byte()::V;
+}
+
+fn arguments() {
+    Ring(u8, 8)::new();
+    Ring(u8, 8)::new(1, 2);
+    Ring(u8, 8)::new(true);
+}
+
+fn visibility() {
+    other::Pair(u8)::private();
+    other::Hidden()::A;
+    other::Hidden()::B(1);
+}
+
+fn not_types() {
+    Number()::f();
+    Number()::V;
+    Unit()::f();
+    Slot(Number())::Free;
+}
+
+fn failures() {
+    Broken(3)::f();
+    Broken(3)::g();
+    Slot(Broken(3)::f())::Free;
+}
+
+fn in_instances(comptime T: type) {
+    T::missing(1);
+    Slot(T)::Missing;
+    Ring(T, 2)::missing();
+}
+
+entry fn main() -> ! {
+    in_instances(u8);
+    in_instances(bool);
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

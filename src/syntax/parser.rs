@@ -1,7 +1,6 @@
 //! Recursive-descent parser (ADR 0004). Errors are reported and the parser
 //! resynchronizes at the next item, so one run reports several errors.
 
-use crate::builtin::{builtin_variant_help, is_builtin_enum};
 use crate::diag::{Diagnostic, Diagnostics};
 use crate::span::Span;
 use crate::syntax::ast::{
@@ -11,7 +10,8 @@ use crate::syntax::ast::{
     Let, LogicalOp, MadeType, MadeTypeKind, MemoryDecl, ModDecl, Param, Path, Pattern, PatternKind,
     PeripheralDecl, PeripheralTypeDecl, Placement, PlacementKind, ReadEffect, Receiver,
     ReceiverKind, RegionDecl, RegisterDecl, StaticDecl, Stmt, StrLit, StructDecl, SymTarget, Ty,
-    TyKind, UnOp, UseDecl, UseName, VariantDecl, Visibility, WriteAction, WriteEffect,
+    TyKind, TypeCall, TypeCallThen, UnOp, UseDecl, UseName, VariantDecl, Visibility, WriteAction,
+    WriteEffect,
 };
 use crate::syntax::lexer;
 use crate::syntax::token::{Token, TokenKind};
@@ -24,7 +24,6 @@ pub fn parse(text: &str, tokens: &[Token], diags: &mut Diagnostics) -> File {
         pos: 0,
         diags,
         no_struct: false,
-        after_builtin_call: None,
         depth: 0,
         module_depth: None,
     };
@@ -69,10 +68,6 @@ struct Parser<'a> {
     /// Set while parsing the condition of `if` or `while`, where `{` opens
     /// the body: `if x == y { ... }` is not a struct literal `y { ... }`.
     no_struct: bool,
-    /// The position of the token after the last call to a function named
-    /// `Option` or `Result`, and that name: a `::` there is reported with
-    /// the help of `builtin_variant_help`.
-    after_builtin_call: Option<(usize, String)>,
     /// How many `{` the tokens consumed so far leave open.
     depth: usize,
     /// Inside the body of a module, the `depth` of its items: a `}` met
@@ -244,25 +239,13 @@ impl Parser<'_> {
         if found.kind == TokenKind::String {
             return self.string_outside_asm(found.span);
         }
-        let mut diag = Diagnostic::error(
-            "parser::unexpected-token",
-            format!("expected {what}, found {}", found.kind.describe()),
-        )
-        .label(span, format!("expected {what}"));
-        // `Option(u32)::None`, a path the variants of `Option` and `Result`
-        // do not have (ADR 0045).
-        if found.kind == TokenKind::ColonColon
-            && let Some((at, name)) = &self.after_builtin_call
-            && *at == self.pos
-        {
-            let variant = self
-                .tokens
-                .get(self.pos + 1)
-                .filter(|token| token.kind == TokenKind::Ident)
-                .map_or("", |token| &self.text[token.span.range()]);
-            diag = diag.help(builtin_variant_help(name, variant));
-        }
-        self.diags.push(diag);
+        self.diags.push(
+            Diagnostic::error(
+                "parser::unexpected-token",
+                format!("expected {what}, found {}", found.kind.describe()),
+            )
+            .label(span, format!("expected {what}")),
+        );
         Reported
     }
 
@@ -2647,12 +2630,10 @@ impl Parser<'_> {
                 if self.eat(TokenKind::LParen).is_some() {
                     let args = self.comma_list(Self::nested_expr)?;
                     let end = self.tokens[self.pos - 1].span;
-                    // `Option(u32)::None` is no path: an error at the `::`
-                    // shows the variant as `.None` (ADR 0045).
-                    if let Some(name) = path.as_single()
-                        && is_builtin_enum(&name.name)
-                    {
-                        self.after_builtin_call = Some((self.pos, name.name.clone()));
+                    // `Ring(u8, 8)::new(0)`, `Option(u32)::None`: a path
+                    // through the type the call gives (ADR 0140).
+                    if self.at(TokenKind::ColonColon) {
+                        return self.call_path(path, args, token.span, end);
                     }
                     return Ok(Expr {
                         span: token.span.to(end),
@@ -2768,6 +2749,53 @@ impl Parser<'_> {
 }
 
 impl Parser<'_> {
+    /// What follows the call `path(args)`, which ends at `close` and begins at
+    /// `start`, when a `::` comes next: calls of the types it gives, and the
+    /// name looked up in the last (ADR 0140). Anything else before a `::` is
+    /// not reached here, and stays an unexpected token.
+    fn call_path(
+        &mut self,
+        path: Path,
+        args: Vec<Expr>,
+        start: Span,
+        close: Span,
+    ) -> PResult<Expr> {
+        let mut head = TypeCall {
+            path,
+            args,
+            close,
+            then: Vec::new(),
+        };
+        loop {
+            self.expect(TokenKind::ColonColon)?;
+            let name = self.ident()?;
+            if self.eat(TokenKind::LParen).is_none() {
+                return Ok(Expr {
+                    span: start.to(name.span),
+                    kind: ExprKind::CallPath {
+                        head,
+                        name,
+                        args: None,
+                    },
+                });
+            }
+            let args = self.comma_list(Self::nested_expr)?;
+            let close = self.tokens[self.pos - 1].span;
+            if self.at(TokenKind::ColonColon) {
+                head.then.push(TypeCallThen { name, args, close });
+                continue;
+            }
+            return Ok(Expr {
+                span: start.to(close),
+                kind: ExprKind::CallPath {
+                    head,
+                    name,
+                    args: Some(args),
+                },
+            });
+        }
+    }
+
     /// The fields of a struct literal, `field: value, ...}` after its `{`,
     /// with an optional trailing comma or a final `..` (ADR 0059), whose
     /// span is the second value; consumes the `}`.

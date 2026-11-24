@@ -1,0 +1,285 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/resolve_call_paths_errors.ers
+---
+--- errors ---
+resolve::unknown-type
+
+  × unknown type `Missing`
+    ╭─[resolve_call_paths_errors.ers:28:17]
+ 27 │ fn before_the_call(x: u8) {
+ 28 │     let a: u8 = Missing(u8)::new(0);
+    ·                 ───┬───
+    ·                    ╰── not a type
+ 29 │     let b: u8 = missing::Ring(u8, 8)::new(0);
+    ╰────
+resolve::unknown-path
+
+  × cannot find `missing`
+    ╭─[resolve_call_paths_errors.ers:29:17]
+ 28 │     let a: u8 = Missing(u8)::new(0);
+ 29 │     let b: u8 = missing::Ring(u8, 8)::new(0);
+    ·                 ───┬───
+    ·                    ╰── not found in the root module
+ 30 │     let c: u8 = Width(u8)::new(0);
+    ╰────
+resolve::unknown-type
+
+  × unknown type `Width`
+    ╭─[resolve_call_paths_errors.ers:30:17]
+ 29 │     let b: u8 = missing::Ring(u8, 8)::new(0);
+ 30 │     let c: u8 = Width(u8)::new(0);
+    ·                 ──┬──
+    ·                   ╰── a constant, not a type
+ 31 │     let d: u8 = x(u8)::new(0);
+    ╰────
+resolve::unknown-type
+
+  × unknown type `x`
+    ╭─[resolve_call_paths_errors.ers:31:17]
+ 30 │     let c: u8 = Width(u8)::new(0);
+ 31 │     let d: u8 = x(u8)::new(0);
+    ·                 ┬
+    ·                 ╰── not a type
+ 32 │     let e: u8 = len(x)::new(0);
+    ╰────
+resolve::unknown-type
+
+  × unknown type `len`
+    ╭─[resolve_call_paths_errors.ers:32:17]
+ 31 │     let d: u8 = x(u8)::new(0);
+ 32 │     let e: u8 = len(x)::new(0);
+    ·                 ─┬─
+    ·                  ╰── not a type
+ 33 │ }
+    ╰────
+resolve::unknown-type
+
+  × unknown type `x`
+    ╭─[resolve_call_paths_errors.ers:32:21]
+ 31 │     let d: u8 = x(u8)::new(0);
+ 32 │     let e: u8 = len(x)::new(0);
+    ·                     ┬
+    ·                     ╰── not a type
+ 33 │ }
+    ╰────
+resolve::not-an-enum
+
+  × `Option` is not an enum
+    ╭─[resolve_call_paths_errors.ers:36:17]
+ 35 │ fn without_arguments() {
+ 36 │     let a: u8 = Option::None;
+    ·                 ───┬──
+    ·                    ╰── an enum only with its type arguments, as in `Option(T)`
+ 37 │     let b: u8 = Option::Some(1);
+    ╰────
+  help: write `Option(T)::None`, with the type's arguments, or `.None` where an `Option(T)` is
+        expected, and that type gives it its enum (ADR 0044, 0140)
+resolve::not-an-enum
+
+  × `Option` is not an enum
+    ╭─[resolve_call_paths_errors.ers:37:17]
+ 36 │     let a: u8 = Option::None;
+ 37 │     let b: u8 = Option::Some(1);
+    ·                 ───┬──
+    ·                    ╰── an enum only with its type arguments, as in `Option(T)`
+ 38 │     let c: u8 = Result::Ok(1);
+    ╰────
+  help: write `Option(T)::Some`, with the type's arguments, or `.Some` where an `Option(T)` is
+        expected, and that type gives it its enum (ADR 0044, 0140)
+resolve::not-an-enum
+
+  × `Result` is not an enum
+    ╭─[resolve_call_paths_errors.ers:38:17]
+ 37 │     let b: u8 = Option::Some(1);
+ 38 │     let c: u8 = Result::Ok(1);
+    ·                 ───┬──
+    ·                    ╰── an enum only with its type arguments, as in `Result(T, E)`
+ 39 │     let d: u8 = Result::Missing;
+    ╰────
+  help: write `Result(T, E)::Ok`, with the type's arguments, or `.Ok` where a `Result(T, E)` is
+        expected, and that type gives it its enum (ADR 0044, 0140)
+resolve::not-an-enum
+
+  × `Result` is not an enum
+    ╭─[resolve_call_paths_errors.ers:39:17]
+ 38 │     let c: u8 = Result::Ok(1);
+ 39 │     let d: u8 = Result::Missing;
+    ·                 ───┬──
+    ·                    ╰── an enum only with its type arguments, as in `Result(T, E)`
+ 40 │ }
+    ╰────
+  help: write `Result(T, E)::Ok`, with the type's arguments, or `.Ok` where a `Result(T, E)` is
+        expected, and that type gives it its enum (ADR 0044, 0140)
+resolve::type-argument-count
+
+  × `Option` takes 1 type argument, but 2 were given
+    ╭─[resolve_call_paths_errors.ers:43:17]
+ 42 │ fn argument_counts() {
+ 43 │     let a: u8 = Option(u8, u8)::None;
+    ·                 ───────┬──────
+    ·                        ╰── in this type
+ 44 │     let b: u8 = Result(u8)::Ok(1);
+    ╰────
+  help: it is written `Option(T)` (ADR 0045)
+resolve::type-argument-count
+
+  × `Result` takes 2 type arguments, but 1 was given
+    ╭─[resolve_call_paths_errors.ers:44:17]
+ 43 │     let a: u8 = Option(u8, u8)::None;
+ 44 │     let b: u8 = Result(u8)::Ok(1);
+    ·                 ─────┬────
+    ·                      ╰── in this type
+ 45 │     let c: u8 = Option()::None;
+    ╰────
+  help: it is written `Result(T, E)` (ADR 0045)
+resolve::type-argument-count
+
+  × `Option` takes 1 type argument, but none were given
+    ╭─[resolve_call_paths_errors.ers:45:17]
+ 44 │     let b: u8 = Result(u8)::Ok(1);
+ 45 │     let c: u8 = Option()::None;
+    ·                 ────┬───
+    ·                     ╰── in this type
+ 46 │     let d: u8 = u8(1)::new(0);
+    ╰────
+  help: it is written `Option(T)` (ADR 0045)
+resolve::type-argument-count
+
+  × `u8` takes no type arguments, but 1 was given
+    ╭─[resolve_call_paths_errors.ers:46:17]
+ 45 │     let c: u8 = Option()::None;
+ 46 │     let d: u8 = u8(1)::new(0);
+    ·                 ──┬──
+    ·                   ╰── in this type
+ 47 │ }
+    ╰────
+  help: only `Option(T)` and `Result(T, E)` take type arguments (ADR 0045)
+resolve::unknown-type
+
+  × unknown type `Missing`
+    ╭─[resolve_call_paths_errors.ers:50:24]
+ 49 │ fn arguments(x: u8) {
+ 50 │     let a: u8 = Option(Missing)::None;
+    ·                        ───┬───
+    ·                           ╰── not a type
+ 51 │     let b: u8 = Option(x)::None;
+    ╰────
+resolve::unknown-type
+
+  × unknown type `x`
+    ╭─[resolve_call_paths_errors.ers:51:24]
+ 50 │     let a: u8 = Option(Missing)::None;
+ 51 │     let b: u8 = Option(x)::None;
+    ·                        ┬
+    ·                        ╰── not a type
+ 52 │     let c: u8 = Ring(x, 8)::new(0);
+    ╰────
+ty::not-comptime
+
+  × `x` is only known at run time
+    ╭─[resolve_call_paths_errors.ers:52:22]
+ 51 │     let b: u8 = Option(x)::None;
+ 52 │     let c: u8 = Ring(x, 8)::new(0);
+    ·                      ┬
+    ·                      ╰── a variable of the running program, used at compile time
+ 53 │     let d: u8 = Ring(u8, x)::new(0);
+    ╰────
+  help: compile-time code can use constants, literals and function calls (ADR 0029)
+ty::not-comptime
+
+  × `x` is only known at run time
+    ╭─[resolve_call_paths_errors.ers:53:26]
+ 52 │     let c: u8 = Ring(x, 8)::new(0);
+ 53 │     let d: u8 = Ring(u8, x)::new(0);
+    ·                          ┬
+    ·                          ╰── a variable of the running program, used at compile time
+ 54 │     let e: u8 = Ring(u8, 8)::new(x);
+    ╰────
+  help: compile-time code can use constants, literals and function calls (ADR 0029)
+ty::not-comptime
+
+  × `x` is only known at run time
+    ╭─[resolve_call_paths_errors.ers:55:38]
+ 54 │     let e: u8 = Ring(u8, 8)::new(x);
+ 55 │     let f: u8 = Ring(u8, 8)::Element(x)::new(0);
+    ·                                      ┬
+    ·                                      ╰── a variable of the running program, used at compile time
+ 56 │     let g: u8 = Ring(u8, 8)::new(missing);
+    ╰────
+  help: compile-time code can use constants, literals and function calls (ADR 0029)
+resolve::unknown-name
+
+  × cannot find `missing` in this scope
+    ╭─[resolve_call_paths_errors.ers:56:34]
+ 55 │     let f: u8 = Ring(u8, 8)::Element(x)::new(0);
+ 56 │     let g: u8 = Ring(u8, 8)::new(missing);
+    ·                                  ───┬───
+    ·                                     ╰── not found
+ 57 │     let h: u8 = Slot(x)::Free;
+    ╰────
+ty::not-comptime
+
+  × `x` is only known at run time
+    ╭─[resolve_call_paths_errors.ers:57:22]
+ 56 │     let g: u8 = Ring(u8, 8)::new(missing);
+ 57 │     let h: u8 = Slot(x)::Free;
+    ·                      ┬
+    ·                      ╰── a variable of the running program, used at compile time
+ 58 │     let i: u8 = Slot(Slot(x))::Free;
+    ╰────
+  help: compile-time code can use constants, literals and function calls (ADR 0029)
+ty::not-comptime
+
+  × `x` is only known at run time
+    ╭─[resolve_call_paths_errors.ers:58:27]
+ 57 │     let h: u8 = Slot(x)::Free;
+ 58 │     let i: u8 = Slot(Slot(x))::Free;
+    ·                           ┬
+    ·                           ╰── a variable of the running program, used at compile time
+ 59 │     let j: u8 = Option(Ring(u8, x)::Element())::None;
+    ╰────
+  help: compile-time code can use constants, literals and function calls (ADR 0029)
+ty::not-comptime
+
+  × `x` is only known at run time
+    ╭─[resolve_call_paths_errors.ers:59:33]
+ 58 │     let i: u8 = Slot(Slot(x))::Free;
+ 59 │     let j: u8 = Option(Ring(u8, x)::Element())::None;
+    ·                                 ┬
+    ·                                 ╰── a variable of the running program, used at compile time
+ 60 │ }
+    ╰────
+  help: compile-time code can use constants, literals and function calls (ADR 0029)
+resolve::unknown-name
+
+  × cannot find `missing` in this scope
+    ╭─[resolve_call_paths_errors.ers:63:38]
+ 62 │ fn in_the_middle() {
+ 63 │     let a: u8 = Ring(u8, 8)::Element(missing)::new(0);
+    ·                                      ───┬───
+    ·                                         ╰── not found
+ 64 │     let b: u8 = Missing(u8)::Element()::new(0);
+    ╰────
+resolve::unknown-type
+
+  × unknown type `Missing`
+    ╭─[resolve_call_paths_errors.ers:64:17]
+ 63 │     let a: u8 = Ring(u8, 8)::Element(missing)::new(0);
+ 64 │     let b: u8 = Missing(u8)::Element()::new(0);
+    ·                 ───┬───
+    ·                    ╰── not a type
+ 65 │     let c: u8 = Option(u8, u8)::Element()::new(0);
+    ╰────
+resolve::type-argument-count
+
+  × `Option` takes 1 type argument, but 2 were given
+    ╭─[resolve_call_paths_errors.ers:65:17]
+ 64 │     let b: u8 = Missing(u8)::Element()::new(0);
+ 65 │     let c: u8 = Option(u8, u8)::Element()::new(0);
+    ·                 ───────┬──────
+    ·                        ╰── in this type
+ 66 │ }
+    ╰────
+  help: it is written `Option(T)` (ADR 0045)

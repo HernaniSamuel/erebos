@@ -1,0 +1,598 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_call_paths_errors.ers
+---
+--- errors ---
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_call_paths_errors.ers:56:22]
+ 55 │ fn Broken(comptime N: usize) -> type {
+ 56 │     let a: [u8; N] = true;
+    ·                      ──┬─
+    ·                        ╰── expected `[u8; 3]`, found `bool`
+ 57 │     u8
+    ╰────
+
+  in `Broken(3)`, called at typeck_call_paths_errors.ers:106:5
+ty::unknown-method
+
+  × `Ring(u8, 8)` has no function `missing`
+    ╭─[typeck_call_paths_errors.ers:68:18]
+ 67 │ fn names() {
+ 68 │     Ring(u8, 8)::missing(1);
+    ·     ─────┬─────  ───┬───
+    ·          │          ╰── no such function
+    ·          ╰── `Ring(u8, 8)`, named here
+ 69 │     Ring(u8, 8)::Missing;
+    ╰────
+  help: its functions are `new`
+ty::unknown-variant
+
+  × `Ring(u8, 8)` has no variant `Missing`
+    ╭─[typeck_call_paths_errors.ers:69:18]
+ 68 │     Ring(u8, 8)::missing(1);
+ 69 │     Ring(u8, 8)::Missing;
+    ·     ─────┬─────  ───┬───
+    ·          │          ╰── unknown variant
+    ·          ╰── `Ring(u8, 8)`, named here
+ 70 │     Ring(u8, 8)::new;
+    ╰────
+  help: `Ring(u8, 8)` is not an enum, so it has no variants (ADR 0130)
+ty::unknown-variant
+
+  × `Ring(u8, 8)` has no variant `new`
+    ╭─[typeck_call_paths_errors.ers:70:18]
+ 69 │     Ring(u8, 8)::Missing;
+ 70 │     Ring(u8, 8)::new;
+    ·     ─────┬─────  ─┬─
+    ·          │        ╰── unknown variant
+    ·          ╰── `Ring(u8, 8)`, named here
+ 71 │     Slot(u8)::Missing;
+    ╰────
+  help: `new` is a function of `Ring(u8, 8)`, which is not a value: call it, `A::new(...)` (ADR
+        0130)
+ty::unknown-variant
+
+  × `Slot(u8)` has no variant `Missing`
+    ╭─[typeck_call_paths_errors.ers:71:15]
+ 60 │ fn Slot(comptime T: type) -> type {
+ 61 │     enum: u8 {
+    ·     ──┬─
+    ·       ╰── `Slot(u8)` is declared here
+ 62 │         Free = 0,
+ 63 │         Used(T) = 1,
+ 64 │     }
+ 65 │ }
+ 66 │ 
+ 67 │ fn names() {
+ 68 │     Ring(u8, 8)::missing(1);
+ 69 │     Ring(u8, 8)::Missing;
+ 70 │     Ring(u8, 8)::new;
+ 71 │     Slot(u8)::Missing;
+    ·     ────┬───  ───┬───
+    ·         │        ╰── unknown variant
+    ·         ╰── `Slot(u8)`, named here
+ 72 │     Slot(u8)::Missing(1);
+    ╰────
+  help: its variants are `Free`, `Used`
+ty::unknown-method
+
+  × `Slot(u8)` has no function or variant `Missing`
+    ╭─[typeck_call_paths_errors.ers:72:15]
+ 71 │     Slot(u8)::Missing;
+ 72 │     Slot(u8)::Missing(1);
+    ·     ────┬───  ───┬───
+    ·         │        ╰── no such function or variant
+    ·         ╰── `Slot(u8)`, named here
+ 73 │     Slot(u8)::Free(1);
+    ╰────
+  help: its variants are `Free`, `Used`
+ty::wrong-payload-count
+
+  × `Slot(u8)::Free` carries no values, but 1 was given
+    ╭─[typeck_call_paths_errors.ers:73:5]
+ 61 │     enum: u8 {
+ 62 │         Free = 0,
+    ·         ──┬─
+    ·           ╰── declared here
+ 63 │         Used(T) = 1,
+ 64 │     }
+ 65 │ }
+ 66 │ 
+ 67 │ fn names() {
+ 68 │     Ring(u8, 8)::missing(1);
+ 69 │     Ring(u8, 8)::Missing;
+ 70 │     Ring(u8, 8)::new;
+ 71 │     Slot(u8)::Missing;
+ 72 │     Slot(u8)::Missing(1);
+ 73 │     Slot(u8)::Free(1);
+    ·     ────────┬────────
+    ·             ╰── in this variant
+ 74 │     Slot(u8)::Used;
+    ╰────
+  help: a variant without payload is named without parentheses: `Slot(u8)::Free` (ADR 0039)
+ty::wrong-payload-count
+
+  × `Slot(u8)::Used` carries 1 value, but none are given
+    ╭─[typeck_call_paths_errors.ers:74:5]
+ 62 │         Free = 0,
+ 63 │         Used(T) = 1,
+    ·         ──┬─
+    ·           ╰── declared here
+ 64 │     }
+ 65 │ }
+ 66 │ 
+ 67 │ fn names() {
+ 68 │     Ring(u8, 8)::missing(1);
+ 69 │     Ring(u8, 8)::Missing;
+ 70 │     Ring(u8, 8)::new;
+ 71 │     Slot(u8)::Missing;
+ 72 │     Slot(u8)::Missing(1);
+ 73 │     Slot(u8)::Free(1);
+ 74 │     Slot(u8)::Used;
+    ·     ───────┬──────
+    ·            ╰── built without its values
+ 75 │     Slot(u8)::Used(1, 2);
+    ╰────
+  help: a variant with a payload is built with its values, as in `Slot(u8)::Used(...)`; it is not
+        a function (ADR 0039)
+ty::wrong-payload-count
+
+  × `Slot(u8)::Used` carries 1 value, but 2 were given
+    ╭─[typeck_call_paths_errors.ers:75:5]
+ 62 │         Free = 0,
+ 63 │         Used(T) = 1,
+    ·         ──┬─
+    ·           ╰── declared here
+ 64 │     }
+ 65 │ }
+ 66 │ 
+ 67 │ fn names() {
+ 68 │     Ring(u8, 8)::missing(1);
+ 69 │     Ring(u8, 8)::Missing;
+ 70 │     Ring(u8, 8)::new;
+ 71 │     Slot(u8)::Missing;
+ 72 │     Slot(u8)::Missing(1);
+ 73 │     Slot(u8)::Free(1);
+ 74 │     Slot(u8)::Used;
+ 75 │     Slot(u8)::Used(1, 2);
+    ·     ──────────┬─────────
+    ·               ╰── in this variant
+ 76 │     Slot(u8)::Used(true);
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_call_paths_errors.ers:76:20]
+ 75 │     Slot(u8)::Used(1, 2);
+ 76 │     Slot(u8)::Used(true);
+    ·                    ──┬─
+    ·                      ╰── expected `u8`, found `bool`
+ 77 │     Option(u8)::Missing;
+    ╰────
+ty::unknown-variant
+
+  × `Option(u8)` has no variant `Missing`
+    ╭─[typeck_call_paths_errors.ers:77:17]
+ 76 │     Slot(u8)::Used(true);
+ 77 │     Option(u8)::Missing;
+    ·     ─────┬────  ───┬───
+    ·          │         ╰── unknown variant
+    ·          ╰── `Option(u8)`, named here
+ 78 │     Option(u8)::Some(1, 2);
+    ╰────
+  help: its variants are `None`, `Some`
+ty::wrong-payload-count
+
+  × `.Some` carries 1 value, but 2 were given
+    ╭─[typeck_call_paths_errors.ers:78:5]
+ 77 │     Option(u8)::Missing;
+ 78 │     Option(u8)::Some(1, 2);
+    ·     ───────────┬──────────
+    ·                ╰── in this variant
+ 79 │     Option(u8)::Some(true);
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_call_paths_errors.ers:79:22]
+ 78 │     Option(u8)::Some(1, 2);
+ 79 │     Option(u8)::Some(true);
+    ·                      ──┬─
+    ·                        ╰── expected `u8`, found `bool`
+ 80 │     Result(u8, u16)::Err;
+    ╰────
+ty::wrong-payload-count
+
+  × `.Err` carries 1 value, but none are given
+    ╭─[typeck_call_paths_errors.ers:80:5]
+ 79 │     Option(u8)::Some(true);
+ 80 │     Result(u8, u16)::Err;
+    ·     ──────────┬─────────
+    ·               ╰── built without its values
+ 81 │     Result(u8, u16)::new(1);
+    ╰────
+  help: a variant with a payload is built with its values, as in `.Err(...)`; it is not a function
+        (ADR 0039)
+ty::unknown-method
+
+  × `Result(u8, u16)` has no function or variant `new`
+    ╭─[typeck_call_paths_errors.ers:81:22]
+ 80 │     Result(u8, u16)::Err;
+ 81 │     Result(u8, u16)::new(1);
+    ·     ───────┬───────  ─┬─
+    ·            │          ╰── no such function or variant
+    ·            ╰── `Result(u8, u16)`, named here
+ 82 │     Byte()::f();
+    ╰────
+  help: its variants are `Ok`, `Err`
+ty::unknown-method
+
+  × `u8` has no function `f`
+    ╭─[typeck_call_paths_errors.ers:82:13]
+ 81 │     Result(u8, u16)::new(1);
+ 82 │     Byte()::f();
+    ·     ───┬──  ┬
+    ·        │    ╰── no such function
+    ·        ╰── `u8`, named here
+ 83 │     Byte()::V;
+    ╰────
+  help: only a struct, a bit-field struct, an enum or a peripheral type has functions, declared in
+        an `impl` block or written in a made type (ADR 0113, 0130)
+ty::unknown-variant
+
+  × `u8` has no variant `V`
+    ╭─[typeck_call_paths_errors.ers:83:13]
+ 82 │     Byte()::f();
+ 83 │     Byte()::V;
+    ·     ───┬──  ┬
+    ·        │    ╰── unknown variant
+    ·        ╰── `u8`, named here
+ 84 │ }
+    ╰────
+  help: `u8` is not an enum, so it has no variants (ADR 0130)
+ty::wrong-arg-count
+
+  × `Ring::new` takes 1 argument, but 0 were given
+    ╭─[typeck_call_paths_errors.ers:38:16]
+ 37 │ 
+ 38 │         pub fn new(fill: T) -> Self {
+    ·                ─┬─
+    ·                 ╰── declared here
+ 39 │             Self { slots: [fill; N] }
+    ╰────
+    ╭─[typeck_call_paths_errors.ers:87:5]
+ 86 │ fn arguments() {
+ 87 │     Ring(u8, 8)::new();
+    ·     ─────────┬────────
+    ·              ╰── in this call
+ 88 │     Ring(u8, 8)::new(1, 2);
+    ╰────
+ty::wrong-arg-count
+
+  × `Ring::new` takes 1 argument, but 2 were given
+    ╭─[typeck_call_paths_errors.ers:38:16]
+ 37 │ 
+ 38 │         pub fn new(fill: T) -> Self {
+    ·                ─┬─
+    ·                 ╰── declared here
+ 39 │             Self { slots: [fill; N] }
+    ╰────
+    ╭─[typeck_call_paths_errors.ers:88:5]
+ 87 │     Ring(u8, 8)::new();
+ 88 │     Ring(u8, 8)::new(1, 2);
+    ·     ───────────┬──────────
+    ·                ╰── in this call
+ 89 │     Ring(u8, 8)::new(true);
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_call_paths_errors.ers:89:22]
+ 88 │     Ring(u8, 8)::new(1, 2);
+ 89 │     Ring(u8, 8)::new(true);
+    ·                      ──┬─
+    ·                        ╰── expected `u8`, found `bool`
+ 90 │ }
+    ╰────
+ty::private-method
+
+  × `other::Pair::private` is private
+    ╭─[typeck_call_paths_errors.ers:18:16]
+ 17 │ 
+ 18 │             fn private() -> u8 {
+    ·                ───┬───
+    ·                   ╰── declared here without `pub`
+ 19 │                 0
+    ╰────
+    ╭─[typeck_call_paths_errors.ers:93:22]
+ 92 │ fn visibility() {
+ 93 │     other::Pair(u8)::private();
+    ·                      ───┬───
+    ·                         ╰── not visible here
+ 94 │     other::Hidden()::A;
+    ╰────
+  help: a private function of a type is visible only in module `other`, which declares the type,
+        and the modules inside it; declare it `pub` to call it elsewhere (ADR 0050, 0113)
+ty::private-variant
+
+  × `other::Hid::A` names a variant of `other::Hid`, which cannot be named here
+    ╭─[typeck_call_paths_errors.ers:24:10]
+ 23 │ 
+ 24 │     enum Hid: u8 {
+    ·          ─┬─
+    ·           ╰── `other::Hid` is declared here
+ 25 │         A = 0,
+    ╰────
+    ╭─[typeck_call_paths_errors.ers:94:22]
+ 93 │     other::Pair(u8)::private();
+ 94 │     other::Hidden()::A;
+    ·                      ┬
+    ·                      ╰── not visible here
+ 95 │     other::Hidden()::B(1);
+    ╰────
+  help: the variants of an enum are visible only where a path can name the enum, and none written
+        in the root module can name `other::Hid`: make its values with a function of its module,
+        or offer the enum with `pub` or `pub use` (ADR 0050)
+ty::private-variant
+
+  × `other::Hid::B` names a variant of `other::Hid`, which cannot be named here
+    ╭─[typeck_call_paths_errors.ers:24:10]
+ 23 │ 
+ 24 │     enum Hid: u8 {
+    ·          ─┬─
+    ·           ╰── `other::Hid` is declared here
+ 25 │         A = 0,
+    ╰────
+    ╭─[typeck_call_paths_errors.ers:95:22]
+ 94 │     other::Hidden()::A;
+ 95 │     other::Hidden()::B(1);
+    ·                      ┬
+    ·                      ╰── not visible here
+ 96 │ }
+    ╰────
+  help: the variants of an enum are visible only where a path can name the enum, and none written
+        in the root module can name `other::Hid`: make its values with a function of its module,
+        or offer the enum with `pub` or `pub use` (ADR 0050)
+ty::not-a-type
+
+  × `Number(..)` is not a type
+     ╭─[typeck_call_paths_errors.ers:99:5]
+  98 │ fn not_types() {
+  99 │     Number()::f();
+     ·     ────┬───
+     ·         ╰── returns `u32`, not `type`
+ 100 │     Number()::V;
+     ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+ty::not-a-type
+
+  × `Number(..)` is not a type
+     ╭─[typeck_call_paths_errors.ers:100:5]
+  99 │     Number()::f();
+ 100 │     Number()::V;
+     ·     ────┬───
+     ·         ╰── returns `u32`, not `type`
+ 101 │     Unit()::f();
+     ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+ty::not-a-type
+
+  × `Unit(..)` is not a type
+     ╭─[typeck_call_paths_errors.ers:101:5]
+ 100 │     Number()::V;
+ 101 │     Unit()::f();
+     ·     ───┬──
+     ·        ╰── returns `()`, not `type`
+ 102 │     Slot(Number())::Free;
+     ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_call_paths_errors.ers:102:10]
+ 101 │     Unit()::f();
+ 102 │     Slot(Number())::Free;
+     ·          ────┬───
+     ·              ╰── expected `type`, found `u32`
+ 103 │ }
+     ╰────
+ty::unknown-method
+
+  × `u8` has no function `missing`
+     ╭─[typeck_call_paths_errors.ers:112:8]
+ 111 │ fn in_instances(comptime T: type) {
+ 112 │     T::missing(1);
+     ·     ┬  ───┬───
+     ·     │     ╰── no such function
+     ·     ╰── `u8`, named here
+ 113 │     Slot(T)::Missing;
+     ╰────
+  help: only a struct, a bit-field struct, an enum or a peripheral type has functions, declared in
+        an `impl` block or written in a made type (ADR 0113, 0130)
+
+  in `in_instances(u8)`, called at typeck_call_paths_errors.ers:118:5
+ty::unknown-method
+
+  × `bool` has no function `missing`
+     ╭─[typeck_call_paths_errors.ers:112:8]
+ 111 │ fn in_instances(comptime T: type) {
+ 112 │     T::missing(1);
+     ·     ┬  ───┬───
+     ·     │     ╰── no such function
+     ·     ╰── `bool`, named here
+ 113 │     Slot(T)::Missing;
+     ╰────
+  help: only a struct, a bit-field struct, an enum or a peripheral type has functions, declared in
+        an `impl` block or written in a made type (ADR 0113, 0130)
+
+  in `in_instances(bool)`, called at typeck_call_paths_errors.ers:119:5
+ty::unknown-variant
+
+  × `Slot(u8)` has no variant `Missing`
+     ╭─[typeck_call_paths_errors.ers:113:14]
+  60 │ fn Slot(comptime T: type) -> type {
+  61 │     enum: u8 {
+     ·     ──┬─
+     ·       ╰── `Slot(u8)` is declared here
+  62 │         Free = 0,
+  63 │         Used(T) = 1,
+  64 │     }
+  65 │ }
+  66 │ 
+  67 │ fn names() {
+  68 │     Ring(u8, 8)::missing(1);
+  69 │     Ring(u8, 8)::Missing;
+  70 │     Ring(u8, 8)::new;
+  71 │     Slot(u8)::Missing;
+  72 │     Slot(u8)::Missing(1);
+  73 │     Slot(u8)::Free(1);
+  74 │     Slot(u8)::Used;
+  75 │     Slot(u8)::Used(1, 2);
+  76 │     Slot(u8)::Used(true);
+  77 │     Option(u8)::Missing;
+  78 │     Option(u8)::Some(1, 2);
+  79 │     Option(u8)::Some(true);
+  80 │     Result(u8, u16)::Err;
+  81 │     Result(u8, u16)::new(1);
+  82 │     Byte()::f();
+  83 │     Byte()::V;
+  84 │ }
+  85 │ 
+  86 │ fn arguments() {
+  87 │     Ring(u8, 8)::new();
+  88 │     Ring(u8, 8)::new(1, 2);
+  89 │     Ring(u8, 8)::new(true);
+  90 │ }
+  91 │ 
+  92 │ fn visibility() {
+  93 │     other::Pair(u8)::private();
+  94 │     other::Hidden()::A;
+  95 │     other::Hidden()::B(1);
+  96 │ }
+  97 │ 
+  98 │ fn not_types() {
+  99 │     Number()::f();
+ 100 │     Number()::V;
+ 101 │     Unit()::f();
+ 102 │     Slot(Number())::Free;
+ 103 │ }
+ 104 │ 
+ 105 │ fn failures() {
+ 106 │     Broken(3)::f();
+ 107 │     Broken(3)::g();
+ 108 │     Slot(Broken(3)::f())::Free;
+ 109 │ }
+ 110 │ 
+ 111 │ fn in_instances(comptime T: type) {
+ 112 │     T::missing(1);
+ 113 │     Slot(T)::Missing;
+     ·     ───┬───  ───┬───
+     ·        │        ╰── unknown variant
+     ·        ╰── `Slot(u8)`, named here
+ 114 │     Ring(T, 2)::missing();
+     ╰────
+  help: its variants are `Free`, `Used`
+
+  in `in_instances(u8)`, called at typeck_call_paths_errors.ers:118:5
+ty::unknown-variant
+
+  × `Slot(bool)` has no variant `Missing`
+     ╭─[typeck_call_paths_errors.ers:113:14]
+  60 │ fn Slot(comptime T: type) -> type {
+  61 │     enum: u8 {
+     ·     ──┬─
+     ·       ╰── `Slot(bool)` is declared here
+  62 │         Free = 0,
+  63 │         Used(T) = 1,
+  64 │     }
+  65 │ }
+  66 │ 
+  67 │ fn names() {
+  68 │     Ring(u8, 8)::missing(1);
+  69 │     Ring(u8, 8)::Missing;
+  70 │     Ring(u8, 8)::new;
+  71 │     Slot(u8)::Missing;
+  72 │     Slot(u8)::Missing(1);
+  73 │     Slot(u8)::Free(1);
+  74 │     Slot(u8)::Used;
+  75 │     Slot(u8)::Used(1, 2);
+  76 │     Slot(u8)::Used(true);
+  77 │     Option(u8)::Missing;
+  78 │     Option(u8)::Some(1, 2);
+  79 │     Option(u8)::Some(true);
+  80 │     Result(u8, u16)::Err;
+  81 │     Result(u8, u16)::new(1);
+  82 │     Byte()::f();
+  83 │     Byte()::V;
+  84 │ }
+  85 │ 
+  86 │ fn arguments() {
+  87 │     Ring(u8, 8)::new();
+  88 │     Ring(u8, 8)::new(1, 2);
+  89 │     Ring(u8, 8)::new(true);
+  90 │ }
+  91 │ 
+  92 │ fn visibility() {
+  93 │     other::Pair(u8)::private();
+  94 │     other::Hidden()::A;
+  95 │     other::Hidden()::B(1);
+  96 │ }
+  97 │ 
+  98 │ fn not_types() {
+  99 │     Number()::f();
+ 100 │     Number()::V;
+ 101 │     Unit()::f();
+ 102 │     Slot(Number())::Free;
+ 103 │ }
+ 104 │ 
+ 105 │ fn failures() {
+ 106 │     Broken(3)::f();
+ 107 │     Broken(3)::g();
+ 108 │     Slot(Broken(3)::f())::Free;
+ 109 │ }
+ 110 │ 
+ 111 │ fn in_instances(comptime T: type) {
+ 112 │     T::missing(1);
+ 113 │     Slot(T)::Missing;
+     ·     ───┬───  ───┬───
+     ·        │        ╰── unknown variant
+     ·        ╰── `Slot(bool)`, named here
+ 114 │     Ring(T, 2)::missing();
+     ╰────
+  help: its variants are `Free`, `Used`
+
+  in `in_instances(bool)`, called at typeck_call_paths_errors.ers:119:5
+ty::unknown-method
+
+  × `Ring(u8, 2)` has no function `missing`
+     ╭─[typeck_call_paths_errors.ers:114:17]
+ 113 │     Slot(T)::Missing;
+ 114 │     Ring(T, 2)::missing();
+     ·     ─────┬────  ───┬───
+     ·          │         ╰── no such function
+     ·          ╰── `Ring(u8, 2)`, named here
+ 115 │ }
+     ╰────
+  help: its functions are `new`
+
+  in `in_instances(u8)`, called at typeck_call_paths_errors.ers:118:5
+ty::unknown-method
+
+  × `Ring(bool, 2)` has no function `missing`
+     ╭─[typeck_call_paths_errors.ers:114:17]
+ 113 │     Slot(T)::Missing;
+ 114 │     Ring(T, 2)::missing();
+     ·     ─────┬────  ───┬───
+     ·          │         ╰── no such function
+     ·          ╰── `Ring(bool, 2)`, named here
+ 115 │ }
+     ╰────
+  help: its functions are `new`
+
+  in `in_instances(bool)`, called at typeck_call_paths_errors.ers:119:5

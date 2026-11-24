@@ -1,0 +1,69 @@
+// emit: hir
+// What name resolution rejects in a path through a call (ADR 0140): what comes
+// before `::` is read as a type position reads it, so each error is the one the
+// same text has there. `Option::None`, with no arguments, is no enum, and its
+// help shows both spellings. A variable in the arguments of a call is
+// `ty::not-comptime`, as in a type position. A call that gives no type is not
+// decided here (`ty::not-a-type`, in `typeck_call_paths_errors.ers`).
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct {
+        slots: [T; N],
+
+        pub fn new(fill: T) -> Self {
+            Self { slots: [fill; N] }
+        }
+    }
+}
+
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+    }
+}
+
+const Width: u8 = 8;
+
+fn before_the_call(x: u8) {
+    let a: u8 = Missing(u8)::new(0);
+    let b: u8 = missing::Ring(u8, 8)::new(0);
+    let c: u8 = Width(u8)::new(0);
+    let d: u8 = x(u8)::new(0);
+    let e: u8 = len(x)::new(0);
+}
+
+fn without_arguments() {
+    let a: u8 = Option::None;
+    let b: u8 = Option::Some(1);
+    let c: u8 = Result::Ok(1);
+    let d: u8 = Result::Missing;
+}
+
+fn argument_counts() {
+    let a: u8 = Option(u8, u8)::None;
+    let b: u8 = Result(u8)::Ok(1);
+    let c: u8 = Option()::None;
+    let d: u8 = u8(1)::new(0);
+}
+
+fn arguments(x: u8) {
+    let a: u8 = Option(Missing)::None;
+    let b: u8 = Option(x)::None;
+    let c: u8 = Ring(x, 8)::new(0);
+    let d: u8 = Ring(u8, x)::new(0);
+    let e: u8 = Ring(u8, 8)::new(x);
+    let f: u8 = Ring(u8, 8)::Element(x)::new(0);
+    let g: u8 = Ring(u8, 8)::new(missing);
+    let h: u8 = Slot(x)::Free;
+    let i: u8 = Slot(Slot(x))::Free;
+    let j: u8 = Option(Ring(u8, x)::Element())::None;
+}
+
+fn in_the_middle() {
+    let a: u8 = Ring(u8, 8)::Element(missing)::new(0);
+    let b: u8 = Missing(u8)::Element()::new(0);
+    let c: u8 = Option(u8, u8)::Element()::new(0);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

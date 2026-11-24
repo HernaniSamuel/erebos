@@ -1,0 +1,81 @@
+// emit: mir
+// A call through a path through a call gives the MIR of the same call through a
+// constant that names the type (ADR 0140): `Ring(u8, 4)::new(2)` is
+// `Bytes::new(2)`, `Slot(u8)::Used(3)` is `Used(3)` of the constant's enum, and
+// `Option(u32)::Some(4)` is `.Some(4)` where an `Option(u32)` is expected, and
+// `Ring(u8, 4)::Doubled()::new(5)` calls the function of the type that
+// `Doubled` gives. The pairs of functions below have the same bodies.
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct {
+        v: T,
+
+        pub fn new(v: T) -> Self {
+            Self { v: v }
+        }
+
+        pub fn Doubled() -> type {
+            Ring(T, N + N)
+        }
+    }
+}
+
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+    }
+}
+
+const Bytes: type = Ring(u8, 4);
+const Wide: type = Bytes::Doubled();
+const Slots: type = Slot(u8);
+
+fn function_through_a_constant() -> u8 {
+    let a: Bytes = Bytes::new(2);
+    a.v
+}
+
+fn function_through_a_call() -> u8 {
+    let a: Ring(u8, 4) = Ring(u8, 4)::new(2);
+    a.v
+}
+
+fn chain_through_a_constant() -> u8 {
+    let a: Wide = Wide::new(5);
+    a.v
+}
+
+fn chain_through_a_call() -> u8 {
+    let a: Ring(u8, 8) = Ring(u8, 4)::Doubled()::new(5);
+    a.v
+}
+
+fn variants_through_a_constant() -> u8 {
+    let a: Slots = Slots::Used(3);
+    let b: Slots = Slots::Free;
+    let c: Option(u32) = .Some(4);
+    let d: Option(u32) = .None;
+    0
+}
+
+fn variants_through_a_call() -> u8 {
+    let a: Slot(u8) = Slot(u8)::Used(3);
+    let b: Slot(u8) = Slot(u8)::Free;
+    let c: Option(u32) = Option(u32)::Some(4);
+    let d: Option(u32) = Option(u32)::None;
+    0
+}
+
+entry fn main() -> ! {
+    function_through_a_constant();
+    function_through_a_call();
+    chain_through_a_constant();
+    chain_through_a_call();
+    variants_through_a_constant();
+    variants_through_a_call();
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

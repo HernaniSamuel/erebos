@@ -214,8 +214,8 @@ resolve::not-an-enum
     ·                    ╰── an enum only with its type arguments, as in `Option(T)`
  34 │     match x {
     ╰────
-  help: the variants of `Option` have no path: write `.None` where an `Option(T)` is expected, and
-        that type gives it its enum (ADR 0044, 0045)
+  help: write `Option(T)::None`, with the type's arguments, or `.None` where an `Option(T)` is
+        expected, and that type gives it its enum (ADR 0044, 0140)
 resolve::not-an-enum
 
   × `Result` is not an enum
@@ -226,5 +226,5 @@ resolve::not-an-enum
     ·            ╰── an enum only with its type arguments, as in `Result(T, E)`
  36 │         _ => {}
     ╰────
-  help: the variants of `Result` have no path: write `.Ok` where a `Result(T, E)` is expected, and
-        that type gives it its enum (ADR 0044, 0045)
+  help: write `Result(T, E)::Ok`, with the type's arguments, or `.Ok` where a `Result(T, E)` is
+        expected, and that type gives it its enum (ADR 0044, 0140)

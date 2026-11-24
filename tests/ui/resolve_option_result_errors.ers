@@ -4,9 +4,9 @@
 // (`resolve::type-argument-count`).
 // Both are names of built-in types, which no item has, as `bool` and the
 // integer types are not (`resolve::duplicate-type`, besides
-// `resolve::duplicate-item` for a name given twice). Their variants have
-// no path: `Option::None` is `resolve::not-an-enum`, with a help showing
-// `.None`. An unknown type as an argument is reported once (ADR 0045).
+// `resolve::duplicate-item` for a name given twice). `Option::None` is
+// `resolve::not-an-enum`, its help showing `.None` and `Option(u32)::None`.
+// An unknown type as an argument is reported once (ADR 0045, 0140).
 struct Point { x: u8 }
 
 struct Counts {

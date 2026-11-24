@@ -1,0 +1,131 @@
+// emit: typeck
+// A path through a call (ADR 0140) names, in the type the call gives, what a
+// path through a constant of that type does (ADR 0130): a function, a variant
+// with or without values, a type function. The type is a made struct, a made
+// enum, `Option`, `Result` or a declared type that a type function returns.
+// What comes before `::` is evaluated as a type position is, with the
+// constants and `comptime` parameters it names, in each instance of a generic
+// function; no `comptime` is needed.
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+impl Point {
+    pub fn new(x: i32) -> Point {
+        Point { x: x, y: 0 }
+    }
+
+    pub fn Own() -> type {
+        Point
+    }
+}
+
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct {
+        slots: [T; N],
+        count: usize,
+
+        pub fn new(fill: T) -> Self {
+            Self { slots: [fill; N], count: 0 }
+        }
+
+        pub fn count(&self) -> usize {
+            self.count
+        }
+
+        pub fn capacity() -> usize {
+            N
+        }
+
+        // A function with a `comptime` parameter of its own.
+        pub fn at(comptime I: usize) -> usize {
+            I + N
+        }
+
+        pub fn Element() -> type {
+            T
+        }
+
+        pub fn Doubled() -> type {
+            Ring(T, N + N)
+        }
+
+        pub fn Declared() -> type {
+            Point
+        }
+    }
+}
+
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+    }
+}
+
+fn Byte() -> type {
+    u8
+}
+
+const Width: usize = 4;
+
+fn functions() -> usize {
+    let a: Ring(u8, 8) = Ring(u8, 8)::new(0);
+    let b: usize = Ring(u8, 8)::new(0).count();
+    let c: usize = Ring(u8, Width)::capacity();
+    let d: usize = Ring(u8, 8)::at(3);
+    let e: Ring(u8, 16) = Ring(u8, 8)::Doubled()::new(1);
+    let f: Ring(u8, 2) = Ring(Ring(u8, 2), 8)::Element()::new(0);
+    let g: Point = Ring(u8, 8)::Declared()::new(5);
+    let h: Point = Point::Own()::new(5);
+    let i: Point = Ring(u8, 8)::Doubled()::Doubled()::Declared()::new(6);
+    b + c + d
+}
+
+fn variants() {
+    let a: Slot(u8) = Slot(u8)::Free;
+    let b: Slot(u8) = Slot(u8)::Used(3);
+    let c: Option(u32) = Option(u32)::None;
+    let d: Option(u32) = Option(u32)::Some(3);
+    let e: Result(u8, u16) = Result(u8, u16)::Ok(1);
+    let f: Result(u8, u16) = Result(u8, u16)::Err(2);
+    let g: Result(u8, !) = Result(u8, !)::Ok(1);
+    let h: Option(Point) = Option(Ring(u8, 8)::Declared())::None;
+    let i: Slot(Ring(u8, 2)::Element()) = Slot(Ring(u8, 2)::Element())::Used(7);
+    let j: Slot(u8) = Slot(Byte())::Free;
+}
+
+// The arguments name the parameters of the function: one body for each
+// instance.
+fn generic(comptime T: type, comptime N: usize) -> usize {
+    let a: Ring(T, N) = Ring(T, N)::new(T::default());
+    let b: Slot(T) = Slot(T)::Free;
+    Ring(T, N)::capacity() + Ring(T, N)::Doubled()::capacity()
+}
+
+fn Plain() -> type {
+    #[copy]
+    struct {
+        v: u8,
+
+        pub fn default() -> Self {
+            Self { v: 0 }
+        }
+    }
+}
+
+// In compile-time code.
+const Capacity: usize = Ring(u8, 8)::capacity() + Ring(u8, 2)::Doubled()::capacity();
+const Empty: Option(u32) = Option(u32)::None;
+
+entry fn main() -> ! {
+    functions();
+    variants();
+    generic(Plain(), 4);
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

@@ -7,8 +7,8 @@ use crate::diag::Diagnostic;
 use crate::hir::literal;
 use crate::hir::{
     Asm, AsmOperand, AsmOperandKind, AsmOption, AsmReg, AsmSym, BitStructId, Block, BuiltinEnum,
-    EnumId, Expr, ExprId, ExprKind, FnId, IntTy, Local, LocalId, MadeTypeId, MadeTypeKind,
-    ModuleId, NeverPosition, Stmt, StructId, Ty, UnsizedPosition,
+    Comptime, EnumId, Expr, ExprId, ExprKind, FnId, IntTy, Local, LocalId, MadeTypeId,
+    MadeTypeKind, ModuleId, NeverPosition, Stmt, StructId, Ty, UnsizedPosition,
 };
 use crate::span::Span;
 use crate::syntax::ast;
@@ -768,6 +768,58 @@ impl Lowerer<'_> {
         None
     }
 
+    /// `Ring(u8, 8)::new(0)`, `Option(u32)::None`, `Pair(u8, u16)::First()::max()`
+    /// (ADR 0140): a path through a type value, as one through a constant is
+    /// (ADR 0130). What comes before the last `::` is read as a type position
+    /// reads the same text (ADR 0125): the first call, and each call of a type
+    /// function of the type before it, as a body of its own that computes the
+    /// type. What is named in it is for type checking, in each instance.
+    fn call_path(
+        &mut self,
+        head: &ast::TypeCall,
+        name: &ast::Ident,
+        args: Option<&[ast::Expr]>,
+    ) -> ExprKind {
+        let start = head.path.span;
+        let mut ty_span = start.to(head.close);
+        let mut ty = self.applied_at(ty_span, &head.path, &head.args);
+        for then in &head.then {
+            if ty == Ty::Error {
+                // Reported; the arguments are still read, for their own
+                // errors.
+                for arg in &then.args {
+                    self.expr(arg);
+                }
+                continue;
+            }
+            let (inner, inner_span) = (ty, ty_span);
+            ty_span = start.to(then.close);
+            let body = self.computed_body(ty_span, "type", Ty::Type, Comptime::Type, |this| {
+                let args = then.args.iter().map(|arg| this.expr(arg)).collect();
+                let kind = ExprKind::TypePath {
+                    ty: inner,
+                    ty_span: inner_span,
+                    name: then.name.name.clone(),
+                    name_span: then.name.span,
+                    args: Some(args),
+                };
+                this.new_expr(kind, ty_span)
+            });
+            ty = Ty::Computed(body);
+        }
+        let args = args.map(|args| args.iter().map(|arg| self.expr(arg)).collect());
+        if ty == Ty::Error {
+            return ExprKind::Unit;
+        }
+        ExprKind::TypePath {
+            ty,
+            ty_span,
+            name: name.name.clone(),
+            name_span: name.span,
+            args,
+        }
+    }
+
     /// The call `path(args)` of `builtin`, `Option` or `Result`, written at
     /// `span` as the expression `id`, with types written as expressions as
     /// arguments (ADR 0045, 0125). A count that is not its arity is
@@ -958,6 +1010,9 @@ impl Lowerer<'_> {
                     // Reported; lowering errors stop the pipeline.
                     None => ExprKind::Unit,
                 }
+            }
+            ast::ExprKind::CallPath { head, name, args } => {
+                self.call_path(head, name, args.as_deref())
             }
             ast::ExprKind::Unary(op, operand) => ExprKind::Unary(*op, self.boxed(operand)),
             ast::ExprKind::Deref(operand) => ExprKind::Deref(self.boxed(operand)),

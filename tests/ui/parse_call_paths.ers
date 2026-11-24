@@ -1,0 +1,47 @@
+// emit: ast
+// A call followed by `::` and a name is a path through the type the call gives
+// (ADR 0140): `Ring(u8, 8)::new(0)` calls a function of it, `Option(u32)::None`
+// and `Option(u32)::Some(3)` are variants. A call in the middle gives the type
+// the next name is looked up in. The text before `::` is a path and its
+// arguments, with a trailing comma where a call has one; the form is an
+// operand like any call, and is no struct literal.
+fn forms() {
+    Ring(u8, 8)::new(0);
+    Ring(u8, 8,)::new(0,);
+    Option(u32)::None;
+    Option(u32)::Some(3);
+    Result(u8, !)::Ok(1);
+    crate::kinds::Ring(u8, 8)::new(0);
+    Pair(u8, u16)::First()::max();
+    Pair(u8, u16)::First()::Second()::max(1, 2);
+    Pair(u8, u16)::First()::None;
+}
+
+fn nested_and_operands(x: u32) -> u32 {
+    take(Ring(u8, 8)::new(0));
+    take(Option(Pair(u8, u16)::First())::None);
+    let a: u32 = Ring(u8, 8)::new(0).count() + 1;
+    let b: u32 = 1 + Ring(u8, 8)::new(0).count();
+    let c: bool = !Flag(u8)::on();
+    let d: u32 = -Ring(u8, 8)::count_of();
+    let e: *const u8 = &Ring(u8, 8)::new(0);
+    let f: u8 = *Ring(u8, 8)::pointer();
+    let g: u32 = Ring(u8, 8)::count_of() as u32;
+    let h: u32 = Ring(u8, 8)::new(0).count() + Ring(u8, 8)::new(1).count();
+    Ring(u8, 8)::new(0)[1];
+    return Ring(u8, 8)::count_of();
+}
+
+fn conditions() {
+    if Flag(u8)::on() {
+    }
+    while Flag(u8)::on() {
+        break;
+    }
+    if Option(u8)::None == Option(u8)::None {
+    }
+    match Flag(u8)::on() {
+        true => {}
+        false => {}
+    }
+}

@@ -1,0 +1,166 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/parse_call_paths_errors.ers
+---
+--- errors ---
+parser::unexpected-token
+
+  × expected `;`, found `::`
+    ╭─[parse_call_paths_errors.ers:10:10]
+  9 │ fn after_a_method_call() {
+ 10 │     x.f()::g();
+    ·          ─┬
+    ·           ╰── expected `;`
+ 11 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected `;`, found `::`
+    ╭─[parse_call_paths_errors.ers:14:18]
+ 13 │ fn after_parentheses() {
+ 14 │     (Ring(u8, 8))::new(0);
+    ·                  ─┬
+    ·                   ╰── expected `;`
+ 15 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected `;`, found `::`
+    ╭─[parse_call_paths_errors.ers:18:13]
+ 17 │ fn after_an_index() {
+ 18 │     items[0]::g();
+    ·             ─┬
+    ·              ╰── expected `;`
+ 19 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected `;`, found `::`
+    ╭─[parse_call_paths_errors.ers:22:13]
+ 21 │ fn after_a_context_variant() {
+ 22 │     .None(1)::g();
+    ·             ─┬
+    ·              ╰── expected `;`
+ 23 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected `;`, found `::`
+    ╭─[parse_call_paths_errors.ers:26:6]
+ 25 │ fn after_a_literal() {
+ 26 │     1::g();
+    ·      ─┬
+    ·       ╰── expected `;`
+ 27 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected an expression, found `::`
+    ╭─[parse_call_paths_errors.ers:30:7]
+ 29 │ fn after_a_block() {
+ 30 │     {}::g();
+    ·       ─┬
+    ·        ╰── expected an expression
+ 31 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected identifier, found `)`
+    ╭─[parse_call_paths_errors.ers:34:28]
+ 33 │ fn no_name_in_an_argument() {
+ 34 │     h(Ring(u8, 8)::new(0)::);
+    ·                            ┬
+    ·                            ╰── expected identifier
+ 35 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected identifier, found `;`
+    ╭─[parse_call_paths_errors.ers:38:18]
+ 37 │ fn no_name() {
+ 38 │     Ring(u8, 8)::;
+    ·                  ┬
+    ·                  ╰── expected identifier
+ 39 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected identifier, found `;`
+    ╭─[parse_call_paths_errors.ers:42:26]
+ 41 │ fn no_name_after_a_call() {
+ 42 │     Ring(u8, 8)::new(0)::;
+    ·                          ┬
+    ·                          ╰── expected identifier
+ 43 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected identifier, found `(`
+    ╭─[parse_call_paths_errors.ers:46:18]
+ 45 │ fn not_a_name() {
+ 46 │     Ring(u8, 8)::(1);
+    ·                  ┬
+    ·                  ╰── expected identifier
+ 47 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected `;`, found `::`
+    ╭─[parse_call_paths_errors.ers:50:22]
+ 49 │ fn after_a_name() {
+ 50 │     Option(u32)::None::x;
+    ·                      ─┬
+    ·                       ╰── expected `;`
+ 51 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected `;`, found `::`
+    ╭─[parse_call_paths_errors.ers:54:21]
+ 53 │ fn after_a_name_with_parentheses() {
+ 54 │     Ring(u8, 8)::new::f();
+    ·                     ─┬
+    ·                      ╰── expected `;`
+ 55 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected `=>`, found `(`
+    ╭─[parse_call_paths_errors.ers:59:15]
+ 58 │     match x {
+ 59 │         Option(u8)::None => {}
+    ·               ┬
+    ·               ╰── expected `=>`
+ 60 │         _ => {}
+    ╰────
+parser::unexpected-token
+
+  × expected `=>`, found `(`
+    ╭─[parse_call_paths_errors.ers:66:15]
+ 65 │     match x {
+ 66 │         Option(u8)::Some(let v: u8) => {}
+    ·               ┬
+    ·               ╰── expected `=>`
+ 67 │         _ => {}
+    ╰────
+parser::unexpected-token
+
+  × expected `;`, found `{`
+    ╭─[parse_call_paths_errors.ers:72:17]
+ 71 │ fn a_literal_after_a_call() {
+ 72 │     Ring(u8, 8) { count: 0 };
+    ·                 ┬
+    ·                 ╰── expected `;`
+ 73 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected `;`, found `{`
+    ╭─[parse_call_paths_errors.ers:76:25]
+ 75 │ fn a_literal_after_a_path() {
+ 76 │     Ring(u8, 8)::new(0) { count: 0 };
+    ·                         ┬
+    ·                         ╰── expected `;`
+ 77 │ }
+    ╰────

@@ -1,0 +1,2465 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/resolve_call_paths.ers
+---
+--- hir ---
+Hir {
+    modules: [
+        ModuleDef {
+            name: "",
+            path: "",
+            name_span: None,
+            parent: None,
+            vis: Pub,
+        },
+    ],
+    structs: [],
+    bit_structs: [],
+    enums: [],
+    made_types: [
+        MadeTypeDef {
+            maker: FnId(
+                0,
+            ),
+            keyword: 677..683,
+            span: 677..861,
+            module: ModuleId(
+                0,
+            ),
+            reachable: [
+                ModuleId(
+                    0,
+                ),
+            ],
+            kind: Struct {
+                fields: [
+                    FieldDef {
+                        name: "slots",
+                        span: 694..699,
+                        vis: Private,
+                        ty: Array(
+                            Computed(
+                                FnId(
+                                    61,
+                                ),
+                            ),
+                            Comptime(
+                                FnId(
+                                    62,
+                                ),
+                            ),
+                        ),
+                    },
+                ],
+                packed: false,
+                align: None,
+                copy: None,
+                linear: None,
+            },
+            fns: [
+                FnId(
+                    5,
+                ),
+                FnId(
+                    6,
+                ),
+            ],
+            fn_spans: [
+                722..795,
+                809..855,
+            ],
+        },
+    ],
+    fns: [
+        Fn {
+            name: "Ring",
+            path: "Ring",
+            symbol: Some(
+                "Ring",
+            ),
+            name_span: 621..625,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: Some(
+                666..670,
+            ),
+            param_count: 2,
+            locals: [
+                Local {
+                    name: "T",
+                    ty: Type,
+                    mutable: false,
+                    span: 635..636,
+                },
+                Local {
+                    name: "N",
+                    ty: Int(
+                        Usize,
+                    ),
+                    mutable: false,
+                    span: 653..654,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                0,
+                            ),
+                            kind: MadeType(
+                                MadeTypeId(
+                                    0,
+                                ),
+                            ),
+                            span: 677..861,
+                        },
+                    ),
+                    span: 671..863,
+                },
+            ),
+            span: 618..863,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [
+                LocalId(
+                    0,
+                ),
+                LocalId(
+                    1,
+                ),
+            ],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "forms",
+            path: "forms",
+            symbol: Some(
+                "forms",
+            ),
+            name_span: 893..898,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Unit,
+            ret_span: None,
+            param_count: 0,
+            locals: [
+                Local {
+                    name: "a",
+                    ty: Int(
+                        U8,
+                    ),
+                    mutable: false,
+                    span: 911..912,
+                },
+                Local {
+                    name: "b",
+                    ty: Int(
+                        U8,
+                    ),
+                    mutable: false,
+                    span: 948..949,
+                },
+                Local {
+                    name: "c",
+                    ty: Int(
+                        U8,
+                    ),
+                    mutable: false,
+                    span: 989..990,
+                },
+                Local {
+                    name: "d",
+                    ty: Int(
+                        U8,
+                    ),
+                    mutable: false,
+                    span: 1035..1036,
+                },
+                Local {
+                    name: "e",
+                    ty: Int(
+                        U8,
+                    ),
+                    mutable: false,
+                    span: 1083..1084,
+                },
+                Local {
+                    name: "f",
+                    ty: Int(
+                        U8,
+                    ),
+                    mutable: false,
+                    span: 1142..1143,
+                },
+                Local {
+                    name: "g",
+                    ty: Int(
+                        U8,
+                    ),
+                    mutable: false,
+                    span: 1177..1178,
+                },
+                Local {
+                    name: "h",
+                    ty: Int(
+                        U8,
+                    ),
+                    mutable: false,
+                    span: 1215..1216,
+                },
+                Local {
+                    name: "i",
+                    ty: Int(
+                        U8,
+                    ),
+                    mutable: false,
+                    span: 1253..1254,
+                },
+                Local {
+                    name: "j",
+                    ty: Int(
+                        U8,
+                    ),
+                    mutable: false,
+                    span: 1294..1295,
+                },
+                Local {
+                    name: "k",
+                    ty: Int(
+                        U8,
+                    ),
+                    mutable: false,
+                    span: 1332..1333,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [
+                        Let {
+                            local: LocalId(
+                                0,
+                            ),
+                            init: Expr {
+                                id: ExprId(
+                                    3,
+                                ),
+                                kind: TypePath {
+                                    ty: Computed(
+                                        FnId(
+                                            63,
+                                        ),
+                                    ),
+                                    ty_span: 919..930,
+                                    name: "new",
+                                    name_span: 932..935,
+                                    args: Some(
+                                        [
+                                            Expr {
+                                                id: ExprId(
+                                                    7,
+                                                ),
+                                                kind: Int(
+                                                    0,
+                                                ),
+                                                span: 936..937,
+                                            },
+                                        ],
+                                    ),
+                                },
+                                span: 919..938,
+                            },
+                        },
+                        Let {
+                            local: LocalId(
+                                1,
+                            ),
+                            init: Expr {
+                                id: ExprId(
+                                    8,
+                                ),
+                                kind: TypePath {
+                                    ty: Computed(
+                                        FnId(
+                                            64,
+                                        ),
+                                    ),
+                                    ty_span: 956..971,
+                                    name: "new",
+                                    name_span: 973..976,
+                                    args: Some(
+                                        [
+                                            Expr {
+                                                id: ExprId(
+                                                    12,
+                                                ),
+                                                kind: Int(
+                                                    0,
+                                                ),
+                                                span: 977..978,
+                                            },
+                                        ],
+                                    ),
+                                },
+                                span: 956..979,
+                            },
+                        },
+                        Let {
+                            local: LocalId(
+                                2,
+                            ),
+                            init: Expr {
+                                id: ExprId(
+                                    13,
+                                ),
+                                kind: TypePath {
+                                    ty: Computed(
+                                        FnId(
+                                            65,
+                                        ),
+                                    ),
+                                    ty_span: 997..1017,
+                                    name: "new",
+                                    name_span: 1019..1022,
+                                    args: Some(
+                                        [
+                                            Expr {
+                                                id: ExprId(
+                                                    19,
+                                                ),
+                                                kind: Int(
+                                                    0,
+                                                ),
+                                                span: 1023..1024,
+                                            },
+                                        ],
+                                    ),
+                                },
+                                span: 997..1025,
+                            },
+                        },
+                        Let {
+                            local: LocalId(
+                                3,
+                            ),
+                            init: Expr {
+                                id: ExprId(
+                                    20,
+                                ),
+                                kind: TypePath {
+                                    ty: Computed(
+                                        FnId(
+                                            67,
+                                        ),
+                                    ),
+                                    ty_span: 1043..1065,
+                                    name: "new",
+                                    name_span: 1067..1070,
+                                    args: Some(
+                                        [
+                                            Expr {
+                                                id: ExprId(
+                                                    25,
+                                                ),
+                                                kind: Int(
+                                                    0,
+                                                ),
+                                                span: 1071..1072,
+                                            },
+                                        ],
+                                    ),
+                                },
+                                span: 1043..1073,
+                            },
+                        },
+                        Let {
+                            local: LocalId(
+                                4,
+                            ),
+                            init: Expr {
+                                id: ExprId(
+                                    26,
+                                ),
+                                kind: TypePath {
+                                    ty: Computed(
+                                        FnId(
+                                            70,
+                                        ),
+                                    ),
+                                    ty_span: 1091..1124,
+                                    name: "new",
+                                    name_span: 1126..1129,
+                                    args: Some(
+                                        [
+                                            Expr {
+                                                id: ExprId(
+                                                    32,
+                                                ),
+                                                kind: Int(
+                                                    0,
+                                                ),
+                                                span: 1130..1131,
+                                            },
+                                        ],
+                                    ),
+                                },
+                                span: 1091..1132,
+                            },
+                        },
+                        Let {
+                            local: LocalId(
+                                5,
+                            ),
+                            init: Expr {
+                                id: ExprId(
+                                    33,
+                                ),
+                                kind: TypePath {
+                                    ty: Applied(
+                                        Applied {
+                                            builtin: Option,
+                                            args: [
+                                                Int(
+                                                    U32,
+                                                ),
+                                            ],
+                                        },
+                                    ),
+                                    ty_span: 1150..1161,
+                                    name: "None",
+                                    name_span: 1163..1167,
+                                    args: None,
+                                },
+                                span: 1150..1167,
+                            },
+                        },
+                        Let {
+                            local: LocalId(
+                                6,
+                            ),
+                            init: Expr {
+                                id: ExprId(
+                                    34,
+                                ),
+                                kind: TypePath {
+                                    ty: Applied(
+                                        Applied {
+                                            builtin: Option,
+                                            args: [
+                                                Int(
+                                                    U32,
+                                                ),
+                                            ],
+                                        },
+                                    ),
+                                    ty_span: 1185..1196,
+                                    name: "Some",
+                                    name_span: 1198..1202,
+                                    args: Some(
+                                        [
+                                            Expr {
+                                                id: ExprId(
+                                                    35,
+                                                ),
+                                                kind: Int(
+                                                    3,
+                                                ),
+                                                span: 1203..1204,
+                                            },
+                                        ],
+                                    ),
+                                },
+                                span: 1185..1205,
+                            },
+                        },
+                        Let {
+                            local: LocalId(
+                                7,
+                            ),
+                            init: Expr {
+                                id: ExprId(
+                                    36,
+                                ),
+                                kind: TypePath {
+                                    ty: Applied(
+                                        Applied {
+                                            builtin: Result,
+                                            args: [
+                                                Int(
+                                                    U8,
+                                                ),
+                                                Never,
+                                            ],
+                                        },
+                                    ),
+                                    ty_span: 1223..1236,
+                                    name: "Ok",
+                                    name_span: 1238..1240,
+                                    args: Some(
+                                        [
+                                            Expr {
+                                                id: ExprId(
+                                                    37,
+                                                ),
+                                                kind: Int(
+                                                    1,
+                                                ),
+                                                span: 1241..1242,
+                                            },
+                                        ],
+                                    ),
+                                },
+                                span: 1223..1243,
+                            },
+                        },
+                        Let {
+                            local: LocalId(
+                                8,
+                            ),
+                            init: Expr {
+                                id: ExprId(
+                                    38,
+                                ),
+                                kind: TypePath {
+                                    ty: Applied(
+                                        Applied {
+                                            builtin: Option,
+                                            args: [
+                                                Int(
+                                                    U32,
+                                                ),
+                                            ],
+                                        },
+                                    ),
+                                    ty_span: 1261..1278,
+                                    name: "None",
+                                    name_span: 1280..1284,
+                                    args: None,
+                                },
+                                span: 1261..1284,
+                            },
+                        },
+                        Let {
+                            local: LocalId(
+                                9,
+                            ),
+                            init: Expr {
+                                id: ExprId(
+                                    39,
+                                ),
+                                kind: TypePath {
+                                    ty: Applied(
+                                        Applied {
+                                            builtin: Result,
+                                            args: [
+                                                Int(
+                                                    U8,
+                                                ),
+                                                Int(
+                                                    U16,
+                                                ),
+                                            ],
+                                        },
+                                    ),
+                                    ty_span: 1302..1314,
+                                    name: "Err",
+                                    name_span: 1316..1319,
+                                    args: Some(
+                                        [
+                                            Expr {
+                                                id: ExprId(
+                                                    40,
+                                                ),
+                                                kind: Int(
+                                                    1,
+                                                ),
+                                                span: 1320..1321,
+                                            },
+                                        ],
+                                    ),
+                                },
+                                span: 1302..1322,
+                            },
+                        },
+                        Let {
+                            local: LocalId(
+                                10,
+                            ),
+                            init: Expr {
+                                id: ExprId(
+                                    41,
+                                ),
+                                kind: TypePath {
+                                    ty: Applied(
+                                        Applied {
+                                            builtin: Option,
+                                            args: [
+                                                Computed(
+                                                    FnId(
+                                                        72,
+                                                    ),
+                                                ),
+                                            ],
+                                        },
+                                    ),
+                                    ty_span: 1340..1370,
+                                    name: "None",
+                                    name_span: 1372..1376,
+                                    args: None,
+                                },
+                                span: 1340..1376,
+                            },
+                        },
+                    ],
+                    tail: None,
+                    span: 901..1379,
+                },
+            ),
+            span: 890..1379,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "unknown_name",
+            path: "unknown_name",
+            symbol: Some(
+                "unknown_name",
+            ),
+            name_span: 1428..1440,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Unit,
+            ret_span: None,
+            param_count: 0,
+            locals: [
+                Local {
+                    name: "a",
+                    ty: Int(
+                        U8,
+                    ),
+                    mutable: false,
+                    span: 1453..1454,
+                },
+                Local {
+                    name: "b",
+                    ty: Int(
+                        U8,
+                    ),
+                    mutable: false,
+                    span: 1494..1495,
+                },
+                Local {
+                    name: "c",
+                    ty: Int(
+                        U8,
+                    ),
+                    mutable: false,
+                    span: 1532..1533,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [
+                        Let {
+                            local: LocalId(
+                                0,
+                            ),
+                            init: Expr {
+                                id: ExprId(
+                                    46,
+                                ),
+                                kind: TypePath {
+                                    ty: Computed(
+                                        FnId(
+                                            73,
+                                        ),
+                                    ),
+                                    ty_span: 1461..1472,
+                                    name: "nothing",
+                                    name_span: 1474..1481,
+                                    args: Some(
+                                        [
+                                            Expr {
+                                                id: ExprId(
+                                                    50,
+                                                ),
+                                                kind: Int(
+                                                    1,
+                                                ),
+                                                span: 1482..1483,
+                                            },
+                                        ],
+                                    ),
+                                },
+                                span: 1461..1484,
+                            },
+                        },
+                        Let {
+                            local: LocalId(
+                                1,
+                            ),
+                            init: Expr {
+                                id: ExprId(
+                                    51,
+                                ),
+                                kind: TypePath {
+                                    ty: Computed(
+                                        FnId(
+                                            74,
+                                        ),
+                                    ),
+                                    ty_span: 1502..1513,
+                                    name: "Nothing",
+                                    name_span: 1515..1522,
+                                    args: None,
+                                },
+                                span: 1502..1522,
+                            },
+                        },
+                        Let {
+                            local: LocalId(
+                                2,
+                            ),
+                            init: Expr {
+                                id: ExprId(
+                                    55,
+                                ),
+                                kind: TypePath {
+                                    ty: Applied(
+                                        Applied {
+                                            builtin: Option,
+                                            args: [
+                                                Int(
+                                                    U8,
+                                                ),
+                                            ],
+                                        },
+                                    ),
+                                    ty_span: 1540..1550,
+                                    name: "Missing",
+                                    name_span: 1552..1559,
+                                    args: None,
+                                },
+                                span: 1540..1559,
+                            },
+                        },
+                    ],
+                    tail: None,
+                    span: 1443..1562,
+                },
+            ),
+            span: 1425..1562,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "main",
+            path: "main",
+            symbol: Some(
+                "main",
+            ),
+            name_span: 1573..1577,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Entry,
+            is_unsafe: false,
+            ret: Never,
+            ret_span: Some(
+                1583..1584,
+            ),
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                56,
+                            ),
+                            kind: Loop(
+                                Block {
+                                    stmts: [],
+                                    tail: None,
+                                    span: 1592..1594,
+                                },
+                            ),
+                            span: 1587..1594,
+                        },
+                    ),
+                    span: 1585..1596,
+                },
+            ),
+            span: 1564..1596,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "on_panic",
+            path: "on_panic",
+            symbol: Some(
+                "on_panic",
+            ),
+            name_span: 1606..1614,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Panic,
+            is_unsafe: false,
+            ret: Never,
+            ret_span: Some(
+                1620..1621,
+            ),
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                57,
+                            ),
+                            kind: Loop(
+                                Block {
+                                    stmts: [],
+                                    tail: None,
+                                    span: 1629..1631,
+                                },
+                            ),
+                            span: 1624..1631,
+                        },
+                    ),
+                    span: 1622..1633,
+                },
+            ),
+            span: 1597..1633,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "new",
+            path: "Ring::new",
+            symbol: Some(
+                "Ring.new",
+            ),
+            name_span: 725..728,
+            module: ModuleId(
+                0,
+            ),
+            vis: Pub,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Computed(
+                FnId(
+                    77,
+                ),
+            ),
+            ret_span: Some(
+                741..745,
+            ),
+            param_count: 3,
+            locals: [
+                Local {
+                    name: "T",
+                    ty: Type,
+                    mutable: false,
+                    span: 635..636,
+                },
+                Local {
+                    name: "N",
+                    ty: Int(
+                        Usize,
+                    ),
+                    mutable: false,
+                    span: 653..654,
+                },
+                Local {
+                    name: "fill",
+                    ty: Computed(
+                        FnId(
+                            76,
+                        ),
+                    ),
+                    mutable: false,
+                    span: 729..733,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                61,
+                            ),
+                            kind: MadeStructLit(
+                                MadeTypeId(
+                                    0,
+                                ),
+                                [
+                                    (
+                                        0,
+                                        Expr {
+                                            id: ExprId(
+                                                62,
+                                            ),
+                                            kind: Repeat(
+                                                Expr {
+                                                    id: ExprId(
+                                                        63,
+                                                    ),
+                                                    kind: Local(
+                                                        LocalId(
+                                                            2,
+                                                        ),
+                                                    ),
+                                                    span: 775..779,
+                                                },
+                                                Comptime(
+                                                    FnId(
+                                                        78,
+                                                    ),
+                                                ),
+                                            ),
+                                            span: 774..783,
+                                        },
+                                    ),
+                                ],
+                            ),
+                            span: 760..785,
+                        },
+                    ),
+                    span: 746..795,
+                },
+            ),
+            span: 722..795,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: Some(
+                FnOwner {
+                    ty: Computed(
+                        FnId(
+                            75,
+                        ),
+                    ),
+                    receiver: None,
+                    made: Some(
+                        MadeTypeId(
+                            0,
+                        ),
+                    ),
+                },
+            ),
+            comptime_params: [
+                LocalId(
+                    0,
+                ),
+                LocalId(
+                    1,
+                ),
+            ],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "Element",
+            path: "Ring::Element",
+            symbol: Some(
+                "Ring.Element",
+            ),
+            name_span: 812..819,
+            module: ModuleId(
+                0,
+            ),
+            vis: Pub,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: Some(
+                825..829,
+            ),
+            param_count: 2,
+            locals: [
+                Local {
+                    name: "T",
+                    ty: Type,
+                    mutable: false,
+                    span: 635..636,
+                },
+                Local {
+                    name: "N",
+                    ty: Int(
+                        Usize,
+                    ),
+                    mutable: false,
+                    span: 653..654,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                66,
+                            ),
+                            kind: ComptimeParam(
+                                0,
+                            ),
+                            span: 844..845,
+                        },
+                    ),
+                    span: 830..855,
+                },
+            ),
+            span: 809..855,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: Some(
+                FnOwner {
+                    ty: Computed(
+                        FnId(
+                            79,
+                        ),
+                    ),
+                    receiver: None,
+                    made: Some(
+                        MadeTypeId(
+                            0,
+                        ),
+                    ),
+                },
+            ),
+            comptime_params: [
+                LocalId(
+                    0,
+                ),
+                LocalId(
+                    1,
+                ),
+            ],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "Width",
+            path: "Width",
+            symbol: None,
+            name_span: 871..876,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Int(
+                Usize,
+            ),
+            ret_span: Some(
+                878..883,
+            ),
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                67,
+                            ),
+                            kind: Int(
+                                8,
+                            ),
+                            span: 886..887,
+                        },
+                    ),
+                    span: 886..887,
+                },
+            ),
+            span: 865..888,
+            runtime: false,
+            comptime: Some(
+                Const(
+                    ConstId(
+                        0,
+                    ),
+                ),
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 702..703,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                1,
+                            ),
+                            kind: ComptimeParam(
+                                0,
+                            ),
+                            span: 702..703,
+                        },
+                    ),
+                    span: 702..703,
+                },
+            ),
+            span: 702..703,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: Some(
+                FnId(
+                    0,
+                ),
+            ),
+            signature_args: None,
+        },
+        Fn {
+            name: "length",
+            path: "length",
+            symbol: None,
+            name_span: 705..706,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Int(
+                Usize,
+            ),
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                2,
+                            ),
+                            kind: ComptimeParam(
+                                1,
+                            ),
+                            span: 705..706,
+                        },
+                    ),
+                    span: 705..706,
+                },
+            ),
+            span: 705..706,
+            runtime: false,
+            comptime: Some(
+                Value,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: Some(
+                FnId(
+                    0,
+                ),
+            ),
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 919..930,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                6,
+                            ),
+                            kind: Call {
+                                callee: FnId(
+                                    0,
+                                ),
+                                args: [
+                                    Expr {
+                                        id: ExprId(
+                                            4,
+                                        ),
+                                        kind: TypeValue(
+                                            Int(
+                                                U8,
+                                            ),
+                                        ),
+                                        span: 924..926,
+                                    },
+                                    Expr {
+                                        id: ExprId(
+                                            5,
+                                        ),
+                                        kind: Int(
+                                            8,
+                                        ),
+                                        span: 928..929,
+                                    },
+                                ],
+                            },
+                            span: 919..930,
+                        },
+                    ),
+                    span: 919..930,
+                },
+            ),
+            span: 919..930,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 956..971,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                11,
+                            ),
+                            kind: Call {
+                                callee: FnId(
+                                    0,
+                                ),
+                                args: [
+                                    Expr {
+                                        id: ExprId(
+                                            9,
+                                        ),
+                                        kind: TypeValue(
+                                            Int(
+                                                U8,
+                                            ),
+                                        ),
+                                        span: 961..963,
+                                    },
+                                    Expr {
+                                        id: ExprId(
+                                            10,
+                                        ),
+                                        kind: Const(
+                                            ConstId(
+                                                0,
+                                            ),
+                                        ),
+                                        span: 965..970,
+                                    },
+                                ],
+                            },
+                            span: 956..971,
+                        },
+                    ),
+                    span: 956..971,
+                },
+            ),
+            span: 956..971,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 997..1017,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                18,
+                            ),
+                            kind: Call {
+                                callee: FnId(
+                                    0,
+                                ),
+                                args: [
+                                    Expr {
+                                        id: ExprId(
+                                            14,
+                                        ),
+                                        kind: Call {
+                                            callee: FnId(
+                                                0,
+                                            ),
+                                            args: [
+                                                Expr {
+                                                    id: ExprId(
+                                                        15,
+                                                    ),
+                                                    kind: TypeValue(
+                                                        Int(
+                                                            U8,
+                                                        ),
+                                                    ),
+                                                    span: 1007..1009,
+                                                },
+                                                Expr {
+                                                    id: ExprId(
+                                                        16,
+                                                    ),
+                                                    kind: Int(
+                                                        2,
+                                                    ),
+                                                    span: 1011..1012,
+                                                },
+                                            ],
+                                        },
+                                        span: 1002..1013,
+                                    },
+                                    Expr {
+                                        id: ExprId(
+                                            17,
+                                        ),
+                                        kind: Int(
+                                            4,
+                                        ),
+                                        span: 1015..1016,
+                                    },
+                                ],
+                            },
+                            span: 997..1017,
+                        },
+                    ),
+                    span: 997..1017,
+                },
+            ),
+            span: 997..1017,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 1043..1054,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                23,
+                            ),
+                            kind: Call {
+                                callee: FnId(
+                                    0,
+                                ),
+                                args: [
+                                    Expr {
+                                        id: ExprId(
+                                            21,
+                                        ),
+                                        kind: TypeValue(
+                                            Int(
+                                                U8,
+                                            ),
+                                        ),
+                                        span: 1048..1050,
+                                    },
+                                    Expr {
+                                        id: ExprId(
+                                            22,
+                                        ),
+                                        kind: Int(
+                                            8,
+                                        ),
+                                        span: 1052..1053,
+                                    },
+                                ],
+                            },
+                            span: 1043..1054,
+                        },
+                    ),
+                    span: 1043..1054,
+                },
+            ),
+            span: 1043..1054,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 1043..1065,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                24,
+                            ),
+                            kind: TypePath {
+                                ty: Computed(
+                                    FnId(
+                                        66,
+                                    ),
+                                ),
+                                ty_span: 1043..1054,
+                                name: "Element",
+                                name_span: 1056..1063,
+                                args: Some(
+                                    [],
+                                ),
+                            },
+                            span: 1043..1065,
+                        },
+                    ),
+                    span: 1043..1065,
+                },
+            ),
+            span: 1043..1065,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 1091..1102,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                29,
+                            ),
+                            kind: Call {
+                                callee: FnId(
+                                    0,
+                                ),
+                                args: [
+                                    Expr {
+                                        id: ExprId(
+                                            27,
+                                        ),
+                                        kind: TypeValue(
+                                            Int(
+                                                U8,
+                                            ),
+                                        ),
+                                        span: 1096..1098,
+                                    },
+                                    Expr {
+                                        id: ExprId(
+                                            28,
+                                        ),
+                                        kind: Int(
+                                            8,
+                                        ),
+                                        span: 1100..1101,
+                                    },
+                                ],
+                            },
+                            span: 1091..1102,
+                        },
+                    ),
+                    span: 1091..1102,
+                },
+            ),
+            span: 1091..1102,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 1091..1113,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                30,
+                            ),
+                            kind: TypePath {
+                                ty: Computed(
+                                    FnId(
+                                        68,
+                                    ),
+                                ),
+                                ty_span: 1091..1102,
+                                name: "Element",
+                                name_span: 1104..1111,
+                                args: Some(
+                                    [],
+                                ),
+                            },
+                            span: 1091..1113,
+                        },
+                    ),
+                    span: 1091..1113,
+                },
+            ),
+            span: 1091..1113,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 1091..1124,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                31,
+                            ),
+                            kind: TypePath {
+                                ty: Computed(
+                                    FnId(
+                                        69,
+                                    ),
+                                ),
+                                ty_span: 1091..1113,
+                                name: "Element",
+                                name_span: 1115..1122,
+                                args: Some(
+                                    [],
+                                ),
+                            },
+                            span: 1091..1124,
+                        },
+                    ),
+                    span: 1091..1124,
+                },
+            ),
+            span: 1091..1124,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 1347..1358,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                45,
+                            ),
+                            kind: Call {
+                                callee: FnId(
+                                    0,
+                                ),
+                                args: [
+                                    Expr {
+                                        id: ExprId(
+                                            43,
+                                        ),
+                                        kind: TypeValue(
+                                            Int(
+                                                U8,
+                                            ),
+                                        ),
+                                        span: 1352..1354,
+                                    },
+                                    Expr {
+                                        id: ExprId(
+                                            44,
+                                        ),
+                                        kind: Int(
+                                            8,
+                                        ),
+                                        span: 1356..1357,
+                                    },
+                                ],
+                            },
+                            span: 1347..1358,
+                        },
+                    ),
+                    span: 1347..1358,
+                },
+            ),
+            span: 1347..1358,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 1347..1369,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                42,
+                            ),
+                            kind: TypePath {
+                                ty: Computed(
+                                    FnId(
+                                        71,
+                                    ),
+                                ),
+                                ty_span: 1347..1358,
+                                name: "Element",
+                                name_span: 1360..1367,
+                                args: Some(
+                                    [],
+                                ),
+                            },
+                            span: 1347..1369,
+                        },
+                    ),
+                    span: 1347..1369,
+                },
+            ),
+            span: 1347..1369,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 1461..1472,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                49,
+                            ),
+                            kind: Call {
+                                callee: FnId(
+                                    0,
+                                ),
+                                args: [
+                                    Expr {
+                                        id: ExprId(
+                                            47,
+                                        ),
+                                        kind: TypeValue(
+                                            Int(
+                                                U8,
+                                            ),
+                                        ),
+                                        span: 1466..1468,
+                                    },
+                                    Expr {
+                                        id: ExprId(
+                                            48,
+                                        ),
+                                        kind: Int(
+                                            8,
+                                        ),
+                                        span: 1470..1471,
+                                    },
+                                ],
+                            },
+                            span: 1461..1472,
+                        },
+                    ),
+                    span: 1461..1472,
+                },
+            ),
+            span: 1461..1472,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 1502..1513,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                54,
+                            ),
+                            kind: Call {
+                                callee: FnId(
+                                    0,
+                                ),
+                                args: [
+                                    Expr {
+                                        id: ExprId(
+                                            52,
+                                        ),
+                                        kind: TypeValue(
+                                            Int(
+                                                U8,
+                                            ),
+                                        ),
+                                        span: 1507..1509,
+                                    },
+                                    Expr {
+                                        id: ExprId(
+                                            53,
+                                        ),
+                                        kind: Int(
+                                            8,
+                                        ),
+                                        span: 1511..1512,
+                                    },
+                                ],
+                            },
+                            span: 1502..1513,
+                        },
+                    ),
+                    span: 1502..1513,
+                },
+            ),
+            span: 1502..1513,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 725..728,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                58,
+                            ),
+                            kind: MadeType(
+                                MadeTypeId(
+                                    0,
+                                ),
+                            ),
+                            span: 725..728,
+                        },
+                    ),
+                    span: 725..728,
+                },
+            ),
+            span: 725..728,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: Some(
+                FnId(
+                    5,
+                ),
+            ),
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 735..736,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                59,
+                            ),
+                            kind: ComptimeParam(
+                                0,
+                            ),
+                            span: 735..736,
+                        },
+                    ),
+                    span: 735..736,
+                },
+            ),
+            span: 735..736,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: Some(
+                FnId(
+                    5,
+                ),
+            ),
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 741..745,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                60,
+                            ),
+                            kind: MadeType(
+                                MadeTypeId(
+                                    0,
+                                ),
+                            ),
+                            span: 741..745,
+                        },
+                    ),
+                    span: 741..745,
+                },
+            ),
+            span: 741..745,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: Some(
+                FnId(
+                    5,
+                ),
+            ),
+            signature_args: None,
+        },
+        Fn {
+            name: "length",
+            path: "length",
+            symbol: None,
+            name_span: 781..782,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Int(
+                Usize,
+            ),
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                64,
+                            ),
+                            kind: ComptimeParam(
+                                1,
+                            ),
+                            span: 781..782,
+                        },
+                    ),
+                    span: 781..782,
+                },
+            ),
+            span: 781..782,
+            runtime: false,
+            comptime: Some(
+                Value,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: Some(
+                FnId(
+                    5,
+                ),
+            ),
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 812..819,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                65,
+                            ),
+                            kind: MadeType(
+                                MadeTypeId(
+                                    0,
+                                ),
+                            ),
+                            span: 812..819,
+                        },
+                    ),
+                    span: 812..819,
+                },
+            ),
+            span: 812..819,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: Some(
+                FnId(
+                    6,
+                ),
+            ),
+            signature_args: None,
+        },
+    ],
+    consts: [
+        ConstDef {
+            name: "Width",
+            path: "Width",
+            name_span: 871..876,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            ty: Int(
+                Usize,
+            ),
+            init: FnId(
+                7,
+            ),
+        },
+    ],
+    statics: [],
+    comptime_blocks: [],
+    memory: None,
+    peripheral_types: [],
+    peripherals: [],
+    never_in_memory: [],
+    types_in_memory: [],
+    computed_uses: [
+        ComputedUse {
+            span: 702..703,
+            ty: Computed(
+                FnId(
+                    61,
+                ),
+            ),
+            position: Memory(
+                Element,
+            ),
+            reference: Some(
+                Memory(
+                    Element,
+                ),
+            ),
+        },
+        ComputedUse {
+            span: 1347..1369,
+            ty: Computed(
+                FnId(
+                    72,
+                ),
+            ),
+            position: Memory(
+                TypeArgument,
+            ),
+            reference: Some(
+                Memory(
+                    TypeArgument,
+                ),
+            ),
+        },
+        ComputedUse {
+            span: 735..736,
+            ty: Computed(
+                FnId(
+                    76,
+                ),
+            ),
+            position: Parameter,
+            reference: None,
+        },
+        ComputedUse {
+            span: 741..745,
+            ty: Computed(
+                FnId(
+                    77,
+                ),
+            ),
+            position: Return,
+            reference: None,
+        },
+    ],
+    unsized_types: [],
+    peripherals_by_value: [],
+    volatile_peripherals: [],
+    applications: [
+        (
+            1150..1161,
+            Applied(
+                Applied {
+                    builtin: Option,
+                    args: [
+                        Int(
+                            U32,
+                        ),
+                    ],
+                },
+            ),
+        ),
+        (
+            1185..1196,
+            Applied(
+                Applied {
+                    builtin: Option,
+                    args: [
+                        Int(
+                            U32,
+                        ),
+                    ],
+                },
+            ),
+        ),
+        (
+            1223..1236,
+            Applied(
+                Applied {
+                    builtin: Result,
+                    args: [
+                        Int(
+                            U8,
+                        ),
+                        Never,
+                    ],
+                },
+            ),
+        ),
+        (
+            1261..1278,
+            Applied(
+                Applied {
+                    builtin: Option,
+                    args: [
+                        Int(
+                            U32,
+                        ),
+                    ],
+                },
+            ),
+        ),
+        (
+            1302..1314,
+            Applied(
+                Applied {
+                    builtin: Result,
+                    args: [
+                        Int(
+                            U8,
+                        ),
+                        Int(
+                            U16,
+                        ),
+                    ],
+                },
+            ),
+        ),
+        (
+            1340..1370,
+            Applied(
+                Applied {
+                    builtin: Option,
+                    args: [
+                        Computed(
+                            FnId(
+                                72,
+                            ),
+                        ),
+                    ],
+                },
+            ),
+        ),
+        (
+            1540..1550,
+            Applied(
+                Applied {
+                    builtin: Option,
+                    args: [
+                        Int(
+                            U8,
+                        ),
+                    ],
+                },
+            ),
+        ),
+    ],
+    entry: FnId(
+        3,
+    ),
+    panic: FnId(
+        4,
+    ),
+    expr_count: 68,
+}

@@ -21,9 +21,9 @@ use erebos::driver::{self, OptLevel, Stage};
 
 /// Modules every layer may use. They carry no layer's output and use no
 /// layer, only each other: spans and diagnostics are shared by everything
-/// (ADR 0003), and `int`, `ops`, `builtin` and `target` are the vocabulary
+/// (ADR 0003), and `int`, `ops` and `target` are the vocabulary
 /// the layers have in common.
-const SHARED: &[&str] = &["span", "diag", "int", "ops", "builtin", "target"];
+const SHARED: &[&str] = &["span", "diag", "int", "ops", "target"];
 
 /// Each module of `src/`, with the modules it may use besides [`SHARED`]
 /// (ADR 0003, 0028, 0033, 0063). A module of a layer may always use its
@@ -33,7 +33,6 @@ const LAYERS: &[(&str, &[&str])] = &[
     ("diag", &[]),
     ("int", &[]),
     ("ops", &[]),
-    ("builtin", &[]),
     ("target", &[]),
     ("syntax", &[]),
     // The SVD reader and generator, which no layer uses (ADR 0070).

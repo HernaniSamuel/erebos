@@ -510,7 +510,7 @@ impl Lowerer<'_> {
     }
 
     /// [`Lowerer::applied_ty`] for the type written at `span`.
-    fn applied_at(&mut self, span: Span, path: &ast::Path, args: &[ast::Expr]) -> Ty {
+    pub(super) fn applied_at(&mut self, span: Span, path: &ast::Path, args: &[ast::Expr]) -> Ty {
         let builtin = match self.applied_enum(span, path, args) {
             Ok(builtin) => builtin,
             Err(ty) => return ty,

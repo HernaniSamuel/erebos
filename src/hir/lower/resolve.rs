@@ -1,7 +1,6 @@
 //! Name resolution: looking names and paths up in the namespaces of
 //! modules, and resolving `use` declarations (ADR 0050).
 
-use crate::builtin::builtin_variant_help;
 use crate::diag::Diagnostic;
 use crate::hir::{
     self, BuiltinEnum, EnumId, FnId, MadeTypeId, MadeTypeKind, ModuleId, Ty, Visibility,
@@ -488,8 +487,8 @@ impl Lowerer<'_> {
                 name if i == 0
                     && let Some(builtin) = BuiltinEnum::from_name(name) =>
                 {
-                    // Not items: their variants are named by the expected
-                    // type (ADR 0045).
+                    // Not items: their variants are named with the type's
+                    // arguments or by the expected type (ADR 0045, 0140).
                     self.diags.push(
                         Diagnostic::error(
                             "resolve::not-an-enum",
@@ -502,7 +501,7 @@ impl Lowerer<'_> {
                                 builtin.written()
                             ),
                         )
-                        .help(builtin_variant_help(builtin.name(), &path.segments[1].name)),
+                        .help(builtin_variant_help(builtin, &path.segments[1].name)),
                     );
                     return Named::Failed;
                 }
@@ -1072,4 +1071,30 @@ enum Prefix {
     Enum(EnumId),
     /// A struct, bit-field struct or peripheral type.
     Type(Def),
+}
+
+/// The help for a path that begins with `Option` or `Result` and has no
+/// arguments, as `Option::None`: the variants are named with the type's
+/// arguments, `Option(T)::None`, or by the expected type, `.None` (ADR 0044,
+/// 0140). `variant` is the name written after `::`, shown if it is one of
+/// theirs.
+fn builtin_variant_help(builtin: BuiltinEnum, variant: &str) -> String {
+    let variants: &[&str] = match builtin {
+        BuiltinEnum::Option => &["None", "Some"],
+        BuiltinEnum::Result => &["Ok", "Err"],
+    };
+    let variant = if variants.contains(&variant) {
+        variant
+    } else {
+        variants[0]
+    };
+    let written = builtin.written();
+    let article = if builtin == BuiltinEnum::Option {
+        "an"
+    } else {
+        "a"
+    };
+    format!(
+        "write `{written}::{variant}`, with the type's arguments, or `.{variant}` where {article} `{written}` is expected, and that type gives it its enum (ADR 0044, 0140)"
+    )
 }
