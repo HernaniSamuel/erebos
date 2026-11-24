@@ -5123,16 +5123,115 @@ The limits are for types made at compile time. A type written out in the source
 nests as deep as the parser can read it, and a deep one still overflows the
 stack of the compiler (see `docs/open-findings.md`).
 
-Compile-time evaluations nested without end have no limit either, and overflow
-the stack of the compiler: an evaluation that forces another with a new
-argument, which forces another, as in `fn f(comptime N: usize) -> usize {
-comptime f(N + 1) }` called as `f(0)`, or a `comptime` parameter whose type
-names its own function with a new argument, `fn F(comptime N: usize, comptime
-x: F(N + 1, 0)) -> type { u8 }`. The depth of instances does not stop them, since
-a held instance that an evaluation calls is forced, and a chain made only of
-signatures makes no instance for the limits on instances to count (see "Depth,
-number and chain of instances"). A limit is a decision of M6.4 (`docs/roadmap.md`,
-pending decisions).
+### How deep compile-time evaluations may nest (ADR 0141, 0142)
+
+Computing a value at compile time may need another value computed first: a
+constant that names a constant, a `comptime` expression in a function that an
+evaluation calls, a length in its body, a type, the members of a made type. The
+compiler computes the second inside the first. The depth of this nesting is
+limited, so that a chain that never ends, or that is only very long, is a
+diagnostic and not an overflow of the stack of the compiler, and the limit is
+the same whatever the order in which the compiler meets the items.
+
+An **evaluation** is the computation of one value at compile time (of a
+constant, a static, a variant's value, a `comptime` expression or block, the
+argument of a `comptime` parameter, an array length, a repeat count, the
+argument of an attribute, the bits or the default of a bit field, the condition
+of a `#[copy]`, or a type computed at compile time), or the computation of the
+members of one made type. It is told apart by the place where it is written and
+the instance it is in: `Ring(u8, 4)` written in two places is two evaluations of
+a type, while the members of `Ring(u8, 4)` are one. A value that needs no
+computing is none: a literal, a parameter that stands alone as a type or a
+length, `Self`, and a call of `Option` or `Result` in a type position, whose
+arguments are evaluations only if they are computed. A length that is only a
+constant's name, `[u8; K]`, is computed, and needs the constant's.
+
+An evaluation **needs** another if its result is asked for while the first is
+computed, whether it is computed then or was computed before, and whether it is
+asked for directly or through something else that the first needs: the check or
+the MIR of a function that it calls, a layout, a signature (see "Depth, number
+and chain of instances"), whether a type is copy. The address of a static needs
+no value of the static, so two statics that point to each other need neither of
+the other's evaluations. The members of a made type that a computed type holds,
+through pointers too, are needed by whatever asked for the type, not by the
+evaluation of the type, which ended before (see "When the members are
+computed"). What an evaluation needs is fixed by the program, not by what was
+computed first.
+
+Evaluations that need each other form a **group**: those that each need the
+other, directly or not (an evaluation in no cycle is a group of one). A group of
+more than one is either `ty::cycle` or made types that point to each other. The
+**height** of a group is the number of evaluations in it plus the greatest
+height of the groups its evaluations need, 0 if they need none, and the height of
+an evaluation is its group's. Without cycles this is the length of the longest
+chain of evaluations, each needing the next. Made types that point to each other
+count the members of each type once, whatever the number of their fields, so a
+ring of N makers that hold pointers to each other has height N + 1. What a chain
+counts, for each item in it:
+
+| A chain of items, each needing the next | Evaluations an item |
+|---|---|
+| a constant, or a static that reads a constant, naming the next, directly or through a function | 1 |
+| a function with `comptime f2()`, an argument `id(f2())`, a length `[u8; f2()]` or, in a type function, `let x: f2() = 0;` | 1 |
+| a signature whose parameter's type calls the function again | 1 |
+| a maker with a field that holds the next type, by value or behind a pointer | 1 |
+| a maker with a length, an `#[align(N)]`, a variant's value or a condition of `#[copy]` that needs the next type's members | 2 |
+
+The last item of a chain counts 1, since it needs nothing that computes a value,
+so a chain of N items has height N where each counts 1, and 2N - 1 where each
+counts 2.
+
+An evaluation of height more than **256** is `eval::nesting-depth`. The number is
+the same in a debug and a release build, and counts every evaluation above,
+generic or not:
+
+```
+const K1: u32 = K2 + 1;
+const K2: u32 = K3 + 1;
+// ... one constant for each of the next 254 ...
+const K257: u32 = 1;      // K1 has height 257: eval::nesting-depth, at K1
+```
+
+A chain of 256 constants is accepted, written in whatever order. A chain of
+makers through a length, an `#[align(N)]`, a variant's value or a condition of
+`#[copy]` is at most 128 makers long, and through a pointer or by value at most
+256, whatever the order in which the compiler meets them. A program with more
+than 255 made types that all reach each other through pointers is rejected,
+though its evaluations may be nested only a few deep: a hub that points to 300
+types that point back counts 302.
+
+The diagnostic's message is ``compile-time evaluations nested more than 256
+deep``, with one label, ``this needs others, which need others, more than 256
+deep``, and a help; it names no instance and has no chain of instances. It is
+reported once for each position, where the evaluation is written (a constant's
+or a static's name, an expression, a length, a type, the `struct` or `enum`
+keyword of a made type): at the first position, by file and offset, that the
+chain repeats, and at the outermost evaluation when it repeats none. A program
+where no evaluation was refused (a hub that nests only a few deep and has a
+height over 256) has one report, at the evaluation of the least
+height over 256, the first by position: a hub of 300 types is one report, at the
+`struct` keyword of `Hub`. It is left
+out when the chain is `ty::instantiation-depth`: if the evaluation it would be
+reported at, or anything it needs, is in an instance that is reported as too
+deep, the report of the instance, with its notes, says more (`comptime f(N + 1)`
+without end is one `ty::instantiation-depth`). So a chain of signatures that
+never ends, which makes no instance (`fn F(comptime N: usize, comptime x: F(N +
+1, 0)) -> type { u8 }`), is `eval::nesting-depth`. The verdict, whether a program
+has either report, does not depend on the order of the items; in a program that
+is rejected, the position of the label and the set of the chains that are
+reported may (two chains of 300 are both reported if each is entered at its head,
+and one may not be if it is entered at its tail), but one endless chain that
+repeats at most 128 positions gives the same output in any order.
+
+The compiler computes the evaluations on its own stack, which is 256 MB, reserved
+and not used, on a thread that `driver` starts, so a caller of the library has it
+too. A thread that cannot be started is an error of the command, `cannot start
+the thread of the compiler, which needs a stack of 256 MB`, not a compilation on
+the stack of the caller. The limit does not cover what the parser overflows on, a
+deep expression or type written in the source (see `docs/open-findings.md`), so
+a chain of 256 evaluations that each hold an expression of about 30 levels or
+more is not covered either. A limit on the number of signatures, which a finite
+tree of them stopped by `if comptime` needs, comes with M6.4b.
 
 ### `comptime` parameters (ADR 0126)
 
@@ -5298,14 +5397,36 @@ verdict and no output.
   and nothing it would call is made. When nothing is left to check, the depths
   are computed from all the edges, breadth first from the items that are not
   generic; a held instance within 64 is released and checked, which may add
-  edges and instances, and the two parts repeat until none is released. Every
-  instance still held is then `ty::instantiation-depth`. An instance checked at a
-  provisional depth above its depth is not checked again.
+  edges and instances, and the two parts repeat until none is released. An
+  instance checked at a provisional depth above its depth is not checked again.
+  Holding an instance only delays: the loop is the only thing that asks whether
+  an instance is held. The members of a made type and the condition of its
+  `#[copy]` are computed when something needs them, whether the instance that
+  made the type is held or not (ADR 0142), as a body is, so no type or value
+  stays failed because of where the compiler met its instance first; what ends
+  an endless chain is the limit on the nesting of evaluations (see "How deep
+  compile-time evaluations may nest"). The loop does not compute the members of
+  the types that a held instance makes, and does not check its **parts**, the
+  bodies of the lengths, types and `comptime` expressions written in a generic
+  function, which are instances of their own: they are checked, each after its
+  instance, when it is released. The parts of an instance that stays held are
+  never checked by the loop and count as failed with it, and a part is still
+  checked on demand, by whatever evaluates it. What is written in a signature is
+  no part of a held instance, and is checked as before.
+- **Only the first instance past the depth is reported.** An instance still held
+  when nothing is left to check is `ty::instantiation-depth` if no instance
+  before it on its chain is. An instance made past one that is reported is not
+  reported itself, so a mistake gives one report, where an endless chain of
+  evaluations that make instances (`comptime f(N + 1)`) would make about 200 of
+  them. Which instances these are does not depend on the order: depth and chain
+  do not. A signature on the chain is never reported, so an instance made by a
+  signature past the limit is the one reported.
 - A held instance that a compile-time evaluation calls is **forced**: its body is
   checked when the evaluator needs it and keeps its own diagnostics, and it may
   make instances, held or not by the same rule. If it is still held when nothing
-  is left, it is `ty::instantiation-depth` all the same, its diagnostics staying.
-  The evaluation of a program forces the same bodies whatever the order of its
+  is left and no instance before it on its chain is reported, it is
+  `ty::instantiation-depth` all the same, its diagnostics staying. The
+  evaluation of a program forces the same bodies whatever the order of its
   items.
 - The **chain** of an instance is one shortest path to it: among the edges into
   it from bodies one level shallower, the one whose call site comes first (the
@@ -5320,7 +5441,7 @@ verdict and no output.
   that asked for it has type `{error}` with no further report, no held instance
   is released, and the instances made and not checked count as failed. Only the
   instances made by calls are counted, not the compile-time bodies inside them.
-- Until `if comptime` (M6.4), a branch cannot stop an instance chain: `fn
+- Until `if comptime` (M6.4b), a branch cannot stop an instance chain: `fn
   f(comptime N: usize) { if N > 0 { f(N - 1); } }` checks `f(N - 1)` in the
   instance `f(0)` too, makes `f(4294967295)` (`usize` is 32 bits and
   compile-time arithmetic wraps as the target's does) and goes on to
@@ -5351,9 +5472,11 @@ verdict and no output.
     two of them hold the same call (a call in a `comptime` parameter's type
     belongs to that parameter's signature alone), so the order of checking
     breaks no tie between them.
-  - A chain of instances is stopped by the limits above, but a chain made only
-    of signatures is not: see "How deep and how large a type made at compile
-    time may be".
+  - A chain of instances is stopped by the limits above. A chain made only of
+    signatures makes no instance for them to count, and is stopped by the
+    limit on the nesting of evaluations, `eval::nesting-depth` (see "How deep
+    compile-time evaluations may nest"); the number of signatures is not
+    limited (M6.4b).
 
 ### What an instance reports (ADR 0126)
 
@@ -5531,7 +5654,7 @@ fn first(comptime P: type, p: P) -> u8 {
   are not there (see "Paths through type values").
 - No `if comptime`, `compile_error` or queries on types other than `is_copy`
   (`is_integer`, ...), so a body is checked whole in every instance and `T == u8`
-  is written under `comptime` (M6.4); no requirements on type arguments (M6.5).
+  is written under `comptime` (M6.4b); no requirements on type arguments (M6.5).
 - `comptime` parameters have the four kinds of type above.
 - No inference of `comptime` arguments, no default arguments, and no function
   pointers.
@@ -5729,39 +5852,34 @@ A member's value may need another made type's members
 (`[u8; size_of(Ring(T, N + 1))]`, `#[copy(is_copy(Ring(T, N + 1)))]`, a
 variant's value or an `#[align(N)]` using `size_of` of another instance); the
 evaluation then computes that type's members inside the computation of the
-first. **Such nesting stops at 64 levels**: computing a made type's members
-while 64 computations of members are already in progress, each forced from
-inside the one before, is `ty::instantiation-depth`, with the message
-``members of made types computed more than 64 levels inside each other``, one
-label at the member that asked and no chain notes, once for each member
-position; the member is then a failed value. It names no instance, since which
-instance of an endless chain reaches the 65th level depends on where the chain
-was entered.
+first. Computing the members of a made type is one evaluation, and a member
+whose value needs another type's members is another (the table of "How deep
+compile-time evaluations may nest" counts the two); **such nesting is limited
+with the nesting of every other evaluation**, to a height of 256 whatever the
+order in which the types are asked for, as `eval::nesting-depth`. A finite chain
+through any number of different makers up to that height (70 functions `F1` to
+`F70`, each with a length `size_of(F2())`, ..., `size_of(F70())`, which is
+about 140 evaluations) is accepted, in whatever order the compiler meets the types.
+The members are computed when something needs them whether or not the instance
+that made the type is held (see "Depth, number and chain of instances").
 
 A call written in a member (a type function such as `Ring(T, N + 1)`, a
 function that computes a length) is a call edge from the instance that made the
 type, at the call's span, and gives the instances it makes their depth and
 chain as a call in the body does. A chain through one maker, `*const Ring(T, N +
 1)` inside `Ring` or `inner: Ring(T, N + 1)`, is endless until `if comptime`
-(M6.4: a branch does not stop the instances it names), and is bounded as a chain
-of calls is: the instances past depth 64 are `ty::instantiation-depth`, with
-their chain, and no program makes more than 10,000 instances
-(`ty::too-many-instances`), whatever the order in which the compiler meets
-them. The walks of type checking that follow members from one struct or enum to
-the next (the layout, the check of "Failed lengths and alignments" and the
-derivation of linear) keep their own list of types to visit instead of
-recursing on the compiler's stack, so a chain of types, even of several
-thousand declared structs, is a diagnostic or accepted, never an overflow of
-the stack at that point. MIR building does recurse from a struct to the one it
-holds by value, and overflows on a chain of about 320 structs used by value in
-a body (`docs/open-findings.md`).
-
-**The known exception:** a finite chain through more than 64 different makers
-(70 functions `F1` to `F70`, each with a length `size_of(F2())`, ...,
-`size_of(F70())`) nests 70 deep and fails when `F1` is asked first, but passes
-when `F35` was computed before and kept. A chain through one maker is endless
-until `if comptime`, so this is the one case where which type is asked first can
-change a verdict; M6.4 revisits it.
+(M6.4b: a branch does not stop the instances it names), and is bounded as a
+chain of calls is: the first instance past depth 64 is
+`ty::instantiation-depth`, with its chain, and no program makes more than
+10,000 instances (`ty::too-many-instances`), whatever the order in which the
+compiler meets them. The walks of type checking that follow members from one
+struct or enum to the next (the layout, the check of "Failed lengths and
+alignments" and the derivation of linear) keep their own list of types to visit
+instead of recursing on the compiler's stack, so a chain of types, even of
+several thousand declared structs, is a diagnostic or accepted, never an
+overflow of the stack at that point. MIR building does recurse from a struct to
+the one it holds by value, and overflows on a long enough chain of structs used
+by value in a body (`docs/open-findings.md`).
 
 ### What is checked in each instance (ADR 0129)
 
@@ -6087,7 +6205,7 @@ see each instance's types.
 - Paths through type values in patterns, and a struct literal after a call
   (`Ring(u8, 8) { .. }`); functions of `Option` and `Result` (ADR 0139, 0140).
 - No `if comptime`, `compile_error` or queries on types other than `is_copy`
-  (M6.4): a branch does not stop the instances it names, so a chain of made
+  (M6.4b): a branch does not stop the instances it names, so a chain of made
   types through one maker is endless, and a finite one needs the branch.
 - No requirements on type arguments (M6.5): the body of a function of a made
   type is checked in each instance a call makes, so a library of made types is
@@ -10690,7 +10808,7 @@ Every error has a stable code, shown with the message.
 | `ty::aligned-in-packed` | a packed struct containing a type with `#[align(N)]`, at any depth, such as an enum with such a payload |
 | `ty::not-comptime` | a run-time variable where a compile-time value is required, in a `const` operand of `asm` and in the argument of a `comptime` parameter too; `return`, `?`, and a `break` or `continue` that leaves the argument of a `comptime` parameter; a variable in the arguments of a type function before `::` or of `P::First(x)` (`Ring(u8, n)::new(0)`, ADR 0140) |
 | `ty::comptime-parameter-type` | a `comptime` parameter whose type, as it is denoted and however it is written, is not `type`, an integer type, `bool` or an enum without payloads, found at a call that would make an instance, which then makes none; reported at the parameter, with the chain of the call as notes; not reported when the type breaks a rule of position, which has its own code (`ty::unsized`, `ty::reference-position`, ...), nor for a function that no call names (ADR 0126, 0136) |
-| `ty::instantiation-depth` | an instance more than 64 calls from a function that is not generic, by its shortest chain, reported once for each such instance at the last call of that chain, with one note per level of the chain; an instance that a compile-time evaluation forces keeps its own diagnostics (ADR 0028, 0126) |
+| `ty::instantiation-depth` | an instance more than 64 calls from a function that is not generic, by its shortest chain, reported at the last call of that chain, with one note per level of the chain, only for the first such instance on a chain: one made past an instance that is reported is not; an instance that a compile-time evaluation forces keeps its own diagnostics (ADR 0028, 0126, 0142) |
 | `ty::too-many-instances` | a program that makes more than 10,000 instances of generic functions, reported once with no label, naming the function with the most (ADR 0126) |
 | `ty::cycle` | an item or variant whose value or layout needs itself, a condition of `#[copy]` that needs whether its own type is copy, directly or through other types (reported once, at the condition written first), a bit-field struct whose bits (positions, field types, the variants of an enum field type) need themselves, or a default that needs its own value, including a `match` that needs the values of an enum (a variant pattern, `E::V` or `.V`, or a constant pattern at a position of its type, or no arm on it) in a function that runs while one of them is computed; a path through a call that needs the members of the type whose members are being computed (`W(T)::First()` in a field of `W`, a path through a constant to the struct itself, a `First` that asks `size_of(D)` for a field of `D`) and a return type that names its own function (ADR 0140) |
 | `ty::duplicate-discriminant` | two variants of an enum with one value |

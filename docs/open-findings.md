@@ -340,7 +340,12 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   grammar), a `*const (*const (...))` with 37 and `Option(Option(...))` with 50.
   Cause: `expr_bp` frames of about 20 KB in the debug build and the recursion of
   `ty` and `block`; a guard with a nesting counter in the parser (a `parser::`
-  code) and smaller frames are a later ADR. (M6.1)
+  code) and smaller frames are a later ADR. The numbers were measured on the
+  16 MB of stack the binary had then; the compiler runs on 256 MB since M6.4a
+  (ADR 0141), which moves the points and was not measured again, and nothing
+  else changes. A chain of evaluations (ADR 0141's limit of 256) that each hold
+  an expression of more than about 30 levels is covered by neither limit.
+  (M6.1, M6.4a)
 - Nested expressions that are not types overflow the stack too: 60 nested
   parentheses, `const X: u32 = ((((1))))`, in the debug build (300 in the
   release build). Blocks, calls and array literals were not measured and are
@@ -350,8 +355,9 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   (a parameter and a `let` of the last, passed on to a call) overflows the
   stack while MIR is built: `Queries::mir_struct` and `mir_ty` recurse from a
   struct to the one it holds, at between 320 and 325 structs in the debug
-  build (measured with a generated chain; the release build was not
-  measured), at `--emit=mir` and after it. Found by reading, not reached
+  build on the 16 MB of stack of the time (measured with a generated chain; the
+  release build was not measured, and the 256 MB of M6.4a moves the point
+  without removing it; not measured again), at `--emit=mir` and after it. Found by reading, not reached
   yet: the walks of `mir::Ty` (`is_linear_in`, `linear_parts_in`) and of the
   evaluator (`contains_slice`, `slice_at`) recurse across structs too; code
   generation does not (an aggregate is bytes there). The layout, the walks of
@@ -362,31 +368,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   n - 1) } }`, meets both limits, `ty::type-depth` (ADR 0128) and
   `ty::instantiation-depth` (ADR 0126), at 64; which is reported, first or at
   all, is not decided and not tested. (M6.1)
-- The 64 levels that the members of made types may be computed inside each
-  other (ADR 0129) take about 22 KB of the compiler's stack each in the debug
-  build when a length asks for the next type's size (`[u8; size_of(Ring(T, N +
-  1))]`, the by-length chain of `typeck_made_types_chains.ers`), 1.4 MB for the
-  limit. The binary runs the compiler on a thread with 16 MB, so the limit is
-  reached there; a caller of `erebos::driver` on a thread with the default
-  stack (the 2 MB test harness passes, with about 30% to spare) has less room.
-  The release build was not measured. The findings on deep source above are
-  not helped by this: their recursion has no limit of its own, and the stack is
-  bigger by a fixed amount only. (M6.2, step 7)
-- A type refused because its instance is held (ADR 0126, 0129: the members of a
-  held instance's type are not computed) is `{error}` in whatever asked for it,
-  silently, and stays so: the field of a made struct, or an entry of
-  `computed_types`, is not asked again. If `release_held` later releases the
-  instance, because a shorter path to it appears, nothing is reported for the
-  failed value, which could then reach MIR. No program was found that does it:
-  an instance is held only past depth 64, and a chain that long through one
-  maker is endless, so the instance stays held and `conclude_instances` reports
-  it; only a finite chain of 64 or more distinct generic makers, entered first
-  through its far end and later through a short path, could. Not caching
-  `{error}` alone does not fix it, since the failed field is set in the
-  struct's members; the fix is a note of what a held refusal failed, that
-  `release_held` reads to compute the members and types again, or a report of
-  the refusal itself. M6.4, which makes finite chains through one maker
-  possible, is where it can show. (M6.2, step 7)
 - A maker that nothing evaluates is reported under `--emit=mir` for the values
   its type holds, against ADR 0129 ("a maker that nothing evaluates makes no
   type", so it reports nothing of its members). `fn Unseen() -> type { enum:
@@ -411,19 +392,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   attribute is written, so the analysis cannot tell. The type checker's own
   help (`ty::suggest_copy`) says the condition is false. Adding the fact to
   `StructRef` and `EnumRef` touches their 27 constructors. (M6.2, step 15)
-- Compile-time evaluations that force one another with ever new arguments
-  overflow the compiler's stack instead of being a diagnostic: the depth limit
-  of ADR 0126 does not stop them, since a held instance that an evaluation calls
-  is forced. Reproducers (each called once with 0): `fn f(comptime N: usize) ->
-  usize { comptime f(N + 1) }`; `let a: [u8; f(N + 1)] = [0; f(N + 1)];` in `f`;
-  `g(f(N + 1))` with `fn g(comptime N: usize) -> usize { N }`; `fn F(comptime N:
-  usize) -> type { let x: F(N + 1) = 0; u8 }`; and `fn F(comptime N: usize,
-  comptime x: F(N + 1, 0)) -> type { u8 }`. The members of made types have a
-  limit of their own (ADR 0129). The last one calls its own function with a new
-  argument in a `comptime` parameter's type, which makes signatures and no
-  instance, so neither the depth limit nor the limit on instances (ADR 0126,
-  0136) stops it. A decision of M6.4 (roadmap, pending decisions).
-  (Found while planning M6.2-comptime-type-param)
 - `Queries::generic_symbol_named` scans every instance on each evaluation
   failure, so it costs O(instances), up to 10,000 of them. (M6.1, step 5)
 - `release_held` and `conclude_instances` each recompute `shortest_paths` over
@@ -440,6 +408,23 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   makers does. A table from a span to the type whose members are written there,
   or to the generic function it is in, would make `reaches` constant. (M6.4a,
   step 3)
+- ADR 0142 does not say that the loop over instances does not check the parts of
+  a held instance (the bodies of the lengths, types and `comptime` expressions
+  written in a generic function, which are instances of their own with
+  provisional depth 0) until it is released. Without the rule the endless chains
+  through one maker made 10,000 instances and `ty::too-many-instances`, since
+  checking a part asks for the members of the next type, which start a new chain
+  from an empty stack after a refusal at 256 evaluations. The rule is built and
+  described in `docs/reference.md`, "Depth, number and chain of instances"; the
+  ADR needs a sentence, which is the user's to write. (M6.4a, step 4)
+- Results that `query` reads without asking for them, `computed_type_if_known`
+  (`ty::is_copy`, `is_linear`, `mentions_peripheral`) and `known_discriminant`,
+  record no need, since they take `&self` and compute nothing: a height read
+  from the graph may be too small where only they link two evaluations (ADR 0141
+  says a missing record never overflows the stack). No order test found one.
+  `bit_default` records the need of a default before it knows that the field's
+  type is a bit field type, so a second ask in a program already rejected
+  (`ty::bit-field-type`) counts 1 more in a height. (M6.4a, step 2)
 - Functions of `core` that a program never calls stay in its executable:
   `rt/builtins.ers` and the rest of `core` are compiled into every program
   (ADR 0020, 0052), and `ld.lld` is run with no `--gc-sections` (ADR 0051 and
@@ -554,6 +539,12 @@ M3.1 to M3.3 on 2026-10-28; these remain.
 
 ## Tests
 
+- The exit code 101 of the compiler binary when a layer panics is tested by no
+  program: none makes the compiler panic, and a test that ran a test binary
+  again would test the harness's own 101. What is tested is that a panic in the
+  thread of `driver` reaches the caller of `dump` and `build` with its payload;
+  Rust's runtime makes the exit code of a panic that leaves `main`. (M6.4a,
+  step 1)
 - The `bss` check of `tests/e2e/memory_map.ers` and `memory_map_ram.ers`
   cannot fail on QEMU, which starts with RAM zeroed (their comments now
   say so); one that can fail needs the harness to fill RAM before the

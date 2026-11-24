@@ -11,7 +11,7 @@ and ends with a program running on QEMU, verified by an automated test.
 | **M3** ✅ | `memory { ... }` blocks generating the linker script; `peripheral` blocks with native MMIO. The UART is declared in the language. |
 | **M4** ✅ | Interrupt handlers, vector tables, inline `asm`, compiler and hardware fences (ADR 0023), in the steps below. |
 | **M5** (M5.1 to M5.11 ✅) | Moves/ownership, then references and borrow checking (ADR 0009); methods (`impl`, `self`, `&self`, `&mut self`, `x.f()`); references returned when tied to the one reference parameter (ADR 0118); `unsafe` for what the checks do not cover (ADR 0119); no recursion in code that runs on the target (ADR 0120); the stack bound (ADR 0121 to 0123). |
-| **M6** (M6.1 to M6.3 ✅) | Types as values and `comptime` parameters: generics in the Zig model, monomorphized (ADR 0027, 0124), in the steps below. |
+| **M6** (M6.1 to M6.4a ✅) | Types as values and `comptime` parameters: generics in the Zig model, monomorphized (ADR 0027, 0124), in the steps below. |
 
 ## M2 steps
 
@@ -213,7 +213,7 @@ updated, and a program on QEMU. The model they share is ADR 0124.
 | **M6.1** ✅ Generic functions | `type` and types written as expressions, constants of type `type`, type functions returning types that exist (ADR 0125); `comptime` parameters, instances checked and compiled per set of arguments, their symbols, notes with the chain of instantiations, `ty::instantiation-depth` (ADR 0126); `unsafe` in generic bodies (ADR 0127) | generic functions over integers, structs, references and raw pointers, with `comptime` lengths and type aliases, each instance compared with the same call at compile time, on both targets |
 | **M6.2** ✅ Types made by functions | `struct { ... }` and `enum: u8 { ... }` as expressions in a function returning `type`; the same arguments, the same type; functions of such a type written inside it, `Self`; `#[copy(cond)]` and `is_copy`; pointers to types reaching a failed value (ADR 0048) | a generic ring buffer `Ring(T, N)` used with several element types, and pins in typestate `Pin(comptime state: PinState)` |
 | **M6.3** ✅ `Option` and `Result` in `core` | both become functions of `core` returning enums, with the layout, variants and syntax of ADR 0045; `?` on their instances; `!` as a type argument; `Option(u32)::...` paths | the e2e programs unchanged, the same output, and a driver generic over its error type with an infallible instance `Result(T, !)` |
-| **M6.4a** Limits of compile-time evaluation | a limit on evaluations nested inside each other, so that none overflows the compiler's stack; verdicts on chains of instances and of made types that do not depend on the order in which the compiler meets them | chains of makers and nested evaluations within the limits, each result compared with the same computation at compile time; the chains past them as ui tests, with the items in several orders |
+| **M6.4a** ✅ Limits of compile-time evaluation | a limit on evaluations nested inside each other, so that none overflows the compiler's stack (ADR 0141); verdicts on chains of instances and of made types that do not depend on the order in which the compiler meets them (ADR 0141, 0142) | chains of makers and nested evaluations within the limits, each result compared with the same computation at compile time; the chains past them as ui tests, with the items in several orders |
 | **M6.4b** Branches at compile time | `if comptime cond` checks only the taken branch; `compile_error` (ADR 0031); queries on types (`is_integer`, `is_copy`, ...) | a generic function with a branch per kind of type, and instances rejected by `compile_error` as ui tests |
 | **M6.5** Requirements | `where` with `comptime` functions returning `bool`, checked at each instantiation, reported at the call with the requirement's name; the queries on types they need | a driver generic over a bus, with a requirement, and a rejected instance |
 
@@ -1944,7 +1944,7 @@ Documentation owed:
   over instances checks its maker, and the members computed from inside one
   another nest at most 64 deep (`ty::instantiation-depth`, a report that names no
   instance); a finite chain through more than 64 makers is the known exception,
-  revisited in M6.4. Its functions are written inside the expression with
+  revisited in M6.4 (settled in M6.4a). Its functions are written inside the expression with
   `Self`, and are generic over the type's arguments followed by their own:
   made on demand by the calls that name them, checked only when called, with
   symbols such as `ring.Ring(u8,64).push` (ADR 0130). Outside the type its
@@ -1999,7 +1999,7 @@ Documentation owed:
   own); the members nested 64 deep take about 22 KB of stack a level in the debug
   build, which a caller of the library on a default stack may not have; a type
   refused because its instance is held stays failed if the instance is released
-  later (no program found; M6.4); a maker that nothing evaluates is reported by
+  later (no program found; M6.4; settled in M6.4a); a maker that nothing evaluates is reported by
   `--emit=mir` for the values its type holds; the help of a use after a move
   offers `#[copy]` for a `#[copy(false)]` type; a `comptime` parameter typed by a
   call or a constant of type `type` stops the compiler with an internal error;
@@ -2050,7 +2050,7 @@ Documentation owed:
   decided on 2026-11-23 to leave it); compile-time evaluations nested without
   end, which now include a `comptime` parameter whose type names its own function
   with a new argument, overflow the stack of the compiler (a decision of M6.4,
-  pending decisions); and the injected errors of `tests/rejected.rs` skip the
+  pending decisions; settled in M6.4a); and the injected errors of `tests/rejected.rs` skip the
   functions of made types that are called. The plan is
   `.claude/plans/M6.2-comptime-type-param.md`, with the decisions of each step.
 - **M6.3 done: `Option` and `Result` in `core`.** `!` is the type of a payload
@@ -2102,11 +2102,54 @@ Documentation owed:
   (ADR 0140). A parameter of type `!` in an instance and a `match` on `!` wait
   for `if comptime` in M6.4b, which is the way around them (ADR 0138). The plan,
   `.claude/plans/M6.3.md`, keeps the decisions of each step.
-- **Next: M6.4a** (a limit on compile-time evaluations nested inside each other,
-  so that none overflows the compiler's stack, and verdicts on chains of
-  instances and of made types that do not depend on the order in which the
-  compiler meets them; ADR 0124), then M6.4b (`if comptime`, `compile_error` and
-  queries on types) and M6.5 (requirements), the rest of M6 (types as values and
-  `comptime` parameters: generics in the Zig model, monomorphized, ADR 0027).
+- **M6.4a done: limits of compile-time evaluation.** An evaluation of height more
+  than 256 in the graph of what needs what is `eval::nesting-depth` (ADR 0141):
+  the height counts constants, statics, `comptime` expressions, arguments,
+  lengths, computed types and the members of made types, each needing the next,
+  and the same verdict holds whatever the order of the items, in place of ADR
+  0129's 64 members computed inside each other (a chain of 70 makers, which
+  failed or passed by the order, is accepted; 257 constants are rejected, and 600
+  constants, which overflowed the stack written first to last and compiled
+  written last to first, are rejected in any order). The compiler runs on a
+  thread with 256 MB of stack that `driver` starts, so the limit fits in a debug
+  build and every caller of the library has it; a thread that cannot be started
+  is an error of the command. Holding an instance only delays (ADR 0142): the
+  members of a made type and the condition of its `#[copy]` are computed when
+  needed whether the instance is held or not, so no type stays failed because of
+  where its instance was met first, and only the first instance past depth 64 of
+  a chain is `ty::instantiation-depth` (one report for `comptime f(N + 1)`
+  without end, where about 190 were reported). The loop over instances does not
+  check the parts of a held instance (the bodies of its lengths, types and
+  `comptime` expressions) until it is released, a rule that ADR 0142 does not
+  state and that `docs/reference.md` describes. The code is in `src/driver.rs`
+  (the thread), `src/query/needs.rs` (what each result needs, the stack of nodes,
+  the heights by Tarjan's algorithm without recursion) and `src/query.rs` (the
+  refusal at 256 evaluations in progress, its conclusion, `first_held`, the parts
+  of held instances); the report is `unchained`, as ADR 0129's was. The program
+  on QEMU, `tests/e2e/nested_evaluations.ers`, has a chain of 70 makers (each
+  with a length `size_of` of the next and a field of its own), a chain of 100
+  functions that need the next through a `comptime` expression, a length, an
+  argument or a computed type, a chain of 200 constants written first to last and
+  four made types that point to each other; each result is printed and compared
+  with the same computation under `comptime`, on both targets at both levels.
+  `tests/nesting.rs` builds each kind of chain at the limit and past it in three
+  orders, to `typeck`, to MIR and, if accepted, to LLVM IR, and has the order test
+  of ADR 0142; ui files hold the endless chains with one diagnostic each
+  (`typeck_nesting_*.ers`, `typeck_endless_*.ers`). `PANICS` is unchanged. The
+  rules are in `docs/reference.md`, "How deep compile-time evaluations may nest",
+  "When the members are computed" and "Depth, number and chain of instances".
+  Left open, in `docs/open-findings.md`: the time of checking N made types grows
+  with the cube of N (300 makers take 3.5 s in the debug build, because each
+  members' computation runs the report passes over every written type; a chain
+  at the limit takes 0.4 to 1 s); a deep expression or type written in the source
+  overflows the parser, so a chain of evaluations that each hold one is not
+  covered; MIR building recurses from a struct to the one it holds by value
+  (the stack moves the point); ADR 0142 lacks a sentence on the parts of a held
+  instance; the number of signatures has no limit (M6.4b). The plan,
+  `.claude/plans/M6.4a.md`, keeps the decisions of each step.
+- **Next: M6.4b** (`if comptime`, `compile_error` and queries on types; a limit
+  on the number of signatures, which `if comptime` makes finite trees of) and
+  M6.5 (requirements), the rest of M6 (types as values and `comptime`
+  parameters: generics in the Zig model, monomorphized, ADR 0027).
   The steps of M6 and their model are under "M6 steps"; what each step must
   settle is listed under "M6" in the pending decisions.
