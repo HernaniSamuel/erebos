@@ -213,7 +213,8 @@ updated, and a program on QEMU. The model they share is ADR 0124.
 | **M6.1** ✅ Generic functions | `type` and types written as expressions, constants of type `type`, type functions returning types that exist (ADR 0125); `comptime` parameters, instances checked and compiled per set of arguments, their symbols, notes with the chain of instantiations, `ty::instantiation-depth` (ADR 0126); `unsafe` in generic bodies (ADR 0127) | generic functions over integers, structs, references and raw pointers, with `comptime` lengths and type aliases, each instance compared with the same call at compile time, on both targets |
 | **M6.2** ✅ Types made by functions | `struct { ... }` and `enum: u8 { ... }` as expressions in a function returning `type`; the same arguments, the same type; functions of such a type written inside it, `Self`; `#[copy(cond)]` and `is_copy`; pointers to types reaching a failed value (ADR 0048) | a generic ring buffer `Ring(T, N)` used with several element types, and pins in typestate `Pin(comptime state: PinState)` |
 | **M6.3** `Option` and `Result` in `core` | both become functions of `core` returning enums, with the layout, variants and syntax of ADR 0045; `?` on their instances; `!` as a type argument; `Option(u32)::...` paths | the e2e programs unchanged, the same output, and a driver generic over its error type with an infallible instance `Result(T, !)` |
-| **M6.4** Branches at compile time | `if comptime cond` checks only the taken branch; `compile_error` (ADR 0031); queries on types (`is_integer`, `is_copy`, ...) | a generic function with a branch per kind of type, and instances rejected by `compile_error` as ui tests |
+| **M6.4a** Limits of compile-time evaluation | a limit on evaluations nested inside each other, so that none overflows the compiler's stack; verdicts on chains of instances and of made types that do not depend on the order in which the compiler meets them | chains of makers and nested evaluations within the limits, each result compared with the same computation at compile time; the chains past them as ui tests, with the items in several orders |
+| **M6.4b** Branches at compile time | `if comptime cond` checks only the taken branch; `compile_error` (ADR 0031); queries on types (`is_integer`, `is_copy`, ...) | a generic function with a branch per kind of type, and instances rejected by `compile_error` as ui tests |
 | **M6.5** Requirements | `where` with `comptime` functions returning `bool`, checked at each instantiation, reported at the call with the requirement's name; the queries on types they need | a driver generic over a bus, with a requirement, and a rejected instance |
 
 Decisions already agreed for the later steps (ADR 0124 holds them; agreed with
@@ -943,16 +944,16 @@ ADRs:
     form their calls keep) and 0140 (paths through a call that gives a type, in
     expressions and type positions; variants of made enums shown as `.V`). Its
     plan is `.claude/plans/M6.3.md`.
-  - M6.4: `compile_error` (ADR 0031), under `if comptime` (ADR 0124); which
+  - M6.4b: `compile_error` (ADR 0031), under `if comptime` (ADR 0124); which
     queries on types exist and what they answer.
-  - M6.4: whether a finite chain of made types whose members force each
+  - M6.4a: whether a finite chain of made types whose members force each
     other's (`[u8; size_of(Ring(T, N + 1))]` stopped by `if comptime`) may be
     accepted or rejected by the 64-deep nesting limit of ADR 0129 depending on
     which type is asked first. In M6.2 a chain through one maker is endless,
     and the only order-dependent case is a finite chain through more than 64
     makers, which ADR 0129 accepts as a known exception (deferred from the M6.2
     plan review).
-  - M6.4: a limit on compile-time evaluations nested inside each other. Nothing
+  - M6.4a: a limit on compile-time evaluations nested inside each other. Nothing
     stops an evaluation that forces another one that forces another, each with
     new arguments: `fn f(comptime N: usize) -> usize { comptime f(N + 1) }`, a
     length `[u8; f(N + 1)]`, an argument `g(f(N + 1))`, a `let x: F(N + 1)` in a
@@ -961,6 +962,11 @@ ADRs:
     stops none of them, since a held instance that an evaluation calls is
     forced; ADR 0129's 64 nested computations of members are the precedent, and
     the question above about order is the same one.
+  - M6.4a: a type refused because its instance is held stays failed if the
+    instance is released later (an entry of `docs/open-findings.md`). Finite
+    chains through one maker, which show these cases in ordinary programs, come
+    with `if comptime` in M6.4b. M6.4 was split in two on 2026-11-23, M6.2 having
+    grown too large; ADRs and findings written before say M6.4.
   - M6.5: requirements on type arguments (ADR 0027). The direction discussed,
     which ADR 0124 keeps: a requirement is a `comptime` function returning
     `bool`, named in the signature (as `where is_bus(B)`) and checked at each
