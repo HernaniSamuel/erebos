@@ -1,9 +1,9 @@
 // emit: typeck
 // A chain of made enums, each naming the next in a payload's length (ADR
 // 0129): the members of one need those of the next, to know its size, so
-// they are computed inside each other. The instances past depth
-// 64 are `ty::instantiation-depth` with their chain, and those held have no
-// members yet (ADR 0126, 0141); the program ends in
+// they are computed inside each other. The first instance past depth
+// 64 is `ty::instantiation-depth` with its chain; the limit on nested
+// evaluations (ADR 0141, 0142) ends the chain; the program ends in
 // diagnostics, never in an overflow. The members of an instance that is made
 // and not used are computed, and what is wrong in them reported.
 fn More(comptime N: usize) -> type {

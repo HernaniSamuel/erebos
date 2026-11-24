@@ -1,10 +1,10 @@
 // emit: typeck
 // An endless chain of made types, each the length of the next
 // (ADR 0126, 0129), entered from two types: `Ring(u8, 4)` first here and
-// `Ring(u8, 10)` first in `typeck_made_types_order_d.ers`. The members of
-// an instance past depth 64 are not computed while it is held (ADR 0126), so
-// that instance is reported once, the same, with the same chain, whichever
-// instance of the chain was asked for first.
+// `Ring(u8, 10)` first in `typeck_made_types_order_d.ers`. Holding an instance
+// only delays (ADR 0142): its members are computed when asked, and the limit
+// on nested evaluations (ADR 0141) ends the chain. The first instance past
+// depth 64 is reported once, with the same chain, whichever was asked first.
 fn Ring(comptime T: type, comptime N: usize) -> type {
     struct { slots: [u8; size_of(Ring(T, N + 1))], count: usize }
 }

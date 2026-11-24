@@ -1,8 +1,8 @@
 // emit: typeck
 // A chain of instances whose conditions each ask the next, which never ends
 // (ADR 0131): the instances are bounded as any chain of instances is (ADR
-// 0126), and what is held has no members yet, so the chain ends there; the
-// height of evaluations (ADR 0141) does not overflow the stack either.
+// 0126), and the limit on nested evaluations (ADR 0141) ends the chain, its
+// report left out for `ty::instantiation-depth` (ADR 0141, 0142); no overflow.
 fn Ring(comptime T: type, comptime N: usize) -> type {
     #[copy(is_copy(Ring(T, N + 1)))]
     struct { value: T }
