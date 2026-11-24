@@ -2020,6 +2020,18 @@ impl<'h> Queries<'h> {
         ok
     }
 
+    /// Whether a variant has a value (ADR 0138): none of its payload types,
+    /// normalized, is `!` itself. One whose payload has a value of type `!`
+    /// has none, since no expression of that type finishes. Type checking
+    /// and MIR building ask this one question.
+    pub fn variant_has_value(&mut self, id: EnumId, index: u32) -> bool {
+        let def = self.enum_def(id);
+        def.variants[index as usize]
+            .payload
+            .iter()
+            .all(|value| self.normalize(value.ty) != hir::Ty::Never)
+    }
+
     /// The initial value of a static (ADR 0030), computed once. An `extern
     /// static` has none, and evaluation never asks for it: it refuses to
     /// read one first.

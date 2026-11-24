@@ -562,7 +562,9 @@ impl Checker<'_, '_> {
     /// needs; none of them failed or repeats (ADR 0038, 0040). The values
     /// of an enum are all those of its integer type (ADR 0036): for dead
     /// arms, those that are no variant remain after every variant, but a
-    /// `match` is exhaustive with every variant.
+    /// `match` is exhaustive with every variant that has a value, and an
+    /// alternative that names one without a value matches nothing and is
+    /// never dead (ADR 0138).
     /// The `match` is written in `module`: a missing value that names a
     /// variant of an enum not reachable there cannot be written there, and
     /// the help says how to cover it (ADR 0050).
@@ -576,14 +578,13 @@ impl Checker<'_, '_> {
         enums: &Enums,
     ) {
         let column = column(ty);
-        let columns = [column];
         let search = Search::new(enums);
         // Whether `rows`, one pattern each, leave no value that `pattern`
-        // matches.
-        let covered = |rows: &[Pat], pattern: &Pat| {
-            let rows: Vec<Vec<&Pat>> = rows.iter().map(|row| vec![row]).collect();
-            !usefulness::useful(&search, &columns, &rows, &[pattern])
-        };
+        // matches, judged by the alternatives that match a value: a pattern
+        // with none left is not dead, and nothing is reported about it
+        // (ADR 0138).
+        let covered =
+            |rows: &[Pat], pattern: &Pat| usefulness::dead(&search, column, rows, pattern);
         for (i, arm) in arms.iter().enumerate() {
             let earlier = &values[..i];
             let pattern = &values[i];
@@ -618,11 +619,10 @@ impl Checker<'_, '_> {
                 &arm.pattern,
             );
         }
-        let rows: Vec<Vec<&Pat>> = values.iter().map(|value| vec![value]).collect();
         // Three are shown, and a fourth tells whether there are more: the
         // search stops there, since the witnesses can be exponentially many
         // (ADR 0043).
-        let missing = usefulness::missing(&search, &columns, &rows, arms.is_empty(), 4);
+        let missing = usefulness::witnesses(&search, column, values, 4);
         if missing.is_empty() {
             return;
         }
@@ -760,7 +760,12 @@ impl Checker<'_, '_> {
                 let ty = self.norm(value.ty);
                 payload.push(column(ty));
             }
-            variants.push(Variant { value, payload });
+            let has_value = self.q.variant_has_value(id, index as u32);
+            variants.push(Variant {
+                value,
+                payload,
+                has_value,
+            });
         }
         variants
     }

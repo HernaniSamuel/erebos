@@ -10,6 +10,12 @@
 //! arms and alternatives before it is dead, and the values `_` matches
 //! that no row matches are what a `match` misses.
 //!
+//! A variant without a value (its payload has a `!`, ADR 0138) is no value
+//! a `match` needs to cover, and an alternative that names one at any depth
+//! matches no value: `matching_values` takes such alternatives from a
+//! pattern before the search sees it, so that `useful` and `missing` only
+//! meet patterns that match some value.
+//!
 //! An integer position is examined through the values its patterns name
 //! and one value they do not, never value by value, so a `u64` position
 //! costs what its arms name.
@@ -26,6 +32,7 @@
 //! multiplying the cost of the positions after it. Only values at the same
 //! position are compared, so the worst case stays exponential (ADR 0043).
 
+use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 
@@ -42,11 +49,15 @@ pub enum Column {
     Other,
 }
 
-/// A variant of an enum: its value, and the types of its payload values.
+/// A variant of an enum: its value, the types of its payload values, and
+/// whether it has a value at all. A variant whose payload has a value of
+/// type `!` has none: no value of it can be built, so a `match` need not
+/// cover it, and a pattern that names it matches no value (ADR 0138).
 #[derive(Debug)]
 pub struct Variant {
     pub value: u64,
     pub payload: Vec<Column>,
+    pub has_value: bool,
 }
 
 /// The variants of the enums whose values a `match` needs, in declaration
@@ -58,6 +69,9 @@ pub type Enums = HashMap<EnumId, Vec<Variant>>;
 /// bound.
 pub struct Search<'e> {
     enums: &'e Enums,
+    /// Whether some variant of `enums` has no value: only then do patterns
+    /// have alternatives that match nothing, and need `matching_values`.
+    has_empty: bool,
     calls: Cell<u64>,
 }
 
@@ -65,6 +79,7 @@ impl<'e> Search<'e> {
     pub fn new(enums: &'e Enums) -> Self {
         Search {
             enums,
+            has_empty: enums.values().flatten().any(|variant| !variant.has_value),
             calls: Cell::new(0),
         }
     }
@@ -110,6 +125,88 @@ impl Pat {
             _ => unreachable!("a path leads through payload patterns"),
         }
     }
+}
+
+/// `pattern`, at a position of type `column`, with the alternatives that
+/// match no value taken away; `None` if nothing is left (ADR 0138). An
+/// alternative matches no value when it names a variant without a value,
+/// at any depth; a nested or-pattern with none left matches none, and one
+/// with some left means those. A pattern that names no such variant is
+/// returned as it is.
+pub fn matching_values<'p>(
+    search: &Search,
+    column: Column,
+    pattern: &'p Pat,
+) -> Option<Cow<'p, Pat>> {
+    if !search.has_empty {
+        return Some(Cow::Borrowed(pattern));
+    }
+    left(search.enums, column, pattern).map(Cow::Owned)
+}
+
+fn left(enums: &Enums, column: Column, pattern: &Pat) -> Option<Pat> {
+    match pattern {
+        Pat::Wild => Some(Pat::Wild),
+        Pat::Or(alternatives) => {
+            let mut left: Vec<Pat> = alternatives
+                .iter()
+                .filter_map(|alternative| left(enums, column, alternative))
+                .collect();
+            match left.len() {
+                0 => None,
+                1 => left.pop(),
+                _ => Some(Pat::Or(left)),
+            }
+        }
+        Pat::Value(value, subs) => {
+            let variant = match column {
+                Column::Enum(e) if e.payloads => variants(enums, e)
+                    .iter()
+                    .find(|variant| variant.value == *value),
+                _ => None,
+            };
+            let Some(variant) = variant else {
+                return Some(pattern.clone());
+            };
+            if !variant.has_value {
+                return None;
+            }
+            let mut left_subs = Vec::with_capacity(subs.len());
+            for (sub, &column) in subs.iter().zip(&variant.payload) {
+                left_subs.push(left(enums, column, sub)?);
+            }
+            Some(Pat::Value(*value, left_subs))
+        }
+    }
+}
+
+/// Whether `pattern`, at a position of type `column`, matches a value that
+/// is left of it and that no arm of `earlier` matches: the arms and the
+/// pattern are judged by the alternatives that match a value. A pattern
+/// with none matches nothing, and is not dead (ADR 0138).
+pub fn dead(search: &Search, column: Column, earlier: &[Pat], pattern: &Pat) -> bool {
+    let Some(pattern) = matching_values(search, column, pattern) else {
+        return false;
+    };
+    let earlier: Vec<Cow<Pat>> = earlier
+        .iter()
+        .filter_map(|row| matching_values(search, column, row))
+        .collect();
+    let rows: Vec<Row> = earlier.iter().map(|row| vec![&**row]).collect();
+    !useful(search, &[column], &rows, &[&*pattern])
+}
+
+/// The first `limit` values that `arms`, one pattern per arm, at a position
+/// of type `column`, leave, judging them by the alternatives that match a
+/// value (ADR 0138). An enum or `bool` is listed value by value when no arm
+/// has any left, as for a `match` without arms (ADR 0037).
+pub fn witnesses(search: &Search, column: Column, arms: &[Pat], limit: usize) -> Vec<Vec<Pat>> {
+    let arms: Vec<Cow<Pat>> = arms
+        .iter()
+        .filter_map(|arm| matching_values(search, column, arm))
+        .collect();
+    let rows: Vec<Row> = arms.iter().map(|arm| vec![&**arm]).collect();
+    missing(search, &[column], &rows, rows.is_empty(), limit)
 }
 
 /// Fills the payload positions of a variant that a `_` matches.
@@ -200,7 +297,8 @@ pub fn useful<'p>(
 }
 
 /// The first `limit` values that no row matches, the values of an enum
-/// being only its variants (ADR 0036): each as a pattern per column,
+/// being only its variants that have a value (ADR 0036, 0138): each as a
+/// pattern per column,
 /// without or-patterns, in the order ADR 0040 finds them. The search stops
 /// once it has found `limit` (ADR 0043), since their number can grow
 /// exponentially with the patterns. With `examine`, a first column of type
@@ -240,7 +338,12 @@ pub fn missing<'p>(
     }
     let values: Vec<u64> = match column {
         Column::Bool => vec![1, 0],
-        Column::Enum(e) => variants(search.enums, e).iter().map(|v| v.value).collect(),
+        // A variant without a value is no value to cover (ADR 0138).
+        Column::Enum(e) => variants(search.enums, e)
+            .iter()
+            .filter(|variant| variant.has_value)
+            .map(|variant| variant.value)
+            .collect(),
         Column::Int(int) => {
             let mut values = named(&rows);
             values.extend(unnamed(int, &values));
@@ -480,6 +583,15 @@ mod tests {
         Pat::Value(value, Vec::new())
     }
 
+    /// A variant that has a value.
+    fn variant(value: u64, payload: Vec<Column>) -> Variant {
+        Variant {
+            value,
+            payload,
+            has_value: true,
+        }
+    }
+
     fn enum_ty(int: IntTy) -> EnumTy {
         EnumTy {
             id: EnumId(0),
@@ -493,10 +605,7 @@ mod tests {
     fn enums(values: &[u64]) -> Enums {
         let variants = values
             .iter()
-            .map(|&value| Variant {
-                value,
-                payload: Vec::new(),
-            })
+            .map(|&value| variant(value, Vec::new()))
             .collect();
         Enums::from([(EnumId(0), variants)])
     }
@@ -512,13 +621,7 @@ mod tests {
 
     /// The witnesses of `arms` at one column, up to `limit`.
     fn missing_up_to(enums: &Enums, column: Column, arms: &[Pat], limit: usize) -> Vec<Vec<Pat>> {
-        missing(
-            &Search::new(enums),
-            &[column],
-            &rows(arms),
-            arms.is_empty(),
-            limit,
-        )
+        witnesses(&Search::new(enums), column, arms, limit)
     }
 
     /// Every witness of `arms` at one column: no test here has as many as
@@ -679,16 +782,7 @@ mod tests {
         };
         let enums = Enums::from([(
             EnumId(0),
-            vec![
-                Variant {
-                    value: 0,
-                    payload: vec![Column::Bool],
-                },
-                Variant {
-                    value: 1,
-                    payload: Vec::new(),
-                },
-            ],
+            vec![variant(0, vec![Column::Bool]), variant(1, Vec::new())],
         )]);
         let column = Column::Enum(p);
         let a = |b: Pat| Pat::Value(0, vec![b]);
@@ -714,7 +808,6 @@ mod tests {
             payloads: true,
             ..enum_ty(IntTy::U8)
         };
-        let variant = |value: u64, payload: Vec<Column>| Variant { value, payload };
         let enums = Enums::from([
             (
                 EnumId(0),
@@ -836,13 +929,7 @@ mod tests {
             payloads: true,
             ..enum_ty(IntTy::U8)
         };
-        let enums = Enums::from([(
-            EnumId(0),
-            vec![Variant {
-                value: 0,
-                payload: vec![Column::Bool; 2 * N],
-            }],
-        )]);
+        let enums = Enums::from([(EnumId(0), vec![variant(0, vec![Column::Bool; 2 * N])])]);
         let column = Column::Enum(p);
         let arms: Vec<Pat> = (0..N)
             .map(|i| {
@@ -914,10 +1001,7 @@ mod tests {
         };
         let enums = Enums::from([(
             EnumId(0),
-            vec![Variant {
-                value: 0,
-                payload: vec![Column::Other, Column::Int(IntTy::U8)],
-            }],
+            vec![variant(0, vec![Column::Other, Column::Int(IntTy::U8)])],
         )]);
         let s = |sub: Pat| Pat::Value(0, vec![Pat::Wild, sub]);
         let column = Column::Enum(b);
@@ -951,13 +1035,7 @@ mod tests {
             payloads: true,
             ..enum_ty(IntTy::U8)
         };
-        let enums = Enums::from([(
-            EnumId(0),
-            vec![Variant {
-                value: 0,
-                payload: vec![Column::Bool; N],
-            }],
-        )]);
+        let enums = Enums::from([(EnumId(0), vec![variant(0, vec![Column::Bool; N])])]);
         let column = Column::Enum(p);
         let arms: Vec<Pat> = (0..N)
             .map(|i| {
@@ -997,7 +1075,7 @@ mod tests {
         let payload = std::iter::repeat_n(Column::Int(IntTy::U8), k)
             .chain(last.iter().copied())
             .collect();
-        let enums = Enums::from([(EnumId(0), vec![Variant { value: 0, payload }])]);
+        let enums = Enums::from([(EnumId(0), vec![variant(0, payload)])]);
         (Column::Enum(q), enums)
     }
 
@@ -1050,13 +1128,7 @@ mod tests {
             payloads: true,
             ..enum_ty(IntTy::U8)
         };
-        let enums = Enums::from([(
-            EnumId(0),
-            vec![Variant {
-                value: 0,
-                payload: vec![Column::Bool; K],
-            }],
-        )]);
+        let enums = Enums::from([(EnumId(0), vec![variant(0, vec![Column::Bool; K])])]);
         let column = Column::Enum(b);
         let either = Pat::Or(vec![value(1), value(0)]);
         let arm = Pat::Value(0, vec![either; K]);
@@ -1135,5 +1207,415 @@ mod tests {
         ];
         assert_eq!(missing1(&enums, column, &arms), all);
         assert_eq!(missing_up_to(&enums, column, &arms, 2), all[..2]);
+    }
+
+    /// A variant without a value.
+    fn empty(value: u64, payload: Vec<Column>) -> Variant {
+        Variant {
+            value,
+            payload,
+            has_value: false,
+        }
+    }
+
+    /// Enums with variants without a value (ADR 0138), all of `u8`, and
+    /// `Column::Other` for a payload of type `!`:
+    /// - `result`: `enum Result: u8 { Ok(u32) = 0, Err(!) = 1 }`;
+    /// - `never`: `enum Never: u8 { Ok(!) = 0, Err(!) = 1 }`, whose variants
+    ///   all have none;
+    /// - `option_result` and `option_never`: `Option` of those, `None = 0`
+    ///   and `Some(..) = 1`, which are ordinary variants;
+    /// - `led`: `enum Led: u8 { Nop = 0, Led(bool) = 1 }`, with none;
+    /// - `pair`: `enum Pair: u8 { P(u8, !) = 0, Q(u8) = 1 }`.
+    struct Never {
+        result: Column,
+        never: Column,
+        option_result: Column,
+        option_never: Column,
+        led: Column,
+        pair: Column,
+        enums: Enums,
+    }
+
+    fn never() -> Never {
+        let column = |id: u32, name: &'static str| {
+            Column::Enum(EnumTy {
+                id: EnumId(id),
+                name,
+                payloads: true,
+                ..enum_ty(IntTy::U8)
+            })
+        };
+        let (result, never) = (column(0, "Result"), column(1, "Never"));
+        let enums = Enums::from([
+            (
+                EnumId(0),
+                vec![
+                    variant(0, vec![Column::Int(IntTy::U32)]),
+                    empty(1, vec![Column::Other]),
+                ],
+            ),
+            (
+                EnumId(1),
+                vec![empty(0, vec![Column::Other]), empty(1, vec![Column::Other])],
+            ),
+            (
+                EnumId(2),
+                vec![variant(0, vec![]), variant(1, vec![result])],
+            ),
+            (EnumId(3), vec![variant(0, vec![]), variant(1, vec![never])]),
+            (
+                EnumId(4),
+                vec![variant(0, vec![]), variant(1, vec![Column::Bool])],
+            ),
+            (
+                EnumId(5),
+                vec![
+                    empty(0, vec![Column::Int(IntTy::U8), Column::Other]),
+                    variant(1, vec![Column::Int(IntTy::U8)]),
+                ],
+            ),
+        ]);
+        Never {
+            result,
+            never,
+            option_result: column(2, "Option"),
+            option_never: column(3, "Option"),
+            led: column(4, "Led"),
+            pair: column(5, "Pair"),
+            enums,
+        }
+    }
+
+    /// `.Ok(sub)`, `.Err(sub)` of `Result` and `Never`, `.Some(sub)` of the
+    /// options, and `.None`.
+    fn ok(sub: Pat) -> Pat {
+        Pat::Value(0, vec![sub])
+    }
+
+    fn err(sub: Pat) -> Pat {
+        Pat::Value(1, vec![sub])
+    }
+
+    fn some(sub: Pat) -> Pat {
+        Pat::Value(1, vec![sub])
+    }
+
+    fn none() -> Pat {
+        value(0)
+    }
+
+    fn matching1(enums: &Enums, column: Column, pattern: &Pat) -> Option<Pat> {
+        matching_values(&Search::new(enums), column, pattern).map(Cow::into_owned)
+    }
+
+    fn dead1(enums: &Enums, column: Column, earlier: &[Pat], pattern: &Pat) -> bool {
+        dead(&Search::new(enums), column, earlier, pattern)
+    }
+
+    #[test]
+    fn a_variant_without_a_value_is_not_missing() {
+        let Never { result, enums, .. } = never();
+        let w = Pat::Wild;
+        // `Result(u32, !)`: only `Ok` has a value to cover.
+        assert!(missing1(&enums, result, &[ok(w.clone())]).is_empty());
+        assert!(missing1(&enums, result, &[ok(w.clone()), err(w.clone())]).is_empty());
+        assert!(missing1(&enums, result, &[Pat::Wild]).is_empty());
+        // Without arms, or with arms that match no value, only `Ok` is
+        // listed.
+        assert_eq!(missing1(&enums, result, &[]), vec![vec![ok(w.clone())]]);
+        assert_eq!(
+            missing1(&enums, result, &[err(w.clone())]),
+            vec![vec![ok(w.clone())]]
+        );
+        assert_eq!(
+            missing1(&enums, result, &[err(w.clone()), err(w.clone())]),
+            vec![vec![ok(w.clone())]]
+        );
+        // The values of `Ok` are searched as ever.
+        assert_eq!(
+            missing1(&enums, result, &[err(w.clone()), ok(value(1))]),
+            vec![vec![ok(value(0))]]
+        );
+        // Nothing is left to cover when every variant has no value.
+        let Never { never, enums, .. } = never();
+        assert!(missing1(&enums, never, &[]).is_empty());
+        assert!(missing1(&enums, never, &[ok(w.clone())]).is_empty());
+        assert!(missing1(&enums, never, &[err(w.clone()), ok(w)]).is_empty());
+    }
+
+    #[test]
+    fn a_variant_without_a_value_inside_a_payload() {
+        let Never {
+            option_result,
+            option_never,
+            enums,
+            ..
+        } = never();
+        let w = || Pat::Wild;
+        // `Option(Result(u32, !))`.
+        assert!(missing1(&enums, option_result, &[none(), some(ok(w()))]).is_empty());
+        assert!(
+            missing1(
+                &enums,
+                option_result,
+                &[none(), some(ok(w())), some(err(w()))]
+            )
+            .is_empty()
+        );
+        // The witness names no variant without a value: `.Some(_)`.
+        assert_eq!(
+            missing1(&enums, option_result, &[none(), some(err(w()))]),
+            vec![vec![some(w())]]
+        );
+        assert_eq!(
+            missing1(&enums, option_result, &[none()]),
+            vec![vec![some(w())]]
+        );
+        assert_eq!(
+            missing1(&enums, option_result, &[some(ok(w()))]),
+            vec![vec![none()]]
+        );
+        assert_eq!(
+            missing1(&enums, option_result, &[none(), some(ok(value(1)))]),
+            vec![vec![some(ok(value(0)))]]
+        );
+        // `Some(Never)` is an ordinary variant: it has a value in the
+        // type's own terms, so it is listed, and an arm on it is not one that
+        // matches nothing.
+        assert_eq!(
+            missing1(&enums, option_never, &[none()]),
+            vec![vec![some(w())]]
+        );
+        assert_eq!(
+            missing1(&enums, option_never, &[none(), some(ok(w()))]),
+            vec![vec![some(w())]]
+        );
+        assert!(missing1(&enums, option_never, &[none(), some(w())]).is_empty());
+    }
+
+    #[test]
+    fn alternatives_that_match_no_value_are_taken_away() {
+        let Never {
+            result,
+            option_result,
+            pair,
+            enums,
+            ..
+        } = never();
+        let w = || Pat::Wild;
+        let left = |column, pattern: &Pat| matching1(&enums, column, pattern);
+        // A variant with a value is left as it is.
+        assert_eq!(left(result, &ok(value(3))), Some(ok(value(3))));
+        assert_eq!(left(result, &Pat::Wild), Some(Pat::Wild));
+        // One without a value, alone and inside a payload, has nothing left.
+        assert_eq!(left(result, &err(w())), None);
+        assert_eq!(left(option_result, &some(err(w()))), None);
+        // At any position of the payload, whichever the other values are.
+        assert_eq!(left(pair, &Pat::Value(0, vec![value(1), w()])), None);
+        assert_eq!(
+            left(pair, &Pat::Value(1, vec![value(1)])),
+            Some(Pat::Value(1, vec![value(1)]))
+        );
+        // An or-pattern with none left has none; with some, those.
+        assert_eq!(left(result, &Pat::Or(vec![err(w()), err(w())])), None);
+        assert_eq!(
+            left(result, &Pat::Or(vec![err(w()), ok(value(1))])),
+            Some(ok(value(1)))
+        );
+        assert_eq!(
+            left(result, &Pat::Or(vec![ok(value(1)), err(w()), ok(value(2))])),
+            Some(Pat::Or(vec![ok(value(1)), ok(value(2))]))
+        );
+        // Nested or-patterns.
+        assert_eq!(
+            left(
+                option_result,
+                &some(Pat::Or(vec![err(w()), Pat::Or(vec![err(w())])]))
+            ),
+            None
+        );
+        assert_eq!(
+            left(
+                option_result,
+                &some(Pat::Or(vec![err(w()), Pat::Or(vec![err(w()), ok(w())])]))
+            ),
+            Some(some(ok(w())))
+        );
+        assert_eq!(
+            left(option_result, &Pat::Or(vec![some(err(w())), none()])),
+            Some(none())
+        );
+    }
+
+    #[test]
+    fn an_alternative_that_matches_no_value_is_never_dead() {
+        let Never {
+            result,
+            option_result,
+            enums,
+            ..
+        } = never();
+        let w = || Pat::Wild;
+        // Alone, twice, and after `_`: accepted, whatever comes before.
+        assert!(!dead1(&enums, result, &[], &err(w())));
+        assert!(!dead1(&enums, result, &[ok(w())], &err(w())));
+        assert!(!dead1(&enums, result, &[err(w())], &err(w())));
+        assert!(!dead1(&enums, result, &[Pat::Wild], &err(w())));
+        assert!(!dead1(&enums, option_result, &[none()], &some(err(w()))));
+        assert!(!dead1(
+            &enums,
+            option_result,
+            &[Pat::Wild],
+            &some(Pat::Or(vec![err(w()), err(w())]))
+        ));
+        // `_` after both variants is not dead: the tag of `Err` is a value
+        // that is no variant.
+        assert!(!dead1(&enums, result, &[ok(w()), err(w())], &Pat::Wild));
+        assert!(!dead1(&enums, result, &[ok(w())], &Pat::Wild));
+    }
+
+    #[test]
+    fn an_ordinary_dead_arm_beside_one_without_a_value_is_still_dead() {
+        let Never {
+            result,
+            option_result,
+            enums,
+            ..
+        } = never();
+        let w = || Pat::Wild;
+        assert!(dead1(&enums, result, &[ok(w())], &ok(w())));
+        assert!(dead1(&enums, result, &[err(w()), ok(w())], &ok(value(3))));
+        assert!(dead1(
+            &enums,
+            result,
+            &[ok(value(1)), err(w())],
+            &ok(value(1))
+        ));
+        assert!(!dead1(
+            &enums,
+            result,
+            &[ok(value(1)), err(w())],
+            &ok(value(2))
+        ));
+        // An arm of which one alternative has a value is judged by it.
+        let either = |sub| Pat::Or(vec![err(w()), ok(sub)]);
+        assert!(dead1(&enums, result, &[ok(w())], &either(value(1))));
+        assert!(!dead1(&enums, result, &[ok(value(2))], &either(value(1))));
+        // Inside a payload and in a nested or-pattern.
+        let earlier = [some(err(w())), some(ok(value(1)))];
+        assert!(dead1(&enums, option_result, &earlier, &some(ok(value(1)))));
+        assert!(!dead1(&enums, option_result, &earlier, &some(ok(value(2)))));
+        let nested = some(Pat::Or(vec![err(w()), ok(value(1))]));
+        assert!(dead1(&enums, option_result, &earlier, &nested));
+        let nested = some(Pat::Or(vec![err(w()), ok(value(2))]));
+        assert!(!dead1(&enums, option_result, &earlier, &nested));
+        // The alternatives that remain judge a `_` after them too.
+        assert!(dead1(
+            &enums,
+            option_result,
+            &[none(), some(ok(w()))],
+            &Pat::Or(vec![none(), some(err(w()))])
+        ));
+    }
+
+    #[test]
+    fn an_enum_without_such_a_variant_is_searched_as_ever() {
+        // `Led` is searched with the enums that have such variants beside
+        // it.
+        let Never { led, enums, .. } = never();
+        let l = |b: Pat| Pat::Value(1, vec![b]);
+        assert_eq!(missing1(&enums, led, &[value(0)]), vec![vec![l(Pat::Wild)]]);
+        assert_eq!(
+            missing1(&enums, led, &[value(0), l(value(1))]),
+            vec![vec![l(value(0))]]
+        );
+        assert!(missing1(&enums, led, &[value(0), l(value(1)), l(value(0))]).is_empty());
+        assert!(dead1(&enums, led, &[l(Pat::Wild)], &l(value(1))));
+        assert!(!dead1(&enums, led, &[l(value(1))], &l(value(0))));
+        assert_eq!(
+            matching1(&enums, led, &l(value(1))),
+            Some(l(value(1))),
+            "a pattern is left as it is"
+        );
+    }
+
+    #[test]
+    fn a_variant_with_a_value_among_others_without() {
+        // `enum Pair: u8 { P(u8, !) = 0, Q(u8) = 1 }`.
+        let Never { pair, enums, .. } = never();
+        let p = |x: Pat| Pat::Value(0, vec![x, Pat::Wild]);
+        let q = |x: Pat| Pat::Value(1, vec![x]);
+        assert!(missing1(&enums, pair, &[q(Pat::Wild)]).is_empty());
+        assert_eq!(
+            missing1(&enums, pair, &[p(Pat::Wild)]),
+            vec![vec![q(Pat::Wild)]]
+        );
+        assert_eq!(
+            missing1(&enums, pair, &[p(value(1)), q(value(2))]),
+            vec![vec![q(value(0))]]
+        );
+        assert!(!dead1(&enums, pair, &[q(Pat::Wild)], &p(value(1))));
+        assert!(dead1(
+            &enums,
+            pair,
+            &[q(Pat::Wild), p(value(1))],
+            &q(value(1))
+        ));
+    }
+
+    #[test]
+    fn variants_without_a_value_cost_the_search_nothing() {
+        // As `alike_values_are_examined_once`, in `enum Q: u8 { A(u8, ...,
+        // u8, bool) = 0, B(!) = 1 }`, with arms on `B` added and, in one, an
+        // alternative of the last arm: the search calls are those of the
+        // match without them, and stay about K^2 / 2.
+        const K: usize = 40;
+        let q = EnumTy {
+            payloads: true,
+            ..enum_ty(IntTy::U8)
+        };
+        let a_payload = std::iter::repeat_n(Column::Int(IntTy::U8), K)
+            .chain(std::iter::once(Column::Bool))
+            .collect();
+        let enums = Enums::from([(
+            EnumId(0),
+            vec![variant(0, a_payload), empty(1, vec![Column::Other])],
+        )]);
+        let column = Column::Enum(q);
+        let a = |each: Pat, last: u64| {
+            let subs = std::iter::repeat_n(each, K)
+                .chain(std::iter::once(value(last)))
+                .collect();
+            Pat::Value(0, subs)
+        };
+        let b = || Pat::Value(1, vec![Pat::Wild]);
+        let without = [a(one_two_three(), 1), a(Pat::Wild, 0), a(Pat::Wild, 1)];
+        let with = [
+            a(one_two_three(), 1),
+            b(),
+            a(Pat::Wild, 0),
+            Pat::Or(vec![b(), a(Pat::Wild, 1)]),
+        ];
+        let bound = 2 * (K * K) as u64;
+        let calls_of = |arms: &[Pat]| {
+            let search = Search::new(&enums);
+            assert!(witnesses(&search, column, arms, 4).is_empty());
+            // Of the judgments of the arms, as `coverage` makes them, the
+            // arms before each as its rows.
+            let judged = Search::new(&enums);
+            let live: Vec<usize> = (0..arms.len())
+                .filter(|&i| !dead(&judged, column, &arms[..i], &arms[i]))
+                .collect();
+            assert_eq!(live.len(), arms.len(), "no arm is dead");
+            (search.calls(), judged.calls())
+        };
+        let (missing_without, judged_without) = calls_of(&without);
+        let (missing_with, judged_with) = calls_of(&with);
+        assert!(missing_with <= bound, "{missing_with} calls");
+        assert_eq!(missing_with, missing_without);
+        // The arm on `B` is not judged, and the fourth arm is judged as the
+        // third of the match without them.
+        assert_eq!(judged_with, judged_without);
     }
 }
