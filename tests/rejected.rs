@@ -445,6 +445,14 @@ fn injected_f(comptime injected_n: usize) {}"
         Items,
         "const INJ_C: u8 = 1;\nfn injected_f() {\n    let injected_e: u8 = INJ_C::B;\n}"
     ),
+    // `Option` and `Result` have no path of their own: their variants are
+    // written through a call (ADR 0140).
+    s!(
+        "resolve::not-an-enum",
+        Hir,
+        Items,
+        "fn injected_f() {\n    let injected_a: u8 = Option::None;\n}"
+    ),
     s!("resolve::reserved-name", Hir, Items, "fn __injected() {}"),
     s!(
         "resolve::reserved-name",
@@ -699,6 +707,12 @@ fn injected_use(injected_h: InjHolder) {}"
         "struct InjN { a: ! }\nfn injected_use(injected_n: InjN) {}"
     ),
     s!(
+        "ty::never-in-memory",
+        Mir,
+        Items,
+        "fn InjHolder(comptime T: type) -> type {\n    struct { value: T }\n}\nconst INJ_N: type = InjHolder(!);\nfn injected_use(injected_h: INJ_N) {}"
+    ),
+    s!(
         "ty::type-in-memory",
         Mir,
         Items,
@@ -797,6 +811,21 @@ const INJ_BIG: type = injected_double();"
 fn injected_use() {
     let injected_a: INJ_N = 1;
 }"
+    ),
+    s!(
+        "ty::not-a-type",
+        Mir,
+        Items,
+        "fn InjMk(comptime T: type) -> type {
+    struct {
+        a: T,
+
+        pub fn Count() -> u32 {
+            1
+        }
+    }
+}
+fn injected_use(injected_a: InjMk(u8)::Count()) {}"
     ),
     s!(
         "ty::too-large",
@@ -933,6 +962,24 @@ fn injected_f(injected_t: injected_dma::InjTransfer) {
         "let injected_n: u32 = 1;\nlet injected_a: u32 = comptime { injected_n };"
     ),
     s!(
+        "ty::not-comptime",
+        Hir,
+        Items,
+        "fn InjMk(comptime T: type) -> type {
+    struct {
+        a: T,
+
+        pub fn First() -> type {
+            T
+        }
+    }
+}
+fn injected_use() {
+    let injected_n: u32 = 1;
+    let injected_a: InjMk(injected_n)::First() = 1;
+}"
+    ),
+    s!(
         "ty::cycle",
         Mir,
         Items,
@@ -951,16 +998,34 @@ fn injected_f(injected_t: injected_dma::InjTransfer) {
         "let injected_a: [u8; 1] = [1];\nmatch injected_a {\n    _ => {}\n}"
     ),
     s!(
+        "ty::match-type",
+        Mir,
+        Items,
+        "fn injected_die() -> ! {\n    loop {}\n}\nfn injected_f() {\n    let injected_e: ! = injected_die();\n    match injected_e { }\n}"
+    ),
+    s!(
         "ty::non-exhaustive-match",
         Mir,
         Statements,
         "let injected_n: u8 = 1;\nmatch injected_n {\n    1 => {}\n}"
     ),
     s!(
+        "ty::non-exhaustive-match",
+        Mir,
+        Items,
+        "fn injected_f(injected_r: Result(u32, !)) -> u32 {\n    match injected_r {\n        .Err(_) => 0,\n    }\n}"
+    ),
+    s!(
         "ty::unreachable-pattern",
         Mir,
         Statements,
         "let injected_n: u8 = 1;\nmatch injected_n {\n    _ => {}\n    1 => {}\n}"
+    ),
+    s!(
+        "ty::unreachable-pattern",
+        Mir,
+        Items,
+        "fn injected_f(injected_r: Result(u32, !)) -> u32 {\n    match injected_r {\n        .Ok(_) => 0,\n        .Err(_) => 1,\n        .Ok(let injected_v: u32) => injected_v,\n    }\n}"
     ),
     s!(
         "ty::try-operand",
@@ -975,6 +1040,12 @@ fn injected_f(injected_t: injected_dma::InjTransfer) {
         "fn injected_f() {\n    let injected_o: Option(u8) = .None;\n    let injected_a: u8 = injected_o?;\n}"
     ),
     s!(
+        "ty::try-return",
+        Mir,
+        Items,
+        "fn injected_f(injected_r: Result(u32, !)) -> Result(u32, u8) {\n    let injected_v: u32 = injected_r?;\n    .Ok(injected_v)\n}"
+    ),
+    s!(
         "ty::if-without-else",
         Mir,
         Statements,
@@ -987,6 +1058,12 @@ fn injected_f(injected_t: injected_dma::InjTransfer) {
         "fn injected_g() {}\nfn injected_f() {\n    injected_g(1);\n}"
     ),
     s!("ty::param-type", Mir, Items, "fn injected_f(a: ()) {}"),
+    s!(
+        "ty::param-type",
+        Mir,
+        Items,
+        "fn injected_log(comptime E: type, injected_e: E) {}\nfn injected_f() {\n    injected_log(!, loop {});\n}"
+    ),
     s!("ty::untyped-variant", Mir, Statements, ".V;"),
     s!(
         "ty::wrong-payload-count",
@@ -1151,6 +1228,12 @@ fn injected_f(injected_t: injected_dma::InjTransfer) {
         Mir,
         Items,
         "enum InjE: u8 { A = 1 }\nfn injected_f() {\n    let injected_e: InjE = .B;\n}"
+    ),
+    s!(
+        "ty::unknown-variant",
+        Mir,
+        Items,
+        "fn injected_f() {\n    let injected_a: Option(u8) = Option(u8)::Missing;\n}"
     ),
     s!(
         "ty::constant-pattern-type",

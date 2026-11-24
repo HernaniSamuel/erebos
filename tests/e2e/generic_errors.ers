@@ -1,0 +1,381 @@
+// A driver generic over its error type (ADR 0138 to 0140): `Sensor(Bus, E)`
+// reads registers through a bus, and its functions return `Result(.., E)`.
+// It runs over two simulated buses, made by functions of no argument:
+// - `Flaky`, whose `read` can fail with a `BusError` (`Flaky::Error()` is that
+//   enum): a register that does not exist is a `Nak` with its number, and the
+//   read after the budget of reads is a `Timeout`;
+// - `Steady`, whose `read` cannot fail: `Steady::Error()` is `!`, so that its
+//   `read` returns `Result(u8, !)`.
+// The functions of the driver pass an error on with `?` (`read`, `sum`,
+// `checksum`) and with a `match` that has an `.Err(let e: E)` arm (`word`); the
+// same text is an instance with `E = BusError` and one with `E = !`. The caller
+// of the infallible sensor writes `.Ok` alone. The types are written through a
+// call (`Sensor(Flaky, Flaky::Error())::new(..)`), through a constant
+// (`FlakySensor::new(..)`) and through `Bus::Error()` in a signature. `Option`
+// is written `Option(u32)::None` and once as `core::Option`.
+// Each result is printed and compared with the same computation evaluated
+// under `comptime`.
+// expect-output: flaky ok 2580 7720 10300 100 4
+// expect-output: flaky nak 1007 3 30
+// expect-output: flaky timeout 2000 4
+// expect-output: flaky word 5150 1009 4
+// expect-output: steady 2580 7720 10300 100 4
+// expect-output: steady word 258 2
+// expect-output: sizes 2 3 8
+// expect-output: none 7 5
+// expect-output: ok
+// expect-exit: 0
+mod board;
+use board::{exit, print, print_u32, putc};
+
+// A failure of the bus. The first variant says which register was asked for.
+enum BusError: u8 {
+    Nak(u8) = 0,
+    Timeout = 1,
+}
+
+// A bus whose reads can fail: four registers, and `budget` reads in all.
+fn FlakyBus() -> type {
+    struct {
+        regs: [u8; 4],
+        budget: u32,
+
+        pub fn Error() -> type {
+            BusError
+        }
+
+        pub fn new(regs: [u8; 4], budget: u32) -> Self {
+            Self { regs: regs, budget: budget }
+        }
+
+        pub fn read(&mut self, reg: u8) -> Result(u8, Self::Error()) {
+            if self.budget == 0 {
+                return .Err(.Timeout);
+            }
+            self.budget -= 1;
+            if reg >= 4 {
+                return .Err(.Nak(reg));
+            }
+            .Ok(self.regs[reg as usize])
+        }
+    }
+}
+
+// A bus whose reads cannot fail: its error type is `!`.
+fn SteadyBus() -> type {
+    struct {
+        regs: [u8; 4],
+
+        pub fn Error() -> type {
+            !
+        }
+
+        pub fn new(regs: [u8; 4]) -> Self {
+            Self { regs: regs }
+        }
+
+        pub fn read(&mut self, reg: u8) -> Result(u8, Self::Error()) {
+            .Ok(self.regs[(reg & 3) as usize])
+        }
+    }
+}
+
+// The driver. `E` is the error type of the bus, and is written next to it
+// because a type function has no way to give it a name of its own.
+fn Sensor(comptime Bus: type, comptime E: type) -> type {
+    struct {
+        bus: Bus,
+        reads: u32,
+
+        pub fn new(bus: Bus) -> Self {
+            Self { bus: bus, reads: 0 }
+        }
+
+        // The bus's own error type, written through the bus.
+        pub fn raw(&mut self, reg: u8) -> Result(u8, Bus::Error()) {
+            self.reads += 1;
+            self.bus.read(reg)
+        }
+
+        // `?` passes the error on, whatever `E` is.
+        pub fn read(&mut self, reg: u8) -> Result(u8, E) {
+            let v: u8 = self.raw(reg)?;
+            .Ok(v)
+        }
+
+        // The same with a `match`: the arm for `.Err` takes an `E`.
+        pub fn word(&mut self, high: u8, low: u8) -> Result(u16, E) {
+            let h: u8 = match self.read(high) {
+                .Ok(let v: u8) => v,
+                .Err(let e: E) => return .Err(e),
+            };
+            let l: u8 = self.read(low)?;
+            .Ok(((h as u16) << 8) | l as u16)
+        }
+
+        // The first `n` registers, stopping at the first error.
+        pub fn sum(&mut self, n: u8) -> Result(u32, E) {
+            let mut total: u32 = 0;
+            let mut i: u8 = 0;
+            while i < n {
+                total += self.read(i)? as u32;
+                i += 1;
+            }
+            .Ok(total)
+        }
+
+        pub fn reads(&self) -> u32 {
+            self.reads
+        }
+    }
+}
+
+// A function over every sensor, in the error type of the bus.
+fn checksum(comptime Bus: type, comptime E: type, s: &mut Sensor(Bus, E)) -> Result(u32, E) {
+    let a: u16 = s.word(0, 1)?;
+    let b: u16 = s.word(2, 3)?;
+    .Ok(a as u32 + b as u32)
+}
+
+const Flaky: type = FlakyBus();
+const Steady: type = SteadyBus();
+const FlakySensor: type = Sensor(Flaky, BusError);
+
+// A result that can be a `comptime` value: every field is a number.
+#[copy]
+struct Report {
+    first: u32,
+    second: u32,
+    third: u32,
+    fourth: u32,
+    fifth: u32,
+}
+
+// What a `Result(u8, BusError)` says: the value, 1000 and the register of a
+// nak, or 2000 for a timeout.
+fn code_u8(r: Result(u8, BusError)) -> u32 {
+    match r {
+        .Ok(let v: u8) => v as u32,
+        .Err(.Nak(let reg: u8)) => 1000 + reg as u32,
+        .Err(.Timeout) => 2000,
+    }
+}
+
+fn code_u16(r: Result(u16, BusError)) -> u32 {
+    match r {
+        .Ok(let v: u16) => v as u32,
+        .Err(.Nak(let reg: u8)) => 1000 + reg as u32,
+        .Err(.Timeout) => 2000,
+    }
+}
+
+fn code_u32(r: Result(u32, BusError)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(.Nak(let reg: u8)) => 1000 + reg as u32,
+        .Err(.Timeout) => 2000,
+    }
+}
+
+// The caller of an infallible result writes `.Ok` alone.
+fn value_u16(r: Result(u16, !)) -> u32 {
+    match r {
+        .Ok(let v: u16) => v as u32,
+    }
+}
+
+fn value_u32(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+    }
+}
+
+// The sensor of a bus that works: every operation, and its count of reads.
+// The type is written through a constant and, below, through a call.
+fn flaky_ok() -> Report {
+    let mut s: FlakySensor = FlakySensor::new(Flaky::new([10, 20, 30, 40], 20));
+    let a: u32 = code_u16(s.word(0, 1));
+    let b: u32 = code_u16(s.word(2, 3));
+    let c: u32 = code_u32(checksum(Flaky, BusError, &mut s));
+    let mut t: FlakySensor = FlakySensor::new(Flaky::new([10, 20, 30, 40], 20));
+    let d: u32 = code_u32(t.sum(4));
+    Report { first: a, second: b, third: c, fourth: d, fifth: t.reads() }
+}
+
+// A register that does not exist is a nak with its number: the two reads of the
+// sum, then this one.
+fn flaky_nak() -> Report {
+    let mut s: Sensor(Flaky, Flaky::Error()) =
+        Sensor(Flaky, Flaky::Error())::new(Flaky::new([10, 20, 30, 40], 20));
+    let sum: u32 = code_u32(s.sum(2));
+    let a: u32 = code_u8(s.read(7));
+    Report { first: a, second: s.reads(), third: sum, fourth: 0, fifth: 0 }
+}
+
+// The budget ends in the fourth read: a timeout, with four reads made.
+fn flaky_timeout() -> Report {
+    let mut s: FlakySensor = FlakySensor::new(Flaky::new([10, 20, 30, 40], 3));
+    let a: u32 = code_u32(s.sum(4));
+    Report { first: a, second: s.reads(), third: 0, fourth: 0, fifth: 0 }
+}
+
+// A word whose first read works and whose second is a nak: the arm of `word`
+// takes the error and returns it.
+fn flaky_word() -> Report {
+    let mut s: FlakySensor = FlakySensor::new(Flaky::new([10, 20, 30, 40], 20));
+    let a: u32 = code_u16(s.word(1, 2));
+    let b: u32 = code_u16(s.word(3, 9));
+    Report { first: a, second: b, third: s.reads(), fourth: 0, fifth: 0 }
+}
+
+// The same operations over the bus that cannot fail, with `.Ok` alone.
+fn steady() -> Report {
+    let mut s: Sensor(Steady, Steady::Error()) =
+        Sensor(Steady, Steady::Error())::new(Steady::new([10, 20, 30, 40]));
+    let a: u32 = value_u16(s.word(0, 1));
+    let b: u32 = value_u16(s.word(2, 3));
+    let c: u32 = value_u32(checksum(Steady, !, &mut s));
+    let mut t: Sensor(Steady, !) = Sensor(Steady, !)::new(Steady::new([10, 20, 30, 40]));
+    let d: u32 = value_u32(t.sum(4));
+    Report { first: a, second: b, third: c, fourth: d, fifth: t.reads() }
+}
+
+fn steady_word() -> Report {
+    let mut s: Sensor(Steady, !) = Sensor(Steady, !)::new(Steady::new([1, 2, 3, 4]));
+    let a: u32 = value_u16(s.word(0, 1));
+    Report { first: a, second: s.reads(), third: 0, fourth: 0, fifth: 0 }
+}
+
+// `Option(u32)::None` and a `core::Option`, in an `Option` and a `Result` of
+// the sizes that the bus's types have.
+fn maybe(found: bool, v: u32) -> Option(u32) {
+    if found {
+        return .Some(v);
+    }
+    Option(u32)::None
+}
+
+fn or_else(o: core::Option(u32), fallback: u32) -> u32 {
+    match o {
+        .Some(let v: u32) => v,
+        .None => fallback,
+    }
+}
+
+fn options() -> Report {
+    Report {
+        first: or_else(maybe(false, 3), 7),
+        second: or_else(maybe(true, 5), 7),
+        third: 0,
+        fourth: 0,
+        fifth: 0,
+    }
+}
+
+// A comparison with the same computation evaluated at compile time failed.
+fn check(same: bool) {
+    if !same {
+        putc(b'X');
+        putc(b'\n');
+        exit(1);
+    }
+}
+
+fn same(a: Report, b: Report) -> bool {
+    a.first == b.first
+        && a.second == b.second
+        && a.third == b.third
+        && a.fourth == b.fourth
+        && a.fifth == b.fifth
+}
+
+fn space() {
+    putc(b' ');
+}
+
+fn line() {
+    putc(b'\n');
+}
+
+fn num(n: u32) {
+    space();
+    print_u32(n);
+}
+
+entry fn main() -> ! {
+    let a: Report = flaky_ok();
+    print(&b"flaky ok");
+    num(a.first);
+    num(a.second);
+    num(a.third);
+    num(a.fourth);
+    num(a.fifth);
+    line();
+    check(same(a, comptime flaky_ok()));
+
+    let b: Report = flaky_nak();
+    print(&b"flaky nak");
+    num(b.first);
+    num(b.second);
+    num(b.third);
+    line();
+    check(same(b, comptime flaky_nak()));
+
+    let c: Report = flaky_timeout();
+    print(&b"flaky timeout");
+    num(c.first);
+    num(c.second);
+    line();
+    check(same(c, comptime flaky_timeout()));
+
+    let d: Report = flaky_word();
+    print(&b"flaky word");
+    num(d.first);
+    num(d.second);
+    num(d.third);
+    line();
+    check(same(d, comptime flaky_word()));
+
+    let e: Report = steady();
+    print(&b"steady");
+    num(e.first);
+    num(e.second);
+    num(e.third);
+    num(e.fourth);
+    num(e.fifth);
+    line();
+    check(same(e, comptime steady()));
+
+    let f: Report = steady_word();
+    print(&b"steady word");
+    num(f.first);
+    num(f.second);
+    line();
+    check(same(f, comptime steady_word()));
+
+    // `Result(u8, !)` is two bytes (a tag and the value), `Result(u8, BusError)`
+    // three (the tag, then the two bytes of a `BusError`), and
+    // `Result(u32, BusError)` eight.
+    print(&b"sizes");
+    num(size_of(Result(u8, Steady::Error())) as u32);
+    num(size_of(Result(u8, BusError)) as u32);
+    num(size_of(Result(u32, BusError)) as u32);
+    line();
+    check(size_of(Result(u8, Steady::Error())) == (comptime size_of(Result(u8, !))));
+
+    let g: Report = options();
+    print(&b"none");
+    num(g.first);
+    num(g.second);
+    line();
+    check(same(g, comptime options()));
+
+    print(&b"ok");
+    line();
+    exit(0)
+}
+
+panic fn on_panic() -> ! {
+    putc(b'p');
+    exit(1)
+}
