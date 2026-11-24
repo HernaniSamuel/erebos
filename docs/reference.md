@@ -2765,7 +2765,8 @@ holds one of the others, so `-> Option(&u32)`, `-> [&u32; 2]`, `-> *const
 &u32` and `-> &&u32` are reported at the inner reference, as a type argument,
 an element, a pointee and a referent, and a return type has no case of its
 own. A `comptime` parameter cannot have a reference type
-(`ty::comptime-parameter-type`, see "Types as values and generic functions"). A
+(`ty::comptime-parameter-type`, see "Types as values and generic functions"); a
+type that holds one, `[&u8; 2]`, is `ty::reference-position` instead (ADR 0136). A
 reference is a valid `comptime T: type` argument (`first(&u8, r)`, ADR 0132):
 the positions above are checked on each instance's types as well as on the
 types written (see "References as type arguments"). A type that
@@ -4801,7 +4802,10 @@ operand of `size_of`, `align_of` and `offset_of`), the grammar of types stays,
 and gains:
 
 - a path may name a **constant of type `type`**, or a `comptime` parameter of
-  type `type`;
+  type `type`, however that type is written: `type`, or computed to be `type`
+  (`const A: type = type;` and `const C: A = Point;`, `comptime T: A`, ADR
+  0137). A name of such a constant or parameter is a type in a type position,
+  and is passed and compared as a type value;
 - `Name(args)` is a call whose arguments are expressions: of `Option` or
   `Result`, whose arguments are then types written as expressions
   (`Option(*const Node)`; a wrong number is `resolve::type-argument-count`), or
@@ -4955,6 +4959,17 @@ The limits are for types made at compile time. A type written out in the source
 nests as deep as the parser can read it, and a deep one still overflows the
 stack of the compiler (see `docs/open-findings.md`).
 
+Compile-time evaluations nested without end have no limit either, and overflow
+the stack of the compiler: an evaluation that forces another with a new
+argument, which forces another, as in `fn f(comptime N: usize) -> usize {
+comptime f(N + 1) }` called as `f(0)`, or a `comptime` parameter whose type
+names its own function with a new argument, `fn F(comptime N: usize, comptime
+x: F(N + 1, 0)) -> type { u8 }`. The depth of instances does not stop them, since
+a held instance that an evaluation calls is forced, and a chain made only of
+signatures makes no instance for the limits on instances to count (see "Depth,
+number and chain of instances"). A limit is a decision of M6.4 (`docs/roadmap.md`,
+pending decisions).
+
 ### `comptime` parameters (ADR 0126)
 
 `comptime name: T` declares a `comptime` parameter, anywhere in a function's
@@ -4971,13 +4986,32 @@ impl Buf {
 - `T` is `type`, an integer type, `bool`, or an enum without payloads. Anything
   else is `ty::comptime-parameter-type`, found at the call that would make an
   instance (below). `comptime v: T` with `T` a struct is the same, found per
-  instance.
+  instance. This is judged on the type that is denoted, however it is written
+  (ADR 0136): with `const Switch: type = Mode;` and `enum Mode: u8 { .. }`,
+  `comptime m: Switch` is `comptime m: Mode`; `comptime n: Byte()` with `fn
+  Byte() -> type { u8 }` is `comptime n: u8`; an enum without payloads made by a
+  function (`comptime m: Mode()`) is an enum without payloads; `comptime T: A`
+  with `const A: type = type;` is a parameter of type `type`.
 - The types of the parameters after a `comptime` parameter, the type of a later
   `comptime` parameter and the return type may name it: `a: T`, `buf: &mut [T;
   N]`, `-> T`, `fn splat(comptime T: type, comptime v: T)`. A parameter's type
   naming a `comptime` parameter written after it is `resolve::unknown-name`, and
   so is an `#[align(N)]` naming one: the attributes of a function are outside
   its scope, since they are evaluated once per function, not per instance.
+- **When a parameter's type is computed** (ADR 0136). A type may be written as
+  any type position allows (a constant of type `type`, a call of a type function,
+  an array length), in a `comptime` parameter as in any other, and in the first
+  parameter too: `comptime n: Byte()`, `a: [u8; K]`. The type of a `comptime`
+  parameter is computed **at the call**, before the instance exists, since its
+  argument is checked against it and is part of the instance, and with the
+  arguments of the `comptime` parameters before it only: none for the first,
+  which is all its type can name. It is computed once for each distinct list of
+  those arguments: a second call with the same ones, the instance and an
+  instance of a function of a made type whose maker has the parameter (see
+  "Functions of a made type") all use the type computed first. The type of any
+  other parameter is computed in the instance, with every `comptime` argument
+  bound, as the return type is. A generic function that no call names computes
+  none of its parameters' types.
 - In the body, a `comptime` parameter is a **constant of its instance**: it is
   read as a value, used in types, array lengths, repeat counts and `comptime`
   expressions, and is no place. `N = 3` is `ty::not-assignable`, `&mut N` is
@@ -5009,6 +5043,31 @@ type is checked against the parameter's type with the earlier `comptime`
 arguments substituted (`max(u32, x, y)` checks `x` and `y` against `u32`). A
 wrong number of arguments is `ty::wrong-arg-count`, as for any call. At compile
 time, the evaluator makes the same call.
+
+**The order of checking** (ADR 0136). A call checks its arguments in two passes:
+first the arguments of the `comptime` parameters, left to right, each checked
+against its type and evaluated; then the instance is found or made, and the
+other arguments are checked, left to right, against the instance's signature.
+A `comptime` argument is thus checked before the run-time arguments to its left,
+so `fn pick(a: [u8; K], comptime n: u8)` checks `n` first, and `a` against the
+instance's type. This is the order of checking only: an accepted program does
+the same either way, and diagnostics are shown in source order. At run time the
+arguments that are passed are evaluated left to right as in any call (ADR 0018),
+and `comptime` arguments have no evaluation at run time.
+
+If a `comptime` argument or its parameter's type fails, no instance is made: each
+later `comptime` argument is checked against `{error}`, which every type accepts,
+and each other argument, wherever it stands in the list, is checked against its
+parameter's type if that type **needs no computing**, and against `{error}`
+otherwise. A type needs computing if, as written, it holds a name of a constant
+or of a `comptime` parameter, a call (of a type function, and also `Option(..)`
+and `Result(..)`, whatever their arguments), `Self` in a made type, a `comptime`
+expression, or an array length that is not an integer literal: `u8`, `&Point`,
+`[u8; 4]` and `*const Mode` need none. The same holds when no instance is made
+because of `ty::too-many-instances`. So a wrong argument of a type that needs
+no computing is reported with a failed `comptime` argument, and one of a
+computed type is reported once the `comptime` argument is fixed. A call that
+makes no instance always has a report that says why.
 
 - An **instance** is the function and the values of its `comptime` arguments, in
   order. Two calls with the same values call the same instance: types are
@@ -5048,7 +5107,7 @@ time, the evaluator makes the same call.
   call that would make one reports `ty::comptime-parameter-type`, at the
   parameter in the generic function, with the call and the chain of the code
   that calls as notes, and makes no instance; the arguments after it are checked
-  against `{error}`. The same report found by several calls is shown once.
+  as above. The same report found by several calls is shown once.
 
 ### Depth, number and chain of instances (ADR 0126)
 
@@ -5057,10 +5116,10 @@ instances, which follows the on-demand schedule of ADR 0028: moving an item in
 the source, or adding a constant that evaluates a call earlier, changes no
 verdict and no output.
 
-- A **call edge** goes from a checked body (a non-generic item's, or an
-  instance's) to each instance one of its calls names, at that call's site. A
-  type, array length or `comptime` expression computed inside an instance counts
-  as the instance.
+- A **call edge** goes from a checked body (a non-generic item's, an instance's
+  or a signature's, below) to each instance one of its calls names, at that
+  call's site. A type, array length or `comptime` expression computed inside an
+  instance counts as the instance.
 - The **depth** of an instance is the number of edges of the shortest path to it
   from an item that is not generic, which is at depth 0: `max(u32)` called from
   `main` is at depth 1. An instance more than 64 calls from such an item is
@@ -5103,6 +5162,33 @@ verdict and no output.
   `ty::instantiation-depth`. A loop is the way to write such a function. For
   the same reason, two instances of one function cannot call each other without
   a cycle.
+- The **signature** of a generic function with the arguments of its first
+  `comptime` parameters is what computes the type of the next one (ADR 0136):
+  `g` with `N = 0` computes `Len(N)` in `fn g(comptime N: usize, comptime x:
+  Len(N))`. It is a node of the graph, besides the instances:
+  - A call checked in a body, an instance's, a non-generic item's or a
+    signature's, is an edge from that body to the signature of each `comptime`
+    parameter whose argument it gets to check, at the call's site, whether the
+    type is computed now or was for an earlier call. A call written in a type
+    that a signature computes, or in an array length inside it, is an edge from
+    the signature to the instance it names, at that call's site.
+  - A signature counts one level of depth, and the instance that the same call
+    makes is at that same depth: a call in a `comptime` parameter's type makes
+    instances exactly as deep as the same call in the instance's body.
+  - A signature is no instance. It is never held, never `ty::instantiation-depth`
+    itself, not counted in `ty::too-many-instances`, not compiled, and shown in
+    no dump and no symbol. One that is past the limit makes instances that are
+    past it, which are reported, and no more.
+  - Its note, in the chain of a failure found while it computes a type, is
+    ``in `g`, called at main.ers:3:17``: the function without arguments, as the
+    report of `ty::comptime-parameter-type` names it. A signature and the
+    instance that the same call makes have paths of the same call sites, and no
+    two of them hold the same call (a call in a `comptime` parameter's type
+    belongs to that parameter's signature alone), so the order of checking
+    breaks no tie between them.
+  - A chain of instances is stopped by the limits above, but a chain made only
+    of signatures is not: see "How deep and how large a type made at compile
+    time may be".
 
 ### What an instance reports (ADR 0126)
 
@@ -5150,6 +5236,41 @@ removes the duplicates and orders them:
   bound, and the names of instances are in their paths.
 - `ty::unsafe-required` follows the same rules; `ty::unused-unsafe` is reported
   once with no note (below).
+
+**What the type of a `comptime` parameter reports** (ADR 0136). A diagnostic found
+while a signature computes a type, at a position in the generic function, is
+found in that signature: it gets the notes of the signature's chain (a note for
+each level, the signature's as ``in `g`, called at ..``), and the final pass
+orders it and removes its duplicates as it does for an instance's. The first
+call that needs a signature reports, once for the signature:
+
+1. what evaluating the type reports: a division by zero in a length, an
+   `assert` that fails, a `ty::cycle` (a parameter's type that needs itself,
+   directly or through a constant), `ty::not-a-type` for a constant or a call
+   that is not of type `type`;
+2. what the rules on where a type may be written report of this parameter's
+   type: `[T]` without a size (`ty::unsized`), `type` or `!` as a part of a type
+   in memory (`ty::type-in-memory`, `ty::never-in-memory`), a reference where
+   none may be (`ty::reference-position`), a peripheral type by value
+   (`ty::peripheral-by-value`). They are the rules an instance applies to every
+   type it writes (see "References as type arguments" and "`type` is no type
+   of memory"), with their codes, and apply to a type that is written out and to
+   one that is computed alike.
+
+If neither reports anything and the type is not one of the four kinds, each call
+reports `ty::comptime-parameter-type`, as above. If either reports, it does not:
+`comptime x: [T; 2]` with `T = &u8` and `comptime x: [&u8; 2]` are both
+`ty::reference-position` alone, as they are for a parameter that is not
+`comptime`. A reference, `!` or `()` as the whole type breaks no rule of
+position and stays `ty::comptime-parameter-type`; the rule that a parameter may
+not be `()` or `!` (`ty::param-type`) is about values passed at run time, and
+`comptime` arguments are not passed. A peripheral type is the exception to "a
+computed type alike": written out, it is `ty::peripheral-by-value`, but through
+`T` no rule reports it (in a signature or in an instance), so `comptime x: T`
+with `T` a peripheral type stays `ty::comptime-parameter-type`, and a run-time
+`x: T` in an instance is `ty::too-large` from its layout (an entry of
+`docs/open-findings.md`). Nothing of this is reported for a generic function
+that no call names.
 
 ### Symbols and dumps of instances (ADR 0126)
 
@@ -5588,9 +5709,9 @@ per function, not per instance.
 
 ### Paths through type values (ADR 0130)
 
-A path **whose segment before the last names a constant of type `type`, or is a
-`comptime` parameter of type `type`**, names something of the type that value
-denotes, with its last segment:
+A path **whose segment before the last names a constant, or is a `comptime`
+parameter, whose declared type is written `type`** (ADR 0137, below), names
+something of the type that value denotes, with its last segment:
 
 ```
 const ByteRing: type = Ring(u8, 8);
@@ -5613,6 +5734,22 @@ fn demo() {
   three names before `::` through a parameter is not a type value.
 - The type may be declared or made: `const P: type = Point; P::new()` is
   `Point::new()`.
+- **The declared type must be written `type`** (ADR 0137). HIR lowering decides
+  that a name is a type value before any type is computed, so it sees the
+  declared type as written only. Through a constant or a `comptime` parameter
+  whose declared type is computed, even to `type` (`const A: type = type;` and
+  then `const C: A = Point;` or `comptime T: A`), a call, a variant and a
+  literal have the errors of a constant or a parameter of any other type:
+  `resolve::not-an-enum` and `resolve::unknown-type` for a constant,
+  `resolve::unknown-path` and `resolve::unknown-type` for a parameter. When the
+  declared type needs computing (see "Calls and instances"), the error has the
+  help "its type is computed, and a path goes through a constant or a `comptime`
+  parameter only if its type is written `type`"; with a type of another kind
+  (`u32`, `[u8; 2]`) it has none, since the name could never have been a type
+  value. A pattern gets no help either: no pattern goes through a type value,
+  written `type` or not. Everything else about such a constant or parameter is
+  as for one written `type`: it names a type in a type position, and takes and
+  compares types. A program that meets the rule writes `type`.
 - HIR lowering resolves the segments before the last to the constant or the
   parameter and keeps the last as a name, since the type is known only once
   its value is computed; type checking resolves the rest, in each instance, with
@@ -10288,7 +10425,7 @@ Every error has a stable code, shown with the message.
 | `ty::invalid-align` | `#[align(N)]` on a struct, static or function with `N` not a power of two, too large or below the natural alignment; for a made struct, in its instance, when the struct is laid out and not when it is made (ADR 0129) |
 | `ty::aligned-in-packed` | a packed struct containing a type with `#[align(N)]`, at any depth, such as an enum with such a payload |
 | `ty::not-comptime` | a run-time variable where a compile-time value is required, in a `const` operand of `asm` and in the argument of a `comptime` parameter too; `return`, `?`, and a `break` or `continue` that leaves the argument of a `comptime` parameter |
-| `ty::comptime-parameter-type` | a `comptime` parameter whose type is not `type`, an integer type, `bool` or an enum without payloads, found at a call that would make an instance, which then makes none; reported at the parameter, with the chain of the call as notes (ADR 0126) |
+| `ty::comptime-parameter-type` | a `comptime` parameter whose type, as it is denoted and however it is written, is not `type`, an integer type, `bool` or an enum without payloads, found at a call that would make an instance, which then makes none; reported at the parameter, with the chain of the call as notes; not reported when the type breaks a rule of position, which has its own code (`ty::unsized`, `ty::reference-position`, ...), nor for a function that no call names (ADR 0126, 0136) |
 | `ty::instantiation-depth` | an instance more than 64 calls from a function that is not generic, by its shortest chain, reported once for each such instance at the last call of that chain, with one note per level of the chain; an instance that a compile-time evaluation forces keeps its own diagnostics (ADR 0028, 0126); also the members of made types computed more than 64 levels inside each other, each forced from inside the one before (a length or a condition that needs another made type's size): the message is fixed, `members of made types computed more than 64 levels inside each other`, with one label at the member that asked, no chain and no instance, once for each member position, and that member is a failed value (ADR 0129) |
 | `ty::too-many-instances` | a program that makes more than 10,000 instances of generic functions, reported once with no label, naming the function with the most (ADR 0126) |
 | `ty::cycle` | an item or variant whose value or layout needs itself, a condition of `#[copy]` that needs whether its own type is copy, directly or through other types (reported once, at the condition written first), a bit-field struct whose bits (positions, field types, the variants of an enum field type) need themselves, or a default that needs its own value, including a `match` that needs the values of an enum (a variant pattern, `E::V` or `.V`, or a constant pattern at a position of its type, or no arm on it) in a function that runs while one of them is computed |

@@ -2012,6 +2012,51 @@ Documentation owed:
   types are not in the generated programs of ADR 0068 nor in more of the
   snippets of `tests/rejected.rs` than the catalog's entries for the new codes.
   The plan, `.claude/plans/M6.2.md`, keeps the decisions of each step.
+- **Types of the parameters of a generic function (between M6.2 and M6.3).**
+  ADR 0136 and 0137 settle what M6.2 left: a `comptime` parameter whose type is
+  written as a call or as a constant of type `type` (`comptime m: Switch`,
+  `comptime n: Byte()`), which stopped the compiler with an internal error, is
+  an ordinary parameter now. A `comptime` parameter's type is computed at the
+  call with the arguments of the `comptime` parameters before it only, once for
+  each distinct list of them, in a function of a made type as well; every other
+  parameter's type is computed in the instance. A call checks the arguments of
+  its `comptime` parameters first, then the instance is made and the other
+  arguments are checked against it; after a failed `comptime` argument, one whose
+  type needs no computing is still checked and the others are checked against
+  `{error}`. The signature, a generic function with the first arguments, is a node
+  of the graph of call edges besides the instances (never held, limited,
+  counted, compiled or dumped), so that a failure in a `comptime` parameter's
+  type has the notes of its chain, and a call written in it has the depth of the
+  same call in the instance. The rules of position of ADR 0031, 0034, 0058, 0105,
+  0125 and 0132 are checked on a `comptime` parameter's type before an instance
+  exists, written out and computed alike, with their own codes; a written `[&u8;
+  2]` is `ty::reference-position` now and no longer
+  `ty::comptime-parameter-type`. A path goes through a constant or a `comptime`
+  parameter only if its declared type is written `type`, with a help when the
+  type is computed (ADR 0137). A `comptime` argument of type `!` (`k(die())`)
+  had been dropped without a report; the evaluator reports it. The code is in
+  `src/ty/generic.rs` (the two passes, the signatures of a call), `src/query.rs`
+  (the mark of a body, the nodes of the graph, `in_signature`), `src/ty.rs` and
+  `src/ty/types.rs` (the reports of a signature), `src/hir/` (the mark, the span
+  of a parameter's type, the help of ADR 0137) and `src/diag.rs`. The program on
+  QEMU, `tests/e2e/comptime_parameter_types.ers`, prints each result and
+  compares it with the same call under `comptime`: a declared enum, a length, a
+  call giving `u8` and a made enum as types of a first parameter, `comptime v:
+  Id(T)`, run-time parameters of a computed type and length before, between and
+  after the `comptime` ones in a function and in a function of a declared type,
+  a made struct whose maker has a `comptime` parameter of a computed type, and
+  arguments with effects (`say(b'a', 1)`) in order on both sides of a `comptime`
+  one, on both targets at both levels. `PANICS` is unchanged. The rules are in
+  `docs/reference.md`, "`comptime` parameters", "Calls and instances", "Depth,
+  number and chain of instances", "What an instance reports" and "Paths through
+  type values". Left open, in `docs/open-findings.md`: a peripheral type through
+  a type value is not `ty::peripheral-by-value` (ADR 0136 lists it; the user
+  decided on 2026-11-23 to leave it); compile-time evaluations nested without
+  end, which now include a `comptime` parameter whose type names its own function
+  with a new argument, overflow the stack of the compiler (a decision of M6.4,
+  pending decisions); and the injected errors of `tests/rejected.rs` skip the
+  functions of made types that are called. The plan is
+  `.claude/plans/M6.2-comptime-type-param.md`, with the decisions of each step.
 - **Next: M6.3** (`Option` and `Result` in `core`: both become functions of
   `core` returning enums, with the layout, variants and syntax of ADR 0045;
   `?` on their instances; `!` as a type argument; `Option(u32)::...` paths and
