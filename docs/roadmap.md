@@ -11,7 +11,7 @@ and ends with a program running on QEMU, verified by an automated test.
 | **M3** ✅ | `memory { ... }` blocks generating the linker script; `peripheral` blocks with native MMIO. The UART is declared in the language. |
 | **M4** ✅ | Interrupt handlers, vector tables, inline `asm`, compiler and hardware fences (ADR 0023), in the steps below. |
 | **M5** (M5.1 to M5.11 ✅) | Moves/ownership, then references and borrow checking (ADR 0009); methods (`impl`, `self`, `&self`, `&mut self`, `x.f()`); references returned when tied to the one reference parameter (ADR 0118); `unsafe` for what the checks do not cover (ADR 0119); no recursion in code that runs on the target (ADR 0120); the stack bound (ADR 0121 to 0123). |
-| **M6** (M6.1 ✅) | Types as values and `comptime` parameters: generics in the Zig model, monomorphized (ADR 0027, 0124), in the steps below. |
+| **M6** (M6.1 to M6.3 ✅) | Types as values and `comptime` parameters: generics in the Zig model, monomorphized (ADR 0027, 0124), in the steps below. |
 
 ## M2 steps
 
@@ -212,7 +212,7 @@ updated, and a program on QEMU. The model they share is ADR 0124.
 |------|----------|-----------------|
 | **M6.1** ✅ Generic functions | `type` and types written as expressions, constants of type `type`, type functions returning types that exist (ADR 0125); `comptime` parameters, instances checked and compiled per set of arguments, their symbols, notes with the chain of instantiations, `ty::instantiation-depth` (ADR 0126); `unsafe` in generic bodies (ADR 0127) | generic functions over integers, structs, references and raw pointers, with `comptime` lengths and type aliases, each instance compared with the same call at compile time, on both targets |
 | **M6.2** ✅ Types made by functions | `struct { ... }` and `enum: u8 { ... }` as expressions in a function returning `type`; the same arguments, the same type; functions of such a type written inside it, `Self`; `#[copy(cond)]` and `is_copy`; pointers to types reaching a failed value (ADR 0048) | a generic ring buffer `Ring(T, N)` used with several element types, and pins in typestate `Pin(comptime state: PinState)` |
-| **M6.3** `Option` and `Result` in `core` | both become functions of `core` returning enums, with the layout, variants and syntax of ADR 0045; `?` on their instances; `!` as a type argument; `Option(u32)::...` paths | the e2e programs unchanged, the same output, and a driver generic over its error type with an infallible instance `Result(T, !)` |
+| **M6.3** ✅ `Option` and `Result` in `core` | both become functions of `core` returning enums, with the layout, variants and syntax of ADR 0045; `?` on their instances; `!` as a type argument; `Option(u32)::...` paths | the e2e programs unchanged, the same output, and a driver generic over its error type with an infallible instance `Result(T, !)` |
 | **M6.4a** Limits of compile-time evaluation | a limit on evaluations nested inside each other, so that none overflows the compiler's stack; verdicts on chains of instances and of made types that do not depend on the order in which the compiler meets them | chains of makers and nested evaluations within the limits, each result compared with the same computation at compile time; the chains past them as ui tests, with the items in several orders |
 | **M6.4b** Branches at compile time | `if comptime cond` checks only the taken branch; `compile_error` (ADR 0031); queries on types (`is_integer`, `is_copy`, ...) | a generic function with a branch per kind of type, and instances rejected by `compile_error` as ui tests |
 | **M6.5** Requirements | `where` with `comptime` functions returning `bool`, checked at each instantiation, reported at the call with the requirement's name; the queries on types they need | a driver generic over a bus, with a requirement, and a rejected instance |
@@ -2064,11 +2064,60 @@ Documentation owed:
   pending decisions); and the injected errors of `tests/rejected.rs` skip the
   functions of made types that are called. The plan is
   `.claude/plans/M6.2-comptime-type-param.md`, with the decisions of each step.
-- **Next: M6.3** (`Option` and `Result` in `core`: both become functions of
-  `core` returning enums, with the layout, variants and syntax of ADR 0045;
-  `?` on their instances; `!` as a type argument; `Option(u32)::...` paths and
-  calls on a type expression; ADR 0124), the third step of M6 (types as values
-  and `comptime` parameters: generics in the Zig model, monomorphized, ADR
-  0027). The steps of M6 and their model are under "M6 steps"; what each step
-  must settle is listed under "M6" in the pending decisions. Its ADRs, 0138 to
-  0140, are accepted, and its plan is `.claude/plans/M6.3.md`.
+- **M6.3 done: `Option` and `Result` in `core`.** `!` is the type of a payload
+  value in any enum, declared or made, and an argument of `Option` and `Result`
+  (ADR 0138): a variant with such a payload has no value, so a `match` need not
+  cover it and `?` never takes it, an arm that names one is accepted, optional
+  and no code, the tag of such a variant is a value that is no variant, its
+  payload takes no bytes, and `is_copy(!)` is true; `!` stays no type of memory
+  in a field, an element, a pointee, a static, a constant or a layout query, and
+  a parameter of type `!` stays `ty::param-type`. `Option` and `Result` are `pub
+  fn`s of `core`, written in `rt/core.ers` as any function that makes a type,
+  and their types are the enums that definition makes, with their copy by
+  `#[copy(is_copy(T))]` (ADR 0139); the names stay built-in (`use core::Option;`
+  is `resolve::duplicate-type`), `core::Option(u8)` and `use core::Result as R;`
+  mean the same function, a call keeps a form of its own, whose arguments are
+  types and are checked where the program writes them, and `?` finds the
+  variants in the definition by name. Their instances are no level of a chain
+  and count for no limit; the enum definitions written in Rust, the special case
+  of copy and `src/builtin.rs` are gone. A call may be followed by `::` (ADR
+  0140): `Ring(u8, 8)::new(0)`, `Option(u32)::None` and a chain such as
+  `Pair(u8, u16)::Wrapped()::new(4)` in expressions, and `Pair(u8,
+  u16)::First()`, `P::First()`, `T::First()` and `Self::First()` in type
+  positions, so that a signature may name the types a parameter offers
+  (`Bus::Error()`); the variants of made enums are shown as `.V` where a
+  diagnostic says what to write. The code is in `rt/core.ers`, `src/syntax/`
+  (the call path and chain of type calls), `src/hir/` (the two functions' ids,
+  `applied_enum`, `type_value_call`, `call_path`), `src/query.rs` (`core_enum`,
+  the makers of the two, the copy condition), `src/ty/usefulness.rs` and
+  `src/ty/pattern.rs` (coverage with variants without a value), `src/ty/copy.rs`
+  (`is_copy(!)`) and `src/mir/build.rs` (arms that never run, `?`). The program
+  on QEMU, `tests/e2e/generic_errors.ers`, has a driver `Sensor(comptime Bus:
+  type, comptime E: type)` over a bus that can fail (`E = BusError`) and one
+  that cannot (`E = !`, so `read` returns `Result(u8, !)`), passing errors on
+  with `?` and with a `match` that has an `.Err(let e: E)` arm, the caller of
+  the infallible one writing `.Ok` alone; each result is printed and compared
+  with the same computation under `comptime`, on both targets at both levels,
+  and every other e2e program gives the same output. The layouts of `Result(u32,
+  !)` and the others against clang, `Result(u32, !)` across calls to C, and a
+  tag that names `Err` read from memory (one program per panic) are in
+  `tests/layout/` and `tests/e2e/`. `PANICS` rose in `src/hir/lower.rs` (9 to
+  10, the `core_item` of the two functions, reached only if the shipped
+  `rt/core.ers` lacks one) and fell in `src/hir/mod.rs` (3 to 2);
+  `tests/architecture.rs` lost its `builtin` entries. The rules are in
+  `docs/reference.md`, "`Option` and `Result`", "Variants without a value" (in
+  "Enums"), "`match`", "The `?` operator", "`core`" and "Paths through a call
+  that gives a type". Not in M6.3, and with no step yet: functions of `Option`
+  and `Result` (`is_some`, `unwrap_or`; ADR 0139 says adding them later breaks
+  nothing), a struct literal after a call and paths through a call in patterns
+  (ADR 0140). A parameter of type `!` in an instance and a `match` on `!` wait
+  for `if comptime` in M6.4b, which is the way around them (ADR 0138). The plan,
+  `.claude/plans/M6.3.md`, keeps the decisions of each step.
+- **Next: M6.4a** (a limit on compile-time evaluations nested inside each other,
+  so that none overflows the compiler's stack, and verdicts on chains of
+  instances and of made types that do not depend on the order in which the
+  compiler meets them; ADR 0124), then M6.4b (`if comptime`, `compile_error` and
+  queries on types) and M6.5 (requirements), the rest of M6 (types as values and
+  `comptime` parameters: generics in the Zig model, monomorphized, ADR 0027).
+  The steps of M6 and their model are under "M6 steps"; what each step must
+  settle is listed under "M6" in the pending decisions.

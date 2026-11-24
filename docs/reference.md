@@ -1,4 +1,4 @@
-# Erebos language reference (M6.2)
+# Erebos language reference (M6.3)
 
 This describes the language as the compiler implements it today. The
 reasoning behind each rule lives in the ADRs (`docs/adr/`), cited as
@@ -154,7 +154,7 @@ block.
 | `i8 i16 i32 i64 isize` | two's-complement signed integers |
 | `bool` | `true` or `false` |
 | `()` | the unit type: no value to speak of |
-| `!` | never: the type of an expression that does not finish, never of memory (ADR 0034) |
+| `!` | never: the type of an expression that does not finish, of memory only as the type of a payload, which takes no bytes (ADR 0034, 0138) |
 | `type` | the type of types: its values are types, written as expressions, and exist only at compile time; never of memory (ADR 0125, see "Types as values and generic functions") |
 | `*const T`, `*mut T` | raw pointers |
 | `&T`, `&mut T` | a shared and a mutable reference to a `T`: a thin pointer that the compiler checks (ADR 0105, see "References") |
@@ -166,7 +166,7 @@ block.
 | `Name`, `uart::Name` | a struct declared with `struct Name { ... }`, named by a path (ADR 0021, 0049) |
 | `Name`, `uart::Name` | a bit-field struct declared with `struct Name: u8 { ... }`: fields at bit positions of its integer type, `u8`, `u16`, `u32` or `u64`, in which it is stored; a scalar (ADR 0059, see "Bit-field structs") |
 | `Name`, `uart::Name` | an enum declared with `enum Name: u8 { ... }`: without payloads, stored as its integer type (ADR 0035); with payloads, a tag and the payload values of its variant (ADR 0039) |
-| `Option(T)`, `Result(T, E)` | built-in enums with payloads: a `T` or nothing, and a `T` or an error `E` (ADR 0045, see "`Option` and `Result`") |
+| `Option(T)`, `Result(T, E)` | enums with payloads, made by the functions `Option` and `Result` of `core`: a `T` or nothing, and a `T` or an error `E` (ADR 0045, 0139, see "`Option` and `Result`") |
 | `Name`, `uart::Name` | a peripheral type declared with `peripheral Name { ... }`: a device's registers, the type of a peripheral and the pointee of pointers, but never the type of a value (ADR 0058, see "Peripherals") |
 
 Every `let`, parameter and return type is written explicitly; there is no
@@ -212,17 +212,19 @@ alone or as the element of one array, `[Context; 2]` (ADR 0064): an array
 of a peripheral type anywhere else, `*const [Context; 2]` included, is
 `ty::peripheral-by-value`.
 
-**`!` is not a type of memory** (ADR 0034, 0039). No value of type `!`
-exists, so it is an error (`ty::never-in-memory`) as the pointee of a
-pointer (`*const !`), the element of an array or slice type (`[!; 0]`,
-`*const [!]`, `&[!]`), a field type (a bit field's too), a payload type, a
+**`!` is a type of memory only as a payload** (ADR 0034, 0039, 0138). No
+value of type `!` exists, so it is an error (`ty::never-in-memory`) as the
+pointee of a pointer (`*const !`), the element of an array or slice type
+(`[!; 0]`, `*const [!]`, `&[!]`), a field type (a bit field's too), a
 register's type, the type of a `static`, `extern static`, `const` or
 `comptime` value, an operand of `size_of`, `align_of` or `offset_of`, and
-under `&raw` (`&raw const x` with `x: !`). Each `!` written there is
-reported once, also where nothing uses it, and the type containing it
-causes no further error. `!` stays valid as the type of an expression, as
-a return type (`-> !`) and in a `let` whose initializer never finishes
-(`let x: ! = loop {};`). An array literal or repeat with an element of
+under `&raw` (`&raw const x` with `x: !`). As the type of a payload value,
+in any enum, and as an argument of `Option` and `Result`, it is accepted
+(`Result(u32, !)`, `Option(!)`): see "Variants without a value". Each `!`
+written in the other positions is reported once, also where nothing uses
+it, and the type containing it causes no further error. `!` stays valid as
+the type of an expression, as a return type (`-> !`) and in a `let` whose
+initializer never finishes (`let x: ! = loop {};`). An array literal or repeat with an element of
 type `!` (`[loop {}; 3]`) has type `!`; its other elements are checked
 against the expected element type, or the first element whose type is not
 `!`. Use `()` for a type without data.
@@ -1032,8 +1034,9 @@ let w: Msg = Msg::Write(3, 0x1234);
   in their operations, layout and calls, as below.
 - A payload type is any type a field may have: integers, `bool`,
   pointers, slices, arrays, structs and enums of either kind, zero-sized
-  types included. `!` is not (`ty::never-in-memory`), nor is `[T]`
-  (`ty::unsized`). A payload type in error, such as these or an unknown
+  types included, and `!` (ADR 0138: a variant with such a payload has no
+  value, see "Variants without a value"). `[T]` is not (`ty::unsized`). A
+  payload type in error, such as these or an unknown
   name, is reported once, at that type, also in an enum nothing uses, and
   the enum then counts as erroneous: its uses, in `size_of`, in building a
   variant, in a `match` or as a parameter, report nothing more because of
@@ -1083,9 +1086,10 @@ let w: Msg = Msg::Write(3, 0x1234);
   "Functions of a type and methods"), is `resolve::unknown-function` in a
   call and `resolve::unknown-variant` elsewhere. A variant or a function ends
   the path: `Mode::Run::x` is `resolve::not-an-enum`. `Option` and `Result`
-  are no items, and their
-  variants have no path: `Option::None` is `resolve::not-an-enum` (see
-  "`Option` and `Result`").
+  alone name no enum, and their variants are named through the type with its
+  arguments, `Option(u32)::None`: `Option::None` is
+  `resolve::not-an-enum` (see "`Option` and `Result`" and "Paths through type
+  values").
 - Variants are visible wherever their enum is reachable, and only there;
   `.Run` where `Mode` is not is `ty::private-variant` (ADR 0050, see
   "Visibility").
@@ -1099,16 +1103,15 @@ send(.Led(true));
 if m == .Off { ... }
 ```
 
-- **`.Run` and `.Write(a, b)`**, a `.` followed by a variant's name and,
-  for a variant with a payload, its values, name a variant of **the enum
-  that is the expected type** where they appear, declared or built in
-  (`Option`, `Result`). Each means what `Mode::Run` or `Msg::Write(a, b)`
-  means there: the same type and value, and the same rules. The number of
-  values is checked (`ty::wrong-payload-count`, as for `.Write(3)`,
-  `.Write` and `.Nop()`), each value against its payload type, which is
-  its expected type, so variants nest: `.Some(.Run)` where an
-  `Option(Mode)` is expected. A trailing comma is allowed. The result is
-  a value, not a place.
+- **`.Run` and `.Write(a, b)`**, a `.` followed by a variant's name and, for a
+  variant with a payload, its values, name a variant of **the enum that is the
+  expected type** where they appear, declared, made by a function or `Option`
+  and `Result`. Each means what `Mode::Run` or `Msg::Write(a, b)` means there:
+  the same type and value, and the same rules. The number of values is checked
+  (`ty::wrong-payload-count`, as for `.Write(3)`, `.Write` and `.Nop()`), each
+  value against its payload type, which is its expected type, so variants nest:
+  `.Some(.Run)` where an `Option(Mode)` is expected. A trailing comma is
+  allowed. The result is a value, not a place.
 - `.V` takes its enum **exactly where a literal takes its type** (see
   "Typing"), including from a sibling: `if c { m } else { .Off }`, a later
   arm of a `match` or `break` of a loop, `[m, .Off]` and `[.Off, m]`,
@@ -1137,10 +1140,17 @@ if m == .Off { ... }
   expression, `x.V` is a field access. A statement that starts with a
   block-like expression ends with it, so a `.Nop` on the line after
   `while c {}` starts a new expression.
-- `E::V` keeps its meaning, and is how a variant is written where no type
-  is expected. Diagnostics show the variants of declared enums as `E::V`,
-  `E` being the enum's path (`uart::Mode::Run` for an enum of module
-  `uart`), and those of `Option` and `Result`, which have no path, as `.V`.
+- `E::V` keeps its meaning, and is how a variant is written where no type is
+  expected. Diagnostics show the variants of declared enums as `E::V`, `E`
+  being the enum's path (`uart::Mode::Run` for an enum of module `uart`). Where
+  they show what to write, in the witnesses and the help of
+  `ty::non-exhaustive-match`, the `match` that the help of a rejected cast
+  suggests and the examples of `ty::unknown-variant` and `ty::untyped-variant`,
+  those of the enums a function makes, `Option` and `Result` included, are
+  shown as `.V`, which parses in a pattern where `Slot(u8)::V` does not (ADR
+  0140). Where a message identifies a variant (`ty::wrong-payload-count`, the
+  name of an instance, the notes of a chain, symbols and dumps), a made enum's
+  is `Slot(u8)::V` and those of `Option` and `Result` stay `.V` (ADR 0044).
 - `Mode` alone is not an expression; like a struct's name alone, it is
   `resolve::unknown-name`.
 
@@ -1275,6 +1285,43 @@ with `as` can give one without memory.
 - The compiler never assumes that an enum holds a variant: as LLVM sees
   it, an enum, or a tag, ranges over its integer type's values (no range
   metadata on loads, no `assume`).
+
+**Variants without a value (ADR 0138).** `!` is the type of a payload value
+in any enum, declared or made by a function, written `!` or computed to be it
+(`B(u8, !) = 1`, `Result(u32, !)`, `Option(!)`, `Result(!, E)`). A variant
+with a payload value of type `!` is a **variant without a value**: no
+expression of type `!` finishes, so none can be built. Only `!` itself counts:
+a variant that holds an enum all of whose variants are without a value, as
+`Option(Result(!, !))`'s `.Some`, is an ordinary variant. Such a variant is
+written as any is, `.Err(die())` with `die` returning `!`, and at run time its
+value never finishes, so nothing is built. An enum with one is an enum **with
+payloads**; its variants keep their declared values and the tag its type.
+
+- The payload value of type `!` takes no bytes and has alignment 1, as a
+  zero-sized value does; the other values of its variant keep their sizes
+  and places, so `Result(u32, !)` is 8 bytes with alignment 4 and `Ok` at 4,
+  `Result(u8, !)` is 2 and 1 with `Ok` at 1, `Result(!, u32)` is 8 and 4
+  with `Err` at 4, and `Option(!)` and `Result(!, !)` are 1 and 1 with no
+  payload. The C twin has the members of the other values and none for the
+  `!`; the type crosses calls as any enum with payloads of its size does
+  (see "Aggregates by value").
+- The tag of a variant without a value is a **value that is no variant**
+  (see above): only memory written by other means can hold it, nothing reads
+  the payload it would have, and no `!` is ever read from memory. A `match`
+  or a `?` treats it as any tag that is no variant, so it goes to the first
+  arm that catches every value, or calls the panic function, also when an arm
+  names that variant. Copying such bytes is fine.
+- `!` is copy (see "Copies and moves"), so `Result(u32, !)` is copy as
+  `Result(u32, u8)` is.
+- What stays an error: a parameter whose type is computed to be `!` is
+  `ty::param-type` in its instance (`fn log(comptime E: type, e: E)` has no
+  instance with `E = !`; pass an error on with `?`, `return .Err(e)` or a
+  payload of an enum of your own, which all take `!`), a `match` on a value
+  of type `!` is `ty::match-type`, and `!` stays no type of a field, element,
+  pointee, `static`, constant or layout query, in made types too
+  (`ty::never-in-memory`).
+
+How a `match` and `?` treat them is in "`match`" and "The `?` operator".
 
 ## `match` (ADR 0037, 0040 to 0044)
 
@@ -1563,14 +1610,14 @@ one, the first arm whose type is not `!` gives the type and the others are
 checked against it. Arms of type `!` fit any type, and a `match` whose arms
 all have type `!` has type `!`.
 
-**Exhaustiveness.** Every `match` is exhaustive: its arms together match
-every value of the scrutinee's type, or the `match` is
-`ty::non-exhaustive-match`, which lists what is missing. At every
-position, the values of an enum are its variants, each with every value
-of its payload, and not the values that are no variant; a `bool` needs
-`true` and `false`, an integer every value of its type. At the top, an
-integer in practice needs a catch-all arm, though listing all 256 values
-of a `u8` or `i8` counts too, and its message asks for a `_` or `let` arm.
+**Exhaustiveness.** Every `match` is exhaustive: its arms together match every
+value of the scrutinee's type, or the `match` is `ty::non-exhaustive-match`,
+which lists what is missing. At every position, the values of an enum are its
+variants that have a value (ADR 0138), each with every value of its payload,
+and not the values that are no variant; a `bool` needs `true` and `false`, an
+integer every value of its type. At the top, an integer in practice needs a
+catch-all arm, though listing all 256 values of a `u8` or `i8` counts too, and
+its message asks for a `_` or `let` arm.
 
 Otherwise the missing values are listed as patterns, **witnesses**. They
 are found by examining positions in the order they are written: the
@@ -1578,11 +1625,12 @@ scrutinee first, and a variant's payload positions, left to right, in its
 place. At each position, the arms still considered are those that match
 what the witness has so far:
 
-- if every one of them has `_` or `let` there, or none remains, the
-  witness has `_` there; but a `match` without arms lists every variant of
+- if every one of them has `_` or `let` there, or none remains, the witness has
+  `_` there; but a `match` without arms lists every variant that has a value of
   an enum scrutinee, and `true` and `false` for a `bool` one;
-- at an enum position, each variant is examined in turn, in declaration
-  order, the arms considered for it being those whose pattern there is
+- at an enum position, each variant that has a value is examined in turn, in
+  declaration order (no witness names a variant without one), the arms
+  considered for it being those whose pattern there is
   that variant, a constant holding its value, `_` or `let`; a variant no
   arm is left for is written with `_` at each of its payload positions
   (`Msg::Wide(_)`);
@@ -1602,8 +1650,11 @@ are all listed, joined with "and". With the arms `Msg::Nop`,
 counting them would mean finding them all, and their number can grow
 exponentially with the patterns. A witness writes the variants of declared
 enums as `E::V`, `E` being the enum's path, whichever way the arms write
-them, and those of `Option` and `Result` as `.V`: `.None`, `.Err(_)`,
-`.Some(Mode::Run)`, `uart::Mode::Run`. When a shown witness names a
+them, and those of the enums a function makes, `Option` and `Result`
+included, as `.V` (ADR 0044, 0140), which a pattern accepts where the
+path `Slot(u8)::V` is no pattern: `.None`, `.Err(_)`,
+`.Some(Mode::Run)`, `uart::Mode::Run`. The help of the message is built
+from the witnesses, so the arm it suggests parses. When a shown witness names a
 variant of an enum that is not reachable from the module of the `match`,
 the help says to cover such values with `_` (ADR 0054, see
 "Visibility").
@@ -1619,6 +1670,43 @@ position, the values are all those of its integer type, so a `_` after
 every variant is not dead while values that are no variant remain, and
 neither is `Msg::SetMode(_)` after `Msg::SetMode(Mode::Off)` and
 `Msg::SetMode(Mode::Run)`.
+
+**Variants without a value (ADR 0138).** A pattern may name a variant
+without a value, and gives the payload value of type `!` a pattern: `_` and
+`let e: !` are accepted there, and a literal, a variant or a constant is the
+error it is at a position of a struct type (`ty::mismatched-types` or
+`ty::constant-pattern-type`). An alternative that names such a variant, at
+any depth, **matches no value**, and so does an or-pattern none of whose
+alternatives is left when those are taken away; a nested or-pattern with some
+left means those.
+
+- **Exhaustiveness:** `match r { .Ok(let v: u32) => v }` is exhaustive for
+  `Result(u32, !)`, `match o { .None => 0 }` for `Option(!)`, and `match r { }`
+  for `Result(!, !)`. The arm of the variant is optional, so a generic
+  function whose `match` has `.Ok` and `.Err(let e: E)` arms is accepted in
+  its instance with `E = !` and with `E = u8`. A `match` that misses `.Ok`
+  on `Result(u32, !)` lists `.Ok(_)` only.
+- **Dead arms:** an alternative that matches no value covers nothing, and is
+  never `ty::unreachable-pattern` itself: `.Err(_)` written twice or after
+  `_` is accepted. Every other alternative is judged as if those were not
+  written, so two ordinary arms where the first covers the second are still
+  dead beside such an arm, and a `_` after `.Ok(_)` and `.Err(_)` is not dead,
+  since the tag of `Err` is a value that is no variant.
+- **Which arm runs:** the tag of a variant without a value is a tag that is no
+  variant (see "Enums"): it goes to the first catch-all arm or calls the
+  panic function, also when an arm names that variant.
+- **An arm that never runs**, all of whose alternatives match no value, is type
+  checked like any other and is **no code**: it is not built into MIR, as code
+  after an expression of type `!` is not. Its moves, borrows and linear values
+  are not followed (a use after a move there is not reported, a type error is),
+  and its calls are in neither the graph of recursion nor that of the stack
+  bound. A call in it still names its instance, which is checked and compiled
+  as any. An `unsafe` block in it is used by what it holds.
+- **The type of the `match`** comes from its arms, those that never run
+  included: `match r { .Ok(_) => 1 }` on `Result(!, !)` has the type of `1`.
+  Without arms it is `!`. When no arm can run, control does not continue
+  after the `match`, whatever its type, and the code after it is not built
+  into MIR.
 
 Both checks examine once the values that the arms do not tell apart, so
 or-patterns at many positions cost what they write. Deciding
@@ -1674,7 +1762,7 @@ payload positions their declared types. Positions matched only by `_` and
   scrutinee and arms are uses like any other, so `match E::A { _ => 5 }`
   there is still a `ty::cycle`.
 
-## `Option` and `Result` (ADR 0045)
+## `Option` and `Result` (ADR 0045, 0139)
 
 ```
 enum ParseError: u8 { Empty = 0, BadDigit(u8) = 1, Overflow = 2 }
@@ -1698,30 +1786,55 @@ match digit(c) {
 }
 ```
 
-**The types.** `Option(T)` and `Result(T, E)` are built-in enums with
-payloads, as if declared
+**The types.** `Option(T)` and `Result(T, E)` are enums with payloads made
+by two functions of `core` (ADR 0139), declared in `rt/core.ers` as any
+function that makes a type is (see "Types made by functions"):
 
 ```
-enum Option(T): u8 { None = 0, Some(T) = 1 }
-enum Result(T, E): u8 { Ok(T) = 0, Err(E) = 1 }
+pub fn Option(comptime T: type) -> type {
+    #[copy(is_copy(T))]
+    enum: u8 { None = 0, Some(T) = 1 }
+}
+
+pub fn Result(comptime T: type, comptime E: type) -> type {
+    #[copy(is_copy(T) && is_copy(E))]
+    enum: u8 { Ok(T) = 0, Err(E) = 1 }
+}
 ```
 
-(not valid syntax: an enum with parameters is written as a function that makes
-a type, see "Types made by functions"; `Option` and `Result` become such
-functions in M6.3). Everything "Enums"
-and "`match`" say of an enum with payloads holds for them: their layout
-and how they cross calls, that they are aggregates (no `==`, `as`, fields
-or whole volatile access), that they may be constants, statics, fields,
-array elements, payload values, parameters and return values, that no
-value of them is known at compile time, that a tag other than 0 and 1 is
-no variant, and how a `match` reads them.
+The type `Option(T)` is the one the instance of `core::Option` with the type
+`T` makes, so two equal arguments are one type. Everything "Enums" and
+"`match`" say of an enum with payloads holds for them: their layout and how
+they cross calls, that they are aggregates (no `==`, `as`, fields or whole
+volatile access), that they may be constants, statics, fields, array
+elements, payload values, parameters and return values, that no value of
+them is known at compile time, that a tag other than 0 and 1 is no variant,
+and how a `match` reads them. They have **no functions yet**: `is_some`,
+`unwrap_or` and the like are not in `core`, and a program writes a `match`.
+A call of either keeps a form of its own, which is not that of an ordinary
+generic function, and the compiler makes their types itself: the instances
+are no level of a chain of instances, count for no limit of instances, and
+their members need no evaluation. No diagnostic is ever found in the bodies
+above, and none points into `rt/core.ers`: whatever could go wrong in their
+members is an argument that was rejected where the program wrote it.
 
 **Writing them.**
 
 - The arguments are parsed as expressions of type `type` (ADR 0125):
   `Option(*const u8)`, `Option(Byte)` with a type alias, `Result(T, E)` with
-  `comptime` parameters. Only the built-in names `Option` and `Result` make
-  these types until M6.3.
+  `comptime` parameters. In a type position each argument is a type
+  position; in an expression, each is any expression of type `type`, a
+  variable of a type function included (`t = Option(t);`, see "Types written
+  as expressions"), where an ordinary call needs a `comptime` argument and
+  names no variable.
+- **Three spellings** name the same two functions of `core`, and what is
+  written means the same: the plain names `Option` and `Result`, seen from
+  every module; the path `core::Option(u8)`; and a `use` with another name,
+  `use core::Result as R;`, then `R(u8, E)`. Each is the type
+  `Result(u8, E)`, in types and in expressions, and a wrong count through
+  any is `resolve::type-argument-count`, naming the function as written
+  (`core::Result`, `R`). `Option` or `Result` alone in a type position is
+  that error too, through each spelling.
 - `Option(T)` and `Result(T, E)` are written wherever a type is: `let`,
   parameters, return types, fields, array elements, pointees
   (`*const Option(u32)`), constants, statics, payloads, layout queries,
@@ -1734,41 +1847,57 @@ no variant, and how a `match` reads them.
   parentheses after any other type, which takes none: `u32(u8)`,
   `Point(u8)`, `u32()`.
 - A **type argument** is any type a payload value may have (see "Enums"):
-  integers, `bool`, pointers, slices, arrays, structs, enums of either
-  kind, and zero-sized types (`Result((), ParseError)`). `!` is not
-  (`ty::never-in-memory`), so there is no infallible `Result(u32, !)`
-  until M6.3, nor is `[T]` (`ty::unsized`), nor `type` (`ty::type-in-memory`). A type argument in error, such
-  as these or an unknown name, is reported once, also where nothing uses
-  the type, and the whole type then counts as erroneous: its uses report
-  nothing more because of it. One with a type argument that reaches a
-  failed array length or alignment, as `Option(*const Broken)`, counts as
-  erroneous too, although type errors in its uses are still reported (see
-  "Failed lengths and alignments").
+  integers, `bool`, pointers, slices, arrays, structs, enums of either kind,
+  zero-sized types (`Result((), ParseError)`), and `!` (ADR 0138): an
+  infallible `Result(u32, !)` is a type, an `Option(!)` too (see "Variants
+  without a value"); `[T]` is not (`ty::unsized`), nor is `type`
+  (`ty::type-in-memory`), a reference (`ty::reference-position`) or a
+  peripheral type (`ty::peripheral-by-value`). An argument that is none of
+  these is reported **at the argument**, with the code and the words it has in
+  any other position, and for a type a function computes, in the instance that
+  computes it, with its chain of instances; the whole type is then erroneous. A
+  type argument in error, such as these or an unknown name, is reported once,
+  also where nothing uses the type, and the whole type then counts as
+  erroneous: its uses report nothing more because of it. One with a type
+  argument that reaches a failed array length or alignment, as `Option(*const
+  Broken)`, counts as erroneous too, although type errors in its uses are still
+  reported (see "Failed lengths and alignments").
 - **One type per set of arguments**: two `Option(T)` are the same type
   when their arguments are, compared once array lengths are computed, so
   `Option([u8; 4])` and `Option([u8; 2 + 2])` are one type, while
   `Option(u32)` and `Option(u16)` are two (`ty::mismatched-types`).
   Diagnostics write them with their arguments and computed lengths:
   `Result([u8; 4], ParseError)`.
-- A type that contains itself through a type argument, as
-  `struct Node { next: Option(Node) }`, is `ty::infinite-size`, labelled
-  at the first declared struct or enum of the cycle, the `Option(Node)`
-  shown in the path; `Option(*const Node)` is the way to write it. Having
-  no declaration, an `Option(T)` or `Result(T, E)` larger than half the
-  address space is `ty::too-large` at each place it is written, as an
-  array type is, when every argument has a layout; one whose argument has
-  none, too large itself or in a cycle, reports nothing more.
+- A type that contains itself through a type argument, as `struct Node { next:
+  Option(Node) }`, is `ty::infinite-size`, labelled at the first struct or enum
+  of the cycle that the **program** declares or makes, the `Option(Node)` shown
+  in the path; `Option(*const Node)` is the way to write it. Having no
+  declaration, an `Option(T)` or `Result(T, E)` larger than half the address
+  space is `ty::too-large` at each place it is written, as an array type is,
+  when every argument has a layout; one whose argument has none, too large
+  itself or in a cycle, reports nothing more.
 - `Option` and `Result` are names of built-in types, which no item may
-  have (`resolve::duplicate-type`, see "Types").
+  have: an item, module or `use` of the program with either name is
+  `resolve::duplicate-type`, `use core::Option;` and `use core::Result;`
+  included (a `use` named `Option`). The two functions declared in `core` are
+  the only items that have the names.
+- **Copy.** `Option(T)` is copy when `T` is, and `Result(T, E)` when `T` and
+  `E` are, by the `#[copy]` conditions above, evaluated when something asks
+  whether the type is copy (see "Copies and moves"). A cycle of `#[copy]`
+  conditions that goes through them gives them no label and does not name
+  their condition in its note, so it reads as one between the conditions of
+  the program.
 
 **Their variants.** `.None`, `.Some(v)`, `.Ok(v)` and `.Err(e)` are
 named by the expected type (ADR 0044, see "Enums"), in expressions and in
-patterns. They have no path: `Option::None`, in an expression or a
-pattern, is `resolve::not-an-enum`, whose help shows `.None`;
-`Option(u32)::None` parses as a call followed by `::`, and is
-`parser::unexpected-token`, with the same help when its arguments parse
-as expressions. Diagnostics show these variants as `.V`, witnesses
-included: `.None`, `.Err(_)`, `.Some(Mode::Run)`.
+patterns, and are reachable from every module. In an expression they also
+have a path through the type with its arguments, `Option(u32)::None` and
+`Option(u32)::Some(3)` (ADR 0140, see "Paths through type values"); in a
+pattern they do not (`::` after a call is no pattern; write `.Some(let x:
+u32)`). `Option::None`, without the arguments, in an expression or a
+pattern, is `resolve::not-an-enum`, whose help shows both spellings,
+`Option(T)::None` and `.None`. Diagnostics show these variants as `.V`,
+witnesses included: `.None`, `.Err(_)`, `.Some(Mode::Run)`.
 
 **Layout and calls.** A `u8` tag at offset 0, then the payload value as
 close after it as its alignment allows, as for any enum with payloads:
@@ -1799,11 +1928,14 @@ register pair, `Option(u64)` in memory.
 
 `--emit=typeck` and `--emit=mir` list each `Option(T)` and `Result(T, E)`
 the program uses as an enum, after the declared enums, sorted by their
-displayed name.
+displayed name, with no `core::` and with nothing of the two functions or
+their instances, as for the rest of `core` (see "`core`").
 
-**In M6.3** they become comptime functions in `core` returning enums with
-these variants, values, tag type and order. Their layout, calling
-convention and C twins do not change, and neither does any program.
+Their layout, calling convention and C twins are those they had when
+the compiler built them in (ADR 0045), and no program changed with ADR 0139.
+Functions on them, such as `is_some` or `unwrap_or`, wait for a later step;
+`Option(T)::f(..)` is the path that will call one (see "Paths through type
+values").
 
 ## The `?` operator (ADR 0046)
 
@@ -1825,18 +1957,23 @@ fn two_digits(a: u8, b: u8) -> Result(u32, ParseError) {
   `parser::unexpected-token`; write `(match r { ... })?`. A type ends at
   its last token, so `x as T?` is `parser::unexpected-token` too.
 - **Types.** The operand is typed on its own, with no expected type, and
-  must be an `Option(T)` or a `Result(T, E)`: anything else, a declared
-  enum with payloads included, is `ty::try-operand`, and a `.V` operand
-  is `ty::untyped-variant`. `e?` has type `T`.
-- The enclosing function must return an `Option(U)` for an `Option`
-  operand, and a `Result(U, E)` with **the same `E`** for a `Result`
-  operand, `U` being any type. Same means identical: none of the implicit
-  conversions of "Typing" applies, so a `Result(T, *mut u8)` operand in a
-  function returning `Result(U, *const u8)` is an error. Otherwise,
+  must be an `Option(T)` or a `Result(T, E)`, that is, a type made by
+  `core::Option` or by `core::Result` (ADR 0139), whose variants it finds by
+  name, `Some` and `None`, `Ok` and `Err`: anything else, a declared enum
+  with payloads or an enum a function of the program makes, with the same
+  variants included, is `ty::try-operand`, and a `.V` operand is
+  `ty::untyped-variant`. `e?` has type `T`.
+- The enclosing function must return an `Option(U)` for an `Option` operand,
+  and a `Result(U, E)` with **the same `E`** for a `Result` operand, `U` being
+  any type: the return type must be made by the same function as the operand's
+  (a function that returns an enum of the program with the variants of `Result`
+  gets `ty::try-return`). `E` may be `!`. Same means identical: none of the
+  implicit conversions of "Typing" applies, so a `Result(T, *mut u8)` operand
+  in a function returning `Result(U, *const u8)` is an error. Otherwise,
   including in a function returning `()`, `!` or a declared type, it is
-  `ty::try-return`, which shows the operand's type and the return type;
-  for another `E` it says that errors are never converted (ADR 0008): a
-  function that mixes error types converts them itself, with a `match`.
+  `ty::try-return`, which shows the operand's type and the return type; for
+  another `E` it says that errors are never converted (ADR 0008): a function
+  that mixes error types converts them itself, with a `match`.
 - An operand of type `!`, as `(loop {})?`, gives `e?` the type `!`, and an
   erroneous operand the erroneous type; neither reports anything, and the
   return type is not checked. An erroneous return type, or one whose type
@@ -1860,6 +1997,17 @@ fn two_digits(a: u8, b: u8) -> Result(u32, ParseError) {
 
   with `.Some` and `.None` for an option. Since the function returns
   there, in `f(a()?, b())`, when `a()` fails, `b()` does not run.
+- **Variants without a value (ADR 0138).** Neither the success nor the
+  failure is taken when its variant has no value (see "Enums"). On
+  `Result(T, !)`, `e?` gives the value of `Ok`, and any other tag calls the
+  panic function: a driver generic over its error type, called with `E = !`,
+  passes errors on with `?` and has none to pass. On `Result(!, E)` and
+  `Option(!)`, `e?` has type `!`: it returns the failure, or calls the panic
+  function, and the code after it is not built into MIR (see "`match`"), so
+  `serve()?;` as the last statement of a function is a server that only an
+  error ends. The rule of types does not change: the function returns the same
+  kind, with the same `E`, `!` included, so `?` on a `Result(T, !)` in a
+  function returning `Result(U, u8)` is `ty::try-return`.
 - **At compile time.** `?` returns from the enclosing function, so it
   cannot appear where `return` cannot (see "Compile-time execution"): in a
   `comptime` expression or block, the initializer of a constant or a
@@ -1867,9 +2015,9 @@ fn two_digits(a: u8, b: u8) -> Result(u32, ParseError) {
   array length, a repeat count, the argument of `#[align(N)]`), it is
   `resolve::return-in-comptime`. A function using `?` may be called at
   compile time like any other.
-- **Code.** A switch on the operand's tag with two cases, whose default
-  calls the panic function; as for a `match`, nothing tells LLVM that the
-  tag holds a variant.
+- **Code.** A switch on the operand's tag with two cases, or one for the
+  variant that has a value, whose default calls the panic function; as for a
+  `match`, nothing tells LLVM that the tag holds a variant.
 
 ## Copies and moves (ADR 0094, 0096 to 0099)
 
@@ -1908,13 +2056,17 @@ moved, partly moved or not is valid.
 Copy are: integers, `bool` and `()`; `type` (a type is a value with nothing
 to own, ADR 0125); enums without payloads; bit-field
 structs; raw pointers, slice pointers included; shared references `&T`,
-whatever `T` is, a reference to a slice `&[T]` included; an array whose element type is copy; `Option(T)` with `T`
-copy; `Result(T, E)` with `T` and `E` copy; and a struct or an enum with
-payloads declared `#[copy]`, or `#[copy(e)]` with `e` true. Every other type
-with values is non-copy: a struct or an enum with payloads without the
-attribute or with a false condition, the arrays, `Option` and `Result` that
-contain one, and the mutable references `&mut T` and `&mut [T]`. `!`,
-`[T]` and peripheral types have no values and no kind.
+whatever `T` is, a reference to a slice `&[T]` included; an array whose
+element type is copy; `!`, which has no value to duplicate (ADR 0138);
+`Option(T)` with `T` copy; `Result(T, E)` with `T` and `E` copy (both by the
+`#[copy(is_copy(T))]`
+and `#[copy(is_copy(T) && is_copy(E))]` of their declarations in `core`, ADR
+0139, so `Result(u32, !)` is copy as `Result(u32, u8)` is); and a struct or an
+enum with payloads declared `#[copy]`, or `#[copy(e)]` with `e` true. Every
+other type with values is non-copy: a struct or an enum with payloads without
+the attribute or with a false condition, the arrays, `Option` and `Result` that
+contain one, and the mutable references `&mut T` and `&mut [T]`. `!` is not
+linear. `[T]` and peripheral types have no values and no kind.
 
 Whether a struct or an enum is copy is what it declares. A type is never
 copy because its fields are: a handle made of integers is non-copy until its
@@ -1957,9 +2109,10 @@ author says otherwise.
   is no error.
 - `is_copy(t)` is a built-in function: `t` is an expression of type `type`, and
   the result a `bool`, true when the type is copy, by the list above. It is
-  false for `!`, for peripheral types and for `[T]`, which have no kind and
-  no value. The value of a struct or an enum is its condition. Its argument is
-  a value of type `type`, so a call is a compile-time expression: in a body
+  true for `!`, which has no value to duplicate (ADR 0138), and false for
+  peripheral types and for `[T]`, which have no kind and no value. The value
+  of a struct or an enum is its condition. Its argument is a value of type
+  `type`, so a call is a compile-time expression: in a body
   compiled for the target it is written in a place required at compile time
   (`comptime is_copy(T)`, a constant, an array length), otherwise it is
   `ty::type-at-run-time`; `is_copy(5)` is `ty::mismatched-types`. `is_copy` is a
@@ -4765,7 +4918,7 @@ These expressions have type `type`, and their value is the type they denote:
 | `[e]`, an array literal of one element, with `e` of type `type` | the slice type `[e]`, valid behind a pointer or a reference as always |
 | `()`, where the expected type is `type` | the unit type |
 | `!` followed by a token that cannot begin an expression | the never type |
-| `Option(e)`, `Result(e, f)` | the built-in enums of ADR 0045 |
+| `Option(e)`, `Result(e, f)`, also as `core::Option(e)` or through a `use` | the enums that the functions `Option` and `Result` of `core` make (ADR 0045, 0139); `e` and `f` may be variables of a type function |
 | a call of a function that returns `type` | the type it returns |
 
 `e` and `f` are expressions of type `type`. Some forms are an expression with
@@ -4810,6 +4963,13 @@ and gains:
   `Result`, whose arguments are then types written as expressions
   (`Option(*const Node)`; a wrong number is `resolve::type-argument-count`), or
   of a function returning `type`;
+- a call may be followed by `::` and calls of type functions, and a path
+  through a type value may be called: `Pair(u8, u16)::First()`, `P::First()`
+  with `P` a constant or `comptime` parameter written `type`, `T::First()`,
+  and `Self::First()` in the functions of a made type, with a type function
+  named after the `::` (ADR 0140, see "Paths through type values"). A name
+  without arguments after a call, `Pair(u8, u16)::First`, is
+  `parser::unexpected-token`;
 - a path naming anything else (a constant of another type, a function, a
   static) is `ty::not-a-type`, and so is a call of a function that does not
   return `type`. HIR resolves the name only, and type checking reports it, so
@@ -4823,7 +4983,9 @@ and gains:
 The value of a type position is **required at compile time** (ADR 0029), as an
 array length is: it is evaluated where it is written, may name constants and the
 `comptime` parameters of the function it is in, and no variable of the body
-(`ty::not-comptime`).
+(`ty::not-comptime`; the arguments of `Option` and `Result` are read as types
+and not run, so a variable there is `resolve::unknown-type`, as any name that
+is no type is).
 
 `const Byte: type = u8;` is a **type alias**: `let b: Byte` is `let b: u8`,
 `*const Byte` is `*const u8`, and diagnostics show `u8`. `pub` applies as to any
@@ -4872,9 +5034,9 @@ one containing `!` is (ADR 0034). The same holds when the `type` is not written
 but computed: a constant or a `comptime` parameter whose value is `type`, used
 in such a position, is reported where the type is written. A type made of
 types is made only of values that fit: `*const type`, `[type; 2]` and
-`Option(type)` are never made, and `!` and `[T]` fail as they do where
-written (`ty::never-in-memory`, `ty::unsized`), at the expression that makes
-the type.
+`Option(type)` are never made, and `[T]` and `!` fail as they do where
+written (`ty::unsized`; `*const !` and `[!; 2]` are `ty::never-in-memory`, while
+`Option(!)` is a type, ADR 0138), at the expression that makes the type.
 
 Where a value of type `type` may be (`ty::type-at-run-time` otherwise):
 
@@ -5060,8 +5222,9 @@ later `comptime` argument is checked against `{error}`, which every type accepts
 and each other argument, wherever it stands in the list, is checked against its
 parameter's type if that type **needs no computing**, and against `{error}`
 otherwise. A type needs computing if, as written, it holds a name of a constant
-or of a `comptime` parameter, a call (of a type function, and also `Option(..)`
-and `Result(..)`, whatever their arguments), `Self` in a made type, a `comptime`
+or of a `comptime` parameter, a call (of a type function, also through a path as
+`Pair(u8, u16)::First()` or `P::First()`, and also `Option(..)` and
+`Result(..)`, whatever their arguments), `Self` in a made type, a `comptime`
 expression, or an array length that is not an integer literal: `u8`, `&Point`,
 `[u8; 4]` and `*const Mode` need none. The same holds when no instance is made
 because of `ty::too-many-instances`. So a wrong argument of a type that needs
@@ -5360,9 +5523,10 @@ fn first(comptime P: type, p: P) -> u8 {
 
 ### What generic functions do not have yet
 
-- `Option` and `Result` stay built in, with `!` not a type argument (M6.3), and
-  calls on a type expression, `Option(u32)::...` and `Ring(u8, 8)::new()`, wait
-  for M6.3 as well (see "Types made by functions").
+- `Option` and `Result` have no functions (`is_some`, `unwrap_or`, ...): a
+  program writes a `match` (see "`Option` and `Result`"). A struct literal
+  after a call, `Ring(u8, 8) { .. }`, and a path through a call in a pattern
+  are not there (see "Paths through type values").
 - No `if comptime`, `compile_error` or queries on types other than `is_copy`
   (`is_integer`, ...), so a body is checked whole in every instance and `T == u8`
   is written under `comptime` (M6.4); no requirements on type arguments (M6.5).
@@ -5768,15 +5932,103 @@ fn demo() {
   is written with its own name.
 - In a pattern, a path through a type value is not resolved: it stays
   `resolve::not-an-enum` (a constant) or `resolve::unknown-path` (a parameter),
-  and a `.V` pattern matches made enums as any enum. A call in a type position
-  (`let x: T::f() = ..`) is the same error.
-- **Calls on a type expression are not parsed yet:** `Ring(u8, 8)::new(0)` and
-  `Ring(u8, 8) { .. }` are `parser::unexpected-token`, and so are the paths of
-  `Option(u32)::...`. They come with M6.3, so outside the made type a function
-  or a literal is named through a constant or a `comptime` parameter.
+  and a `.V` pattern matches made enums as any enum. `::` after a call is no
+  pattern either: `Option(u32)::None` in a pattern is
+  `parser::unexpected-token`. A call in a type position through a constant or
+  a parameter (`let x: T::f() = ..`) is a type now, as below.
 - Generic code may call the functions of a type it is given (`T::new()`) without
   any declaration of what `T` offers; an instance whose `T` lacks it is
   rejected in that instance (`ty::unknown-method`).
+
+### Paths through a call that gives a type (ADR 0140)
+
+A call of a path may be followed by `::`, a name and, in an expression, its
+arguments. What comes after the `::` is the path through a type value above,
+with its rules, codes and visibility, on the type the call gives:
+
+```
+fn demo() {
+    let r: Ring(u8, 8) = Ring(u8, 8)::new(0);        // a function
+    let m: Slot(u8) = Slot(u8)::Full(3);             // a variant
+    let n: Option(u32) = Option(u32)::None;          // a variant of `Option`
+    let s: Option(u32) = Option(u32)::Some(3);
+    let c: Counter(u8) = Pair(u8, u16)::Wrapped()::new(4); // in the middle
+}
+```
+
+```
+call_path = call { "::" ident "(" args ")" } "::" ident [ "(" args ")" ]
+call      = path "(" args ")"
+```
+
+- **In an expression**, `Ring(u8, 8)::new(0)` calls the function `new` of the
+  type the call gives, and `Option(u32)::None` and `Option(u32)::Some(3)` are
+  variants (`Option` and `Result` included, see "`Option` and `Result`"). A call
+  in the middle gives the type the next name is looked up in:
+  `Pair(u8, u16)::Wrapped()::new(4)`, where `Wrapped` is a type function of
+  `Pair` that returns `Counter(A)`. The result is a value as any call or
+  variant is. It parses as an operand where a call does (`Ring(u8, 8)::new(0)
+  .count() + 1`, `if Flag(u8)::on() { }`, after `&`, `-`, `*` and `as`).
+- **What comes before `::` is a type position** (ADR 0125): it is read,
+  checked and evaluated as the same text is in `let x: Ring(u8, 8)`. Its value
+  is required at compile time and may name constants and `comptime`
+  parameters (`Sensor(Bus, E)::new(..)` in a generic function), and no
+  variable: `ty::not-comptime` in the arguments of a type function
+  (`Ring(u8, n)::new(0)`), and `resolve::unknown-type` in those of `Option`
+  and `Result`, which are read as types (`Option(x)::None`), as in a type
+  position. It needs no `comptime` and is not `ty::type-at-run-time`. A call of
+  a function that does not return `type`, of a variant or of a built-in such as
+  `len` has the error it has in a type position (`ty::not-a-type`, ...). The
+  declared return type of the function called need not be written `type`, unlike
+  the type of a constant a path goes through (ADR 0137): the syntax says that a
+  type is meant.
+- **What comes after** resolves in type checking, in each instance:
+  `ty::unknown-method`, `ty::unknown-variant`, `ty::wrong-payload-count`,
+  `ty::private-method` and `ty::private-variant` as above, with the chain of the
+  instance. An unknown name after the call in a function nobody calls is not
+  reported, as for any path through a type value.
+- **The text before `::` is a path and its arguments, or such a call followed by
+  others.** A method call (`x.f()::g`), a parenthesized expression, `.V(..)`, an
+  index, a literal or a block before `::` is `parser::unexpected-token`.
+  `Option(u32)::None::x` is too, at the second `::`: a name without parentheses
+  ends the path.
+- **There is no struct literal after a call**: `Ring(u8, 8) { .. }` is what it
+  was (a parser error or, in `if f(x) { .. }`, the condition and its block).
+  A constant of type `type`, a function of the type such as `new`, or `Self {
+  .. }` is the way.
+- **In a type position** the same call is a type, `type_call = path "(" args
+  ")" { "::" ident "(" args ")" }`: a call of a type function of a type that a
+  call gives, `x: Pair(u8, u16)::First()`, of a type that a constant or a
+  `comptime` parameter written `type` denotes, `x: P::First()` and `x:
+  T::First()`, and, in the signatures and bodies of the functions of a made
+  type, of `Self`, `Self::First()`. It is resolved as in an expression, in each
+  instance, and its value must be a type, else `ty::not-a-type` (the function
+  "returns `u32`, not `type`"; a variant named with parentheses is the same).
+  It is a call, so it needs computing (see "Calls and instances") and the call
+  written in it is a call edge as any in a type position. A name without
+  arguments after `::` is no type: after a call it is `parser::unexpected-token`
+  ("expected `(`"), and `P::X` keeps the error it had. The same form is read
+  where a type is written as an expression (`Option(Pair(u8, u16)::First())`),
+  and a variable in its arguments is `ty::not-comptime`, as in any type
+  function's.
+  A generic driver names the types its parameter offers this way:
+  `fn read(comptime B: type, b: &mut B) -> Result(u8, B::Error())`.
+- **In the members of a made type** `Self` still names only the type:
+  `Self::First()` is `resolve::unknown-self`. A path to a function of the type
+  itself by another way, as `W(T)::First()` in a field of `W`, and one through
+  a constant that denotes the struct whose field it is, needs the members of a
+  type whose members are being computed and is `ty::cycle`, as a length that
+  calls a function through such a constant is. `D::First()` in a field of the
+  declared struct `D` names the function without looking at `D` and is
+  accepted, unless `First` itself needs `D`'s members (`ty::cycle`), and a
+  function's return type naming itself, `fn Loop() -> Loop()::First()`, is
+  `ty::cycle`.
+- **In a pattern** nothing changes: `::` after a call is no pattern, and a path
+  through a constant or a parameter is not resolved. `.V` names the variant at
+  every position, since its type is known.
+- A path through a constant whose declared type is computed, in a type position
+  (`x: Computed::First()`), is `resolve::not-an-enum` with the help of ADR 0137
+  above.
 
 ### `#[copy(cond)]` and `is_copy` (ADR 0131)
 
@@ -5830,8 +6082,8 @@ see each instance's types.
 - One made type per function, as its final expression; no made type in a branch,
   a loop, a constant or a `let`, and no second type from one function.
 - No bit-field struct or peripheral type as an expression.
-- Calls on a type expression, paths through type values in patterns,
-  `Option` and `Result` as functions of `core`, `!` as a type argument (M6.3).
+- Paths through type values in patterns, and a struct literal after a call
+  (`Ring(u8, 8) { .. }`); functions of `Option` and `Result` (ADR 0139, 0140).
 - No `if comptime`, `compile_error` or queries on types other than `is_copy`
   (M6.4): a branch does not stop the instances it names, so a chain of made
   types through one maker is endless, and a finite one needs the branch.
@@ -6764,7 +7016,7 @@ found in module `uart`"):
 | a last segment that names nothing | the code of its position: `resolve::unknown-type` for a type or a struct literal, `resolve::unknown-function` for a callee, `resolve::unknown-name` for a value or a pattern, `resolve::unknown-variant` after an enum |
 | a last segment that names an item of another kind, such as a constant as a type | the code of its position, labelled with what the item is ("a constant, not a type"); in a pattern, `resolve::not-a-constant` |
 | a segment followed by `::` that names nothing | `resolve::unknown-path` |
-| a segment followed by `::` that names neither a module, an enum nor a type with functions: a constant, a variant or a function of a type (`Mode::Run::x`, `Ring::new::x`), a built-in type or function (`u8::MAX`) | `resolve::not-an-enum` |
+| a segment followed by `::` that names neither a module, an enum nor a type with functions: a constant, a variant or a function of a type (`Mode::Run::x`, `Ring::new::x`), a built-in type or function (`u8::MAX`), `Option` or `Result` without the arguments that make the type (`Option::None`; write `Option(u32)::None`) | `resolve::not-an-enum` |
 | a module where a type, a value, a function, a struct or, in a pattern, a constant or a variant is expected (`let x: uart`, `uart()`, `uart { }`) | `resolve::misused-module` |
 | `super` in the root module, or `super::super` one level below it | `resolve::super-at-root` |
 
@@ -9863,6 +10115,15 @@ the compiler binary, and compiled and checked with every program.
 - `core` holds:
   - `PanicInfo` and `PanicReason`, `pub` in its root (see "Panic
     information");
+  - `Option` and `Result`, `pub fn`s in its root that make the enums of
+    those names (ADR 0139, see "`Option` and `Result`"). They are the only
+    items with these names: every module sees them as the built-in names
+    `Option` and `Result`, and they may also be named by
+    a path, `core::Option(u8)`, or a `use` with another name, `use core::Result
+    as R;`, which means the same function. `use core::Option;`, with the name
+    it has, is `resolve::duplicate-type`. No diagnostic is ever found in their
+    bodies, and none labels `rt/core.ers`: the compiler makes their types
+    itself, from their definitions, and finds the variants `?` uses in them;
   - the **runtime support functions**, in its private module
     `core::builtins`: `memcpy`, `memmove` and `memset`, which LLVM calls
     for large copies and fills, `pub` and offered from the root with
@@ -10001,8 +10262,9 @@ the compiler binary, and compiled and checked with every program.
   only the compiler does, by the path `core::arch::_start`, to put it in the
   section `.text.start`. A file of `core::arch` without it is a bug of the
   compiler, not a diagnostic.
-- `Option`, `Result`, `assert`, `len`, `slice` and `end` are not in `core`: they
-  stay built-in names, seen from every module.
+- `assert`, `len`, `slice` and `end` are not in `core`: they stay built-in
+  names, seen from every module. So are `Option` and `Result` by their plain
+  names, though the two functions that make their types are in `core`.
 - A program item whose symbol is one of `core`'s, such as a root `fn
   memcpy` or an `#[export] fn memset` in any module, is
   `resolve::duplicate-symbol`, whose help names the function of `core` to
@@ -10281,7 +10543,7 @@ Every error has a stable code, shown with the message.
 | `lexer::invalid-byte` | malformed byte literal, or a character or escape not allowed in a byte literal, byte string or string literal |
 | `lexer::unterminated-byte` | byte literal without closing `'` |
 | `lexer::unterminated-byte-string` | `b"` or `"` without its closing `"` on the same line |
-| `parser::unexpected-token` | a token where it cannot appear, such as `_` as a name or a value, `pub` before a variant, or a `use` of a path made only of `crate`, `super` or `core`; in a bit-field struct, a field without `at`, half-open bits (`at 0..1`), a second effect of a kind, an effect word that is none, `write 2 clears`; in an ordinary struct, `at` or `=` after a field's type; a `..` that is not last in a literal; `..=` or `..` alone in an index; in a peripheral type, an entry that starts with neither an access mode nor a name followed by `:`, a `step` without its value or after the read effect or the group, a read effect on a cluster, `over` without a path or after the `;`; `read write` on a bit field, or a mode after its name; in `asm`, a missing template, a word that is no operand or option, a missing `,` or `)`, an empty `options()`, an operand out of its group or after `options(...)`, a name on an operand with an explicit register or on `clobber_abi`; an `interrupt fn` without `at`, `at` on any other function, `extern interrupt fn`, a shorthand or an integer after `at`; a statement that starts with a `critical` block and goes on with an operator; an attribute before an expression that is not a made type, a field or a variant after a function inside a made type (ADR 0129, 0130) |
+| `parser::unexpected-token` | a token where it cannot appear, such as `_` as a name or a value, `pub` before a variant, or a `use` of a path made only of `crate`, `super` or `core`; in a bit-field struct, a field without `at`, half-open bits (`at 0..1`), a second effect of a kind, an effect word that is none, `write 2 clears`; in an ordinary struct, `at` or `=` after a field's type; a `..` that is not last in a literal; `..=` or `..` alone in an index; in a peripheral type, an entry that starts with neither an access mode nor a name followed by `:`, a `step` without its value or after the read effect or the group, a read effect on a cluster, `over` without a path or after the `;`; `read write` on a bit field, or a mode after its name; in `asm`, a missing template, a word that is no operand or option, a missing `,` or `)`, an empty `options()`, an operand out of its group or after `options(...)`, a name on an operand with an explicit register or on `clobber_abi`; an `interrupt fn` without `at`, `at` on any other function, `extern interrupt fn`, a shorthand or an integer after `at`; a statement that starts with a `critical` block and goes on with an operator; an attribute before an expression that is not a made type, a field or a variant after a function inside a made type (ADR 0129, 0130); `::` after a method call, a parenthesized expression, an index, `.V(..)`, a literal or a block, `Option(u32)::None::x`, a call followed by `::` in a pattern, and a name without arguments after a call in a type, `Pair(u8, u16)::First` (ADR 0140) |
 | `parser::unclosed-block` | `{` without its `}` |
 | `parser::let-without-type` | `let` without `: Type`, also in a pattern |
 | `parser::chained-comparison` | `a < b < c` |
@@ -10302,11 +10564,11 @@ Every error has a stable code, shown with the message.
 | `parser::string-outside-asm` | a string literal anywhere but inside `asm`; use `b"..."` for bytes |
 | `resolve::module-file` | the file of `mod name;` does not exist, cannot be read, has a name that differs in case, or is the root file |
 | `resolve::unknown-name` | a name, or a path's last segment, that names no value where one is expected, also in a pattern; an enum's or struct's name alone; a name only a module around the current one has; the path of a `sym` operand that names nothing; in the members of a made type, a variable of the function (ADR 0129) |
-| `resolve::unknown-type` | a type, or the struct of a literal, whose name or last path segment names nothing or an item of another kind |
+| `resolve::unknown-type` | a type, or the struct of a literal, whose name or last path segment names nothing or an item of another kind; a variable in the arguments of `Option` or `Result`, as in `Option(x)` in a type position or before `::` in an expression (they are read as types); `Self::V(..)` in a type position naming a variant of a made enum (ADR 0140) |
 | `resolve::unknown-path` | a path segment followed by `::` that names nothing; a `use` whose last segment names nothing, or that names a built-in name |
 | `resolve::misused-module` | a module where a type, a value, a function, a struct or, in a pattern, a constant or a variant is expected |
 | `resolve::super-at-root` | `super` in the root module, or `super::super` one level below it |
-| `resolve::type-argument-count` | `Option` or `Result` with the wrong number of type arguments, as `Option`, `Option()` or `Result(u32)`, or parentheses after a type that takes none, as `u32(u8)` |
+| `resolve::type-argument-count` | `Option` or `Result` with the wrong number of type arguments, as `Option`, `Option()` or `Result(u32)`, written with any spelling (`core::Result(u8)`, a name that a `use` gives, ADR 0139), or parentheses after a type that takes none, as `u32(u8)` |
 | `resolve::unknown-function` | call to a function that does not exist, or to an item that is not a function; `T::f` where the struct, bit-field struct or peripheral type `T`, or the enum `T` (which has no variant `f` either), has no function `f` |
 | `resolve::impl-type` | `impl` of a name that is not a struct, bit-field struct, enum or peripheral type declared in the module of the `impl`: a built-in type, `Option`, a type brought in with `use`, a constant, a static, a peripheral, a function or a module; a name that names nothing is `resolve::unknown-type` |
 | `resolve::unknown-self` | `Self` outside an `impl`, or `self` in a function of a type without a receiver or in a function that is not in an `impl`; `Self` followed by `::` or used as a literal in the members of a made type (ADR 0129) |
@@ -10319,7 +10581,7 @@ Every error has a stable code, shown with the message.
 | `resolve::duplicate-interrupts` | a second enum with `#[interrupts]` in a program; once per extra enum, labelling the first |
 | `resolve::duplicate-item` | two items, modules or `use` names with one name in one module; two functions of one type with one name, in one `impl` or in two, or a function and a variant of one enum; the same inside a made type (ADR 0130) |
 | `resolve::duplicate-symbol` | two items of the program, `core` included, with one symbol |
-| `resolve::duplicate-type` | any item, module or `use` name named like a built-in type: `bool`, an integer type, `Option` or `Result` |
+| `resolve::duplicate-type` | any item, module or `use` name named like a built-in type: `bool`, an integer type, `Option` or `Result`; `use core::Option;` and `use core::Result;` included (ADR 0139) |
 | `resolve::use-variant` | a `use` naming an enum variant |
 | `resolve::use-cycle` | `use` declarations that can only be resolved through themselves |
 | `resolve::private-item` | naming an item that is not visible here |
@@ -10341,7 +10603,7 @@ Every error has a stable code, shown with the message.
 | `resolve::duplicate-variant` | two variants with one name |
 | `resolve::empty-enum` | an enum without variants |
 | `resolve::unknown-variant` | `E::V` where `E` has no variant `V`; a path followed by patterns in parentheses that names no variant |
-| `resolve::not-an-enum` | `X::V` where `X` names neither a module, an enum nor a type with functions (a struct, bit-field struct or peripheral type): a constant, a variant or function (`Mode::Run::x`, `Ring::new::x`), a built-in type or function, or `Option` or `Result`, which are no items and whose variants are written `.V` |
+| `resolve::not-an-enum` | `X::V` where `X` names neither a module, an enum nor a type with functions (a struct, bit-field struct or peripheral type): a constant, a variant or function (`Mode::Run::x`, `Ring::new::x`), a built-in type or function, or `Option` or `Result` without the arguments that make the type (`Option::None`), whose help shows `Option(T)::None` and `.None` (ADR 0140); a path through a constant or a `comptime` parameter in a type position now takes a call (`x: P::First()`), and keeps this code without one |
 | `resolve::not-a-constant` | a name or path in a pattern that is not a constant: a local variable, parameter, static, peripheral, function, struct or enum |
 | `resolve::duplicate-binding` | one name bound twice in one pattern, or in one alternative of an or-pattern |
 | `resolve::inconsistent-binding` | a name not bound by every alternative of an or-pattern, or bound with `let mut` by only some |
@@ -10371,7 +10633,7 @@ Every error has a stable code, shown with the message.
 | `ty::mismatched-types` | a value of the wrong type, a `&T` where a `&mut T` is expected, a reference to an array that does not convert (another element type, a `&[T; N]` for a `&mut [T]`, a raw slice for a reference), a volatile reference where one that is not is expected and the other way (neither converts to the other, with a help), a method called on a volatile place with `&self` or `&mut self`, which no receiver takes (with a help), a bound of a range that is not a `usize`, a reference given to `slice`, an `assert` message that is not a `&[u8]` or does not convert to one (with a help naming `&b"..."`, `&p` or `&*msg` when it is a raw slice or a pointer to an array of `u8`), a `.V` where the expected type, or the position's type, is not an enum, a condition of `#[copy]` that is not a `bool`, or an argument of `is_copy` that is not a type |
 | `ty::untyped-literal` | a literal or array literal with no expected type |
 | `ty::untyped-variant` | a `.V` with no expected type, as a `match` scrutinee, the operand of `as` or `?`, or an expression statement |
-| `ty::unknown-variant` | a `.V` where the expected enum, or the position's enum, has no variant of that name; `A::V` through a constant or a `comptime` parameter of type `type` (ADR 0130) where the type is no enum, or has no variant of that name, or only a function (which is not a value) |
+| `ty::unknown-variant` | a `.V` where the expected enum, or the position's enum, has no variant of that name; `A::V` through a constant or a `comptime` parameter of type `type` (ADR 0130) where the type is no enum, or has no variant of that name, or only a function (which is not a value); `A::V` or `A::V(..)` through a call (`Option(u8)::Missing`, ADR 0140) |
 | `ty::literal-out-of-range` | literal does not fit its type |
 | `ty::invalid-operand` | operator applied to a type it does not accept, such as a comparison of slices, of references or of enums with payloads, or any operator on bit-field structs |
 | `ty::negate-unsigned` | unary `-` on an unsigned value |
@@ -10416,30 +10678,30 @@ Every error has a stable code, shown with the message.
 | `ty::linear-through-pointer` | an assignment of a value of a linear type to a place reached through a pointer or a reference (`*p`, `p[i]`, `(*p).f`, `(*s)[i]`, `*r`); a copy field written through one is not |
 | `ty::end-type` | `end(e)` with `e` of a type that is not a `#[linear]` struct: a scalar, a pointer, a struct that is not marked, an `Option` or a `Result` that holds a linear value |
 | `ty::end-private-field` | `end(e)` of a `#[linear]` struct with a field that is not visible where `end` is written (ADR 0050); the first such field is labeled |
-| `ty::never-in-memory` | `!` as a pointee, slice element, field, payload type, type argument of `Option` or `Result`, array element, register type, the type of a static, `extern static`, `const` or `comptime` value, a layout query operand, the referent of a reference, or under `&raw`, `&` or `&mut` |
+| `ty::never-in-memory` | `!` as a pointee, slice element, field (also a field of a made type whose `comptime T` is `!`), array element, register type, the type of a static, `extern static`, `const` or `comptime` value, a layout query operand, the referent of a reference, or under `&raw`, `&` or `&mut`; not as a payload type of any enum, nor as an argument of `Option` or `Result` (ADR 0138) |
 | `ty::type-in-memory` | `type` as the type of a field, an array or slice element, a payload, a pointee or referent, a type argument of `Option` or `Result`, a register, a bit field, a `static` or `extern static`, the operand of `size_of`, `align_of` or `offset_of`, or the target of `as`; several types in an array literal; a type computed at compile time that is `type`, written in such a position |
 | `ty::type-depth` | a type made at compile time, by a type function, a constant or an instance, that nests more than 64 levels, reported at the expression that makes it, with the type then `{error}` and nothing more reported about it; a type made by a function counts 1 plus the depth of its type arguments, and is reported at its `struct` or `enum` keyword, with the chain of its instance (ADR 0128, 0129) |
 | `ty::type-size` | a type made at compile time, by a type function, a constant or an instance, written with more than 1024 names in full (a leaf is 1, a pointer, reference, array, slice or `Option` is 1 plus its operand, a `Result` 1 plus both), reported at the expression that makes it, with the type then `{error}` and nothing more reported about it; a type too deep as well is `ty::type-depth` only; a type made by a function counts 1 plus the sizes of its type arguments, and is reported at its `struct` or `enum` keyword, with the chain of its instance (ADR 0133, 0129) |
 | `ty::type-at-run-time` | a parameter of type `type` that is not `comptime`, in any function, and in an instance whose type argument is `type` (`id(type, u8)`, ADR 0126); in a body compiled for the target, a variable of type `type`, a call of a type function, a call of `is_copy`, a comparison of types and any other value of type `type`, outside a place required at compile time |
-| `ty::not-a-type` | a type position naming a constant of a type other than `type`, a function or a static, or a call of a function that does not return `type`; an operand of a pointer, array, slice or reference type, or of `Option` or `Result`, that is not a type; `&volatile e` and `&mut volatile e` with `e` not a type |
+| `ty::not-a-type` | a type position naming a constant of a type other than `type`, a function or a static, or a call of a function that does not return `type`; an operand of a pointer, array, slice or reference type, or of `Option` or `Result`, that is not a type; `&volatile e` and `&mut volatile e` with `e` not a type; a call through a path (`Pair(u8, u16)::Count()`, `P::First()`, `Self::First()`) of a function that does not return `type`, or of a variant, in a type position or before `::` in an expression (ADR 0140) |
 | `ty::invalid-align` | `#[align(N)]` on a struct, static or function with `N` not a power of two, too large or below the natural alignment; for a made struct, in its instance, when the struct is laid out and not when it is made (ADR 0129) |
 | `ty::aligned-in-packed` | a packed struct containing a type with `#[align(N)]`, at any depth, such as an enum with such a payload |
-| `ty::not-comptime` | a run-time variable where a compile-time value is required, in a `const` operand of `asm` and in the argument of a `comptime` parameter too; `return`, `?`, and a `break` or `continue` that leaves the argument of a `comptime` parameter |
+| `ty::not-comptime` | a run-time variable where a compile-time value is required, in a `const` operand of `asm` and in the argument of a `comptime` parameter too; `return`, `?`, and a `break` or `continue` that leaves the argument of a `comptime` parameter; a variable in the arguments of a type function before `::` or of `P::First(x)` (`Ring(u8, n)::new(0)`, ADR 0140) |
 | `ty::comptime-parameter-type` | a `comptime` parameter whose type, as it is denoted and however it is written, is not `type`, an integer type, `bool` or an enum without payloads, found at a call that would make an instance, which then makes none; reported at the parameter, with the chain of the call as notes; not reported when the type breaks a rule of position, which has its own code (`ty::unsized`, `ty::reference-position`, ...), nor for a function that no call names (ADR 0126, 0136) |
 | `ty::instantiation-depth` | an instance more than 64 calls from a function that is not generic, by its shortest chain, reported once for each such instance at the last call of that chain, with one note per level of the chain; an instance that a compile-time evaluation forces keeps its own diagnostics (ADR 0028, 0126); also the members of made types computed more than 64 levels inside each other, each forced from inside the one before (a length or a condition that needs another made type's size): the message is fixed, `members of made types computed more than 64 levels inside each other`, with one label at the member that asked, no chain and no instance, once for each member position, and that member is a failed value (ADR 0129) |
 | `ty::too-many-instances` | a program that makes more than 10,000 instances of generic functions, reported once with no label, naming the function with the most (ADR 0126) |
-| `ty::cycle` | an item or variant whose value or layout needs itself, a condition of `#[copy]` that needs whether its own type is copy, directly or through other types (reported once, at the condition written first), a bit-field struct whose bits (positions, field types, the variants of an enum field type) need themselves, or a default that needs its own value, including a `match` that needs the values of an enum (a variant pattern, `E::V` or `.V`, or a constant pattern at a position of its type, or no arm on it) in a function that runs while one of them is computed |
+| `ty::cycle` | an item or variant whose value or layout needs itself, a condition of `#[copy]` that needs whether its own type is copy, directly or through other types (reported once, at the condition written first), a bit-field struct whose bits (positions, field types, the variants of an enum field type) need themselves, or a default that needs its own value, including a `match` that needs the values of an enum (a variant pattern, `E::V` or `.V`, or a constant pattern at a position of its type, or no arm on it) in a function that runs while one of them is computed; a path through a call that needs the members of the type whose members are being computed (`W(T)::First()` in a field of `W`, a path through a constant to the struct itself, a `First` that asks `size_of(D)` for a field of `D`) and a return type that names its own function (ADR 0140) |
 | `ty::duplicate-discriminant` | two variants of an enum with one value |
 | `ty::match-type` | a `match` on a type other than an integer, `bool` or enum, a bit-field struct included |
 | `ty::constant-pattern-type` | a constant pattern of a type other than an integer, `bool` or an enum without payloads |
 | `ty::wrong-payload-count` | a variant, written `E::V`, `.V` or `A::V` through a type value (ADR 0130), built or matched with a number of values other than its payload's, or one without payload written with parentheses |
-| `ty::non-exhaustive-match` | a `match` whose arms leave values unmatched |
-| `ty::unreachable-pattern` | an arm, or an alternative, that matches no value the patterns before it leave |
-| `ty::try-operand` | `?` on a value that is neither an `Option` nor a `Result` |
-| `ty::try-return` | `?` in a function whose return type is not an `Option` (for an `Option` operand), or a `Result` with the operand's error type (for a `Result` operand) |
+| `ty::non-exhaustive-match` | a `match` whose arms leave values unmatched; a variant without a value (a payload of type `!`) is never one of them, and no witness names it (ADR 0138) |
+| `ty::unreachable-pattern` | an arm, or an alternative, that matches no value the patterns before it leave; never an alternative that names a variant without a value (ADR 0138) |
+| `ty::try-operand` | `?` on a value that is neither an `Option` nor a `Result`, that is, a type made by `core::Option` or `core::Result`: an enum of the program or one made by another function, with the variants of those, is not (ADR 0139) |
+| `ty::try-return` | `?` in a function whose return type is not an `Option` (for an `Option` operand), or a `Result` with the operand's error type, `!` included (for a `Result` operand); a return type made by another function than the operand's (ADR 0139) |
 | `ty::if-without-else` | `if` without `else` where a value is expected |
 | `ty::wrong-arg-count` | call with the wrong number of arguments |
-| `ty::param-type` | parameter of type `()` or `!` |
+| `ty::param-type` | parameter of type `()` or `!`, also one whose type is computed to be `!` in its instance (`fn log(comptime E: type, e: E)` with `E = !`, ADR 0138) |
 | `ty::special-fn-params` | entry function with parameters |
 | `ty::panic-param` | a panic function whose parameters are not none or one `&core::PanicInfo` |
 | `ty::entry-returns`, `ty::panic-returns` | entry or panic function that can return |
