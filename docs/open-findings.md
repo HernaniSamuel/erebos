@@ -503,6 +503,25 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   all of them. Fixing it means a rule for computed types, with the positions
   that take a peripheral type (a pointee, a cluster's array), and what lowering
   records for it. The user decided on 2026-11-23 to leave it. (M6.2-comptime-type-param)
+- `src/query.rs`: `reaches` answers `ReportScope::Parameter` in an early return
+  and again in a match arm that nothing reaches (a comment or an
+  `unreachable!` would say so); `PerNode<T>` is a small generic with two
+  `Index` impls where plain data would do, and `chain_node` has redundant
+  parentheses in its `return`; `known_body_key` now reaches the `debug_assert!`
+  on the length of the context through `body_args`, a change that only debug
+  builds see. `src/hir/mod.rs`: `comptime_param_types` is written with the full
+  path `std::collections::HashMap`. (M6.2-comptime-type-param)
+- `written_needs_computing` (`src/hir/lower/expr.rs`) takes `Int(None)`, a
+  literal the lexer rejected, as needing computing, while `comptime_int` lowers
+  it as a known length of 0: `const Z: [u8; 99999999999999999999]` gets the help
+  of ADR 0137 as well as `lexer::int-too-large`. The help of a parameter says
+  "not found in the root module" as its label, wording that is not new and
+  misleads for a `comptime` parameter. (M6.2-comptime-type-param)
+- Every checked `comptime` argument now makes a signature and an edge, even for
+  `comptime T: type`, and a new signature scans the written-type records
+  (`report_signature_types`). The suite stays in its usual time; a program near
+  10,000 instances was not measured. Worth a look if M6.4 or M7 sees slow
+  compiles. (M6.2-comptime-type-param)
 
 ## Tests
 
@@ -800,6 +819,17 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   ones: the base program says which are called, and a statement injected there is
   checked. Coverage of `injected_errors_are_rejected` is lower until it does.
   (M6.2-comptime-type-param)
+- Two statements of ADR 0136 hold by construction and no test pins them: a
+  signature is not counted in `ty::too-many-instances` (it lives in tables of its
+  own), and it is shown in no dump (no existing snapshot changed). A test would
+  need a program of about 10,000 instances plus many signatures. No ui case has a
+  made type's function whose `comptime` parameter type fails (tried by hand, with
+  the right chain); the `Option(u8)` argument of
+  `typeck_generic_too_many_arguments.ers` cannot show the call past the limit.
+  The snapshots of `typeck_generic_never_argument*` and
+  `typeck_generic_too_many_arguments` carry an `assertion_line:` header that
+  most snapshots lack, and `tests/e2e/comptime_parameter_types.ers` names a
+  parameter `same` like a function of the file. (M6.2-comptime-type-param)
 
 ## Docs
 
@@ -1009,3 +1039,10 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   and one written with it is never exempt; the compiler follows ADR 0120 and
   `analysis_comptime_callee_recursion.ers` pins that. A wording question of an
   accepted ADR, the user's to change. (M6.2, step 16)
+- ADR 0136, "What a `comptime` parameter's type reports", point 2, lists "a
+  peripheral type by value" among the rules that apply to a computed type; the
+  compiler does not report it through a type value (see the entry under Code).
+  A note in the ADR or in its Consequences would keep a reader of the ADR alone
+  from being misled; an accepted ADR, so the user's call. Several lines that
+  M6.2-comptime-type-param added to `docs/reference.md` and to the plan's
+  `Decisions` run to 81 or 82 columns. (M6.2-comptime-type-param)
