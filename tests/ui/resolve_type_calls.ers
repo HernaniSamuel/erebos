@@ -1,0 +1,90 @@
+// emit: hir
+// A type position takes a call of a type function of a type that a call gives,
+// of a constant or `comptime` parameter written `type`, and of `Self` in the
+// functions of a made type (ADR 0140). Each call after the first is a body of
+// its own that computes the type its function gives; a path through a constant
+// or a parameter becomes one too, as a call there does (ADR 0125). A name no
+// type has is accepted in a function nobody calls: it is looked up in each
+// instance. A declared type's type function, `Ring::Err()`, is as it was.
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct {
+        slots: [T; N],
+
+        pub fn new(fill: T) -> Self {
+            Self { slots: [fill; N] }
+        }
+
+        pub fn Element() -> type {
+            T
+        }
+
+        pub fn Doubled() -> type {
+            Ring(T, N + N)
+        }
+
+        // In a function of a made type: `Self::Element()`, in its signature and
+        // its body.
+        pub fn first(&self) -> Self::Element() {
+            let a: Self::Element() = self.slots[0];
+            a
+        }
+    }
+}
+
+struct Plain {
+    v: u8,
+}
+
+impl Plain {
+    pub fn Own() -> type {
+        Plain
+    }
+}
+
+const Slots: type = Ring(u8, 8);
+const Width: usize = 8;
+
+fn through_a_call(
+    a: Ring(u8, 8)::Element(),
+    b: Ring(u8, Width)::Element(),
+    c: Ring(u8, 8)::Doubled()::Element(),
+    d: Ring(Ring(u8, 2), 4)::Element()::Element(),
+) -> Ring(u8, 8)::Element() {
+    let e: Ring(u8, 8)::Element() = a;
+    let f: [Ring(u8, 8)::Element(); 2] = [a, a];
+    a
+}
+
+fn through_a_constant(a: Slots::Element(), b: crate::Slots::Element()) -> Slots::Element() {
+    let c: Slots::Element() = a;
+    a
+}
+
+fn through_a_parameter(comptime T: type, a: T::Element(), b: T::Doubled()::Element()) -> T::Element() {
+    let c: T::Element() = a;
+    c
+}
+
+fn through_a_declared_type(a: Plain::Own(), b: Plain::Own()::Own()) -> Plain::Own() {
+    a
+}
+
+fn as_an_argument(
+    a: Option(Slots::Element()),
+    b: Result(Ring(u8, 8)::Element(), Slots::Element()),
+) {
+}
+
+struct Holder {
+    a: Ring(u8, 8)::Element(),
+    b: Slots::Element(),
+}
+
+const Constant: Ring(u8, 8)::Element() = 1;
+
+// Never called: nothing looks the name up.
+fn unknown_names(comptime T: type, a: Ring(u8, 8)::Missing(), b: T::Missing(), c: Slots::Missing()) {
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

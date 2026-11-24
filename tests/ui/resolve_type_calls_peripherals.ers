@@ -1,0 +1,28 @@
+// emit: hir
+// A type with calls after the first (ADR 0140) is a computed type, not a
+// peripheral type (ADR 0058): as the type of a peripheral or of a cluster, or of
+// an array of clusters, it is `resolve::not-a-peripheral-type`, and its label
+// says it is a computed type. A chain that fails to resolve is reported as
+// anywhere and not again here.
+fn Pair(comptime A: type, comptime B: type) -> type {
+    struct {
+        a: A,
+        b: B,
+
+        pub fn First() -> type {
+            A
+        }
+    }
+}
+
+peripheral Chain: Pair(u8, u16)::First()::First() at 0x1000_0000;
+peripheral Failed: Missing(u8)::First() at 0x1000_1000;
+
+peripheral Clusters {
+    one: Pair(u8, u16)::First()::First() at 0,
+    many: [Pair(u8, u16)::First()::First(); 2] at 4,
+    missing: Missing(u8)::First()::First() at 12,
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

@@ -1,0 +1,137 @@
+// emit: typeck
+// A type position takes a call of a type function of a type that a call gives,
+// of a constant or `comptime` parameter written `type`, and of `Self` in the
+// functions of a made type (ADR 0140). The value must be a type, and is found
+// in each instance of a generic function: `T::Element()` is `u8` in one and
+// `bool` in the next. It is the type of a parameter, a return, a `let`, a field
+// of another type, a length through `size_of`, a `comptime` parameter and an
+// argument of `Option`, `Result` and another type function.
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+fn Pair(comptime A: type, comptime B: type) -> type {
+    struct {
+        a: A,
+        b: B,
+
+        pub fn new(a: A, b: B) -> Self {
+            Self { a: a, b: b }
+        }
+
+        pub fn First() -> type {
+            A
+        }
+
+        pub fn Second() -> type {
+            B
+        }
+
+        pub fn Swapped() -> type {
+            Pair(B, A)
+        }
+
+        pub fn Own() -> type {
+            Self
+        }
+
+        // `Self::First()` in a signature and in a body.
+        pub fn first(&self) -> Self::First() {
+            let a: Self::First() = self.a;
+            a
+        }
+
+        pub fn with(&self, other: Self::Second()) -> Self::Swapped()::First() {
+            let b: Self::Swapped()::Second() = self.a;
+            other
+        }
+
+        pub fn size() -> usize {
+            size_of(Self::First()) + size_of(Self::Own()::Second())
+        }
+    }
+}
+
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+    }
+}
+
+impl Point {
+    pub fn Own() -> type {
+        Point
+    }
+}
+
+const Both: type = Pair(u8, u16);
+const Width: usize = 4;
+
+fn through_a_call(
+    a: Pair(u8, u16)::First(),
+    b: Pair(u8, u16)::Second(),
+    c: Pair(u8, u16)::Swapped()::First(),
+    d: Pair(Point, bool)::First()::Own(),
+) -> Pair(u8, u16)::Second() {
+    let e: Pair(u8, u16)::First() = a;
+    let f: [Pair(u8, u16)::First(); 2] = [a, a];
+    let g: &Pair(u8, u16)::First() = &a;
+    let h: Option(Pair(u8, u16)::First()) = .Some(a);
+    let i: Result(Pair(u8, u16)::First(), Pair(u8, u16)::Second()) = .Err(b);
+    let j: Slot(Pair(u8, u16)::Second()) = .Used(b);
+    b
+}
+
+fn through_a_constant(a: Both::First(), b: Both::Swapped()::First()) -> Both::Second() {
+    let c: Both::First() = a;
+    let d: Both::Second() = b;
+    d
+}
+
+fn through_a_parameter(comptime T: type, a: T::First(), b: T::Swapped()::First()) -> T::Second() {
+    let c: T::First() = a;
+    let d: T::Second() = b;
+    d
+}
+
+fn through_a_declared_type(a: Point::Own(), b: Point::Own()::Own()) -> Point::Own() {
+    a
+}
+
+// The type of a `comptime` parameter and an array length.
+fn in_a_length(comptime N: Pair(usize, u8)::First(), a: [u8; size_of(Both::First()) + N]) -> usize {
+    size_of(Pair(u8, u16)::Second()) + N
+}
+
+struct Holder {
+    a: Pair(u8, u16)::First(),
+    b: Both::Second(),
+    c: [Pair(u8, u16)::Second(); size_of(Both::First())],
+}
+
+const Constant: Pair(u8, u16)::First() = 1;
+
+fn run(p: Pair(u8, u16), h: Holder) -> usize {
+    let a: u8 = p.first();
+    let b: u16 = p.with(2);
+    let c: usize = Pair(u8, u16)::size();
+    c + in_a_length(2, [0; 3])
+}
+
+entry fn main() -> ! {
+    let p: Pair(u8, u16) = Pair(u8, u16)::new(1, 2);
+    let h: Holder = Holder { a: 1, b: 2, c: [3; 1] };
+    run(p, h);
+    through_a_call(1, 2, 3, Point { x: 1, y: 2 });
+    through_a_constant(1, 2);
+    through_a_parameter(Pair(u8, u16), 1, 2);
+    through_a_parameter(Pair(bool, Point), true, Point { x: 1, y: 2 });
+    through_a_declared_type(Point { x: 1, y: 2 }, Point { x: 1, y: 2 });
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

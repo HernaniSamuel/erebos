@@ -1,0 +1,2023 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/parse_type_calls.ers
+---
+--- ast ---
+File {
+    items: [
+        Struct(
+            StructDecl {
+                attrs: [],
+                vis: Private,
+                name: Ident {
+                    name: "Holder",
+                    span: 659..665,
+                },
+                fields: [
+                    FieldDecl {
+                        vis: Private,
+                        name: Ident {
+                            name: "a",
+                            span: 672..673,
+                        },
+                        ty: Ty {
+                            kind: CallChain(
+                                TypeCall {
+                                    path: Path {
+                                        segments: [
+                                            Ident {
+                                                name: "Pair",
+                                                span: 675..679,
+                                            },
+                                        ],
+                                        span: 675..679,
+                                    },
+                                    args: [
+                                        Expr {
+                                            kind: Name(
+                                                Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "u8",
+                                                            span: 680..682,
+                                                        },
+                                                    ],
+                                                    span: 680..682,
+                                                },
+                                            ),
+                                            span: 680..682,
+                                        },
+                                        Expr {
+                                            kind: Name(
+                                                Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "u16",
+                                                            span: 684..687,
+                                                        },
+                                                    ],
+                                                    span: 684..687,
+                                                },
+                                            ),
+                                            span: 684..687,
+                                        },
+                                    ],
+                                    close: 687..688,
+                                    then: [
+                                        TypeCallThen {
+                                            name: Ident {
+                                                name: "First",
+                                                span: 690..695,
+                                            },
+                                            args: [],
+                                            close: 696..697,
+                                        },
+                                    ],
+                                },
+                            ),
+                            span: 675..697,
+                        },
+                    },
+                    FieldDecl {
+                        vis: Private,
+                        name: Ident {
+                            name: "b",
+                            span: 703..704,
+                        },
+                        ty: Ty {
+                            kind: CallChain(
+                                TypeCall {
+                                    path: Path {
+                                        segments: [
+                                            Ident {
+                                                name: "Pair",
+                                                span: 706..710,
+                                            },
+                                        ],
+                                        span: 706..710,
+                                    },
+                                    args: [
+                                        Expr {
+                                            kind: Name(
+                                                Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "u8",
+                                                            span: 711..713,
+                                                        },
+                                                    ],
+                                                    span: 711..713,
+                                                },
+                                            ),
+                                            span: 711..713,
+                                        },
+                                        Expr {
+                                            kind: Name(
+                                                Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "u16",
+                                                            span: 715..718,
+                                                        },
+                                                    ],
+                                                    span: 715..718,
+                                                },
+                                            ),
+                                            span: 715..718,
+                                        },
+                                    ],
+                                    close: 718..719,
+                                    then: [
+                                        TypeCallThen {
+                                            name: Ident {
+                                                name: "First",
+                                                span: 721..726,
+                                            },
+                                            args: [],
+                                            close: 727..728,
+                                        },
+                                        TypeCallThen {
+                                            name: Ident {
+                                                name: "Second",
+                                                span: 730..736,
+                                            },
+                                            args: [],
+                                            close: 737..738,
+                                        },
+                                    ],
+                                },
+                            ),
+                            span: 706..738,
+                        },
+                    },
+                    FieldDecl {
+                        vis: Private,
+                        name: Ident {
+                            name: "c",
+                            span: 744..745,
+                        },
+                        ty: Ty {
+                            kind: CallChain(
+                                TypeCall {
+                                    path: Path {
+                                        segments: [
+                                            Ident {
+                                                name: "Pair",
+                                                span: 747..751,
+                                            },
+                                        ],
+                                        span: 747..751,
+                                    },
+                                    args: [
+                                        Expr {
+                                            kind: Name(
+                                                Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "u8",
+                                                            span: 752..754,
+                                                        },
+                                                    ],
+                                                    span: 752..754,
+                                                },
+                                            ),
+                                            span: 752..754,
+                                        },
+                                        Expr {
+                                            kind: Name(
+                                                Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "u16",
+                                                            span: 756..759,
+                                                        },
+                                                    ],
+                                                    span: 756..759,
+                                                },
+                                            ),
+                                            span: 756..759,
+                                        },
+                                    ],
+                                    close: 760..761,
+                                    then: [
+                                        TypeCallThen {
+                                            name: Ident {
+                                                name: "First",
+                                                span: 763..768,
+                                            },
+                                            args: [],
+                                            close: 769..770,
+                                        },
+                                    ],
+                                },
+                            ),
+                            span: 747..770,
+                        },
+                    },
+                    FieldDecl {
+                        vis: Private,
+                        name: Ident {
+                            name: "d",
+                            span: 776..777,
+                        },
+                        ty: Ty {
+                            kind: CallChain(
+                                TypeCall {
+                                    path: Path {
+                                        segments: [
+                                            Ident {
+                                                name: "crate",
+                                                span: 779..784,
+                                            },
+                                            Ident {
+                                                name: "kinds",
+                                                span: 786..791,
+                                            },
+                                            Ident {
+                                                name: "Pair",
+                                                span: 793..797,
+                                            },
+                                        ],
+                                        span: 779..797,
+                                    },
+                                    args: [
+                                        Expr {
+                                            kind: Name(
+                                                Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "u8",
+                                                            span: 798..800,
+                                                        },
+                                                    ],
+                                                    span: 798..800,
+                                                },
+                                            ),
+                                            span: 798..800,
+                                        },
+                                        Expr {
+                                            kind: Name(
+                                                Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "u16",
+                                                            span: 802..805,
+                                                        },
+                                                    ],
+                                                    span: 802..805,
+                                                },
+                                            ),
+                                            span: 802..805,
+                                        },
+                                    ],
+                                    close: 805..806,
+                                    then: [
+                                        TypeCallThen {
+                                            name: Ident {
+                                                name: "First",
+                                                span: 808..813,
+                                            },
+                                            args: [],
+                                            close: 814..815,
+                                        },
+                                    ],
+                                },
+                            ),
+                            span: 779..815,
+                        },
+                    },
+                ],
+                span: 652..818,
+            },
+        ),
+        Const(
+            ConstDecl {
+                attrs: [],
+                vis: Private,
+                name: Ident {
+                    name: "Constant",
+                    span: 826..834,
+                },
+                ty: Ty {
+                    kind: CallChain(
+                        TypeCall {
+                            path: Path {
+                                segments: [
+                                    Ident {
+                                        name: "Pair",
+                                        span: 836..840,
+                                    },
+                                ],
+                                span: 836..840,
+                            },
+                            args: [
+                                Expr {
+                                    kind: Name(
+                                        Path {
+                                            segments: [
+                                                Ident {
+                                                    name: "u8",
+                                                    span: 841..843,
+                                                },
+                                            ],
+                                            span: 841..843,
+                                        },
+                                    ),
+                                    span: 841..843,
+                                },
+                                Expr {
+                                    kind: Name(
+                                        Path {
+                                            segments: [
+                                                Ident {
+                                                    name: "u16",
+                                                    span: 845..848,
+                                                },
+                                            ],
+                                            span: 845..848,
+                                        },
+                                    ),
+                                    span: 845..848,
+                                },
+                            ],
+                            close: 848..849,
+                            then: [
+                                TypeCallThen {
+                                    name: Ident {
+                                        name: "First",
+                                        span: 851..856,
+                                    },
+                                    args: [],
+                                    close: 857..858,
+                                },
+                            ],
+                        },
+                    ),
+                    span: 836..858,
+                },
+                value: Expr {
+                    kind: Int(
+                        Some(
+                            1,
+                        ),
+                    ),
+                    span: 861..862,
+                },
+                span: 820..863,
+            },
+        ),
+        Static(
+            StaticDecl {
+                attrs: [],
+                vis: Private,
+                external: false,
+                mutable: true,
+                name: Ident {
+                    name: "Static",
+                    span: 875..881,
+                },
+                ty: Ty {
+                    kind: CallChain(
+                        TypeCall {
+                            path: Path {
+                                segments: [
+                                    Ident {
+                                        name: "Pair",
+                                        span: 883..887,
+                                    },
+                                ],
+                                span: 883..887,
+                            },
+                            args: [
+                                Expr {
+                                    kind: Name(
+                                        Path {
+                                            segments: [
+                                                Ident {
+                                                    name: "u8",
+                                                    span: 888..890,
+                                                },
+                                            ],
+                                            span: 888..890,
+                                        },
+                                    ),
+                                    span: 888..890,
+                                },
+                                Expr {
+                                    kind: Name(
+                                        Path {
+                                            segments: [
+                                                Ident {
+                                                    name: "u16",
+                                                    span: 892..895,
+                                                },
+                                            ],
+                                            span: 892..895,
+                                        },
+                                    ),
+                                    span: 892..895,
+                                },
+                            ],
+                            close: 895..896,
+                            then: [
+                                TypeCallThen {
+                                    name: Ident {
+                                        name: "First",
+                                        span: 898..903,
+                                    },
+                                    args: [],
+                                    close: 904..905,
+                                },
+                            ],
+                        },
+                    ),
+                    span: 883..905,
+                },
+                value: Some(
+                    Expr {
+                        kind: Int(
+                            Some(
+                                1,
+                            ),
+                        ),
+                        span: 908..909,
+                    },
+                ),
+                span: 864..910,
+            },
+        ),
+        Fn(
+            FnDecl {
+                attrs: [],
+                vis: Private,
+                kind: Plain,
+                name: Ident {
+                    name: "positions",
+                    span: 915..924,
+                },
+                receiver: None,
+                params: [
+                    Param {
+                        comptime: None,
+                        mutable: false,
+                        name: Ident {
+                            name: "a",
+                            span: 930..931,
+                        },
+                        ty: Ty {
+                            kind: CallChain(
+                                TypeCall {
+                                    path: Path {
+                                        segments: [
+                                            Ident {
+                                                name: "Pair",
+                                                span: 933..937,
+                                            },
+                                        ],
+                                        span: 933..937,
+                                    },
+                                    args: [
+                                        Expr {
+                                            kind: Name(
+                                                Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "u8",
+                                                            span: 938..940,
+                                                        },
+                                                    ],
+                                                    span: 938..940,
+                                                },
+                                            ),
+                                            span: 938..940,
+                                        },
+                                        Expr {
+                                            kind: Name(
+                                                Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "u16",
+                                                            span: 942..945,
+                                                        },
+                                                    ],
+                                                    span: 942..945,
+                                                },
+                                            ),
+                                            span: 942..945,
+                                        },
+                                    ],
+                                    close: 945..946,
+                                    then: [
+                                        TypeCallThen {
+                                            name: Ident {
+                                                name: "First",
+                                                span: 948..953,
+                                            },
+                                            args: [],
+                                            close: 954..955,
+                                        },
+                                    ],
+                                },
+                            ),
+                            span: 933..955,
+                        },
+                    },
+                    Param {
+                        comptime: None,
+                        mutable: false,
+                        name: Ident {
+                            name: "b",
+                            span: 961..962,
+                        },
+                        ty: Ty {
+                            kind: Ptr {
+                                mutable: false,
+                                volatile: false,
+                                pointee: Ty {
+                                    kind: CallChain(
+                                        TypeCall {
+                                            path: Path {
+                                                segments: [
+                                                    Ident {
+                                                        name: "Pair",
+                                                        span: 971..975,
+                                                    },
+                                                ],
+                                                span: 971..975,
+                                            },
+                                            args: [
+                                                Expr {
+                                                    kind: Name(
+                                                        Path {
+                                                            segments: [
+                                                                Ident {
+                                                                    name: "u8",
+                                                                    span: 976..978,
+                                                                },
+                                                            ],
+                                                            span: 976..978,
+                                                        },
+                                                    ),
+                                                    span: 976..978,
+                                                },
+                                                Expr {
+                                                    kind: Name(
+                                                        Path {
+                                                            segments: [
+                                                                Ident {
+                                                                    name: "u16",
+                                                                    span: 980..983,
+                                                                },
+                                                            ],
+                                                            span: 980..983,
+                                                        },
+                                                    ),
+                                                    span: 980..983,
+                                                },
+                                            ],
+                                            close: 983..984,
+                                            then: [
+                                                TypeCallThen {
+                                                    name: Ident {
+                                                        name: "First",
+                                                        span: 986..991,
+                                                    },
+                                                    args: [],
+                                                    close: 992..993,
+                                                },
+                                            ],
+                                        },
+                                    ),
+                                    span: 971..993,
+                                },
+                            },
+                            span: 964..993,
+                        },
+                    },
+                    Param {
+                        comptime: None,
+                        mutable: false,
+                        name: Ident {
+                            name: "c",
+                            span: 999..1000,
+                        },
+                        ty: Ty {
+                            kind: Ref {
+                                mutable: true,
+                                volatile: false,
+                                referent: Ty {
+                                    kind: CallChain(
+                                        TypeCall {
+                                            path: Path {
+                                                segments: [
+                                                    Ident {
+                                                        name: "Pair",
+                                                        span: 1007..1011,
+                                                    },
+                                                ],
+                                                span: 1007..1011,
+                                            },
+                                            args: [
+                                                Expr {
+                                                    kind: Name(
+                                                        Path {
+                                                            segments: [
+                                                                Ident {
+                                                                    name: "u8",
+                                                                    span: 1012..1014,
+                                                                },
+                                                            ],
+                                                            span: 1012..1014,
+                                                        },
+                                                    ),
+                                                    span: 1012..1014,
+                                                },
+                                                Expr {
+                                                    kind: Name(
+                                                        Path {
+                                                            segments: [
+                                                                Ident {
+                                                                    name: "u16",
+                                                                    span: 1016..1019,
+                                                                },
+                                                            ],
+                                                            span: 1016..1019,
+                                                        },
+                                                    ),
+                                                    span: 1016..1019,
+                                                },
+                                            ],
+                                            close: 1019..1020,
+                                            then: [
+                                                TypeCallThen {
+                                                    name: Ident {
+                                                        name: "First",
+                                                        span: 1022..1027,
+                                                    },
+                                                    args: [],
+                                                    close: 1028..1029,
+                                                },
+                                            ],
+                                        },
+                                    ),
+                                    span: 1007..1029,
+                                },
+                            },
+                            span: 1002..1029,
+                        },
+                    },
+                    Param {
+                        comptime: None,
+                        mutable: false,
+                        name: Ident {
+                            name: "d",
+                            span: 1035..1036,
+                        },
+                        ty: Ty {
+                            kind: Array {
+                                elem: Ty {
+                                    kind: CallChain(
+                                        TypeCall {
+                                            path: Path {
+                                                segments: [
+                                                    Ident {
+                                                        name: "Pair",
+                                                        span: 1039..1043,
+                                                    },
+                                                ],
+                                                span: 1039..1043,
+                                            },
+                                            args: [
+                                                Expr {
+                                                    kind: Name(
+                                                        Path {
+                                                            segments: [
+                                                                Ident {
+                                                                    name: "u8",
+                                                                    span: 1044..1046,
+                                                                },
+                                                            ],
+                                                            span: 1044..1046,
+                                                        },
+                                                    ),
+                                                    span: 1044..1046,
+                                                },
+                                                Expr {
+                                                    kind: Name(
+                                                        Path {
+                                                            segments: [
+                                                                Ident {
+                                                                    name: "u16",
+                                                                    span: 1048..1051,
+                                                                },
+                                                            ],
+                                                            span: 1048..1051,
+                                                        },
+                                                    ),
+                                                    span: 1048..1051,
+                                                },
+                                            ],
+                                            close: 1051..1052,
+                                            then: [
+                                                TypeCallThen {
+                                                    name: Ident {
+                                                        name: "First",
+                                                        span: 1054..1059,
+                                                    },
+                                                    args: [],
+                                                    close: 1060..1061,
+                                                },
+                                            ],
+                                        },
+                                    ),
+                                    span: 1039..1061,
+                                },
+                                len: Expr {
+                                    kind: Int(
+                                        Some(
+                                            4,
+                                        ),
+                                    ),
+                                    span: 1063..1064,
+                                },
+                            },
+                            span: 1038..1065,
+                        },
+                    },
+                    Param {
+                        comptime: None,
+                        mutable: false,
+                        name: Ident {
+                            name: "e",
+                            span: 1071..1072,
+                        },
+                        ty: Ty {
+                            kind: Ref {
+                                mutable: false,
+                                volatile: false,
+                                referent: Ty {
+                                    kind: Slice(
+                                        Ty {
+                                            kind: CallChain(
+                                                TypeCall {
+                                                    path: Path {
+                                                        segments: [
+                                                            Ident {
+                                                                name: "Pair",
+                                                                span: 1076..1080,
+                                                            },
+                                                        ],
+                                                        span: 1076..1080,
+                                                    },
+                                                    args: [
+                                                        Expr {
+                                                            kind: Name(
+                                                                Path {
+                                                                    segments: [
+                                                                        Ident {
+                                                                            name: "u8",
+                                                                            span: 1081..1083,
+                                                                        },
+                                                                    ],
+                                                                    span: 1081..1083,
+                                                                },
+                                                            ),
+                                                            span: 1081..1083,
+                                                        },
+                                                        Expr {
+                                                            kind: Name(
+                                                                Path {
+                                                                    segments: [
+                                                                        Ident {
+                                                                            name: "u16",
+                                                                            span: 1085..1088,
+                                                                        },
+                                                                    ],
+                                                                    span: 1085..1088,
+                                                                },
+                                                            ),
+                                                            span: 1085..1088,
+                                                        },
+                                                    ],
+                                                    close: 1088..1089,
+                                                    then: [
+                                                        TypeCallThen {
+                                                            name: Ident {
+                                                                name: "First",
+                                                                span: 1091..1096,
+                                                            },
+                                                            args: [],
+                                                            close: 1097..1098,
+                                                        },
+                                                    ],
+                                                },
+                                            ),
+                                            span: 1076..1098,
+                                        },
+                                    ),
+                                    span: 1075..1099,
+                                },
+                            },
+                            span: 1074..1099,
+                        },
+                    },
+                    Param {
+                        comptime: None,
+                        mutable: false,
+                        name: Ident {
+                            name: "f",
+                            span: 1105..1106,
+                        },
+                        ty: Ty {
+                            kind: Applied(
+                                Path {
+                                    segments: [
+                                        Ident {
+                                            name: "Option",
+                                            span: 1108..1114,
+                                        },
+                                    ],
+                                    span: 1108..1114,
+                                },
+                                [
+                                    Expr {
+                                        kind: CallPath {
+                                            head: TypeCall {
+                                                path: Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "Pair",
+                                                            span: 1115..1119,
+                                                        },
+                                                    ],
+                                                    span: 1115..1119,
+                                                },
+                                                args: [
+                                                    Expr {
+                                                        kind: Name(
+                                                            Path {
+                                                                segments: [
+                                                                    Ident {
+                                                                        name: "u8",
+                                                                        span: 1120..1122,
+                                                                    },
+                                                                ],
+                                                                span: 1120..1122,
+                                                            },
+                                                        ),
+                                                        span: 1120..1122,
+                                                    },
+                                                    Expr {
+                                                        kind: Name(
+                                                            Path {
+                                                                segments: [
+                                                                    Ident {
+                                                                        name: "u16",
+                                                                        span: 1124..1127,
+                                                                    },
+                                                                ],
+                                                                span: 1124..1127,
+                                                            },
+                                                        ),
+                                                        span: 1124..1127,
+                                                    },
+                                                ],
+                                                close: 1127..1128,
+                                                then: [],
+                                            },
+                                            name: Ident {
+                                                name: "First",
+                                                span: 1130..1135,
+                                            },
+                                            args: Some(
+                                                [],
+                                            ),
+                                        },
+                                        span: 1115..1137,
+                                    },
+                                ],
+                            ),
+                            span: 1108..1138,
+                        },
+                    },
+                    Param {
+                        comptime: None,
+                        mutable: false,
+                        name: Ident {
+                            name: "g",
+                            span: 1144..1145,
+                        },
+                        ty: Ty {
+                            kind: Applied(
+                                Path {
+                                    segments: [
+                                        Ident {
+                                            name: "Result",
+                                            span: 1147..1153,
+                                        },
+                                    ],
+                                    span: 1147..1153,
+                                },
+                                [
+                                    Expr {
+                                        kind: CallPath {
+                                            head: TypeCall {
+                                                path: Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "Pair",
+                                                            span: 1154..1158,
+                                                        },
+                                                    ],
+                                                    span: 1154..1158,
+                                                },
+                                                args: [
+                                                    Expr {
+                                                        kind: Name(
+                                                            Path {
+                                                                segments: [
+                                                                    Ident {
+                                                                        name: "u8",
+                                                                        span: 1159..1161,
+                                                                    },
+                                                                ],
+                                                                span: 1159..1161,
+                                                            },
+                                                        ),
+                                                        span: 1159..1161,
+                                                    },
+                                                    Expr {
+                                                        kind: Name(
+                                                            Path {
+                                                                segments: [
+                                                                    Ident {
+                                                                        name: "u16",
+                                                                        span: 1163..1166,
+                                                                    },
+                                                                ],
+                                                                span: 1163..1166,
+                                                            },
+                                                        ),
+                                                        span: 1163..1166,
+                                                    },
+                                                ],
+                                                close: 1166..1167,
+                                                then: [],
+                                            },
+                                            name: Ident {
+                                                name: "First",
+                                                span: 1169..1174,
+                                            },
+                                            args: Some(
+                                                [],
+                                            ),
+                                        },
+                                        span: 1154..1176,
+                                    },
+                                    Expr {
+                                        kind: CallPath {
+                                            head: TypeCall {
+                                                path: Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "Pair",
+                                                            span: 1178..1182,
+                                                        },
+                                                    ],
+                                                    span: 1178..1182,
+                                                },
+                                                args: [
+                                                    Expr {
+                                                        kind: Name(
+                                                            Path {
+                                                                segments: [
+                                                                    Ident {
+                                                                        name: "u8",
+                                                                        span: 1183..1185,
+                                                                    },
+                                                                ],
+                                                                span: 1183..1185,
+                                                            },
+                                                        ),
+                                                        span: 1183..1185,
+                                                    },
+                                                    Expr {
+                                                        kind: Name(
+                                                            Path {
+                                                                segments: [
+                                                                    Ident {
+                                                                        name: "u16",
+                                                                        span: 1187..1190,
+                                                                    },
+                                                                ],
+                                                                span: 1187..1190,
+                                                            },
+                                                        ),
+                                                        span: 1187..1190,
+                                                    },
+                                                ],
+                                                close: 1190..1191,
+                                                then: [],
+                                            },
+                                            name: Ident {
+                                                name: "Second",
+                                                span: 1193..1199,
+                                            },
+                                            args: Some(
+                                                [],
+                                            ),
+                                        },
+                                        span: 1178..1201,
+                                    },
+                                ],
+                            ),
+                            span: 1147..1202,
+                        },
+                    },
+                    Param {
+                        comptime: None,
+                        mutable: false,
+                        name: Ident {
+                            name: "h",
+                            span: 1208..1209,
+                        },
+                        ty: Ty {
+                            kind: Applied(
+                                Path {
+                                    segments: [
+                                        Ident {
+                                            name: "Slot",
+                                            span: 1211..1215,
+                                        },
+                                    ],
+                                    span: 1211..1215,
+                                },
+                                [
+                                    Expr {
+                                        kind: CallPath {
+                                            head: TypeCall {
+                                                path: Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "Pair",
+                                                            span: 1216..1220,
+                                                        },
+                                                    ],
+                                                    span: 1216..1220,
+                                                },
+                                                args: [
+                                                    Expr {
+                                                        kind: Name(
+                                                            Path {
+                                                                segments: [
+                                                                    Ident {
+                                                                        name: "u8",
+                                                                        span: 1221..1223,
+                                                                    },
+                                                                ],
+                                                                span: 1221..1223,
+                                                            },
+                                                        ),
+                                                        span: 1221..1223,
+                                                    },
+                                                    Expr {
+                                                        kind: Name(
+                                                            Path {
+                                                                segments: [
+                                                                    Ident {
+                                                                        name: "u16",
+                                                                        span: 1225..1228,
+                                                                    },
+                                                                ],
+                                                                span: 1225..1228,
+                                                            },
+                                                        ),
+                                                        span: 1225..1228,
+                                                    },
+                                                ],
+                                                close: 1228..1229,
+                                                then: [],
+                                            },
+                                            name: Ident {
+                                                name: "First",
+                                                span: 1231..1236,
+                                            },
+                                            args: Some(
+                                                [],
+                                            ),
+                                        },
+                                        span: 1216..1238,
+                                    },
+                                ],
+                            ),
+                            span: 1211..1239,
+                        },
+                    },
+                    Param {
+                        comptime: None,
+                        mutable: false,
+                        name: Ident {
+                            name: "i",
+                            span: 1245..1246,
+                        },
+                        ty: Ty {
+                            kind: CallChain(
+                                TypeCall {
+                                    path: Path {
+                                        segments: [
+                                            Ident {
+                                                name: "Pair",
+                                                span: 1248..1252,
+                                            },
+                                        ],
+                                        span: 1248..1252,
+                                    },
+                                    args: [
+                                        Expr {
+                                            kind: Name(
+                                                Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "u8",
+                                                            span: 1253..1255,
+                                                        },
+                                                    ],
+                                                    span: 1253..1255,
+                                                },
+                                            ),
+                                            span: 1253..1255,
+                                        },
+                                        Expr {
+                                            kind: Name(
+                                                Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "u16",
+                                                            span: 1257..1260,
+                                                        },
+                                                    ],
+                                                    span: 1257..1260,
+                                                },
+                                            ),
+                                            span: 1257..1260,
+                                        },
+                                    ],
+                                    close: 1260..1261,
+                                    then: [
+                                        TypeCallThen {
+                                            name: Ident {
+                                                name: "First",
+                                                span: 1263..1268,
+                                            },
+                                            args: [],
+                                            close: 1269..1270,
+                                        },
+                                        TypeCallThen {
+                                            name: Ident {
+                                                name: "Second",
+                                                span: 1272..1278,
+                                            },
+                                            args: [],
+                                            close: 1279..1280,
+                                        },
+                                        TypeCallThen {
+                                            name: Ident {
+                                                name: "Third",
+                                                span: 1282..1287,
+                                            },
+                                            args: [],
+                                            close: 1288..1289,
+                                        },
+                                    ],
+                                },
+                            ),
+                            span: 1248..1289,
+                        },
+                    },
+                ],
+                ret: Some(
+                    Ty {
+                        kind: CallChain(
+                            TypeCall {
+                                path: Path {
+                                    segments: [
+                                        Ident {
+                                            name: "Pair",
+                                            span: 1296..1300,
+                                        },
+                                    ],
+                                    span: 1296..1300,
+                                },
+                                args: [
+                                    Expr {
+                                        kind: Name(
+                                            Path {
+                                                segments: [
+                                                    Ident {
+                                                        name: "u8",
+                                                        span: 1301..1303,
+                                                    },
+                                                ],
+                                                span: 1301..1303,
+                                            },
+                                        ),
+                                        span: 1301..1303,
+                                    },
+                                    Expr {
+                                        kind: Name(
+                                            Path {
+                                                segments: [
+                                                    Ident {
+                                                        name: "u16",
+                                                        span: 1305..1308,
+                                                    },
+                                                ],
+                                                span: 1305..1308,
+                                            },
+                                        ),
+                                        span: 1305..1308,
+                                    },
+                                ],
+                                close: 1308..1309,
+                                then: [
+                                    TypeCallThen {
+                                        name: Ident {
+                                            name: "First",
+                                            span: 1311..1316,
+                                        },
+                                        args: [],
+                                        close: 1317..1318,
+                                    },
+                                ],
+                            },
+                        ),
+                        span: 1296..1318,
+                    },
+                ),
+                body: Some(
+                    Block {
+                        stmts: [
+                            Let(
+                                Let {
+                                    mutable: false,
+                                    name: Ident {
+                                        name: "j",
+                                        span: 1329..1330,
+                                    },
+                                    ty: Ty {
+                                        kind: CallChain(
+                                            TypeCall {
+                                                path: Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "Pair",
+                                                            span: 1332..1336,
+                                                        },
+                                                    ],
+                                                    span: 1332..1336,
+                                                },
+                                                args: [
+                                                    Expr {
+                                                        kind: Name(
+                                                            Path {
+                                                                segments: [
+                                                                    Ident {
+                                                                        name: "u8",
+                                                                        span: 1337..1339,
+                                                                    },
+                                                                ],
+                                                                span: 1337..1339,
+                                                            },
+                                                        ),
+                                                        span: 1337..1339,
+                                                    },
+                                                    Expr {
+                                                        kind: Name(
+                                                            Path {
+                                                                segments: [
+                                                                    Ident {
+                                                                        name: "u16",
+                                                                        span: 1341..1344,
+                                                                    },
+                                                                ],
+                                                                span: 1341..1344,
+                                                            },
+                                                        ),
+                                                        span: 1341..1344,
+                                                    },
+                                                ],
+                                                close: 1344..1345,
+                                                then: [
+                                                    TypeCallThen {
+                                                        name: Ident {
+                                                            name: "First",
+                                                            span: 1347..1352,
+                                                        },
+                                                        args: [],
+                                                        close: 1353..1354,
+                                                    },
+                                                ],
+                                            },
+                                        ),
+                                        span: 1332..1354,
+                                    },
+                                    init: Expr {
+                                        kind: Int(
+                                            Some(
+                                                1,
+                                            ),
+                                        ),
+                                        span: 1357..1358,
+                                    },
+                                    span: 1325..1359,
+                                },
+                            ),
+                            Let(
+                                Let {
+                                    mutable: false,
+                                    name: Ident {
+                                        name: "k",
+                                        span: 1368..1369,
+                                    },
+                                    ty: Ty {
+                                        kind: Array {
+                                            elem: Ty {
+                                                kind: CallChain(
+                                                    TypeCall {
+                                                        path: Path {
+                                                            segments: [
+                                                                Ident {
+                                                                    name: "Pair",
+                                                                    span: 1372..1376,
+                                                                },
+                                                            ],
+                                                            span: 1372..1376,
+                                                        },
+                                                        args: [
+                                                            Expr {
+                                                                kind: Name(
+                                                                    Path {
+                                                                        segments: [
+                                                                            Ident {
+                                                                                name: "u8",
+                                                                                span: 1377..1379,
+                                                                            },
+                                                                        ],
+                                                                        span: 1377..1379,
+                                                                    },
+                                                                ),
+                                                                span: 1377..1379,
+                                                            },
+                                                            Expr {
+                                                                kind: Name(
+                                                                    Path {
+                                                                        segments: [
+                                                                            Ident {
+                                                                                name: "u16",
+                                                                                span: 1381..1384,
+                                                                            },
+                                                                        ],
+                                                                        span: 1381..1384,
+                                                                    },
+                                                                ),
+                                                                span: 1381..1384,
+                                                            },
+                                                        ],
+                                                        close: 1384..1385,
+                                                        then: [
+                                                            TypeCallThen {
+                                                                name: Ident {
+                                                                    name: "First",
+                                                                    span: 1387..1392,
+                                                                },
+                                                                args: [],
+                                                                close: 1393..1394,
+                                                            },
+                                                        ],
+                                                    },
+                                                ),
+                                                span: 1372..1394,
+                                            },
+                                            len: Expr {
+                                                kind: Int(
+                                                    Some(
+                                                        2,
+                                                    ),
+                                                ),
+                                                span: 1396..1397,
+                                            },
+                                        },
+                                        span: 1371..1398,
+                                    },
+                                    init: Expr {
+                                        kind: Array(
+                                            [
+                                                Expr {
+                                                    kind: Int(
+                                                        Some(
+                                                            1,
+                                                        ),
+                                                    ),
+                                                    span: 1402..1403,
+                                                },
+                                                Expr {
+                                                    kind: Int(
+                                                        Some(
+                                                            2,
+                                                        ),
+                                                    ),
+                                                    span: 1405..1406,
+                                                },
+                                            ],
+                                        ),
+                                        span: 1401..1407,
+                                    },
+                                    span: 1364..1408,
+                                },
+                            ),
+                        ],
+                        tail: Some(
+                            Expr {
+                                kind: Name(
+                                    Path {
+                                        segments: [
+                                            Ident {
+                                                name: "j",
+                                                span: 1413..1414,
+                                            },
+                                        ],
+                                        span: 1413..1414,
+                                    },
+                                ),
+                                span: 1413..1414,
+                            },
+                        ),
+                        span: 1319..1416,
+                    },
+                ),
+                is_unsafe: false,
+                span: 912..1416,
+            },
+        ),
+        Fn(
+            FnDecl {
+                attrs: [],
+                vis: Private,
+                kind: Plain,
+                name: Ident {
+                    name: "through",
+                    span: 1520..1527,
+                },
+                receiver: None,
+                params: [
+                    Param {
+                        comptime: Some(
+                            1528..1536,
+                        ),
+                        mutable: false,
+                        name: Ident {
+                            name: "T",
+                            span: 1537..1538,
+                        },
+                        ty: Ty {
+                            kind: Type,
+                            span: 1540..1544,
+                        },
+                    },
+                    Param {
+                        comptime: None,
+                        mutable: false,
+                        name: Ident {
+                            name: "x",
+                            span: 1546..1547,
+                        },
+                        ty: Ty {
+                            kind: Applied(
+                                Path {
+                                    segments: [
+                                        Ident {
+                                            name: "T",
+                                            span: 1549..1550,
+                                        },
+                                        Ident {
+                                            name: "First",
+                                            span: 1552..1557,
+                                        },
+                                    ],
+                                    span: 1549..1557,
+                                },
+                                [],
+                            ),
+                            span: 1549..1559,
+                        },
+                    },
+                    Param {
+                        comptime: None,
+                        mutable: false,
+                        name: Ident {
+                            name: "y",
+                            span: 1561..1562,
+                        },
+                        ty: Ty {
+                            kind: Applied(
+                                Path {
+                                    segments: [
+                                        Ident {
+                                            name: "P",
+                                            span: 1564..1565,
+                                        },
+                                        Ident {
+                                            name: "First",
+                                            span: 1567..1572,
+                                        },
+                                    ],
+                                    span: 1564..1572,
+                                },
+                                [],
+                            ),
+                            span: 1564..1574,
+                        },
+                    },
+                ],
+                ret: Some(
+                    Ty {
+                        kind: CallChain(
+                            TypeCall {
+                                path: Path {
+                                    segments: [
+                                        Ident {
+                                            name: "T",
+                                            span: 1579..1580,
+                                        },
+                                        Ident {
+                                            name: "First",
+                                            span: 1582..1587,
+                                        },
+                                    ],
+                                    span: 1579..1587,
+                                },
+                                args: [],
+                                close: 1588..1589,
+                                then: [
+                                    TypeCallThen {
+                                        name: Ident {
+                                            name: "Second",
+                                            span: 1591..1597,
+                                        },
+                                        args: [],
+                                        close: 1598..1599,
+                                    },
+                                ],
+                            },
+                        ),
+                        span: 1579..1599,
+                    },
+                ),
+                body: Some(
+                    Block {
+                        stmts: [],
+                        tail: Some(
+                            Expr {
+                                kind: Name(
+                                    Path {
+                                        segments: [
+                                            Ident {
+                                                name: "x",
+                                                span: 1606..1607,
+                                            },
+                                        ],
+                                        span: 1606..1607,
+                                    },
+                                ),
+                                span: 1606..1607,
+                            },
+                        ),
+                        span: 1600..1609,
+                    },
+                ),
+                is_unsafe: false,
+                span: 1517..1609,
+            },
+        ),
+        Fn(
+            FnDecl {
+                attrs: [],
+                vis: Private,
+                kind: Plain,
+                name: Ident {
+                    name: "Maker",
+                    span: 1614..1619,
+                },
+                receiver: None,
+                params: [
+                    Param {
+                        comptime: Some(
+                            1620..1628,
+                        ),
+                        mutable: false,
+                        name: Ident {
+                            name: "T",
+                            span: 1629..1630,
+                        },
+                        ty: Ty {
+                            kind: Type,
+                            span: 1632..1636,
+                        },
+                    },
+                ],
+                ret: Some(
+                    Ty {
+                        kind: Type,
+                        span: 1641..1645,
+                    },
+                ),
+                body: Some(
+                    Block {
+                        stmts: [],
+                        tail: Some(
+                            Expr {
+                                kind: MadeType(
+                                    MadeType {
+                                        attrs: [],
+                                        keyword: 1652..1658,
+                                        kind: Struct(
+                                            [
+                                                FieldDecl {
+                                                    vis: Private,
+                                                    name: Ident {
+                                                        name: "a",
+                                                        span: 1669..1670,
+                                                    },
+                                                    ty: Ty {
+                                                        kind: Named(
+                                                            Path {
+                                                                segments: [
+                                                                    Ident {
+                                                                        name: "T",
+                                                                        span: 1672..1673,
+                                                                    },
+                                                                ],
+                                                                span: 1672..1673,
+                                                            },
+                                                        ),
+                                                        span: 1672..1673,
+                                                    },
+                                                },
+                                            ],
+                                        ),
+                                        fns: [
+                                            FnDecl {
+                                                attrs: [],
+                                                vis: Pub,
+                                                kind: Plain,
+                                                name: Ident {
+                                                    name: "get",
+                                                    span: 1691..1694,
+                                                },
+                                                receiver: Some(
+                                                    Receiver {
+                                                        kind: Ref,
+                                                        span: 1695..1700,
+                                                    },
+                                                ),
+                                                params: [],
+                                                ret: Some(
+                                                    Ty {
+                                                        kind: Applied(
+                                                            Path {
+                                                                segments: [
+                                                                    Ident {
+                                                                        name: "Self",
+                                                                        span: 1705..1709,
+                                                                    },
+                                                                    Ident {
+                                                                        name: "First",
+                                                                        span: 1711..1716,
+                                                                    },
+                                                                ],
+                                                                span: 1705..1716,
+                                                            },
+                                                            [],
+                                                        ),
+                                                        span: 1705..1718,
+                                                    },
+                                                ),
+                                                body: Some(
+                                                    Block {
+                                                        stmts: [],
+                                                        tail: Some(
+                                                            Expr {
+                                                                kind: Field(
+                                                                    Expr {
+                                                                        kind: Name(
+                                                                            Path {
+                                                                                segments: [
+                                                                                    Ident {
+                                                                                        name: "self",
+                                                                                        span: 1733..1737,
+                                                                                    },
+                                                                                ],
+                                                                                span: 1733..1737,
+                                                                            },
+                                                                        ),
+                                                                        span: 1733..1737,
+                                                                    },
+                                                                    Ident {
+                                                                        name: "a",
+                                                                        span: 1738..1739,
+                                                                    },
+                                                                ),
+                                                                span: 1733..1739,
+                                                            },
+                                                        ),
+                                                        span: 1719..1749,
+                                                    },
+                                                ),
+                                                is_unsafe: false,
+                                                span: 1688..1749,
+                                            },
+                                            FnDecl {
+                                                attrs: [],
+                                                vis: Pub,
+                                                kind: Plain,
+                                                name: Ident {
+                                                    name: "put",
+                                                    span: 1766..1769,
+                                                },
+                                                receiver: None,
+                                                params: [
+                                                    Param {
+                                                        comptime: None,
+                                                        mutable: false,
+                                                        name: Ident {
+                                                            name: "x",
+                                                            span: 1770..1771,
+                                                        },
+                                                        ty: Ty {
+                                                            kind: CallChain(
+                                                                TypeCall {
+                                                                    path: Path {
+                                                                        segments: [
+                                                                            Ident {
+                                                                                name: "Self",
+                                                                                span: 1773..1777,
+                                                                            },
+                                                                            Ident {
+                                                                                name: "First",
+                                                                                span: 1779..1784,
+                                                                            },
+                                                                        ],
+                                                                        span: 1773..1784,
+                                                                    },
+                                                                    args: [],
+                                                                    close: 1785..1786,
+                                                                    then: [
+                                                                        TypeCallThen {
+                                                                            name: Ident {
+                                                                                name: "Second",
+                                                                                span: 1788..1794,
+                                                                            },
+                                                                            args: [],
+                                                                            close: 1795..1796,
+                                                                        },
+                                                                    ],
+                                                                },
+                                                            ),
+                                                            span: 1773..1796,
+                                                        },
+                                                    },
+                                                ],
+                                                ret: None,
+                                                body: Some(
+                                                    Block {
+                                                        stmts: [],
+                                                        tail: None,
+                                                        span: 1798..1809,
+                                                    },
+                                                ),
+                                                is_unsafe: false,
+                                                span: 1763..1809,
+                                            },
+                                        ],
+                                    },
+                                ),
+                                span: 1652..1815,
+                            },
+                        ),
+                        span: 1646..1817,
+                    },
+                ),
+                is_unsafe: false,
+                span: 1611..1817,
+            },
+        ),
+        Impl(
+            ImplDecl {
+                attrs: [],
+                vis: Private,
+                name: Ident {
+                    name: "Holder",
+                    span: 1824..1830,
+                },
+                fns: [
+                    FnDecl {
+                        attrs: [],
+                        vis: Pub,
+                        kind: Plain,
+                        name: Ident {
+                            name: "get",
+                            span: 1844..1847,
+                        },
+                        receiver: Some(
+                            Receiver {
+                                kind: Ref,
+                                span: 1848..1853,
+                            },
+                        ),
+                        params: [],
+                        ret: Some(
+                            Ty {
+                                kind: CallChain(
+                                    TypeCall {
+                                        path: Path {
+                                            segments: [
+                                                Ident {
+                                                    name: "Pair",
+                                                    span: 1858..1862,
+                                                },
+                                            ],
+                                            span: 1858..1862,
+                                        },
+                                        args: [
+                                            Expr {
+                                                kind: Name(
+                                                    Path {
+                                                        segments: [
+                                                            Ident {
+                                                                name: "u8",
+                                                                span: 1863..1865,
+                                                            },
+                                                        ],
+                                                        span: 1863..1865,
+                                                    },
+                                                ),
+                                                span: 1863..1865,
+                                            },
+                                            Expr {
+                                                kind: Name(
+                                                    Path {
+                                                        segments: [
+                                                            Ident {
+                                                                name: "u16",
+                                                                span: 1867..1870,
+                                                            },
+                                                        ],
+                                                        span: 1867..1870,
+                                                    },
+                                                ),
+                                                span: 1867..1870,
+                                            },
+                                        ],
+                                        close: 1870..1871,
+                                        then: [
+                                            TypeCallThen {
+                                                name: Ident {
+                                                    name: "First",
+                                                    span: 1873..1878,
+                                                },
+                                                args: [],
+                                                close: 1879..1880,
+                                            },
+                                        ],
+                                    },
+                                ),
+                                span: 1858..1880,
+                            },
+                        ),
+                        body: Some(
+                            Block {
+                                stmts: [],
+                                tail: Some(
+                                    Expr {
+                                        kind: Field(
+                                            Expr {
+                                                kind: Name(
+                                                    Path {
+                                                        segments: [
+                                                            Ident {
+                                                                name: "self",
+                                                                span: 1891..1895,
+                                                            },
+                                                        ],
+                                                        span: 1891..1895,
+                                                    },
+                                                ),
+                                                span: 1891..1895,
+                                            },
+                                            Ident {
+                                                name: "a",
+                                                span: 1896..1897,
+                                            },
+                                        ),
+                                        span: 1891..1897,
+                                    },
+                                ),
+                                span: 1881..1903,
+                            },
+                        ),
+                        is_unsafe: false,
+                        span: 1841..1903,
+                    },
+                ],
+                span: 1819..1905,
+            },
+        ),
+        Const(
+            ConstDecl {
+                attrs: [],
+                vis: Private,
+                name: Ident {
+                    name: "Wrapped",
+                    span: 2001..2008,
+                },
+                ty: Ty {
+                    kind: Type,
+                    span: 2010..2014,
+                },
+                value: Expr {
+                    kind: Call(
+                        Path {
+                            segments: [
+                                Ident {
+                                    name: "Option",
+                                    span: 2017..2023,
+                                },
+                            ],
+                            span: 2017..2023,
+                        },
+                        [
+                            Expr {
+                                kind: CallPath {
+                                    head: TypeCall {
+                                        path: Path {
+                                            segments: [
+                                                Ident {
+                                                    name: "Pair",
+                                                    span: 2024..2028,
+                                                },
+                                            ],
+                                            span: 2024..2028,
+                                        },
+                                        args: [
+                                            Expr {
+                                                kind: Name(
+                                                    Path {
+                                                        segments: [
+                                                            Ident {
+                                                                name: "u8",
+                                                                span: 2029..2031,
+                                                            },
+                                                        ],
+                                                        span: 2029..2031,
+                                                    },
+                                                ),
+                                                span: 2029..2031,
+                                            },
+                                            Expr {
+                                                kind: Name(
+                                                    Path {
+                                                        segments: [
+                                                            Ident {
+                                                                name: "u16",
+                                                                span: 2033..2036,
+                                                            },
+                                                        ],
+                                                        span: 2033..2036,
+                                                    },
+                                                ),
+                                                span: 2033..2036,
+                                            },
+                                        ],
+                                        close: 2036..2037,
+                                        then: [],
+                                    },
+                                    name: Ident {
+                                        name: "First",
+                                        span: 2039..2044,
+                                    },
+                                    args: Some(
+                                        [],
+                                    ),
+                                },
+                                span: 2024..2046,
+                            },
+                        ],
+                    ),
+                    span: 2017..2047,
+                },
+                span: 1995..2048,
+            },
+        ),
+    ],
+}

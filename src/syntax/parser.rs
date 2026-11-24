@@ -1915,6 +1915,32 @@ impl Parser<'_> {
                 if self.eat(TokenKind::LParen).is_some() {
                     let args = self.comma_list(Self::nested_expr)?;
                     let close = self.tokens[self.pos - 1].span;
+                    // `Pair(u8, u16)::First()`: calls of the types it gives
+                    // (ADR 0140).
+                    if self.at(TokenKind::ColonColon) {
+                        let mut call = TypeCall {
+                            path,
+                            args,
+                            close,
+                            then: Vec::new(),
+                        };
+                        let mut end = close;
+                        while self.eat(TokenKind::ColonColon).is_some() {
+                            let name = self.ident()?;
+                            self.expect(TokenKind::LParen)?;
+                            let args = self.comma_list(Self::nested_expr)?;
+                            end = self.tokens[self.pos - 1].span;
+                            call.then.push(TypeCallThen {
+                                name,
+                                args,
+                                close: end,
+                            });
+                        }
+                        return Ok(Ty {
+                            kind: TyKind::CallChain(Box::new(call)),
+                            span: token.span.to(end),
+                        });
+                    }
                     return Ok(Ty {
                         kind: TyKind::Applied(path, args),
                         span: token.span.to(close),

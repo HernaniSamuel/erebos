@@ -358,6 +358,10 @@ impl Lowerer<'_> {
                 Ty::Error => return (self.cluster_array(Ty::Error, len), true),
                 _ => ("an enum", false),
             },
+            ast::TyKind::CallChain(call) => match self.type_call(call).0 {
+                Ty::Error => return (self.cluster_array(Ty::Error, len), true),
+                _ => ("a computed type", false),
+            },
             ast::TyKind::Ptr { .. } => ("a pointer type", false),
             ast::TyKind::Ref { .. } => ("a reference type", false),
             ast::TyKind::Array { .. } => ("arrays", false),
@@ -502,6 +506,10 @@ impl Lowerer<'_> {
             ast::TyKind::Applied(path, args) => match self.applied_ty(&decl.ty, path, args) {
                 Ty::Error => return Ty::Error,
                 _ => "an enum",
+            },
+            ast::TyKind::CallChain(call) => match self.type_call(call).0 {
+                Ty::Error => return Ty::Error,
+                _ => "a computed type",
             },
             ast::TyKind::Ptr { .. } => "a pointer type",
             ast::TyKind::Ref { .. } => "a reference type",

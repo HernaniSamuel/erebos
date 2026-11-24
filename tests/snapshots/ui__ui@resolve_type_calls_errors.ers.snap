@@ -1,0 +1,314 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/resolve_type_calls_errors.ers
+---
+--- errors ---
+resolve::unknown-function
+
+  × `Self` has no function `Missing`
+    ╭─[resolve_type_calls_errors.ers:18:31]
+  9 │ fn Ring(comptime T: type, comptime N: usize) -> type {
+ 10 │     struct {
+    ·     ───┬──
+    ·        ╰── `Self` is made here
+ 11 │         slots: [T; N],
+ 12 │ 
+ 13 │         pub fn Element() -> type {
+ 14 │             T
+ 15 │         }
+ 16 │ 
+ 17 │         // A function of the type may name its functions: `Self::Missing` is none.
+ 18 │         pub fn names(a: Self::Missing(), b: Self::Element()::Missing()) {
+    ·                               ───┬───
+    ·                                  ╰── unknown function
+ 19 │         }
+    ╰────
+  help: its functions are `Element`, `names`
+resolve::unknown-type
+
+  × unknown type `Self::Free`
+    ╭─[resolve_type_calls_errors.ers:28:25]
+ 27 │ 
+ 28 │         pub fn kinds(a: Self::Free()) {
+    ·                         ─────┬────
+    ·                              ╰── a variant, not a type
+ 29 │         }
+    ╰────
+resolve::unknown-self
+
+  × `Self` names nothing but the type in a made type's members
+    ╭─[resolve_type_calls_errors.ers:49:12]
+ 48 │     struct {
+ 49 │         a: Self::Element(),
+    ·            ──┬─
+    ·              ╰── no functions, variants or literals here
+ 50 │         b: Members(T)::Element(),
+    ╰────
+  help: inside the members of a made type, `Self` is a type, as in `*const Self`; its functions,
+        variants and literals are named in its functions, as `Self::f(..)`, `Self::V` and `Self
+        { .. }` (ADR 0129, 0130)
+resolve::unknown-type
+
+  × unknown type `Missing`
+    ╭─[resolve_type_calls_errors.ers:63:12]
+ 62 │ fn before_the_call(x: u8) {
+ 63 │     let a: Missing(u8)::Element() = 0;
+    ·            ───┬───
+    ·               ╰── not a type
+ 64 │     let b: missing::Ring(u8, 8)::Element() = 0;
+    ╰────
+resolve::unknown-path
+
+  × cannot find `missing`
+    ╭─[resolve_type_calls_errors.ers:64:12]
+ 63 │     let a: Missing(u8)::Element() = 0;
+ 64 │     let b: missing::Ring(u8, 8)::Element() = 0;
+    ·            ───┬───
+    ·               ╰── not found in the root module
+ 65 │     let c: Number(u8)::Element() = 0;
+    ╰────
+resolve::unknown-type
+
+  × unknown type `Number`
+    ╭─[resolve_type_calls_errors.ers:65:12]
+ 64 │     let b: missing::Ring(u8, 8)::Element() = 0;
+ 65 │     let c: Number(u8)::Element() = 0;
+    ·            ───┬──
+    ·               ╰── a constant, not a type
+ 66 │     let d: x(u8)::Element() = 0;
+    ╰────
+resolve::unknown-type
+
+  × unknown type `x`
+    ╭─[resolve_type_calls_errors.ers:66:12]
+ 65 │     let c: Number(u8)::Element() = 0;
+ 66 │     let d: x(u8)::Element() = 0;
+    ·            ┬
+    ·            ╰── not a type
+ 67 │     let e: len(x)::Element() = 0;
+    ╰────
+resolve::unknown-type
+
+  × unknown type `len`
+    ╭─[resolve_type_calls_errors.ers:67:12]
+ 66 │     let d: x(u8)::Element() = 0;
+ 67 │     let e: len(x)::Element() = 0;
+    ·            ─┬─
+    ·             ╰── not a type
+ 68 │     let f: Option(u8, u8)::Element() = 0;
+    ╰────
+resolve::unknown-type
+
+  × unknown type `x`
+    ╭─[resolve_type_calls_errors.ers:67:16]
+ 66 │     let d: x(u8)::Element() = 0;
+ 67 │     let e: len(x)::Element() = 0;
+    ·                ┬
+    ·                ╰── not a type
+ 68 │     let f: Option(u8, u8)::Element() = 0;
+    ╰────
+resolve::type-argument-count
+
+  × `Option` takes 1 type argument, but 2 were given
+    ╭─[resolve_type_calls_errors.ers:68:12]
+ 67 │     let e: len(x)::Element() = 0;
+ 68 │     let f: Option(u8, u8)::Element() = 0;
+    ·            ───────┬──────
+    ·                   ╰── in this type
+ 69 │     let g: Option()::Element() = 0;
+    ╰────
+  help: it is written `Option(T)` (ADR 0045)
+resolve::type-argument-count
+
+  × `Option` takes 1 type argument, but none were given
+    ╭─[resolve_type_calls_errors.ers:69:12]
+ 68 │     let f: Option(u8, u8)::Element() = 0;
+ 69 │     let g: Option()::Element() = 0;
+    ·            ────┬───
+    ·                ╰── in this type
+ 70 │     let h: Option(Missing)::Element() = 0;
+    ╰────
+  help: it is written `Option(T)` (ADR 0045)
+resolve::unknown-type
+
+  × unknown type `Missing`
+    ╭─[resolve_type_calls_errors.ers:70:19]
+ 69 │     let g: Option()::Element() = 0;
+ 70 │     let h: Option(Missing)::Element() = 0;
+    ·                   ───┬───
+    ·                      ╰── not a type
+ 71 │ }
+    ╰────
+resolve::not-an-enum
+
+  × `Number` is neither a module, an enum nor a type with functions
+    ╭─[resolve_type_calls_errors.ers:74:12]
+ 73 │ fn through_a_name(comptime N: usize, y: u8) {
+ 74 │     let a: Number::Element() = 0;
+    ·            ───┬──
+    ·               ╰── a constant
+ 75 │     let b: Computed::Element() = 0;
+    ╰────
+  help: `::` follows a module, to name one of its items, an enum, to name one of its variants or
+        functions, or a struct, bit-field struct or peripheral type, to name one of its functions,
+        as in `Mode::Run` or `Ring::new()` (ADR 0035, 0049, 0113)
+resolve::not-an-enum
+
+  × `Computed` is neither a module, an enum nor a type with functions
+    ╭─[resolve_type_calls_errors.ers:75:12]
+ 74 │     let a: Number::Element() = 0;
+ 75 │     let b: Computed::Element() = 0;
+    ·            ────┬───
+    ·                ╰── a constant
+ 76 │     let c: Missing::Element() = 0;
+    ╰────
+  help: its type is computed, and a path goes through a constant or a `comptime` parameter only if
+        its type is written `type` (ADR 0137)
+resolve::unknown-path
+
+  × cannot find `Missing`
+    ╭─[resolve_type_calls_errors.ers:76:12]
+ 75 │     let b: Computed::Element() = 0;
+ 76 │     let c: Missing::Element() = 0;
+    ·            ───┬───
+    ·               ╰── not found in the root module
+ 77 │     let d: missing::Slots::Element() = 0;
+    ╰────
+resolve::unknown-path
+
+  × cannot find `missing`
+    ╭─[resolve_type_calls_errors.ers:77:12]
+ 76 │     let c: Missing::Element() = 0;
+ 77 │     let d: missing::Slots::Element() = 0;
+    ·            ───┬───
+    ·               ╰── not found in the root module
+ 78 │     let e: N::Element() = 0;
+    ╰────
+resolve::unknown-path
+
+  × cannot find `N`
+    ╭─[resolve_type_calls_errors.ers:78:12]
+ 77 │     let d: missing::Slots::Element() = 0;
+ 78 │     let e: N::Element() = 0;
+    ·            ┬
+    ·            ╰── not found in the root module
+ 79 │     let f: y::Element() = 0;
+    ╰────
+resolve::unknown-path
+
+  × cannot find `y`
+    ╭─[resolve_type_calls_errors.ers:79:12]
+ 78 │     let e: N::Element() = 0;
+ 79 │     let f: y::Element() = 0;
+    ·            ┬
+    ·            ╰── not found in the root module
+ 80 │     let g: Ring::Element() = 0;
+    ╰────
+resolve::not-an-enum
+
+  × `Ring` is neither a module, an enum nor a type with functions
+    ╭─[resolve_type_calls_errors.ers:80:12]
+ 79 │     let f: y::Element() = 0;
+ 80 │     let g: Ring::Element() = 0;
+    ·            ──┬─
+    ·              ╰── a function
+ 81 │     let h: Plain::Missing() = 0;
+    ╰────
+  help: `::` follows a module, to name one of its items, an enum, to name one of its variants or
+        functions, or a struct, bit-field struct or peripheral type, to name one of its functions,
+        as in `Mode::Run` or `Ring::new()` (ADR 0035, 0049, 0113)
+resolve::unknown-type
+
+  × unknown type `Plain::Missing`
+    ╭─[resolve_type_calls_errors.ers:33:8]
+ 32 │ 
+ 33 │ struct Plain {
+    ·        ──┬──
+    ·          ╰── `Plain` is declared here
+ 34 │     v: u8,
+    ╰────
+    ╭─[resolve_type_calls_errors.ers:81:19]
+ 80 │     let g: Ring::Element() = 0;
+ 81 │     let h: Plain::Missing() = 0;
+    ·                   ───┬───
+    ·                      ╰── `Plain` has no function `Missing`
+ 82 │ }
+    ╰────
+  help: its functions are `Own`
+resolve::unknown-self
+
+  × `Self` is used outside an `impl`
+    ╭─[resolve_type_calls_errors.ers:85:12]
+ 84 │ fn through_self() {
+ 85 │     let a: Self::Element() = 0;
+    ·            ──┬─
+    ·              ╰── no type here
+ 86 │ }
+    ╰────
+  help: `Self` names the type of the `impl` block it is written in (ADR 0113)
+ty::not-comptime
+
+  × `x` is only known at run time
+    ╭─[resolve_type_calls_errors.ers:89:17]
+ 88 │ fn arguments(x: u8) {
+ 89 │     let a: Ring(x, 8)::Element() = 0;
+    ·                 ┬
+    ·                 ╰── a variable of the running program, used at compile time
+ 90 │     let b: Ring(u8, x)::Element() = 0;
+    ╰────
+  help: compile-time code can use constants, literals and function calls (ADR 0029)
+ty::not-comptime
+
+  × `x` is only known at run time
+    ╭─[resolve_type_calls_errors.ers:90:21]
+ 89 │     let a: Ring(x, 8)::Element() = 0;
+ 90 │     let b: Ring(u8, x)::Element() = 0;
+    ·                     ┬
+    ·                     ╰── a variable of the running program, used at compile time
+ 91 │     let c: Ring(u8, 8)::Element(x)::Element() = 0;
+    ╰────
+  help: compile-time code can use constants, literals and function calls (ADR 0029)
+ty::not-comptime
+
+  × `x` is only known at run time
+    ╭─[resolve_type_calls_errors.ers:91:33]
+ 90 │     let b: Ring(u8, x)::Element() = 0;
+ 91 │     let c: Ring(u8, 8)::Element(x)::Element() = 0;
+    ·                                 ┬
+    ·                                 ╰── a variable of the running program, used at compile time
+ 92 │     let d: Slots::Element(x) = 0;
+    ╰────
+  help: compile-time code can use constants, literals and function calls (ADR 0029)
+ty::not-comptime
+
+  × `x` is only known at run time
+    ╭─[resolve_type_calls_errors.ers:92:27]
+ 91 │     let c: Ring(u8, 8)::Element(x)::Element() = 0;
+ 92 │     let d: Slots::Element(x) = 0;
+    ·                           ┬
+    ·                           ╰── a variable of the running program, used at compile time
+ 93 │     let e: Ring(u8, 8)::Element(missing)::Element() = 0;
+    ╰────
+  help: compile-time code can use constants, literals and function calls (ADR 0029)
+resolve::unknown-name
+
+  × cannot find `missing` in this scope
+    ╭─[resolve_type_calls_errors.ers:93:33]
+ 92 │     let d: Slots::Element(x) = 0;
+ 93 │     let e: Ring(u8, 8)::Element(missing)::Element() = 0;
+    ·                                 ───┬───
+    ·                                    ╰── not found
+ 94 │     let f: Option(Ring(u8, x)::Element())::Element() = 0;
+    ╰────
+ty::not-comptime
+
+  × `x` is only known at run time
+    ╭─[resolve_type_calls_errors.ers:94:28]
+ 93 │     let e: Ring(u8, 8)::Element(missing)::Element() = 0;
+ 94 │     let f: Option(Ring(u8, x)::Element())::Element() = 0;
+    ·                            ┬
+    ·                            ╰── a variable of the running program, used at compile time
+ 95 │ }
+    ╰────
+  help: compile-time code can use constants, literals and function calls (ADR 0029)

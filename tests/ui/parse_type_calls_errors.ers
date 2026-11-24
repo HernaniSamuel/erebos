@@ -1,0 +1,35 @@
+// emit: ast
+// What does not parse as a type with more calls (ADR 0140): a type has no
+// types in it but those its functions give, so after a call a name without
+// arguments is no type, and after `::` come a name and its arguments. A path
+// through a constant or a parameter, `P::X`, has no call to follow and is no
+// error of the parser (`resolve_type_calls_errors.ers`). The parser resumes at
+// the next item, so each case has a function.
+fn a_name_after_a_call(x: Pair(u8, u16)::First) {
+}
+
+fn a_name_after_a_chain(x: Pair(u8, u16)::First()::Second) {
+}
+
+fn no_name(x: Pair(u8, u16)::) {
+}
+
+fn no_name_after_a_chain(x: Pair(u8, u16)::First()::) {
+}
+
+fn not_a_name(x: Pair(u8, u16)::(1)) {
+}
+
+fn a_literal_after(x: Pair(u8, u16)::1) {
+}
+
+fn a_name_between_calls() {
+    let a: Pair(u8, u16)::First::Second() = 1;
+}
+
+fn in_a_return() -> Pair(u8, u16)::First {
+}
+
+fn in_an_array() {
+    let a: [Pair(u8, u16)::First; 2] = [1, 2];
+}

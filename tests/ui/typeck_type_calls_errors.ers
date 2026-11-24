@@ -1,0 +1,153 @@
+// emit: typeck
+// What type checking rejects in a type with calls after the first (ADR 0140):
+// the codes of a path through a type value (ADR 0130) for what is named in the
+// type, each in every instance that has it, with the chain; `ty::not-a-type`
+// for a value that is no type, whether the function returns another type or
+// the name is a variant; a type function that fails, reported once; and
+// `ty::cycle` where the type being computed is needed to compute it.
+mod other {
+    pub fn Pair(comptime T: type) -> type {
+        struct {
+            pub a: T,
+
+            pub fn Element() -> type {
+                T
+            }
+
+            fn Hidden() -> type {
+                T
+            }
+        }
+    }
+}
+
+fn Pair(comptime A: type, comptime B: type) -> type {
+    struct {
+        a: A,
+        b: B,
+
+        pub fn First() -> type {
+            A
+        }
+
+        pub fn Count() -> u32 {
+            1
+        }
+
+        pub fn Nothing() {
+        }
+    }
+}
+
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+    }
+}
+
+fn Broken(comptime N: usize) -> type {
+    let a: [u8; N] = true;
+    u8
+}
+
+const Both: type = Pair(u8, u16);
+
+fn not_types(
+    a: Pair(u8, u16)::Count(),
+    b: Both::Count(),
+    c: Pair(u8, u16)::Nothing(),
+    d: Slot(u8)::Free(),
+    e: Slot(u8)::Used(1),
+    f: Option(u8)::Some(1),
+    g: Option(u8)::None(),
+) -> Both::Count() {
+    let h: Both::Count() = 1;
+    1
+}
+
+fn names(
+    a: Pair(u8, u16)::Missing(),
+    b: Both::Missing(),
+    c: Both::First()::Missing(),
+    d: Slot(u8)::Missing(),
+    e: Pair(u8, u16)::First(1),
+    f: Pair(u8, u16)::First()::Missing(),
+    g: Slot(u8)::Used(),
+    h: Slot(u8)::Free(1, 2),
+) {
+}
+
+fn visibility(a: other::Pair(u8)::Hidden(), b: other::Pair(u8)::Element()) {
+}
+
+fn failures(a: Broken(3)::First(), b: Broken(3)::Second(), c: Slot(Broken(3)::First())) {
+}
+
+fn in_instances(comptime T: type, a: T::Element(), b: T::Missing()) {
+}
+
+fn used() {
+    in_instances(other::Pair(u8), 1, 2);
+    in_instances(u8, 1, 2);
+    in_instances(Both, 1, 2);
+}
+
+// Where the type being computed is needed to compute it.
+fn Members(comptime T: type) -> type {
+    struct {
+        a: Members(T)::First(),
+
+        pub fn First() -> type {
+            T
+        }
+    }
+}
+
+const Itself: type = Cyclic(u8);
+
+fn Cyclic(comptime T: type) -> type {
+    struct {
+        a: Itself::First(),
+
+        pub fn First() -> type {
+            T
+        }
+    }
+}
+
+struct Declared {
+    a: Declared::First(),
+}
+
+impl Declared {
+    pub fn First() -> type {
+        u8
+    }
+}
+
+struct Sized {
+    a: Sized::First(),
+}
+
+impl Sized {
+    pub fn First() -> type {
+        [u8; size_of(Sized)]
+    }
+}
+
+fn Loop() -> Loop()::First() {
+    1
+}
+
+fn use_members(a: Members(u8), b: Cyclic(u8)) {
+}
+
+entry fn main() -> ! {
+    used();
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

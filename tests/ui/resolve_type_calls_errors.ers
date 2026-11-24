@@ -1,0 +1,98 @@
+// emit: hir
+// What name resolution rejects in a type with calls after the first (ADR 0140):
+// what comes before `::` is read as it is anywhere else, so each error is the
+// one the same name has there. A constant that is no type is not a path to go
+// through, and one whose type is computed has the help of ADR 0137. `Self` is the
+// type alone in the members (the field `a` of `Members`). A variable in a call's
+// arguments is `ty::not-comptime`. What a type has, or not, is for type checking
+// (`typeck_type_calls_errors.ers`).
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct {
+        slots: [T; N],
+
+        pub fn Element() -> type {
+            T
+        }
+
+        // A function of the type may name its functions: `Self::Missing` is none.
+        pub fn names(a: Self::Missing(), b: Self::Element()::Missing()) {
+        }
+    }
+}
+
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+
+        pub fn kinds(a: Self::Free()) {
+        }
+    }
+}
+
+struct Plain {
+    v: u8,
+}
+
+impl Plain {
+    pub fn Own() -> type {
+        Plain
+    }
+}
+
+fn Byte() -> type {
+    u8
+}
+
+fn Members(comptime T: type) -> type {
+    struct {
+        a: Self::Element(),
+        b: Members(T)::Element(),
+
+        pub fn Element() -> type {
+            T
+        }
+    }
+}
+
+const Number: u8 = 4;
+const Computed: Byte() = 1;
+const Slots: type = Ring(u8, 8);
+
+fn before_the_call(x: u8) {
+    let a: Missing(u8)::Element() = 0;
+    let b: missing::Ring(u8, 8)::Element() = 0;
+    let c: Number(u8)::Element() = 0;
+    let d: x(u8)::Element() = 0;
+    let e: len(x)::Element() = 0;
+    let f: Option(u8, u8)::Element() = 0;
+    let g: Option()::Element() = 0;
+    let h: Option(Missing)::Element() = 0;
+}
+
+fn through_a_name(comptime N: usize, y: u8) {
+    let a: Number::Element() = 0;
+    let b: Computed::Element() = 0;
+    let c: Missing::Element() = 0;
+    let d: missing::Slots::Element() = 0;
+    let e: N::Element() = 0;
+    let f: y::Element() = 0;
+    let g: Ring::Element() = 0;
+    let h: Plain::Missing() = 0;
+}
+
+fn through_self() {
+    let a: Self::Element() = 0;
+}
+
+fn arguments(x: u8) {
+    let a: Ring(x, 8)::Element() = 0;
+    let b: Ring(u8, x)::Element() = 0;
+    let c: Ring(u8, 8)::Element(x)::Element() = 0;
+    let d: Slots::Element(x) = 0;
+    let e: Ring(u8, 8)::Element(missing)::Element() = 0;
+    let f: Option(Ring(u8, x)::Element())::Element() = 0;
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

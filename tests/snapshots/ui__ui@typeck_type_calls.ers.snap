@@ -1,0 +1,409 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_type_calls.ers
+---
+--- typeck ---
+struct Point { x: i32 at 0, y: i32 at 4 } size 8, align 4
+struct Holder { a: u8 at 0, b: u16 at 2, c: [u16; 1] at 4 } size 6, align 2
+enum Option(u8): u8 { None = 0, Some(u8 at 1) = 1 } size 2, align 1
+enum Result(u8, u16): u8 { Ok(u8 at 1) = 0, Err(u16 at 2) = 1 } size 4, align 2
+fn Pair(Point, bool)() -> type
+    expr 13 made type 650..1469: type
+fn Pair(bool, Point)() -> type
+    expr 13 made type 650..1469: type
+fn Pair(u16, u8)() -> type
+    expr 13 made type 650..1469: type
+fn Pair(u8, u16)() -> type
+    expr 13 made type 650..1469: type
+fn Pair(usize, u8)() -> type
+    expr 13 made type 650..1469: type
+struct Pair(Point, bool) { a: Point at 0, b: bool at 8 } size 12, align 4
+struct Pair(bool, Point) { a: bool at 0, b: Point at 4 } size 12, align 4
+struct Pair(u16, u8) { a: u16 at 0, b: u8 at 2 } size 4, align 2
+struct Pair(u8, u16) { a: u8 at 0, b: u16 at 2 } size 4, align 2
+struct Pair(usize, u8) { a: usize at 0, b: u8 at 4 } size 8, align 4
+fn Slot(u16)() -> type
+    expr 16 made type 1513..1568: type
+enum Slot(u16): u8 { Free = 0, Used(u16 at 2) = 1 } size 4, align 2
+fn Point::Own() -> type
+    expr 20 type Point 1620..1625: type
+fn through_a_call(a: u8, b: u16, c: u16, d: Point) -> u16
+    let e: u8
+    let f: [u8; 2]
+    let g: &u8
+    let h: Option(u8)
+    let i: Result(u8, u16)
+    let j: Slot(u16)
+    expr 43 local a 1927..1928: u8
+    expr 48 array 1971..1977: [u8; 2]
+    expr 49 local a 1972..1973: u8
+    expr 50 local a 1975..1976: u8
+    expr 55 & 2016..2018: &u8
+    expr 56 local a 2017..2018: u8
+    expr 61 variant .Some (Option(u8)::Some) 2064..2072: Option(u8)
+    expr 62 local a 2070..2071: u8
+    expr 67 variant .Err (Result(u8, u16)::Err) 2143..2150: Result(u8, u16)
+    expr 68 local b 2148..2149: u16
+    expr 77 variant .Used (Slot(u16)::Used) 2195..2203: Slot(u16)
+    expr 78 local b 2201..2202: u16
+    expr 84 local b 2209..2210: u16
+fn through_a_constant(a: u8, b: u16) -> u16
+    let c: u8
+    let d: u16
+    expr 92 local a 2330..2331: u8
+    expr 95 local b 2361..2362: u16
+    expr 98 local d 2368..2369: u16
+fn through_a_parameter(Pair(bool, Point))(a: bool, b: Point) -> Point
+    let c: bool
+    let d: Point
+    expr 106 local a 2496..2497: bool
+    expr 109 local b 2524..2525: Point
+    expr 112 local d 2531..2532: Point
+fn through_a_parameter(Pair(u8, u16))(a: u8, b: u16) -> u16
+    let c: u8
+    let d: u16
+    expr 106 local a 2496..2497: u8
+    expr 109 local b 2524..2525: u16
+    expr 112 local d 2531..2532: u16
+fn through_a_declared_type(a: Point, b: Point) -> Point
+    expr 117 local a 2626..2627: Point
+fn in_a_length(2)(a: [u8; 3]) -> usize
+    expr 127 binary + 2795..2831: usize
+    expr 128 size_of(_) 2795..2827: usize
+    expr 133 comptime param N 2830..2831: usize
+fn run(p: Pair(u8, u16), h: Holder) -> usize
+    let a: u8
+    let b: u16
+    let c: usize
+    expr 137 method Pair::first (&self) 3074..3083: u8
+    expr 138 local p 3074..3075: Pair(u8, u16)
+    expr 139 method Pair::with (&self) 3102..3111: u16
+    expr 140 local p 3102..3103: Pair(u8, u16)
+    expr 141 int 2 3109..3110: u16
+    expr 142 call Pair::size 3132..3153: usize
+    expr 146 binary + 3159..3185: usize
+    expr 147 local c 3159..3160: usize
+    expr 148 call 3163..3185: usize
+    expr 149 int 2 3175..3176: usize
+    expr 150 repeat 3178..3184: [u8; 3]
+    expr 151 int 0 3179..3180: u8
+entry fn main() -> !
+    let p: Pair(u8, u16)
+    let h: Holder
+    expr 152 call Pair::new 3239..3263: Pair(u8, u16)
+    expr 156 int 1 3258..3259: u8
+    expr 157 int 2 3261..3262: u16
+    expr 161 struct Holder 3285..3317: Holder
+    expr 162 int 1 3297..3298: u8
+    expr 163 int 2 3303..3304: u16
+    expr 164 repeat 3309..3315: [u16; 1]
+    expr 165 int 3 3310..3311: u16
+    expr 166 call 3323..3332: usize
+    expr 167 local p 3327..3328: Pair(u8, u16)
+    expr 168 local h 3330..3331: Holder
+    expr 169 call 3338..3383: u16
+    expr 170 int 1 3353..3354: u8
+    expr 171 int 2 3356..3357: u16
+    expr 172 int 3 3359..3360: u16
+    expr 173 struct Point 3362..3382: Point
+    expr 174 int 1 3373..3374: i32
+    expr 175 int 2 3379..3380: i32
+    expr 176 call 3389..3413: u16
+    expr 177 int 1 3408..3409: u8
+    expr 178 int 2 3411..3412: u16
+    expr 179 call 3419..3459: u16
+    expr 180 call 3439..3452: type
+    expr 181 type u8 3444..3446: type
+    expr 182 type u16 3448..3451: type
+    expr 183 int 1 3454..3455: u8
+    expr 184 int 2 3457..3458: u16
+    expr 185 call 3465..3531: Point
+    expr 186 call 3485..3502: type
+    expr 187 type bool 3490..3494: type
+    expr 188 type Point 3496..3501: type
+    expr 189 bool true 3504..3508: bool
+    expr 190 struct Point 3510..3530: Point
+    expr 191 int 1 3521..3522: i32
+    expr 192 int 2 3527..3528: i32
+    expr 193 call 3537..3604: Point
+    expr 194 struct Point 3561..3581: Point
+    expr 195 int 1 3572..3573: i32
+    expr 196 int 2 3578..3579: i32
+    expr 197 struct Point 3583..3603: Point
+    expr 198 int 1 3594..3595: i32
+    expr 199 int 2 3600..3601: i32
+    expr 200 loop 3610..3617: !
+panic fn on_panic() -> !
+    expr 201 loop 3652..3659: !
+fn Pair(u8, u16)::new(a: u8, b: u16) -> Pair(u8, u16)
+    expr 206 struct Pair(u8, u16) 741..760: Pair(u8, u16)
+    expr 207 local a 751..752: u8
+    expr 208 local b 757..758: u16
+fn Pair(Point, bool)::First() -> type
+    expr 210 comptime param A 817..818: type
+fn Pair(bool, Point)::First() -> type
+    expr 210 comptime param A 817..818: type
+fn Pair(u16, u8)::First() -> type
+    expr 210 comptime param A 817..818: type
+fn Pair(u8, u16)::First() -> type
+    expr 210 comptime param A 817..818: type
+fn Pair(usize, u8)::First() -> type
+    expr 210 comptime param A 817..818: type
+fn Pair(bool, Point)::Second() -> type
+    expr 212 comptime param B 876..877: type
+fn Pair(u16, u8)::Second() -> type
+    expr 212 comptime param B 876..877: type
+fn Pair(u8, u16)::Second() -> type
+    expr 212 comptime param B 876..877: type
+fn Pair(bool, Point)::Swapped() -> type
+    expr 214 call 936..946: type
+    expr 215 comptime param B 941..942: type
+    expr 216 comptime param A 944..945: type
+fn Pair(u8, u16)::Swapped() -> type
+    expr 214 call 936..946: type
+    expr 215 comptime param B 941..942: type
+    expr 216 comptime param A 944..945: type
+fn Pair(u8, u16)::Own() -> type
+    expr 218 made type 1001..1005: type
+fn Pair(u8, u16)::first(self: &Pair(u8, u16)) -> u8
+    let a: u8
+    expr 221 field a 1156..1162: u8
+    expr 222 local self 1156..1160: &Pair(u8, u16), dereferenced
+    expr 224 local a 1176..1177: u8
+fn Pair(u8, u16)::with(self: &Pair(u8, u16), other: u16) -> u16
+    let b: u8
+    expr 229 field a 1316..1322: u8
+    expr 230 local self 1316..1320: &Pair(u8, u16), dereferenced
+    expr 233 local other 1336..1341: u16
+fn Pair(u8, u16)::size() -> usize
+    expr 235 binary + 1398..1453: usize
+    expr 236 size_of(_) 1398..1420: usize
+    expr 238 size_of(_) 1423..1453: usize
+comptime fn Both() -> type
+    expr 241 call 1654..1667: type
+    expr 242 type u8 1659..1661: type
+    expr 243 type u16 1663..1666: type
+comptime fn Width() -> usize
+    expr 244 int 4 1690..1691: usize
+comptime fn Constant() -> u8
+    expr 249 int 1 3007..3008: u8
+comptime fn type() -> type
+    expr 2 call 2858..2871: type
+    expr 0 type u8 2863..2865: type
+    expr 1 type u16 2867..2870: type
+comptime fn type() -> type
+    expr 3 call Pair::First 2858..2880: type
+comptime fn type() -> type
+    expr 4 const Both 2889..2893: type
+comptime fn type() -> type
+    expr 5 call Pair::Second 2889..2903: type
+comptime fn type() -> type
+    expr 8 call 2913..2926: type
+    expr 6 type u8 2918..2920: type
+    expr 7 type u16 2922..2925: type
+comptime fn type() -> type
+    expr 9 call Pair::Second 2913..2936: type
+comptime fn type() -> type
+    expr 11 const Both 2946..2950: type
+comptime fn type() -> type
+    expr 12 call Pair::First 2946..2959: type
+comptime fn length() -> usize
+    expr 10 size_of(_) 2938..2960: usize
+comptime fn Free(u16)() -> u8
+    expr 17 int 0 1539..1540: u8
+comptime fn Used(u16)() -> u8
+    expr 19 int 1 1560..1561: u8
+comptime fn type() -> type
+    expr 23 call 1865..1878: type
+    expr 21 type u8 1870..1872: type
+    expr 22 type u16 1874..1877: type
+comptime fn type() -> type
+    expr 24 call Pair::Second 1865..1888: type
+comptime fn type() -> type
+    expr 27 call 1720..1733: type
+    expr 25 type u8 1725..1727: type
+    expr 26 type u16 1729..1732: type
+comptime fn type() -> type
+    expr 28 call Pair::First 1720..1742: type
+comptime fn type() -> type
+    expr 31 call 1751..1764: type
+    expr 29 type u8 1756..1758: type
+    expr 30 type u16 1760..1763: type
+comptime fn type() -> type
+    expr 32 call Pair::Second 1751..1774: type
+comptime fn type() -> type
+    expr 35 call 1783..1796: type
+    expr 33 type u8 1788..1790: type
+    expr 34 type u16 1792..1795: type
+comptime fn type() -> type
+    expr 36 call Pair::Swapped 1783..1807: type
+comptime fn type() -> type
+    expr 37 call Pair::First 1783..1816: type
+comptime fn type() -> type
+    expr 40 call 1825..1842: type
+    expr 38 type Point 1830..1835: type
+    expr 39 type bool 1837..1841: type
+comptime fn type() -> type
+    expr 41 call Pair::First 1825..1851: type
+comptime fn type() -> type
+    expr 42 call Point::Own 1825..1858: type
+comptime fn type() -> type
+    expr 46 call 1902..1915: type
+    expr 44 type u8 1907..1909: type
+    expr 45 type u16 1911..1914: type
+comptime fn type() -> type
+    expr 47 call Pair::First 1902..1924: type
+comptime fn type() -> type
+    expr 53 call 1942..1955: type
+    expr 51 type u8 1947..1949: type
+    expr 52 type u16 1951..1954: type
+comptime fn type() -> type
+    expr 54 call Pair::First 1942..1964: type
+comptime fn type() -> type
+    expr 59 call 1991..2004: type
+    expr 57 type u8 1996..1998: type
+    expr 58 type u16 2000..2003: type
+comptime fn type() -> type
+    expr 60 call Pair::First 1991..2013: type
+comptime fn type() -> type
+    expr 66 call 2038..2051: type
+    expr 64 type u8 2043..2045: type
+    expr 65 type u16 2047..2050: type
+comptime fn type() -> type
+    expr 63 call Pair::First 2038..2060: type
+comptime fn type() -> type
+    expr 72 call 2092..2105: type
+    expr 70 type u8 2097..2099: type
+    expr 71 type u16 2101..2104: type
+comptime fn type() -> type
+    expr 69 call Pair::First 2092..2114: type
+comptime fn type() -> type
+    expr 76 call 2116..2129: type
+    expr 74 type u8 2121..2123: type
+    expr 75 type u16 2125..2128: type
+comptime fn type() -> type
+    expr 73 call Pair::Second 2116..2139: type
+comptime fn type() -> type
+    expr 82 call 2168..2181: type
+    expr 80 type u8 2173..2175: type
+    expr 81 type u16 2177..2180: type
+comptime fn type() -> type
+    expr 83 call 2163..2192: type
+    expr 79 call Pair::Second 2168..2191: type
+comptime fn type() -> type
+    expr 85 const Both 2286..2290: type
+comptime fn type() -> type
+    expr 86 call Pair::Second 2286..2300: type
+comptime fn type() -> type
+    expr 87 const Both 2239..2243: type
+comptime fn type() -> type
+    expr 88 call Pair::First 2239..2252: type
+comptime fn type() -> type
+    expr 89 const Both 2257..2261: type
+comptime fn type() -> type
+    expr 90 call Pair::Swapped 2257..2272: type
+comptime fn type() -> type
+    expr 91 call Pair::First 2257..2281: type
+comptime fn type() -> type
+    expr 93 const Both 2314..2318: type
+comptime fn type() -> type
+    expr 94 call Pair::First 2314..2327: type
+comptime fn type() -> type
+    expr 96 const Both 2344..2348: type
+comptime fn type() -> type
+    expr 97 call Pair::Second 2344..2358: type
+comptime fn type(Pair(bool, Point))() -> type
+    expr 100 call Pair::First 2417..2427: type
+comptime fn type(Pair(u8, u16))() -> type
+    expr 100 call Pair::First 2417..2427: type
+comptime fn type(Pair(bool, Point))() -> type
+    expr 102 call Pair::Swapped 2432..2444: type
+comptime fn type(Pair(u8, u16))() -> type
+    expr 102 call Pair::Swapped 2432..2444: type
+comptime fn type(Pair(bool, Point))() -> type
+    expr 103 call Pair::First 2432..2453: type
+comptime fn type(Pair(u8, u16))() -> type
+    expr 103 call Pair::First 2432..2453: type
+comptime fn type(Pair(bool, Point))() -> type
+    expr 105 call Pair::Second 2458..2469: type
+comptime fn type(Pair(u8, u16))() -> type
+    expr 105 call Pair::Second 2458..2469: type
+comptime fn type(Pair(bool, Point))() -> type
+    expr 108 call Pair::First 2483..2493: type
+comptime fn type(Pair(u8, u16))() -> type
+    expr 108 call Pair::First 2483..2493: type
+comptime fn type(Pair(bool, Point))() -> type
+    expr 111 call Pair::Second 2510..2521: type
+comptime fn type(Pair(u8, u16))() -> type
+    expr 111 call Pair::Second 2510..2521: type
+comptime fn type() -> type
+    expr 113 call 2607..2619: type
+comptime fn type() -> type
+    expr 114 call 2566..2578: type
+comptime fn type() -> type
+    expr 115 call 2583..2595: type
+comptime fn type() -> type
+    expr 116 call Point::Own 2583..2602: type
+comptime fn type() -> type
+    expr 120 call 2717..2732: type
+    expr 118 type usize 2722..2727: type
+    expr 119 type u8 2729..2731: type
+comptime fn type() -> type
+    expr 121 call Pair::First 2717..2741: type
+comptime fn type(2)() -> type
+    expr 124 const Both 2759..2763: type
+comptime fn type(2)() -> type
+    expr 125 call Pair::First 2759..2772: type
+comptime fn length(2)() -> usize
+    expr 122 binary + 2751..2777: usize
+    expr 123 size_of(_) 2751..2773: usize
+    expr 126 comptime param N 2776..2777: usize
+comptime fn type(2)() -> type
+    expr 131 call 2803..2816: type
+    expr 129 type u8 2808..2810: type
+    expr 130 type u16 2812..2815: type
+comptime fn type(2)() -> type
+    expr 132 call Pair::Second 2803..2826: type
+comptime fn type() -> type
+    expr 136 call 3021..3034: type
+    expr 134 type u8 3026..3028: type
+    expr 135 type u16 3030..3033: type
+comptime fn type() -> type
+    expr 145 call 3132..3145: type
+    expr 143 type u8 3137..3139: type
+    expr 144 type u16 3141..3144: type
+comptime fn type() -> type
+    expr 155 call 3239..3252: type
+    expr 153 type u8 3244..3246: type
+    expr 154 type u16 3248..3251: type
+comptime fn type() -> type
+    expr 160 call 3223..3236: type
+    expr 158 type u8 3228..3230: type
+    expr 159 type u16 3232..3235: type
+comptime fn type(u8, u16)() -> type
+    expr 220 call 1105..1118: type
+comptime fn type(u8, u16)() -> type
+    expr 223 call 1140..1153: type
+comptime fn type(u8, u16)() -> type
+    expr 226 call 1223..1237: type
+comptime fn type(u8, u16)() -> type
+    expr 227 call 1242..1257: type
+comptime fn type(u8, u16)() -> type
+    expr 228 call Pair::First 1242..1266: type
+comptime fn type(u8, u16)() -> type
+    expr 231 call 1288..1303: type
+comptime fn type(u8, u16)() -> type
+    expr 232 call Pair::Second 1288..1313: type
+comptime fn type(u8, u16)() -> type
+    expr 237 call 1406..1419: type
+comptime fn type(u8, u16)() -> type
+    expr 239 call 1431..1442: type
+comptime fn type(u8, u16)() -> type
+    expr 240 call Pair::Second 1431..1452: type
+comptime fn type() -> type
+    expr 247 call 2982..2995: type
+    expr 245 type u8 2987..2989: type
+    expr 246 type u16 2991..2994: type
+comptime fn type() -> type
+    expr 248 call Pair::First 2982..3004: type

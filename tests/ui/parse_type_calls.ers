@@ -1,0 +1,64 @@
+// emit: ast
+// A type position takes a call followed by calls of the types it gives
+// (ADR 0140): `Pair(u8, u16)::First()` and `Pair(u8, u16)::First()::Second()`,
+// with a trailing comma where a call has one, in every place a type is
+// written: a parameter, a return type, a `let`, a field, a constant, a static,
+// behind a pointer or a reference, in an array or a slice, as an argument of
+// `Option`, of `Result` or of another type function, and in a function of an
+// `impl` and of a made type. The head is a path and its arguments; a path
+// through a constant, a parameter or `Self`, as `P::First()`, is a call of a
+// path as it always was.
+struct Holder {
+    a: Pair(u8, u16)::First(),
+    b: Pair(u8, u16)::First()::Second(),
+    c: Pair(u8, u16,)::First(),
+    d: crate::kinds::Pair(u8, u16)::First(),
+}
+
+const Constant: Pair(u8, u16)::First() = 1;
+static mut Static: Pair(u8, u16)::First() = 1;
+
+fn positions(
+    a: Pair(u8, u16)::First(),
+    b: *const Pair(u8, u16)::First(),
+    c: &mut Pair(u8, u16)::First(),
+    d: [Pair(u8, u16)::First(); 4],
+    e: &[Pair(u8, u16)::First()],
+    f: Option(Pair(u8, u16)::First()),
+    g: Result(Pair(u8, u16)::First(), Pair(u8, u16)::Second()),
+    h: Slot(Pair(u8, u16)::First()),
+    i: Pair(u8, u16)::First()::Second()::Third(),
+) -> Pair(u8, u16)::First() {
+    let j: Pair(u8, u16)::First() = 1;
+    let k: [Pair(u8, u16)::First(); 2] = [1, 2];
+    j
+}
+
+// Through a constant, a parameter and `Self`, a call of a path that has more
+// than one segment.
+fn through(comptime T: type, x: T::First(), y: P::First()) -> T::First()::Second() {
+    x
+}
+
+fn Maker(comptime T: type) -> type {
+    struct {
+        a: T,
+
+        pub fn get(&self) -> Self::First() {
+            self.a
+        }
+
+        pub fn put(x: Self::First()::Second()) {
+        }
+    }
+}
+
+impl Holder {
+    pub fn get(&self) -> Pair(u8, u16)::First() {
+        self.a
+    }
+}
+
+// Where a type is written as an expression, the same form is a path through a
+// call.
+const Wrapped: type = Option(Pair(u8, u16)::First());

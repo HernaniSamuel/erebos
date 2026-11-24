@@ -417,7 +417,7 @@ impl Lowerer<'_> {
     /// `A::name`, where `A`, the path before the last name, is a type value
     /// (`type_value_named`): the type value, with where `A` is written and
     /// the name (ADR 0130).
-    fn type_value_path(&mut self, path: &ast::Path) -> Option<(Ty, Span, ast::Ident)> {
+    pub(super) fn type_value_path(&mut self, path: &ast::Path) -> Option<(Ty, Span, ast::Ident)> {
         let (last, init) = path.segments.split_last()?;
         let span = init.first()?.span.to(init.last()?.span);
         let ty = self.type_value_named(init)?;
@@ -465,7 +465,7 @@ impl Lowerer<'_> {
     fn written_needs_computing(&mut self, ty: &ast::Ty) -> bool {
         match &ty.kind {
             ast::TyKind::Never | ast::TyKind::Unit | ast::TyKind::Type => false,
-            ast::TyKind::Applied(..) => true,
+            ast::TyKind::Applied(..) | ast::TyKind::CallChain(_) => true,
             ast::TyKind::Ptr { pointee, .. } => self.written_needs_computing(pointee),
             ast::TyKind::Ref { referent, .. } => self.written_needs_computing(referent),
             ast::TyKind::Slice(elem) => self.written_needs_computing(elem),
@@ -503,7 +503,7 @@ impl Lowerer<'_> {
     /// Gives the help of ADR 0137 to what looking up `path` reported after
     /// the first `reported` diagnostics, if `path` goes through a constant or
     /// a `comptime` parameter whose type needs computing.
-    fn computed_type_help_since(&mut self, path: &ast::Path, reported: usize) {
+    pub(super) fn computed_type_help_since(&mut self, path: &ast::Path, reported: usize) {
         if self.diags.len() > reported
             && let Some(help) = self.computed_type_help_through(path)
         {
@@ -768,25 +768,18 @@ impl Lowerer<'_> {
         None
     }
 
-    /// `Ring(u8, 8)::new(0)`, `Option(u32)::None`, `Pair(u8, u16)::First()::max()`
-    /// (ADR 0140): a path through a type value, as one through a constant is
-    /// (ADR 0130). What comes before the last `::` is read as a type position
-    /// reads the same text (ADR 0125): the first call, and each call of a type
-    /// function of the type before it, as a body of its own that computes the
-    /// type. What is named in it is for type checking, in each instance.
-    fn call_path(
-        &mut self,
-        head: &ast::TypeCall,
-        name: &ast::Ident,
-        args: Option<&[ast::Expr]>,
-    ) -> ExprKind {
+    /// The type that `head` gives, and where it is written (ADR 0140): the
+    /// first call is read as a type position reads it, and each call after it
+    /// is a call of a type function of the type before it, a body of its own
+    /// that computes the type. `{error}`, reported, if one failed; the
+    /// arguments of the calls after it are still read, for their own errors.
+    /// This is what a type position holds when it is `Pair(u8, u16)::First()`.
+    pub(super) fn type_call(&mut self, head: &ast::TypeCall) -> (Ty, Span) {
         let start = head.path.span;
         let mut ty_span = start.to(head.close);
         let mut ty = self.applied_at(ty_span, &head.path, &head.args);
         for then in &head.then {
             if ty == Ty::Error {
-                // Reported; the arguments are still read, for their own
-                // errors.
                 for arg in &then.args {
                     self.expr(arg);
                 }
@@ -807,6 +800,22 @@ impl Lowerer<'_> {
             });
             ty = Ty::Computed(body);
         }
+        (ty, ty_span)
+    }
+
+    /// `Ring(u8, 8)::new(0)`, `Option(u32)::None`, `Pair(u8, u16)::First()::max()`
+    /// (ADR 0140): a path through a type value, as one through a constant is
+    /// (ADR 0130). What comes before the last `::` is read as a type position
+    /// reads the same text (ADR 0125): the first call, and each call of a type
+    /// function of the type before it, as a body of its own that computes the
+    /// type. What is named in it is for type checking, in each instance.
+    fn call_path(
+        &mut self,
+        head: &ast::TypeCall,
+        name: &ast::Ident,
+        args: Option<&[ast::Expr]>,
+    ) -> ExprKind {
+        let (ty, ty_span) = self.type_call(head);
         let args = args.map(|args| args.iter().map(|arg| self.expr(arg)).collect());
         if ty == Ty::Error {
             return ExprKind::Unit;

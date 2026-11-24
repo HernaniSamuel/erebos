@@ -9,6 +9,7 @@ use crate::hir::{
 use crate::span::Span;
 use crate::syntax::ast;
 
+use super::resolve::{MadeName, MadeUse};
 use super::{Def, Lowerer, Named, last_segment, plain_name, written};
 
 impl Lowerer<'_> {
@@ -191,6 +192,7 @@ impl Lowerer<'_> {
             }
             ast::TyKind::Type => Ty::Type,
             ast::TyKind::Applied(path, args) => self.applied_ty(ty, path, args),
+            ast::TyKind::CallChain(call) => self.type_call(call).0,
             ast::TyKind::Named(path) => self.path_ty(path, ty.span, position),
         }
     }
@@ -545,9 +547,12 @@ impl Lowerer<'_> {
         {
             return Ok(builtin);
         }
+        if let Some(ty) = self.type_value_call(span, path, args) {
+            return Err(ty);
+        }
         let named_type = match plain_name(path) {
             Some(name) if name.name == "bool" || IntTy::from_name(&name.name).is_some() => true,
-            _ => match self.lookup_path(path) {
+            _ => match self.lookup_path_in_type(path) {
                 Named::Item(Def::Fn(id)) if let Some(builtin) = self.builtin_enum_of(id) => {
                     return Ok(builtin);
                 }
@@ -565,13 +570,74 @@ impl Lowerer<'_> {
         };
         // The arguments are types of memory, whatever the name is, so that
         // their own errors are reported.
-        for arg in args {
-            self.memory_expr_ty(arg, NeverPosition::TypeArgument);
-        }
+        self.type_arguments_read(args);
         if named_type {
             self.type_argument_count(span, path, None, args.len());
         }
         Err(Ty::Error)
+    }
+
+    /// [`Lowerer::lookup_path`] for a path written in a type position, with the
+    /// help of ADR 0137 on what it reports if it goes through a constant or a
+    /// `comptime` parameter whose type needs computing.
+    fn lookup_path_in_type(&mut self, path: &ast::Path) -> Named {
+        let reported = self.diags.len();
+        let named = self.lookup_path(path);
+        self.computed_type_help_since(path, reported);
+        named
+    }
+
+    /// `path(args)` in a type position where `path` goes through a type value:
+    /// `P::First()` with `P` a constant or a `comptime` parameter written `type`
+    /// (ADR 0137), and `Self::First()` in a function of a made type (ADR 0140).
+    /// The type that the call computes, found in each instance by type
+    /// checking, as a path through such a value is in an expression (ADR 0130);
+    /// `{error}` if it was reported. `None` for any other path, for the caller
+    /// to look up.
+    fn type_value_call(&mut self, span: Span, path: &ast::Path, args: &[ast::Expr]) -> Option<Ty> {
+        if let Some(found) = self.made_self_path(path, MadeUse::Call) {
+            return Some(match found {
+                Some(MadeName::Fn(id)) => self.call_ty(span, id, args),
+                Some(MadeName::Variant(_)) => {
+                    // The arguments are types of memory, as when any other
+                    // name that is no type is called.
+                    self.diags.push(
+                        Diagnostic::error(
+                            "resolve::unknown-type",
+                            format!("unknown type `{}`", written(path)),
+                        )
+                        .label(path.span, "a variant, not a type"),
+                    );
+                    self.type_arguments_read(args);
+                    Ty::Error
+                }
+                None => {
+                    self.type_arguments_read(args);
+                    Ty::Error
+                }
+            });
+        }
+        let (ty, ty_span, name) = self.type_value_path(path)?;
+        let body = self.computed_body(span, "type", Ty::Type, Comptime::Type, |this| {
+            let args = args.iter().map(|arg| this.expr(arg)).collect();
+            let kind = ExprKind::TypePath {
+                ty,
+                ty_span,
+                name: name.name.clone(),
+                name_span: name.span,
+                args: Some(args),
+            };
+            this.new_expr(kind, span)
+        });
+        Some(Ty::Computed(body))
+    }
+
+    /// Reads `args` as the types of memory they are where a type is applied,
+    /// for their own errors.
+    fn type_arguments_read(&mut self, args: &[ast::Expr]) {
+        for arg in args {
+            self.memory_expr_ty(arg, NeverPosition::TypeArgument);
+        }
     }
 
     /// A call of the function `callee` returning `type`, written as a type

@@ -1,0 +1,516 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_type_calls_errors.ers
+---
+--- errors ---
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_type_calls_errors.ers:50:22]
+ 49 │ fn Broken(comptime N: usize) -> type {
+ 50 │     let a: [u8; N] = true;
+    ·                      ──┬─
+    ·                        ╰── expected `[u8; 3]`, found `bool`
+ 51 │     u8
+    ╰────
+
+  in `Broken(3)`, called at typeck_type_calls_errors.ers:84:16
+ty::not-a-type
+
+  × `Count(..)` is not a type
+    ╭─[typeck_type_calls_errors.ers:57:8]
+ 56 │ fn not_types(
+ 57 │     a: Pair(u8, u16)::Count(),
+    ·        ───────────┬──────────
+    ·                   ╰── returns `u32`, not `type`
+ 58 │     b: Both::Count(),
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+ty::not-a-type
+
+  × `Count(..)` is not a type
+    ╭─[typeck_type_calls_errors.ers:58:8]
+ 57 │     a: Pair(u8, u16)::Count(),
+ 58 │     b: Both::Count(),
+    ·        ──────┬──────
+    ·              ╰── returns `u32`, not `type`
+ 59 │     c: Pair(u8, u16)::Nothing(),
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+ty::not-a-type
+
+  × `Nothing(..)` is not a type
+    ╭─[typeck_type_calls_errors.ers:59:8]
+ 58 │     b: Both::Count(),
+ 59 │     c: Pair(u8, u16)::Nothing(),
+    ·        ────────────┬───────────
+    ·                    ╰── returns `()`, not `type`
+ 60 │     d: Slot(u8)::Free(),
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+ty::wrong-payload-count
+
+  × `Slot(u8)::Free` carries no values, but is written with parentheses
+    ╭─[typeck_type_calls_errors.ers:60:8]
+ 43 │     enum: u8 {
+ 44 │         Free = 0,
+    ·         ──┬─
+    ·           ╰── declared here
+ 45 │         Used(T) = 1,
+ 46 │     }
+ 47 │ }
+ 48 │ 
+ 49 │ fn Broken(comptime N: usize) -> type {
+ 50 │     let a: [u8; N] = true;
+ 51 │     u8
+ 52 │ }
+ 53 │ 
+ 54 │ const Both: type = Pair(u8, u16);
+ 55 │ 
+ 56 │ fn not_types(
+ 57 │     a: Pair(u8, u16)::Count(),
+ 58 │     b: Both::Count(),
+ 59 │     c: Pair(u8, u16)::Nothing(),
+ 60 │     d: Slot(u8)::Free(),
+    ·        ────────┬───────
+    ·                ╰── in this variant
+ 61 │     e: Slot(u8)::Used(1),
+    ╰────
+  help: a variant without payload is named without parentheses: `Slot(u8)::Free` (ADR 0039)
+ty::not-a-type
+
+  × `Free(..)` is not a type
+    ╭─[typeck_type_calls_errors.ers:60:8]
+ 59 │     c: Pair(u8, u16)::Nothing(),
+ 60 │     d: Slot(u8)::Free(),
+    ·        ────────┬───────
+    ·                ╰── returns `Slot(u8)`, not `type`
+ 61 │     e: Slot(u8)::Used(1),
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+ty::not-a-type
+
+  × `Used(..)` is not a type
+    ╭─[typeck_type_calls_errors.ers:61:8]
+ 60 │     d: Slot(u8)::Free(),
+ 61 │     e: Slot(u8)::Used(1),
+    ·        ────────┬────────
+    ·                ╰── returns `Slot(u8)`, not `type`
+ 62 │     f: Option(u8)::Some(1),
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+ty::not-a-type
+
+  × `Some(..)` is not a type
+    ╭─[typeck_type_calls_errors.ers:62:8]
+ 61 │     e: Slot(u8)::Used(1),
+ 62 │     f: Option(u8)::Some(1),
+    ·        ─────────┬─────────
+    ·                 ╰── returns `Option(u8)`, not `type`
+ 63 │     g: Option(u8)::None(),
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+ty::wrong-payload-count
+
+  × `.None` carries no values, but is written with parentheses
+    ╭─[typeck_type_calls_errors.ers:63:8]
+ 62 │     f: Option(u8)::Some(1),
+ 63 │     g: Option(u8)::None(),
+    ·        ─────────┬────────
+    ·                 ╰── in this variant
+ 64 │ ) -> Both::Count() {
+    ╰────
+  help: a variant without payload is named without parentheses: `.None` (ADR 0039)
+ty::not-a-type
+
+  × `None(..)` is not a type
+    ╭─[typeck_type_calls_errors.ers:63:8]
+ 62 │     f: Option(u8)::Some(1),
+ 63 │     g: Option(u8)::None(),
+    ·        ─────────┬────────
+    ·                 ╰── returns `Option(u8)`, not `type`
+ 64 │ ) -> Both::Count() {
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+ty::not-a-type
+
+  × `Count(..)` is not a type
+    ╭─[typeck_type_calls_errors.ers:64:6]
+ 63 │     g: Option(u8)::None(),
+ 64 │ ) -> Both::Count() {
+    ·      ──────┬──────
+    ·            ╰── returns `u32`, not `type`
+ 65 │     let h: Both::Count() = 1;
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+ty::not-a-type
+
+  × `Count(..)` is not a type
+    ╭─[typeck_type_calls_errors.ers:65:12]
+ 64 │ ) -> Both::Count() {
+ 65 │     let h: Both::Count() = 1;
+    ·            ──────┬──────
+    ·                  ╰── returns `u32`, not `type`
+ 66 │     1
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+ty::unknown-method
+
+  × `Pair(u8, u16)` has no function `Missing`
+    ╭─[typeck_type_calls_errors.ers:70:23]
+ 69 │ fn names(
+ 70 │     a: Pair(u8, u16)::Missing(),
+    ·        ──────┬──────  ───┬───
+    ·              │           ╰── no such function
+    ·              ╰── `Pair(u8, u16)`, named here
+ 71 │     b: Both::Missing(),
+    ╰────
+  help: its functions are `First`, `Count`, `Nothing`
+ty::unknown-method
+
+  × `Pair(u8, u16)` has no function `Missing`
+    ╭─[typeck_type_calls_errors.ers:71:14]
+ 70 │     a: Pair(u8, u16)::Missing(),
+ 71 │     b: Both::Missing(),
+    ·        ──┬─  ───┬───
+    ·          │      ╰── no such function
+    ·          ╰── `Pair(u8, u16)`, named here
+ 72 │     c: Both::First()::Missing(),
+    ╰────
+  help: its functions are `First`, `Count`, `Nothing`
+ty::unknown-method
+
+  × `u8` has no function `Missing`
+    ╭─[typeck_type_calls_errors.ers:72:23]
+ 71 │     b: Both::Missing(),
+ 72 │     c: Both::First()::Missing(),
+    ·        ──────┬──────  ───┬───
+    ·              │           ╰── no such function
+    ·              ╰── `u8`, named here
+ 73 │     d: Slot(u8)::Missing(),
+    ╰────
+  help: only a struct, a bit-field struct, an enum or a peripheral type has functions, declared in
+        an `impl` block or written in a made type (ADR 0113, 0130)
+ty::unknown-method
+
+  × `Slot(u8)` has no function or variant `Missing`
+    ╭─[typeck_type_calls_errors.ers:73:18]
+ 72 │     c: Both::First()::Missing(),
+ 73 │     d: Slot(u8)::Missing(),
+    ·        ────┬───  ───┬───
+    ·            │        ╰── no such function or variant
+    ·            ╰── `Slot(u8)`, named here
+ 74 │     e: Pair(u8, u16)::First(1),
+    ╰────
+  help: its variants are `Free`, `Used`
+ty::wrong-arg-count
+
+  × `Pair::First` takes 0 arguments, but 1 was given
+    ╭─[typeck_type_calls_errors.ers:29:16]
+ 28 │ 
+ 29 │         pub fn First() -> type {
+    ·                ──┬──
+    ·                  ╰── declared here
+ 30 │             A
+    ╰────
+    ╭─[typeck_type_calls_errors.ers:74:8]
+ 73 │     d: Slot(u8)::Missing(),
+ 74 │     e: Pair(u8, u16)::First(1),
+    ·        ───────────┬───────────
+    ·                   ╰── in this call
+ 75 │     f: Pair(u8, u16)::First()::Missing(),
+    ╰────
+ty::unknown-method
+
+  × `u8` has no function `Missing`
+    ╭─[typeck_type_calls_errors.ers:75:32]
+ 74 │     e: Pair(u8, u16)::First(1),
+ 75 │     f: Pair(u8, u16)::First()::Missing(),
+    ·        ───────────┬──────────  ───┬───
+    ·                   │               ╰── no such function
+    ·                   ╰── `u8`, named here
+ 76 │     g: Slot(u8)::Used(),
+    ╰────
+  help: only a struct, a bit-field struct, an enum or a peripheral type has functions, declared in
+        an `impl` block or written in a made type (ADR 0113, 0130)
+ty::wrong-payload-count
+
+  × `Slot(u8)::Used` carries 1 value, but none were given
+    ╭─[typeck_type_calls_errors.ers:76:8]
+ 44 │         Free = 0,
+ 45 │         Used(T) = 1,
+    ·         ──┬─
+    ·           ╰── declared here
+ 46 │     }
+ 47 │ }
+ 48 │ 
+ 49 │ fn Broken(comptime N: usize) -> type {
+ 50 │     let a: [u8; N] = true;
+ 51 │     u8
+ 52 │ }
+ 53 │ 
+ 54 │ const Both: type = Pair(u8, u16);
+ 55 │ 
+ 56 │ fn not_types(
+ 57 │     a: Pair(u8, u16)::Count(),
+ 58 │     b: Both::Count(),
+ 59 │     c: Pair(u8, u16)::Nothing(),
+ 60 │     d: Slot(u8)::Free(),
+ 61 │     e: Slot(u8)::Used(1),
+ 62 │     f: Option(u8)::Some(1),
+ 63 │     g: Option(u8)::None(),
+ 64 │ ) -> Both::Count() {
+ 65 │     let h: Both::Count() = 1;
+ 66 │     1
+ 67 │ }
+ 68 │ 
+ 69 │ fn names(
+ 70 │     a: Pair(u8, u16)::Missing(),
+ 71 │     b: Both::Missing(),
+ 72 │     c: Both::First()::Missing(),
+ 73 │     d: Slot(u8)::Missing(),
+ 74 │     e: Pair(u8, u16)::First(1),
+ 75 │     f: Pair(u8, u16)::First()::Missing(),
+ 76 │     g: Slot(u8)::Used(),
+    ·        ────────┬───────
+    ·                ╰── in this variant
+ 77 │     h: Slot(u8)::Free(1, 2),
+    ╰────
+ty::not-a-type
+
+  × `Used(..)` is not a type
+    ╭─[typeck_type_calls_errors.ers:76:8]
+ 75 │     f: Pair(u8, u16)::First()::Missing(),
+ 76 │     g: Slot(u8)::Used(),
+    ·        ────────┬───────
+    ·                ╰── returns `Slot(u8)`, not `type`
+ 77 │     h: Slot(u8)::Free(1, 2),
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+ty::wrong-payload-count
+
+  × `Slot(u8)::Free` carries no values, but 2 were given
+    ╭─[typeck_type_calls_errors.ers:77:8]
+ 43 │     enum: u8 {
+ 44 │         Free = 0,
+    ·         ──┬─
+    ·           ╰── declared here
+ 45 │         Used(T) = 1,
+ 46 │     }
+ 47 │ }
+ 48 │ 
+ 49 │ fn Broken(comptime N: usize) -> type {
+ 50 │     let a: [u8; N] = true;
+ 51 │     u8
+ 52 │ }
+ 53 │ 
+ 54 │ const Both: type = Pair(u8, u16);
+ 55 │ 
+ 56 │ fn not_types(
+ 57 │     a: Pair(u8, u16)::Count(),
+ 58 │     b: Both::Count(),
+ 59 │     c: Pair(u8, u16)::Nothing(),
+ 60 │     d: Slot(u8)::Free(),
+ 61 │     e: Slot(u8)::Used(1),
+ 62 │     f: Option(u8)::Some(1),
+ 63 │     g: Option(u8)::None(),
+ 64 │ ) -> Both::Count() {
+ 65 │     let h: Both::Count() = 1;
+ 66 │     1
+ 67 │ }
+ 68 │ 
+ 69 │ fn names(
+ 70 │     a: Pair(u8, u16)::Missing(),
+ 71 │     b: Both::Missing(),
+ 72 │     c: Both::First()::Missing(),
+ 73 │     d: Slot(u8)::Missing(),
+ 74 │     e: Pair(u8, u16)::First(1),
+ 75 │     f: Pair(u8, u16)::First()::Missing(),
+ 76 │     g: Slot(u8)::Used(),
+ 77 │     h: Slot(u8)::Free(1, 2),
+    ·        ──────────┬─────────
+    ·                  ╰── in this variant
+ 78 │ ) {
+    ╰────
+  help: a variant without payload is named without parentheses: `Slot(u8)::Free` (ADR 0039)
+ty::not-a-type
+
+  × `Free(..)` is not a type
+    ╭─[typeck_type_calls_errors.ers:77:8]
+ 76 │     g: Slot(u8)::Used(),
+ 77 │     h: Slot(u8)::Free(1, 2),
+    ·        ──────────┬─────────
+    ·                  ╰── returns `Slot(u8)`, not `type`
+ 78 │ ) {
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+ty::private-method
+
+  × `other::Pair::Hidden` is private
+    ╭─[typeck_type_calls_errors.ers:17:16]
+ 16 │ 
+ 17 │             fn Hidden() -> type {
+    ·                ───┬──
+    ·                   ╰── declared here without `pub`
+ 18 │                 T
+    ╰────
+    ╭─[typeck_type_calls_errors.ers:81:35]
+ 80 │ 
+ 81 │ fn visibility(a: other::Pair(u8)::Hidden(), b: other::Pair(u8)::Element()) {
+    ·                                   ───┬──
+    ·                                      ╰── not visible here
+ 82 │ }
+    ╰────
+  help: a private function of a type is visible only in module `other`, which declares the type,
+        and the modules inside it; declare it `pub` to call it elsewhere (ADR 0050, 0113)
+ty::unknown-method
+
+  × `u8` has no function `Element`
+    ╭─[typeck_type_calls_errors.ers:87:41]
+ 86 │ 
+ 87 │ fn in_instances(comptime T: type, a: T::Element(), b: T::Missing()) {
+    ·                                      ┬  ───┬───
+    ·                                      │     ╰── no such function
+    ·                                      ╰── `u8`, named here
+ 88 │ }
+    ╰────
+  help: only a struct, a bit-field struct, an enum or a peripheral type has functions, declared in
+        an `impl` block or written in a made type (ADR 0113, 0130)
+
+  in `in_instances(u8)`, called at typeck_type_calls_errors.ers:92:5
+ty::unknown-method
+
+  × `Pair(u8, u16)` has no function `Element`
+    ╭─[typeck_type_calls_errors.ers:87:41]
+ 86 │ 
+ 87 │ fn in_instances(comptime T: type, a: T::Element(), b: T::Missing()) {
+    ·                                      ┬  ───┬───
+    ·                                      │     ╰── no such function
+    ·                                      ╰── `Pair(u8, u16)`, named here
+ 88 │ }
+    ╰────
+  help: its functions are `First`, `Count`, `Nothing`
+
+  in `in_instances(Pair(u8, u16))`, called at typeck_type_calls_errors.ers:93:5
+ty::unknown-method
+
+  × `other::Pair(u8)` has no function `Missing`
+    ╭─[typeck_type_calls_errors.ers:87:58]
+ 86 │ 
+ 87 │ fn in_instances(comptime T: type, a: T::Element(), b: T::Missing()) {
+    ·                                                       ┬  ───┬───
+    ·                                                       │     ╰── no such function
+    ·                                                       ╰── `other::Pair(u8)`, named here
+ 88 │ }
+    ╰────
+  help: its functions are `Element`, `Hidden`
+
+  in `in_instances(other::Pair(u8))`, called at typeck_type_calls_errors.ers:91:5
+ty::unknown-method
+
+  × `u8` has no function `Missing`
+    ╭─[typeck_type_calls_errors.ers:87:58]
+ 86 │ 
+ 87 │ fn in_instances(comptime T: type, a: T::Element(), b: T::Missing()) {
+    ·                                                       ┬  ───┬───
+    ·                                                       │     ╰── no such function
+    ·                                                       ╰── `u8`, named here
+ 88 │ }
+    ╰────
+  help: only a struct, a bit-field struct, an enum or a peripheral type has functions, declared in
+        an `impl` block or written in a made type (ADR 0113, 0130)
+
+  in `in_instances(u8)`, called at typeck_type_calls_errors.ers:92:5
+ty::unknown-method
+
+  × `Pair(u8, u16)` has no function `Missing`
+    ╭─[typeck_type_calls_errors.ers:87:58]
+ 86 │ 
+ 87 │ fn in_instances(comptime T: type, a: T::Element(), b: T::Missing()) {
+    ·                                                       ┬  ───┬───
+    ·                                                       │     ╰── no such function
+    ·                                                       ╰── `Pair(u8, u16)`, named here
+ 88 │ }
+    ╰────
+  help: its functions are `First`, `Count`, `Nothing`
+
+  in `in_instances(Pair(u8, u16))`, called at typeck_type_calls_errors.ers:93:5
+ty::cycle
+
+  × the type `Members(u8)` depends on its own value
+     ╭─[typeck_type_calls_errors.ers:98:5]
+  97 │ fn Members(comptime T: type) -> type {
+  98 │     struct {
+     ·     ───┬──
+     ·        ╰── needed while computing itself
+  99 │         a: Members(T)::First(),
+     ·            ─────────┬─────────
+     ·                     ╰── through this type
+ 100 │ 
+     ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+
+  in `Members(u8)`, called at typeck_type_calls_errors.ers:143:19
+ty::cycle
+
+  × the type `Cyclic(u8)` depends on its own value
+     ╭─[typeck_type_calls_errors.ers:110:5]
+ 109 │ fn Cyclic(comptime T: type) -> type {
+ 110 │     struct {
+     ·     ───┬──
+     ·        ╰── needed while computing itself
+ 111 │         a: Itself::First(),
+     ·            ───────┬───────
+     ·                   ╰── through this type
+ 112 │ 
+     ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+
+  in `Cyclic(u8)`, called at typeck_type_calls_errors.ers:107:22
+ty::cycle
+
+  × this type depends on its own value
+     ╭─[typeck_type_calls_errors.ers:130:8]
+ 128 │ 
+ 129 │ struct Sized {
+     ·        ──┬──
+     ·          ╰── through the layout of `Sized`
+ 130 │     a: Sized::First(),
+     ·        ───────┬──────
+     ·               ╰── needed while computing itself
+ 131 │ }
+ 132 │ 
+ 133 │ impl Sized {
+ 134 │     pub fn First() -> type {
+     ·            ──┬──
+     ·              ╰── through the function `Sized::First`
+ 135 │         [u8; size_of(Sized)]
+     ·              ───────┬──────
+     ·                     ╰── through this value
+ 136 │     }
+     ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+ty::cycle
+
+  × this type depends on its own value
+     ╭─[typeck_type_calls_errors.ers:139:14]
+ 138 │ 
+ 139 │ fn Loop() -> Loop()::First() {
+     ·              ───┬──────┬────
+     ·                 │      ╰── through this type
+     ·                 ╰── needed while computing itself
+ 140 │     1
+     ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)

@@ -531,6 +531,12 @@ pub enum TyKind {
     /// (ADR 0125). The arguments are expressions: of `Option` and `Result`,
     /// types written as expressions; none for `Name()`.
     Applied(Path, Vec<Expr>),
+    /// A call followed by calls of the types it gives, as `Pair(u8,
+    /// u16)::First()` or `Pair(u8, u16)::First()::Second()` (ADR 0140): only
+    /// where a `::` follows the first call, so that a call alone stays
+    /// [`TyKind::Applied`]. The path of its head may go through a constant or a
+    /// `comptime` parameter, as `P::First()`.
+    CallChain(Box<TypeCall>),
     /// `*const T`, `*mut T`, optionally `volatile` (ADR 0013).
     Ptr {
         mutable: bool,
@@ -587,7 +593,8 @@ pub struct Expr {
 }
 
 /// `path(args)` followed by calls of the types it gives, `::name(args)`: what a
-/// path through a call begins with (ADR 0140).
+/// path through a call begins with in an expression, and a type written with
+/// more than one call (ADR 0140).
 #[derive(Debug)]
 pub struct TypeCall {
     pub path: Path,

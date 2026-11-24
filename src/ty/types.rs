@@ -385,6 +385,16 @@ impl Checker<'_, '_> {
                         format!("`{}(..)`", self.hir.fn_(*callee).path),
                         format!("returns `{ty}`, not `type`"),
                     ),
+                    // `Pair(u8, u16)::Count()`, `P::Count()`: a function of a
+                    // type that is found in the instance (ADR 0140).
+                    ExprKind::TypePath {
+                        name,
+                        args: Some(_),
+                        ..
+                    } => (
+                        format!("`{name}(..)`"),
+                        format!("returns `{ty}`, not `type`"),
+                    ),
                     _ => ("this".to_owned(), format!("has type `{ty}`, not `type`")),
                 };
                 self.q.diags.push(

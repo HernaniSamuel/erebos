@@ -1,0 +1,63 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/resolve_type_calls_peripherals.ers
+---
+--- errors ---
+resolve::not-a-peripheral-type
+
+  × the type of the peripheral `Chain` is not a peripheral type
+    ╭─[resolve_type_calls_peripherals.ers:18:19]
+ 17 │ 
+ 18 │ peripheral Chain: Pair(u8, u16)::First()::First() at 0x1000_0000;
+    ·                   ───────────────┬───────────────
+    ·                                  ╰── a computed type, not a peripheral type
+ 19 │ peripheral Failed: Missing(u8)::First() at 0x1000_1000;
+    ╰────
+  help: a peripheral places a device's registers at an address: its type is declared as
+        `peripheral NAME { registers }`, and a pointer to one is written in code, as `*mut NAME`
+        (ADR 0058)
+resolve::unknown-type
+
+  × unknown type `Missing`
+    ╭─[resolve_type_calls_peripherals.ers:19:20]
+ 18 │ peripheral Chain: Pair(u8, u16)::First()::First() at 0x1000_0000;
+ 19 │ peripheral Failed: Missing(u8)::First() at 0x1000_1000;
+    ·                    ───┬───
+    ·                       ╰── not a type
+ 20 │ 
+    ╰────
+resolve::not-a-peripheral-type
+
+  × the type of the cluster `one` is not a peripheral type
+    ╭─[resolve_type_calls_peripherals.ers:22:10]
+ 21 │ peripheral Clusters {
+ 22 │     one: Pair(u8, u16)::First()::First() at 0,
+    ·          ───────────────┬───────────────
+    ·                         ╰── a computed type, not a peripheral type
+ 23 │     many: [Pair(u8, u16)::First()::First(); 2] at 4,
+    ╰────
+  help: a cluster places the registers of a peripheral type at an offset: its type is a peripheral
+        type, declared as `peripheral NAME { registers }`, or an array of one (ADR 0064)
+resolve::not-a-peripheral-type
+
+  × the type of the cluster `many` is not a peripheral type
+    ╭─[resolve_type_calls_peripherals.ers:23:11]
+ 22 │     one: Pair(u8, u16)::First()::First() at 0,
+ 23 │     many: [Pair(u8, u16)::First()::First(); 2] at 4,
+    ·           ──────────────────┬─────────────────
+    ·                             ╰── an array of a computed type, not of a peripheral type
+ 24 │     missing: Missing(u8)::First()::First() at 12,
+    ╰────
+  help: a cluster places the registers of a peripheral type at an offset: its type is a peripheral
+        type, declared as `peripheral NAME { registers }`, or an array of one (ADR 0064)
+resolve::unknown-type
+
+  × unknown type `Missing`
+    ╭─[resolve_type_calls_peripherals.ers:24:14]
+ 23 │     many: [Pair(u8, u16)::First()::First(); 2] at 4,
+ 24 │     missing: Missing(u8)::First()::First() at 12,
+    ·              ───┬───
+    ·                 ╰── not a type
+ 25 │ }
+    ╰────
