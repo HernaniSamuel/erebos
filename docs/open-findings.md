@@ -536,6 +536,25 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   `expr_ty_written`. `N::Element()` with `comptime N: usize`, and `y::Element()`
   with a variable, say "not found in the root module" (wording that misleads,
   as noted for M6.2). (M6.3)
+- `no_instance_is_reported` in `src/ty/generic.rs` has a `debug_assert!` that a
+  call that makes no instance has an error reported. Step 3 made it accept
+  `Queries::nesting_refused()` too, for a refused `comptime` argument, which
+  makes no instance and is reported only when nothing is left to check. After
+  any refusal it then accepts every call without an instance, so a refusal that
+  `conclude_nesting` never reports (a chain with no evaluation that has a
+  position, which no program was found to make) would not trip it. A check that
+  the refusal is the call's own would close it. Debug builds only. (M6.4a,
+  step 3, review)
+- A held instance with no path (`shortest_paths` gives `None` for it) would be
+  neither released nor reported by `conclude_instances`, and its parts would stay
+  unchecked, so a failed instance could be accepted without a diagnostic. No case
+  was found that makes one, and no test pins it. (M6.4a, step 4, review)
+- A finite chain of 600 constants, written first to last, gets two reports of
+  `eval::nesting-depth`: the first at the `[u8; K1]` length in `main`, which is
+  innocent user code that only names the head of the chain, and the second at
+  `K256`. ADR 0141 allows it ("the set of the chains that are reported may depend
+  on the order"), but the first label points at code that is not wrong.
+  (M6.4a, final review)
 
 ## Tests
 
@@ -862,6 +881,38 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   "`ty::private-variant` is never reported for `Option` and `Result`, from any
   module" has no test of its own; a one-line case in
   `typeck_private_variants.ers` would pin it. (M6.3)
+- A thread of the compiler that cannot be started (`on_compiler_stack` in
+  `src/driver.rs`, the error "cannot start the thread of the compiler, which
+  needs a stack of 256 MB") has no test: it needs the operating system to refuse
+  a thread, which a test cannot cause without limits on the process. Two claims
+  of step 1's Decisions were not checked again by the review: that the test of
+  250 constants overflows with a stack of 2 MB, and that `tests/fuzz.rs` takes
+  about the same time with a thread for each program. (M6.4a, step 1)
+- The header of `tests/ui/typeck_nesting_two_roots.ers` says each of the two roots
+  makes signatures that the other does not; its snapshot shows two refusals and
+  one report, not which signatures each root made, so the header claims more than
+  the snapshot pins. (M6.4a, step 3, review)
+- The unit test `a_released_instance_has_its_parts_checked_once` in
+  `src/query.rs` passes whatever `is_part_of_held` answers; only
+  `the_parts_of_an_instance_that_stays_held_are_not_checked` pins the rule. Step 4's
+  Decisions say both fail when `is_part_of_held` always answers false; the
+  review did not run that again. (M6.4a, step 4, review)
+- The 200 constants of `tests/e2e/nested_evaluations.ers` are on one line of
+  about 6,000 characters (the file was generated, then kept by hand), which no
+  editor shows well and a diff shows whole. One constant a line would do, with
+  the same chain. (M6.4a, step 5)
+- ADR 0141's list of conformance tests is not met to the letter, and each gap is
+  recorded in the plan: no finite chain of signatures at 256, 257 and 1000 (ADR
+  0126 stops a finite one at 64, so the chains over the limit are the endless ones
+  of the ui files); no 1000 case for chains of makers (the cubic time of checking
+  them, above); no case for the bits or the default of a bit field, nor for the
+  `#[align]` of a static, whose rows the unit tests of step 2 count instead.
+  (M6.4a, final review)
+- `the_measured_stack_is_within_the_bound` in `tests/stack.rs` failed once with
+  "not reached 236322" while the whole suite ran in parallel, and passed when run
+  again. Suspected: a timing flake of the guest on QEMU under load; it was not
+  run at the base commit of M6.4a, so a cause in this milestone is not excluded.
+  (M6.4a, final review)
 
 ## Docs
 
@@ -1081,3 +1132,21 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   from being misled; an accepted ADR, so the user's call. Several lines that
   M6.2-comptime-type-param added to `docs/reference.md` and to the plan's
   `Decisions` run to 81 or 82 columns. (M6.2-comptime-type-param)
+- The plan of M6.4a, step 1, says in its `Changes` and `Tests` lines that the
+  compiler's exit code 101 on a panic is tested; its `Decisions` say it is not
+  (no program makes the compiler panic) and that the user accepted that. The two
+  parts of the step disagree; the `Decisions` are what was built. (M6.4a, step 1,
+  review)
+- `docs/roadmap.md`, the M6.2 status entry: "the members nested 64 deep take about
+  22 KB of stack a level in the debug build" has no "(settled in M6.4a)" as the
+  other old statements have, though the limit it describes is gone and the
+  compiler's stack is 256 MB. For a ring of 300 makers `eval::nesting-depth` is
+  reported at the `struct` keyword of `M2`, not of `M1`, where "first by position"
+  of ADR 0141 would give `M1`; `docs/reference.md` does not state it, and why the
+  label falls there is not explained (the reference names the hub only).
+  (M6.4a, step 6)
+- ADR 0141 says that `comptime f(N + 1)` without end is one diagnostic "about
+  `f(65)`", and the build reports `f(64)`; ADR 0142 says about 190 reports of
+  `ty::instantiation-depth` before the change, and `docs/reference.md` says
+  about 200 (no test pins the number). The ADRs are accepted, so the user's to
+  amend. (M6.4a, final review)
