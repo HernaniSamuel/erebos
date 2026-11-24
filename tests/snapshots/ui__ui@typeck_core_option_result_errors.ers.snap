@@ -1,0 +1,168 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_core_option_result_errors.ers
+---
+--- errors ---
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+    ╭─[typeck_core_option_result_errors.ers:13:19]
+ 12 │ struct Written {
+ 13 │     plain: Option([u8]),
+    ·                   ──┬─
+    ·                     ╰── `[u8]` as a type argument
+ 14 │     path: core::Option([u8]),
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+    ╭─[typeck_core_option_result_errors.ers:14:24]
+ 13 │     plain: Option([u8]),
+ 14 │     path: core::Option([u8]),
+    ·                        ──┬─
+    ·                          ╰── `[u8]` as a type argument
+ 15 │     renamed: Maybe([u8]),
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+    ╭─[typeck_core_option_result_errors.ers:15:20]
+ 14 │     path: core::Option([u8]),
+ 15 │     renamed: Maybe([u8]),
+    ·                    ──┬─
+    ·                      ╰── `[u8]` as a type argument
+ 16 │ }
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+ty::reference-position
+
+  × a reference cannot be a type argument
+    ╭─[typeck_core_option_result_errors.ers:18:25]
+ 17 │ 
+ 18 │ fn references(a: Option(&u8), b: core::Option(&u8), c: Maybe(&u8)) {}
+    ·                         ─┬─
+    ·                          ╰── `&u8` is a reference
+ 19 │ fn kinds(a: core::Result(type, u8), b: R(u8, type), c: Result(u8, [u8])) {}
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+ty::reference-position
+
+  × a reference cannot be a type argument
+    ╭─[typeck_core_option_result_errors.ers:18:47]
+ 17 │ 
+ 18 │ fn references(a: Option(&u8), b: core::Option(&u8), c: Maybe(&u8)) {}
+    ·                                               ─┬─
+    ·                                                ╰── `&u8` is a reference
+ 19 │ fn kinds(a: core::Result(type, u8), b: R(u8, type), c: Result(u8, [u8])) {}
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+ty::reference-position
+
+  × a reference cannot be a type argument
+    ╭─[typeck_core_option_result_errors.ers:18:62]
+ 17 │ 
+ 18 │ fn references(a: Option(&u8), b: core::Option(&u8), c: Maybe(&u8)) {}
+    ·                                                              ─┬─
+    ·                                                               ╰── `&u8` is a reference
+ 19 │ fn kinds(a: core::Result(type, u8), b: R(u8, type), c: Result(u8, [u8])) {}
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_core_option_result_errors.ers:19:26]
+ 18 │ fn references(a: Option(&u8), b: core::Option(&u8), c: Maybe(&u8)) {}
+ 19 │ fn kinds(a: core::Result(type, u8), b: R(u8, type), c: Result(u8, [u8])) {}
+    ·                          ──┬─
+    ·                            ╰── `type` as a type argument
+ 20 │ 
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_core_option_result_errors.ers:19:46]
+ 18 │ fn references(a: Option(&u8), b: core::Option(&u8), c: Maybe(&u8)) {}
+ 19 │ fn kinds(a: core::Result(type, u8), b: R(u8, type), c: Result(u8, [u8])) {}
+    ·                                              ──┬─
+    ·                                                ╰── `type` as a type argument
+ 20 │ 
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+    ╭─[typeck_core_option_result_errors.ers:19:67]
+ 18 │ fn references(a: Option(&u8), b: core::Option(&u8), c: Maybe(&u8)) {}
+ 19 │ fn kinds(a: core::Result(type, u8), b: R(u8, type), c: Result(u8, [u8])) {}
+    ·                                                                   ──┬─
+    ·                                                                     ╰── `[u8]` as a type argument
+ 20 │ 
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+    ╭─[typeck_core_option_result_errors.ers:21:21]
+ 20 │ 
+ 21 │ const PLAIN: type = Option([u8]);
+    ·                     ──────┬─────
+    ·                           ╰── `[u8]` as a type argument
+ 22 │ const PATH: type = core::Result(type, u8);
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_core_option_result_errors.ers:22:33]
+ 21 │ const PLAIN: type = Option([u8]);
+ 22 │ const PATH: type = core::Result(type, u8);
+    ·                                 ──┬─
+    ·                                   ╰── `type` as a type argument
+ 23 │ const RENAMED: type = R(u8, [u8]);
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+    ╭─[typeck_core_option_result_errors.ers:23:23]
+ 22 │ const PATH: type = core::Result(type, u8);
+ 23 │ const RENAMED: type = R(u8, [u8]);
+    ·                       ─────┬─────
+    ·                            ╰── `[u8]` as a type argument
+ 24 │ 
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+    ╭─[typeck_core_option_result_errors.ers:29:9]
+ 28 │     let mut t: type = T;
+ 29 │     t = core::Option(t);
+    ·         ───────┬───────
+    ·                ╰── `[u8]` as a type argument
+ 30 │     t = R(t, u8);
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)

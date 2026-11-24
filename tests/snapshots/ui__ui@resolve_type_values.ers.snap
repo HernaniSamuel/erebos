@@ -70,7 +70,7 @@ Hir {
                     vis: Private,
                     ty: Computed(
                         FnId(
-                            59,
+                            61,
                         ),
                     ),
                 },
@@ -80,7 +80,7 @@ Hir {
                     vis: Private,
                     ty: Computed(
                         FnId(
-                            60,
+                            62,
                         ),
                     ),
                 },
@@ -94,7 +94,7 @@ Hir {
                             volatile: false,
                             pointee: Computed(
                                 FnId(
-                                    61,
+                                    63,
                                 ),
                             ),
                         },
@@ -110,7 +110,7 @@ Hir {
                             args: [
                                 Computed(
                                     FnId(
-                                        62,
+                                        64,
                                     ),
                                 ),
                             ],
@@ -264,7 +264,7 @@ Hir {
                     name: "a",
                     ty: Computed(
                         FnId(
-                            63,
+                            65,
                         ),
                     ),
                     mutable: false,
@@ -274,7 +274,7 @@ Hir {
                     name: "b",
                     ty: Computed(
                         FnId(
-                            64,
+                            66,
                         ),
                     ),
                     mutable: false,
@@ -292,7 +292,7 @@ Hir {
                                         volatile: false,
                                         pointee: Computed(
                                             FnId(
-                                                65,
+                                                67,
                                             ),
                                         ),
                                     },
@@ -672,7 +672,7 @@ Hir {
                                 },
                                 Comptime(
                                     FnId(
-                                        66,
+                                        68,
                                     ),
                                 ),
                             ),
@@ -1161,7 +1161,7 @@ Hir {
             span: 417..421,
             ty: Computed(
                 FnId(
-                    59,
+                    61,
                 ),
             ),
             position: Memory(
@@ -1177,7 +1177,7 @@ Hir {
             span: 432..441,
             ty: Computed(
                 FnId(
-                    60,
+                    62,
                 ),
             ),
             position: Memory(
@@ -1193,7 +1193,7 @@ Hir {
             span: 459..463,
             ty: Computed(
                 FnId(
-                    61,
+                    63,
                 ),
             ),
             position: Memory(
@@ -1209,7 +1209,7 @@ Hir {
             span: 482..486,
             ty: Computed(
                 FnId(
-                    62,
+                    64,
                 ),
             ),
             position: Memory(
@@ -1225,7 +1225,7 @@ Hir {
             span: 523..527,
             ty: Computed(
                 FnId(
-                    63,
+                    65,
                 ),
             ),
             position: Variable,
@@ -1235,7 +1235,7 @@ Hir {
             span: 544..554,
             ty: Computed(
                 FnId(
-                    64,
+                    66,
                 ),
             ),
             position: Variable,
@@ -1245,7 +1245,7 @@ Hir {
             span: 585..589,
             ty: Computed(
                 FnId(
-                    65,
+                    67,
                 ),
             ),
             position: Memory(
@@ -1270,7 +1270,7 @@ Hir {
                     args: [
                         Computed(
                             FnId(
-                                62,
+                                64,
                             ),
                         ),
                     ],
@@ -1289,7 +1289,7 @@ Hir {
                                 volatile: false,
                                 pointee: Computed(
                                     FnId(
-                                        65,
+                                        67,
                                     ),
                                 ),
                             },

@@ -1,0 +1,64 @@
+// emit: typeck
+// `Option` and `Result` are functions of `core` (ADR 0139), still the names of
+// built-in types that every module sees. The same functions are also named by
+// a path, `core::Option(u8)`, or through a `use` with another name; what is
+// written means the same type, in a type position and in an expression, so a
+// value of one is passed where the other is expected, and the dump shows
+// `Option(u8)` with nothing of `core`.
+use core::Option as Maybe;
+use core::Result as R;
+
+enum Fault: u8 { Open = 0, Short = 1 }
+
+struct Reading {
+    plain: Option(u8),
+    path: core::Option(u8),
+    renamed: Maybe(u8),
+    outcome: R(u32, Fault),
+}
+
+fn through_path(x: core::Option(u8)) -> Option(u8) { x }
+fn through_use(x: Maybe(u8)) -> core::Option(u8) { x }
+fn plain_to_result(x: Result(u32, Fault)) -> R(u32, Fault) { x }
+fn result_to_plain(x: core::Result(u32, Fault)) -> Result(u32, Fault) { x }
+
+// Matched and built with `.V`, whichever way the type is named.
+fn first(x: Maybe(Fault)) -> core::Option(Fault) {
+    match x {
+        .Some(let f: Fault) => .Some(f),
+        .None => .None,
+    }
+}
+
+// A path to the function in an expression gives the same type: the argument of
+// `size_of`, the value of a constant, and a type function's variable.
+const SIZE: usize = size_of(core::Option(u32));
+const PAIR: type = Maybe(u8);
+fn wrapped(comptime T: type) -> type {
+    let mut t: type = T;
+    t = core::Option(t);
+    t = R(t, Fault);
+    t
+}
+
+comptime {
+    assert(size_of(core::Option(u32)) == size_of(Option(u32)));
+    assert(size_of(R(u8, Fault)) == size_of(Result(u8, Fault)));
+    assert(size_of(Maybe(u16)) == size_of(core::Option(u16)));
+    assert(size_of(wrapped(u8)) == size_of(Result(Option(u8), Fault)));
+    assert(SIZE == 8);
+    assert(size_of(PAIR) == 2);
+}
+
+fn question(x: Maybe(u8)) -> core::Option(u8) {
+    let v: u8 = x?;
+    .Some(v)
+}
+
+fn question_result(x: core::Result(u8, Fault)) -> R(u16, Fault) {
+    let v: u8 = x?;
+    .Ok(v as u16)
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

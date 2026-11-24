@@ -64,3 +64,24 @@ comptime {
     assert(offset_of(PanicInfo, reason) == 16);
     assert(offset_of(PanicInfo, message) == 20);
 }
+
+// --- `Option` and `Result` (ADR 0045, 0139) ----------------------------------
+//
+// The types of a value that may be missing and of one that may have failed.
+// They are functions that make types (ADR 0129): `Option(u8)` is the enum that
+// the first makes with `T` the type `u8`. Their names are built-in types, seen
+// from every module without a path (`core::Option` names the same function
+// too); no program has an item, a module or a `use` with either name. A call
+// of either keeps a form of its own (ADR 0139): its arguments are types, so
+// the compiler checks them where the program writes them, and makes the type
+// itself, so that nothing in these bodies is evaluated and no diagnostic
+// points here. A value is copy when each type it holds is.
+pub fn Option(comptime T: type) -> type {
+    #[copy(is_copy(T))]
+    enum: u8 { None = 0, Some(T) = 1 }
+}
+
+pub fn Result(comptime T: type, comptime E: type) -> type {
+    #[copy(is_copy(T) && is_copy(E))]
+    enum: u8 { Ok(T) = 0, Err(E) = 1 }
+}

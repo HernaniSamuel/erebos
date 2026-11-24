@@ -1,0 +1,100 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_core_option_result.ers
+---
+--- typeck ---
+struct Reading { plain: Option(u8) at 0, path: Option(u8) at 2, renamed: Option(u8) at 4, outcome: Result(u32, Fault) at 8 } size 16, align 4
+enum Fault: u8 { Open = 0, Short = 1 }
+enum Option(Fault): u8 { None = 0, Some(Fault at 1) = 1 } size 2, align 1
+enum Option(u16): u8 { None = 0, Some(u16 at 2) = 1 } size 4, align 2
+enum Option(u32): u8 { None = 0, Some(u32 at 4) = 1 } size 8, align 4
+enum Option(u8): u8 { None = 0, Some(u8 at 1) = 1 } size 2, align 1
+enum Result(Option(u8), Fault): u8 { Ok(Option(u8) at 1) = 0, Err(Fault at 1) = 1 } size 3, align 1
+enum Result(u16, Fault): u8 { Ok(u16 at 2) = 0, Err(Fault at 1) = 1 } size 4, align 2
+enum Result(u32, Fault): u8 { Ok(u32 at 4) = 0, Err(Fault at 1) = 1 } size 8, align 4
+enum Result(u8, Fault): u8 { Ok(u8 at 1) = 0, Err(Fault at 1) = 1 } size 2, align 1
+fn through_path(x: Option(u8)) -> Option(u8)
+    expr 0 local x 711..712: Option(u8)
+fn through_use(x: Option(u8)) -> Option(u8)
+    expr 1 local x 766..767: Option(u8)
+fn plain_to_result(x: Result(u32, Fault)) -> Result(u32, Fault)
+    expr 2 local x 831..832: Result(u32, Fault)
+fn result_to_plain(x: Result(u32, Fault)) -> Result(u32, Fault)
+    expr 3 local x 907..908: Result(u32, Fault)
+fn first(x: Option(Fault)) -> Option(Fault)
+    let f: Fault
+    expr 4 match 1032..1112: Option(Fault)
+    expr 5 local x 1038..1039: Option(Fault)
+    expr 6 variant .Some (Option(Fault)::Some) 1073..1081: Option(Fault)
+    expr 7 local f 1079..1080: Fault
+    expr 8 variant .None (Option(Fault)::None) 1100..1105: Option(Fault)
+fn wrapped(u8)() -> type
+    let mut t: type
+    expr 9 comptime param T 1406..1407: type
+    expr 10 assign 1413..1432: ()
+    expr 11 local t 1413..1414: type
+    expr 12 type Option 1417..1432: type
+    expr 13 local t 1430..1431: type
+    expr 14 assign 1438..1453: ()
+    expr 15 local t 1438..1439: type
+    expr 16 type Result 1442..1453: type
+    expr 17 local t 1444..1445: type
+    expr 18 type Fault 1447..1452: type
+    expr 19 local t 1459..1460: type
+fn question(x: Option(u8)) -> Option(u8)
+    let v: u8
+    expr 20 try 1861..1863: u8
+    expr 21 local x 1861..1862: Option(u8)
+    expr 22 variant .Some (Option(u8)::Some) 1869..1877: Option(u8)
+    expr 23 local v 1875..1876: u8
+fn question_result(x: Result(u8, Fault)) -> Result(u16, Fault)
+    let v: u8
+    expr 24 try 1963..1965: u8
+    expr 25 local x 1963..1964: Result(u8, Fault)
+    expr 26 variant .Ok (Result(u16, Fault)::Ok) 1971..1984: Result(u16, Fault)
+    expr 27 as u16 1975..1983: u16
+    expr 28 local v 1975..1976: u8
+entry fn main() -> !
+    expr 29 loop 2011..2018: !
+panic fn on_panic() -> !
+    expr 30 loop 2048..2055: !
+comptime fn SIZE() -> usize
+    expr 31 size_of(Option(u32)) 1287..1313: usize
+comptime fn PAIR() -> type
+    expr 32 type Option 1334..1343: type
+    expr 33 type u8 1340..1342: type
+comptime fn comptime() -> ()
+    expr 34 assert 1479..1537: ()
+    expr 35 binary == 1486..1536: bool
+    expr 36 size_of(Option(u32)) 1486..1512: usize
+    expr 37 size_of(Option(u32)) 1516..1536: usize
+    expr 38 assert 1543..1602: ()
+    expr 39 binary == 1550..1601: bool
+    expr 40 size_of(Result(u8, Fault)) 1550..1571: usize
+    expr 41 size_of(Result(u8, Fault)) 1575..1601: usize
+    expr 42 assert 1608..1665: ()
+    expr 43 binary == 1615..1664: bool
+    expr 44 size_of(Option(u16)) 1615..1634: usize
+    expr 45 size_of(Option(u16)) 1638..1664: usize
+    expr 46 assert 1671..1737: ()
+    expr 47 binary == 1678..1736: bool
+    expr 48 size_of(_) 1678..1698: usize
+    expr 51 size_of(Result(Option(u8), Fault)) 1702..1736: usize
+    expr 52 assert 1743..1760: ()
+    expr 53 binary == 1750..1759: bool
+    expr 54 const SIZE 1750..1754: usize
+    expr 55 int 8 1758..1759: usize
+    expr 56 assert 1766..1792: ()
+    expr 57 binary == 1773..1791: bool
+    expr 58 size_of(_) 1773..1786: usize
+    expr 60 int 2 1790..1791: usize
+comptime fn Fault::Open() -> u8
+    expr 61 int 0 519..520: u8
+comptime fn Fault::Short() -> u8
+    expr 62 int 1 530..531: u8
+comptime fn type() -> type
+    expr 50 call 1686..1697: type
+    expr 49 type u8 1694..1696: type
+comptime fn type() -> type
+    expr 59 const PAIR 1781..1785: type

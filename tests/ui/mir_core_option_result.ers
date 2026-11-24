@@ -1,0 +1,35 @@
+// emit: mir
+// `Option` and `Result` named by a path or through a `use` (ADR 0139) are the
+// types the plain names are: one value of each, built, matched and passed on
+// with `?`, and the MIR shows nothing of `core::Option` or `core::Result`.
+use core::Option as Maybe;
+use core::Result as R;
+
+enum Fault: u8 { Open = 0, Short = 1 }
+
+fn parse(x: u8) -> core::Result(u8, Fault) {
+    if x == 0 {
+        return .Err(.Open);
+    }
+    .Ok(x)
+}
+
+fn double(x: u8) -> R(u8, Fault) {
+    let v: u8 = parse(x)?;
+    .Ok(v + v)
+}
+
+fn find(x: u8) -> Maybe(u8) {
+    match double(x) {
+        .Ok(let v: u8) => .Some(v),
+        .Err(_) => .None,
+    }
+}
+
+fn through(x: u8) -> Option(u8) {
+    let v: u8 = find(x)?;
+    .Some(v)
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

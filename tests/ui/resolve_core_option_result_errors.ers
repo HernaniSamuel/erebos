@@ -1,0 +1,42 @@
+// emit: hir
+// `Option` and `Result` are functions of `core` (ADR 0139), and also names of
+// built-in types, so no item, module or `use` of the program has either name:
+// `use core::Option;` is `resolve::duplicate-type`, as an item is. Through
+// `use core::Result as R;` and `core::Option` the counts are those of the
+// plain names (`resolve::type-argument-count`): in a type position and in an
+// expression, with too many arguments, too few, none, or no parentheses.
+use core::Option;
+use core::Result;
+use core::Option as Maybe;
+use core::Result as R;
+
+struct Counts {
+    a: core::Option(u8, u8),
+    b: core::Option(),
+    c: core::Option,
+    d: core::Result(u32),
+    e: Maybe(u8, u8),
+    f: Maybe,
+    g: R(u32),
+    h: R,
+    i: R(u32, u8, u8),
+    j: core::Result(Unknown, u8),
+}
+
+const A: type = core::Option(u8, u8);
+const B: type = core::Result();
+const C: type = Maybe();
+const D: type = R(u8);
+const E: type = R(u8, Unknown);
+
+fn calls() {
+    let a: type = core::Option(u8, u8);
+    let b: type = core::Result();
+    let c: type = Maybe();
+    let d: type = R(u8);
+    let e: type = R(u8, Unknown);
+    let f: type = core::Result(u8, u8, u8);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

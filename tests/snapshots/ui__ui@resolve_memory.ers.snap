@@ -420,7 +420,7 @@ Hir {
                     size: (
                         Comptime(
                             FnId(
-                                54,
+                                56,
                             ),
                         ),
                         424..432,
@@ -439,7 +439,7 @@ Hir {
                     size: (
                         Comptime(
                             FnId(
-                                55,
+                                57,
                             ),
                         ),
                         483..491,
@@ -462,7 +462,7 @@ Hir {
             stack_size: (
                 Comptime(
                     FnId(
-                        56,
+                        58,
                     ),
                 ),
                 364..371,

@@ -89,12 +89,12 @@ Hir {
                         ty: Array(
                             Computed(
                                 FnId(
-                                    72,
+                                    74,
                                 ),
                             ),
                             Comptime(
                                 FnId(
-                                    73,
+                                    75,
                                 ),
                             ),
                         ),
@@ -125,7 +125,7 @@ Hir {
                                 volatile: false,
                                 pointee: Computed(
                                     FnId(
-                                        74,
+                                        76,
                                     ),
                                 ),
                             },
@@ -141,7 +141,7 @@ Hir {
                                 volatile: false,
                                 pointee: Computed(
                                     FnId(
-                                        75,
+                                        77,
                                     ),
                                 ),
                             },
@@ -157,7 +157,7 @@ Hir {
                             ),
                             Comptime(
                                 FnId(
-                                    76,
+                                    78,
                                 ),
                             ),
                         ),
@@ -213,7 +213,7 @@ Hir {
                         payload: [],
                         value: Comptime(
                             FnId(
-                                77,
+                                79,
                             ),
                         ),
                     },
@@ -229,14 +229,14 @@ Hir {
                                 ),
                                 ty: Computed(
                                     FnId(
-                                        78,
+                                        80,
                                     ),
                                 ),
                             },
                         ],
                         value: Comptime(
                             FnId(
-                                79,
+                                81,
                             ),
                         ),
                     },
@@ -252,7 +252,7 @@ Hir {
                                 ),
                                 ty: Computed(
                                     FnId(
-                                        80,
+                                        82,
                                     ),
                                 ),
                             },
@@ -266,7 +266,7 @@ Hir {
                                         volatile: false,
                                         pointee: Computed(
                                             FnId(
-                                                81,
+                                                83,
                                             ),
                                         ),
                                     },
@@ -275,7 +275,7 @@ Hir {
                         ],
                         value: Comptime(
                             FnId(
-                                82,
+                                84,
                             ),
                         ),
                     },
@@ -338,7 +338,7 @@ Hir {
                                 volatile: false,
                                 pointee: Computed(
                                     FnId(
-                                        83,
+                                        85,
                                     ),
                                 ),
                             },
@@ -378,7 +378,7 @@ Hir {
                         vis: Pub,
                         ty: Computed(
                             FnId(
-                                84,
+                                86,
                             ),
                         ),
                     },
@@ -388,7 +388,7 @@ Hir {
                         vis: Pub,
                         ty: Computed(
                             FnId(
-                                85,
+                                87,
                             ),
                         ),
                     },
@@ -402,7 +402,7 @@ Hir {
                             ),
                             Comptime(
                                 FnId(
-                                    86,
+                                    88,
                                 ),
                             ),
                         ),
@@ -449,7 +449,7 @@ Hir {
                     (
                         Comptime(
                             FnId(
-                                87,
+                                89,
                             ),
                         ),
                         1425..1426,
@@ -535,7 +535,7 @@ Hir {
                         payload: [],
                         value: Comptime(
                             FnId(
-                                88,
+                                90,
                             ),
                         ),
                     },
@@ -551,14 +551,14 @@ Hir {
                                 ),
                                 ty: Computed(
                                     FnId(
-                                        89,
+                                        91,
                                     ),
                                 ),
                             },
                         ],
                         value: Comptime(
                             FnId(
-                                90,
+                                92,
                             ),
                         ),
                     },
@@ -658,7 +658,7 @@ Hir {
                         payload: [],
                         value: Comptime(
                             FnId(
-                                91,
+                                93,
                             ),
                         ),
                     },
@@ -674,14 +674,14 @@ Hir {
                                 ),
                                 ty: Computed(
                                     FnId(
-                                        92,
+                                        94,
                                     ),
                                 ),
                             },
                         ],
                         value: Comptime(
                             FnId(
-                                93,
+                                95,
                             ),
                         ),
                     },
@@ -1485,7 +1485,7 @@ Hir {
             is_unsafe: false,
             ret: Computed(
                 FnId(
-                    95,
+                    97,
                 ),
             ),
             ret_span: Some(
@@ -1544,7 +1544,7 @@ Hir {
                 FnOwner {
                     ty: Computed(
                         FnId(
-                            94,
+                            96,
                         ),
                     ),
                     receiver: None,
@@ -1600,7 +1600,7 @@ Hir {
                             volatile: false,
                             referent: Computed(
                                 FnId(
-                                    96,
+                                    98,
                                 ),
                             ),
                         },
@@ -1712,7 +1712,7 @@ Hir {
                 FnOwner {
                     ty: Computed(
                         FnId(
-                            96,
+                            98,
                         ),
                     ),
                     receiver: Some(
@@ -1770,7 +1770,7 @@ Hir {
                             volatile: false,
                             referent: Computed(
                                 FnId(
-                                    97,
+                                    99,
                                 ),
                             ),
                         },
@@ -1848,7 +1848,7 @@ Hir {
                 FnOwner {
                     ty: Computed(
                         FnId(
-                            97,
+                            99,
                         ),
                     ),
                     receiver: Some(
@@ -1902,7 +1902,7 @@ Hir {
                     name: "self",
                     ty: Computed(
                         FnId(
-                            98,
+                            100,
                         ),
                     ),
                     mutable: false,
@@ -1974,7 +1974,7 @@ Hir {
                 FnOwner {
                     ty: Computed(
                         FnId(
-                            98,
+                            100,
                         ),
                     ),
                     receiver: Some(
@@ -2013,7 +2013,7 @@ Hir {
             is_unsafe: false,
             ret: Computed(
                 FnId(
-                    100,
+                    102,
                 ),
             ),
             ret_span: Some(
@@ -2058,7 +2058,7 @@ Hir {
                 FnOwner {
                     ty: Computed(
                         FnId(
-                            99,
+                            101,
                         ),
                     ),
                     receiver: None,
@@ -2092,7 +2092,7 @@ Hir {
             is_unsafe: false,
             ret: Computed(
                 FnId(
-                    103,
+                    105,
                 ),
             ),
             ret_span: Some(
@@ -2110,7 +2110,7 @@ Hir {
                     name: "v",
                     ty: Computed(
                         FnId(
-                            102,
+                            104,
                         ),
                     ),
                     mutable: false,
@@ -2161,7 +2161,7 @@ Hir {
                 FnOwner {
                     ty: Computed(
                         FnId(
-                            101,
+                            103,
                         ),
                     ),
                     receiver: None,
@@ -2195,7 +2195,7 @@ Hir {
             is_unsafe: false,
             ret: Computed(
                 FnId(
-                    105,
+                    107,
                 ),
             ),
             ret_span: Some(
@@ -2245,7 +2245,7 @@ Hir {
                 FnOwner {
                     ty: Computed(
                         FnId(
-                            104,
+                            106,
                         ),
                     ),
                     receiver: None,
@@ -4132,7 +4132,7 @@ Hir {
             span: 528..529,
             ty: Computed(
                 FnId(
-                    72,
+                    74,
                 ),
             ),
             position: Memory(
@@ -4148,7 +4148,7 @@ Hir {
             span: 603..607,
             ty: Computed(
                 FnId(
-                    74,
+                    76,
                 ),
             ),
             position: Memory(
@@ -4164,7 +4164,7 @@ Hir {
             span: 631..641,
             ty: Computed(
                 FnId(
-                    75,
+                    77,
                 ),
             ),
             position: Memory(
@@ -4180,7 +4180,7 @@ Hir {
             span: 784..785,
             ty: Computed(
                 FnId(
-                    78,
+                    80,
                 ),
             ),
             position: Memory(
@@ -4196,7 +4196,7 @@ Hir {
             span: 805..806,
             ty: Computed(
                 FnId(
-                    80,
+                    82,
                 ),
             ),
             position: Memory(
@@ -4212,7 +4212,7 @@ Hir {
             span: 815..819,
             ty: Computed(
                 FnId(
-                    81,
+                    83,
                 ),
             ),
             position: Memory(
@@ -4228,7 +4228,7 @@ Hir {
             span: 943..947,
             ty: Computed(
                 FnId(
-                    83,
+                    85,
                 ),
             ),
             position: Memory(
@@ -4244,7 +4244,7 @@ Hir {
             span: 1102..1103,
             ty: Computed(
                 FnId(
-                    84,
+                    86,
                 ),
             ),
             position: Memory(
@@ -4260,7 +4260,7 @@ Hir {
             span: 1129..1130,
             ty: Computed(
                 FnId(
-                    85,
+                    87,
                 ),
             ),
             position: Memory(
@@ -4276,7 +4276,7 @@ Hir {
             span: 1620..1621,
             ty: Computed(
                 FnId(
-                    89,
+                    91,
                 ),
             ),
             position: Memory(
@@ -4292,7 +4292,7 @@ Hir {
             span: 2494..2495,
             ty: Computed(
                 FnId(
-                    92,
+                    94,
                 ),
             ),
             position: Memory(
@@ -4308,7 +4308,7 @@ Hir {
             span: 2044..2048,
             ty: Computed(
                 FnId(
-                    95,
+                    97,
                 ),
             ),
             position: Return,
@@ -4318,7 +4318,7 @@ Hir {
             span: 2527..2531,
             ty: Computed(
                 FnId(
-                    100,
+                    102,
                 ),
             ),
             position: Return,
@@ -4328,7 +4328,7 @@ Hir {
             span: 2584..2585,
             ty: Computed(
                 FnId(
-                    102,
+                    104,
                 ),
             ),
             position: Parameter,
@@ -4338,7 +4338,7 @@ Hir {
             span: 2590..2594,
             ty: Computed(
                 FnId(
-                    103,
+                    105,
                 ),
             ),
             position: Return,
@@ -4348,7 +4348,7 @@ Hir {
             span: 2710..2714,
             ty: Computed(
                 FnId(
-                    105,
+                    107,
                 ),
             ),
             position: Return,

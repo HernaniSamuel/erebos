@@ -1,0 +1,735 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/hir_core_option_result.ers
+---
+--- hir ---
+Hir {
+    modules: [
+        ModuleDef {
+            name: "",
+            path: "",
+            name_span: None,
+            parent: None,
+            vis: Pub,
+        },
+    ],
+    structs: [],
+    bit_structs: [],
+    enums: [
+        EnumDef {
+            name: "Fault",
+            name_span: Some(
+                279..284,
+            ),
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            reachable: [
+                ModuleId(
+                    0,
+                ),
+            ],
+            ty: EnumTy {
+                id: EnumId(
+                    0,
+                ),
+                name: "Fault",
+                int: U8,
+                payloads: false,
+            },
+            variants: [
+                VariantDef {
+                    name: "Open",
+                    span: Some(
+                        291..295,
+                    ),
+                    payload: [],
+                    value: Comptime(
+                        FnId(
+                            6,
+                        ),
+                    ),
+                },
+            ],
+            copy: None,
+            fns: [],
+        },
+    ],
+    fns: [
+        Fn {
+            name: "plain",
+            path: "plain",
+            symbol: Some(
+                "plain",
+            ),
+            name_span: 306..311,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Applied(
+                Applied {
+                    builtin: Result,
+                    args: [
+                        Int(
+                            U8,
+                        ),
+                        Enum(
+                            EnumTy {
+                                id: EnumId(
+                                    0,
+                                ),
+                                name: "Fault",
+                                int: U8,
+                                payloads: false,
+                            },
+                        ),
+                    ],
+                },
+            ),
+            ret_span: Some(
+                330..347,
+            ),
+            param_count: 1,
+            locals: [
+                Local {
+                    name: "x",
+                    ty: Applied(
+                        Applied {
+                            builtin: Option,
+                            args: [
+                                Int(
+                                    U8,
+                                ),
+                            ],
+                        },
+                    ),
+                    mutable: false,
+                    span: 312..313,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                0,
+                            ),
+                            kind: ContextVariant(
+                                "Ok",
+                                351..353,
+                                Some(
+                                    [
+                                        Expr {
+                                            id: ExprId(
+                                                1,
+                                            ),
+                                            kind: Int(
+                                                0,
+                                            ),
+                                            span: 354..355,
+                                        },
+                                    ],
+                                ),
+                            ),
+                            span: 350..356,
+                        },
+                    ),
+                    span: 348..358,
+                },
+            ),
+            span: 303..358,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "path",
+            path: "path",
+            symbol: Some(
+                "path",
+            ),
+            name_span: 362..366,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Applied(
+                Applied {
+                    builtin: Result,
+                    args: [
+                        Int(
+                            U8,
+                        ),
+                        Enum(
+                            EnumTy {
+                                id: EnumId(
+                                    0,
+                                ),
+                                name: "Fault",
+                                int: U8,
+                                payloads: false,
+                            },
+                        ),
+                    ],
+                },
+            ),
+            ret_span: Some(
+                391..414,
+            ),
+            param_count: 1,
+            locals: [
+                Local {
+                    name: "x",
+                    ty: Applied(
+                        Applied {
+                            builtin: Option,
+                            args: [
+                                Int(
+                                    U8,
+                                ),
+                            ],
+                        },
+                    ),
+                    mutable: false,
+                    span: 367..368,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                2,
+                            ),
+                            kind: ContextVariant(
+                                "Ok",
+                                418..420,
+                                Some(
+                                    [
+                                        Expr {
+                                            id: ExprId(
+                                                3,
+                                            ),
+                                            kind: Int(
+                                                0,
+                                            ),
+                                            span: 421..422,
+                                        },
+                                    ],
+                                ),
+                            ),
+                            span: 417..423,
+                        },
+                    ),
+                    span: 415..425,
+                },
+            ),
+            span: 359..425,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "renamed",
+            path: "renamed",
+            symbol: Some(
+                "renamed",
+            ),
+            name_span: 429..436,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Applied(
+                Applied {
+                    builtin: Result,
+                    args: [
+                        Int(
+                            U8,
+                        ),
+                        Enum(
+                            EnumTy {
+                                id: EnumId(
+                                    0,
+                                ),
+                                name: "Fault",
+                                int: U8,
+                                payloads: false,
+                            },
+                        ),
+                    ],
+                },
+            ),
+            ret_span: Some(
+                455..467,
+            ),
+            param_count: 1,
+            locals: [
+                Local {
+                    name: "x",
+                    ty: Applied(
+                        Applied {
+                            builtin: Option,
+                            args: [
+                                Int(
+                                    U8,
+                                ),
+                            ],
+                        },
+                    ),
+                    mutable: false,
+                    span: 437..438,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                4,
+                            ),
+                            kind: ContextVariant(
+                                "Ok",
+                                471..473,
+                                Some(
+                                    [
+                                        Expr {
+                                            id: ExprId(
+                                                5,
+                                            ),
+                                            kind: Int(
+                                                0,
+                                            ),
+                                            span: 474..475,
+                                        },
+                                    ],
+                                ),
+                            ),
+                            span: 470..476,
+                        },
+                    ),
+                    span: 468..478,
+                },
+            ),
+            span: 426..478,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "main",
+            path: "main",
+            symbol: Some(
+                "main",
+            ),
+            name_span: 540..544,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Entry,
+            is_unsafe: false,
+            ret: Never,
+            ret_span: Some(
+                550..551,
+            ),
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                6,
+                            ),
+                            kind: Loop(
+                                Block {
+                                    stmts: [],
+                                    tail: None,
+                                    span: 559..561,
+                                },
+                            ),
+                            span: 554..561,
+                        },
+                    ),
+                    span: 552..563,
+                },
+            ),
+            span: 531..563,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "on_panic",
+            path: "on_panic",
+            symbol: Some(
+                "on_panic",
+            ),
+            name_span: 573..581,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Panic,
+            is_unsafe: false,
+            ret: Never,
+            ret_span: Some(
+                587..588,
+            ),
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                7,
+                            ),
+                            kind: Loop(
+                                Block {
+                                    stmts: [],
+                                    tail: None,
+                                    span: 596..598,
+                                },
+                            ),
+                            span: 591..598,
+                        },
+                    ),
+                    span: 589..600,
+                },
+            ),
+            span: 564..600,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "WRAPPED",
+            path: "WRAPPED",
+            symbol: None,
+            name_span: 486..493,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Type,
+            ret_span: Some(
+                495..499,
+            ),
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                8,
+                            ),
+                            kind: AppliedTy(
+                                Option,
+                                [
+                                    Expr {
+                                        id: ExprId(
+                                            9,
+                                        ),
+                                        kind: AppliedTy(
+                                            Result,
+                                            [
+                                                Expr {
+                                                    id: ExprId(
+                                                        10,
+                                                    ),
+                                                    kind: TypeValue(
+                                                        Int(
+                                                            U8,
+                                                        ),
+                                                    ),
+                                                    span: 517..519,
+                                                },
+                                                Expr {
+                                                    id: ExprId(
+                                                        11,
+                                                    ),
+                                                    kind: TypeValue(
+                                                        Enum(
+                                                            EnumTy {
+                                                                id: EnumId(
+                                                                    0,
+                                                                ),
+                                                                name: "Fault",
+                                                                int: U8,
+                                                                payloads: false,
+                                                            },
+                                                        ),
+                                                    ),
+                                                    span: 521..526,
+                                                },
+                                            ],
+                                        ),
+                                        span: 515..527,
+                                    },
+                                ],
+                            ),
+                            span: 502..528,
+                        },
+                    ),
+                    span: 502..528,
+                },
+            ),
+            span: 480..529,
+            runtime: false,
+            comptime: Some(
+                Const(
+                    ConstId(
+                        0,
+                    ),
+                ),
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "Fault::Open",
+            path: "Fault::Open",
+            symbol: None,
+            name_span: 291..295,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Int(
+                U8,
+            ),
+            ret_span: Some(
+                286..288,
+            ),
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                12,
+                            ),
+                            kind: Int(
+                                0,
+                            ),
+                            span: 298..299,
+                        },
+                    ),
+                    span: 298..299,
+                },
+            ),
+            span: 291..299,
+            runtime: false,
+            comptime: Some(
+                Discriminant(
+                    EnumId(
+                        0,
+                    ),
+                    0,
+                ),
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+    ],
+    consts: [
+        ConstDef {
+            name: "WRAPPED",
+            path: "WRAPPED",
+            name_span: 486..493,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            ty: Type,
+            init: FnId(
+                5,
+            ),
+        },
+    ],
+    statics: [],
+    comptime_blocks: [],
+    memory: None,
+    peripheral_types: [],
+    peripherals: [],
+    never_in_memory: [],
+    types_in_memory: [],
+    computed_uses: [],
+    unsized_types: [],
+    peripherals_by_value: [],
+    volatile_peripherals: [],
+    applications: [
+        (
+            330..347,
+            Applied(
+                Applied {
+                    builtin: Result,
+                    args: [
+                        Int(
+                            U8,
+                        ),
+                        Enum(
+                            EnumTy {
+                                id: EnumId(
+                                    0,
+                                ),
+                                name: "Fault",
+                                int: U8,
+                                payloads: false,
+                            },
+                        ),
+                    ],
+                },
+            ),
+        ),
+        (
+            315..325,
+            Applied(
+                Applied {
+                    builtin: Option,
+                    args: [
+                        Int(
+                            U8,
+                        ),
+                    ],
+                },
+            ),
+        ),
+        (
+            391..414,
+            Applied(
+                Applied {
+                    builtin: Result,
+                    args: [
+                        Int(
+                            U8,
+                        ),
+                        Enum(
+                            EnumTy {
+                                id: EnumId(
+                                    0,
+                                ),
+                                name: "Fault",
+                                int: U8,
+                                payloads: false,
+                            },
+                        ),
+                    ],
+                },
+            ),
+        ),
+        (
+            370..386,
+            Applied(
+                Applied {
+                    builtin: Option,
+                    args: [
+                        Int(
+                            U8,
+                        ),
+                    ],
+                },
+            ),
+        ),
+        (
+            455..467,
+            Applied(
+                Applied {
+                    builtin: Result,
+                    args: [
+                        Int(
+                            U8,
+                        ),
+                        Enum(
+                            EnumTy {
+                                id: EnumId(
+                                    0,
+                                ),
+                                name: "Fault",
+                                int: U8,
+                                payloads: false,
+                            },
+                        ),
+                    ],
+                },
+            ),
+        ),
+        (
+            440..450,
+            Applied(
+                Applied {
+                    builtin: Option,
+                    args: [
+                        Int(
+                            U8,
+                        ),
+                    ],
+                },
+            ),
+        ),
+    ],
+    entry: FnId(
+        3,
+    ),
+    panic: FnId(
+        4,
+    ),
+    expr_count: 13,
+}

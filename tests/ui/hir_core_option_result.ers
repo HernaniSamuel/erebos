@@ -1,0 +1,17 @@
+// emit: hir
+// The dump of a program that uses `Option` and `Result` (ADR 0139), by their
+// names, by `core::` and through a `use`: the call is the same form, and
+// nothing of `core` is shown, neither the two functions nor the enums they
+// make.
+use core::Result as R;
+
+enum Fault: u8 { Open = 0 }
+
+fn plain(x: Option(u8)) -> Result(u8, Fault) { .Ok(0) }
+fn path(x: core::Option(u8)) -> core::Result(u8, Fault) { .Ok(0) }
+fn renamed(x: Option(u8)) -> R(u8, Fault) { .Ok(0) }
+
+const WRAPPED: type = core::Option(R(u8, Fault));
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

@@ -768,6 +768,37 @@ impl Lowerer<'_> {
         None
     }
 
+    /// The call `path(args)` of `builtin`, `Option` or `Result`, written at
+    /// `span` as the expression `id`, with types written as expressions as
+    /// arguments (ADR 0045, 0125). A count that is not its arity is
+    /// `resolve::type-argument-count`, whichever way the function is named.
+    fn applied_call(
+        &mut self,
+        id: ExprId,
+        span: Span,
+        path: &ast::Path,
+        builtin: BuiltinEnum,
+        args: &[ast::Expr],
+    ) -> Expr {
+        if args.len() != builtin.arity() {
+            self.type_argument_count(span, path, Some(builtin), args.len());
+            for arg in args {
+                self.expr(arg);
+            }
+            return Expr {
+                id,
+                kind: ExprKind::Unit,
+                span,
+            };
+        }
+        let args = args.iter().map(|arg| self.expr(arg)).collect();
+        Expr {
+            id,
+            kind: ExprKind::AppliedTy(builtin, args),
+            span,
+        }
+    }
+
     pub(super) fn expr(&mut self, expr: &ast::Expr) -> Expr {
         let id = ExprId(self.next_expr);
         self.next_expr += 1;
@@ -897,24 +928,19 @@ impl Lowerer<'_> {
                     && let Some(builtin) = BuiltinEnum::from_name(&name.name)
                     && self.find_local(&name.name).is_none() =>
             {
-                if args.len() != builtin.arity() {
-                    self.type_argument_count(expr.span, path, Some(builtin), args.len());
-                    for arg in args {
-                        self.expr(arg);
-                    }
-                    return Expr {
-                        id,
-                        kind: ExprKind::Unit,
-                        span: expr.span,
-                    };
-                }
-                let args = args.iter().map(|arg| self.expr(arg)).collect();
-                ExprKind::AppliedTy(builtin, args)
+                return self.applied_call(id, expr.span, path, builtin, args);
             }
             // A function's arguments, or the values of a variant's payload
             // (ADR 0039), which type checking counts.
             ast::ExprKind::Call(path, args) => {
                 let callee = self.resolve_fn(path);
+                // `core::Option(e)`, or the name a `use` gives it: the same
+                // call as `Option(e)` (ADR 0139).
+                if let Some(Callee::Fn(callee)) = callee
+                    && let Some(builtin) = self.builtin_enum_of(callee)
+                {
+                    return self.applied_call(id, expr.span, path, builtin, args);
+                }
                 let args = args.iter().map(|arg| self.expr(arg)).collect();
                 match callee {
                     Some(Callee::Fn(callee)) => ExprKind::Call { callee, args },

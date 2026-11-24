@@ -1,0 +1,40 @@
+// emit: typeck
+// An argument of `Option` or `Result` must be a type a payload may have
+// (ADR 0045, 0139), and is reported at the argument, with the code and the
+// words it has for the plain name, whether the function is named `Option`,
+// `core::Option` or through a `use` (ADR 0139): `ty::unsized` for `[T]`,
+// `ty::type-in-memory` for `type`, `ty::reference-position` for a reference.
+// The type is then `{error}` and its uses report nothing more. A call in an
+// expression is the same as one in a type position.
+use core::Option as Maybe;
+use core::Result as R;
+
+struct Written {
+    plain: Option([u8]),
+    path: core::Option([u8]),
+    renamed: Maybe([u8]),
+}
+
+fn references(a: Option(&u8), b: core::Option(&u8), c: Maybe(&u8)) {}
+fn kinds(a: core::Result(type, u8), b: R(u8, type), c: Result(u8, [u8])) {}
+
+const PLAIN: type = Option([u8]);
+const PATH: type = core::Result(type, u8);
+const RENAMED: type = R(u8, [u8]);
+
+// In an expression, the argument is any expression of type `type`; one that
+// names a type of the program is judged where it is evaluated.
+fn made(comptime T: type) -> type {
+    let mut t: type = T;
+    t = core::Option(t);
+    t = R(t, u8);
+    t
+}
+
+comptime {
+    assert(size_of(made(u8)) == 3);
+    assert(size_of(made([u8])) == 3);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

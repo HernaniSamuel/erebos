@@ -405,21 +405,7 @@ impl Lowerer<'_> {
                 return Ty::Bool;
             }
             if let Some(builtin) = BuiltinEnum::from_name(&name.name) {
-                self.diags.push(
-                    Diagnostic::error(
-                        "resolve::type-argument-count",
-                        format!(
-                            "`{}` takes {}, written in parentheses",
-                            name.name,
-                            type_arguments(builtin.arity())
-                        ),
-                    )
-                    .label(name.span, "written without them")
-                    .help(format!(
-                        "write the types it holds, as in `{}` (ADR 0045)",
-                        builtin.written()
-                    )),
-                );
+                self.without_arguments(name.span, &name.name, builtin);
                 return Ty::Error;
             }
             if let Some(int) = IntTy::from_name(&name.name) {
@@ -427,6 +413,12 @@ impl Lowerer<'_> {
             }
         }
         match self.lookup_path(path) {
+            // `core::Option` and `use core::Result as R;` name the same
+            // functions as the built-in names do (ADR 0139).
+            Named::Item(Def::Fn(id)) if let Some(builtin) = self.builtin_enum_of(id) => {
+                self.without_arguments(path.span, &written(path), builtin);
+                Ty::Error
+            }
             Named::Item(Def::Struct(id)) => Ty::Struct(self.struct_tys[id.0 as usize]),
             Named::Item(Def::BitStruct(id)) => Ty::BitStruct(self.bit_struct_tys[id.0 as usize]),
             Named::Item(Def::Enum(id)) => Ty::Enum(self.enum_tys[id.0 as usize]),
@@ -461,6 +453,38 @@ impl Lowerer<'_> {
         }
     }
 
+    /// The built-in enum that the function `id` makes, if it is `core::Option`
+    /// or `core::Result`: what a path to either names, as the plain name does
+    /// (ADR 0139).
+    pub(super) fn builtin_enum_of(&self, id: hir::FnId) -> Option<BuiltinEnum> {
+        if id == self.option_fn {
+            Some(BuiltinEnum::Option)
+        } else if id == self.result_fn {
+            Some(BuiltinEnum::Result)
+        } else {
+            None
+        }
+    }
+
+    /// `resolve::type-argument-count` for `builtin`, named `name` at `span`
+    /// where a type is written, with no arguments: `Option`, `core::Result`.
+    fn without_arguments(&mut self, span: Span, name: &str, builtin: BuiltinEnum) {
+        self.diags.push(
+            Diagnostic::error(
+                "resolve::type-argument-count",
+                format!(
+                    "`{name}` takes {}, written in parentheses",
+                    type_arguments(builtin.arity())
+                ),
+            )
+            .label(span, "written without them")
+            .help(format!(
+                "write the types it holds, as in `{}` (ADR 0045)",
+                builtin.written()
+            )),
+        );
+    }
+
     /// The type that the body computing `kind`, written at `path`, is the
     /// value of (ADR 0125).
     fn computed_path(&mut self, path: &ast::Path, kind: ExprKind) -> Ty {
@@ -487,32 +511,9 @@ impl Lowerer<'_> {
 
     /// [`Lowerer::applied_ty`] for the type written at `span`.
     fn applied_at(&mut self, span: Span, path: &ast::Path, args: &[ast::Expr]) -> Ty {
-        let builtin = plain_name(path).and_then(|name| BuiltinEnum::from_name(&name.name));
-        let Some(builtin) = builtin else {
-            let named_type = match plain_name(path) {
-                Some(name) if name.name == "bool" || IntTy::from_name(&name.name).is_some() => true,
-                _ => match self.lookup_path(path) {
-                    Named::Item(Def::Fn(id)) | Named::TypeFn(_, id) => {
-                        return self.call_ty(span, id, args);
-                    }
-                    Named::Item(
-                        Def::Struct(_) | Def::BitStruct(_) | Def::Enum(_) | Def::PeripheralType(_),
-                    ) => true,
-                    named => {
-                        self.not_a_type(path, named);
-                        false
-                    }
-                },
-            };
-            // The arguments are types of memory, whatever the name is, so
-            // that their own errors are reported.
-            for arg in args {
-                self.memory_expr_ty(arg, NeverPosition::TypeArgument);
-            }
-            if named_type {
-                self.type_argument_count(span, path, None, args.len());
-            }
-            return Ty::Error;
+        let builtin = match self.applied_enum(span, path, args) {
+            Ok(builtin) => builtin,
+            Err(ty) => return ty,
         };
         let lowered: Vec<Ty> = args
             .iter()
@@ -528,6 +529,49 @@ impl Lowerer<'_> {
         let applied = Ty::applied(builtin, lowered);
         self.applications.push((span, applied));
         applied
+    }
+
+    /// What `path`, called with `args` in a type position, makes: the built-in
+    /// enum it names, by its name or by a path to the function of `core` that
+    /// makes it (ADR 0139), or else the type that the call computes, or
+    /// `{error}`, reported, as `Err`.
+    fn applied_enum(
+        &mut self,
+        span: Span,
+        path: &ast::Path,
+        args: &[ast::Expr],
+    ) -> Result<BuiltinEnum, Ty> {
+        if let Some(builtin) = plain_name(path).and_then(|name| BuiltinEnum::from_name(&name.name))
+        {
+            return Ok(builtin);
+        }
+        let named_type = match plain_name(path) {
+            Some(name) if name.name == "bool" || IntTy::from_name(&name.name).is_some() => true,
+            _ => match self.lookup_path(path) {
+                Named::Item(Def::Fn(id)) if let Some(builtin) = self.builtin_enum_of(id) => {
+                    return Ok(builtin);
+                }
+                Named::Item(Def::Fn(id)) | Named::TypeFn(_, id) => {
+                    return Err(self.call_ty(span, id, args));
+                }
+                Named::Item(
+                    Def::Struct(_) | Def::BitStruct(_) | Def::Enum(_) | Def::PeripheralType(_),
+                ) => true,
+                named => {
+                    self.not_a_type(path, named);
+                    false
+                }
+            },
+        };
+        // The arguments are types of memory, whatever the name is, so that
+        // their own errors are reported.
+        for arg in args {
+            self.memory_expr_ty(arg, NeverPosition::TypeArgument);
+        }
+        if named_type {
+            self.type_argument_count(span, path, None, args.len());
+        }
+        Err(Ty::Error)
     }
 
     /// A call of the function `callee` returning `type`, written as a type

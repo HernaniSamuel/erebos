@@ -1,0 +1,254 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/resolve_core_option_result_errors.ers
+---
+--- errors ---
+resolve::duplicate-type
+
+  × `Option` is a built-in type
+   ╭─[resolve_core_option_result_errors.ers:8:11]
+ 7 │ // expression, with too many arguments, too few, none, or no parentheses.
+ 8 │ use core::Option;
+   ·           ───┬──
+   ·              ╰── cannot be redefined
+ 9 │ use core::Result;
+   ╰────
+resolve::duplicate-type
+
+  × `Result` is a built-in type
+    ╭─[resolve_core_option_result_errors.ers:9:11]
+  8 │ use core::Option;
+  9 │ use core::Result;
+    ·           ───┬──
+    ·              ╰── cannot be redefined
+ 10 │ use core::Option as Maybe;
+    ╰────
+resolve::type-argument-count
+
+  × `core::Option` takes 1 type argument, but 2 were given
+    ╭─[resolve_core_option_result_errors.ers:14:8]
+ 13 │ struct Counts {
+ 14 │     a: core::Option(u8, u8),
+    ·        ──────────┬─────────
+    ·                  ╰── in this type
+ 15 │     b: core::Option(),
+    ╰────
+  help: it is written `Option(T)` (ADR 0045)
+resolve::type-argument-count
+
+  × `core::Option` takes 1 type argument, but none were given
+    ╭─[resolve_core_option_result_errors.ers:15:8]
+ 14 │     a: core::Option(u8, u8),
+ 15 │     b: core::Option(),
+    ·        ───────┬──────
+    ·               ╰── in this type
+ 16 │     c: core::Option,
+    ╰────
+  help: it is written `Option(T)` (ADR 0045)
+resolve::type-argument-count
+
+  × `core::Option` takes 1 type argument, written in parentheses
+    ╭─[resolve_core_option_result_errors.ers:16:8]
+ 15 │     b: core::Option(),
+ 16 │     c: core::Option,
+    ·        ──────┬─────
+    ·              ╰── written without them
+ 17 │     d: core::Result(u32),
+    ╰────
+  help: write the types it holds, as in `Option(T)` (ADR 0045)
+resolve::type-argument-count
+
+  × `core::Result` takes 2 type arguments, but 1 was given
+    ╭─[resolve_core_option_result_errors.ers:17:8]
+ 16 │     c: core::Option,
+ 17 │     d: core::Result(u32),
+    ·        ────────┬────────
+    ·                ╰── in this type
+ 18 │     e: Maybe(u8, u8),
+    ╰────
+  help: it is written `Result(T, E)` (ADR 0045)
+resolve::type-argument-count
+
+  × `Maybe` takes 1 type argument, but 2 were given
+    ╭─[resolve_core_option_result_errors.ers:18:8]
+ 17 │     d: core::Result(u32),
+ 18 │     e: Maybe(u8, u8),
+    ·        ──────┬──────
+    ·              ╰── in this type
+ 19 │     f: Maybe,
+    ╰────
+  help: it is written `Option(T)` (ADR 0045)
+resolve::type-argument-count
+
+  × `Maybe` takes 1 type argument, written in parentheses
+    ╭─[resolve_core_option_result_errors.ers:19:8]
+ 18 │     e: Maybe(u8, u8),
+ 19 │     f: Maybe,
+    ·        ──┬──
+    ·          ╰── written without them
+ 20 │     g: R(u32),
+    ╰────
+  help: write the types it holds, as in `Option(T)` (ADR 0045)
+resolve::type-argument-count
+
+  × `R` takes 2 type arguments, but 1 was given
+    ╭─[resolve_core_option_result_errors.ers:20:8]
+ 19 │     f: Maybe,
+ 20 │     g: R(u32),
+    ·        ───┬──
+    ·           ╰── in this type
+ 21 │     h: R,
+    ╰────
+  help: it is written `Result(T, E)` (ADR 0045)
+resolve::type-argument-count
+
+  × `R` takes 2 type arguments, written in parentheses
+    ╭─[resolve_core_option_result_errors.ers:21:8]
+ 20 │     g: R(u32),
+ 21 │     h: R,
+    ·        ┬
+    ·        ╰── written without them
+ 22 │     i: R(u32, u8, u8),
+    ╰────
+  help: write the types it holds, as in `Result(T, E)` (ADR 0045)
+resolve::type-argument-count
+
+  × `R` takes 2 type arguments, but 3 were given
+    ╭─[resolve_core_option_result_errors.ers:22:8]
+ 21 │     h: R,
+ 22 │     i: R(u32, u8, u8),
+    ·        ───────┬──────
+    ·               ╰── in this type
+ 23 │     j: core::Result(Unknown, u8),
+    ╰────
+  help: it is written `Result(T, E)` (ADR 0045)
+resolve::unknown-type
+
+  × unknown type `Unknown`
+    ╭─[resolve_core_option_result_errors.ers:23:21]
+ 22 │     i: R(u32, u8, u8),
+ 23 │     j: core::Result(Unknown, u8),
+    ·                     ───┬───
+    ·                        ╰── not a type
+ 24 │ }
+    ╰────
+resolve::type-argument-count
+
+  × `core::Option` takes 1 type argument, but 2 were given
+    ╭─[resolve_core_option_result_errors.ers:26:17]
+ 25 │ 
+ 26 │ const A: type = core::Option(u8, u8);
+    ·                 ──────────┬─────────
+    ·                           ╰── in this type
+ 27 │ const B: type = core::Result();
+    ╰────
+  help: it is written `Option(T)` (ADR 0045)
+resolve::type-argument-count
+
+  × `core::Result` takes 2 type arguments, but none were given
+    ╭─[resolve_core_option_result_errors.ers:27:17]
+ 26 │ const A: type = core::Option(u8, u8);
+ 27 │ const B: type = core::Result();
+    ·                 ───────┬──────
+    ·                        ╰── in this type
+ 28 │ const C: type = Maybe();
+    ╰────
+  help: it is written `Result(T, E)` (ADR 0045)
+resolve::type-argument-count
+
+  × `Maybe` takes 1 type argument, but none were given
+    ╭─[resolve_core_option_result_errors.ers:28:17]
+ 27 │ const B: type = core::Result();
+ 28 │ const C: type = Maybe();
+    ·                 ───┬───
+    ·                    ╰── in this type
+ 29 │ const D: type = R(u8);
+    ╰────
+  help: it is written `Option(T)` (ADR 0045)
+resolve::type-argument-count
+
+  × `R` takes 2 type arguments, but 1 was given
+    ╭─[resolve_core_option_result_errors.ers:29:17]
+ 28 │ const C: type = Maybe();
+ 29 │ const D: type = R(u8);
+    ·                 ──┬──
+    ·                   ╰── in this type
+ 30 │ const E: type = R(u8, Unknown);
+    ╰────
+  help: it is written `Result(T, E)` (ADR 0045)
+resolve::unknown-name
+
+  × cannot find `Unknown` in this scope
+    ╭─[resolve_core_option_result_errors.ers:30:23]
+ 29 │ const D: type = R(u8);
+ 30 │ const E: type = R(u8, Unknown);
+    ·                       ───┬───
+    ·                          ╰── not found
+ 31 │ 
+    ╰────
+resolve::type-argument-count
+
+  × `core::Option` takes 1 type argument, but 2 were given
+    ╭─[resolve_core_option_result_errors.ers:33:19]
+ 32 │ fn calls() {
+ 33 │     let a: type = core::Option(u8, u8);
+    ·                   ──────────┬─────────
+    ·                             ╰── in this type
+ 34 │     let b: type = core::Result();
+    ╰────
+  help: it is written `Option(T)` (ADR 0045)
+resolve::type-argument-count
+
+  × `core::Result` takes 2 type arguments, but none were given
+    ╭─[resolve_core_option_result_errors.ers:34:19]
+ 33 │     let a: type = core::Option(u8, u8);
+ 34 │     let b: type = core::Result();
+    ·                   ───────┬──────
+    ·                          ╰── in this type
+ 35 │     let c: type = Maybe();
+    ╰────
+  help: it is written `Result(T, E)` (ADR 0045)
+resolve::type-argument-count
+
+  × `Maybe` takes 1 type argument, but none were given
+    ╭─[resolve_core_option_result_errors.ers:35:19]
+ 34 │     let b: type = core::Result();
+ 35 │     let c: type = Maybe();
+    ·                   ───┬───
+    ·                      ╰── in this type
+ 36 │     let d: type = R(u8);
+    ╰────
+  help: it is written `Option(T)` (ADR 0045)
+resolve::type-argument-count
+
+  × `R` takes 2 type arguments, but 1 was given
+    ╭─[resolve_core_option_result_errors.ers:36:19]
+ 35 │     let c: type = Maybe();
+ 36 │     let d: type = R(u8);
+    ·                   ──┬──
+    ·                     ╰── in this type
+ 37 │     let e: type = R(u8, Unknown);
+    ╰────
+  help: it is written `Result(T, E)` (ADR 0045)
+resolve::unknown-name
+
+  × cannot find `Unknown` in this scope
+    ╭─[resolve_core_option_result_errors.ers:37:25]
+ 36 │     let d: type = R(u8);
+ 37 │     let e: type = R(u8, Unknown);
+    ·                         ───┬───
+    ·                            ╰── not found
+ 38 │     let f: type = core::Result(u8, u8, u8);
+    ╰────
+resolve::type-argument-count
+
+  × `core::Result` takes 2 type arguments, but 3 were given
+    ╭─[resolve_core_option_result_errors.ers:38:19]
+ 37 │     let e: type = R(u8, Unknown);
+ 38 │     let f: type = core::Result(u8, u8, u8);
+    ·                   ────────────┬───────────
+    ·                               ╰── in this type
+ 39 │ }
+    ╰────
+  help: it is written `Result(T, E)` (ADR 0045)

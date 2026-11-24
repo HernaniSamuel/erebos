@@ -231,6 +231,12 @@ pub fn lower(
     let Def::Enum(panic_reason) = core_item("PanicReason") else {
         unreachable!("`core::PanicReason` is an enum")
     };
+    // The functions that make `Option` and `Result` (ADR 0139): a name that
+    // resolves to one of them is the built-in type.
+    let (Def::Fn(option_fn), Def::Fn(result_fn)) = (core_item("Option"), core_item("Result"))
+    else {
+        unreachable!("`core::Option` and `core::Result` are functions")
+    };
     // The reset entry, `core::arch::_start`, which every file of `core::arch`
     // defines (ADR 0083): found through the namespace of `arch`.
     let Def::Module(arch) = core_item("arch") else {
@@ -263,6 +269,8 @@ pub fn lower(
         module: ModuleId::ROOT,
         core_root,
         vector,
+        option_fn,
+        result_fn,
         fn_decls: &fn_decls,
         type_namespaces,
         self_ty: None,
@@ -528,6 +536,8 @@ pub fn lower(
         reset,
         critical_enter,
         critical_exit,
+        option_fn,
+        result_fn,
         expr_count,
         core: core.expect("`core` is lowered after the program"),
         panic_info,
@@ -1407,8 +1417,10 @@ impl<'a> Items<'a> {
             }
         }
         // The built-in types are in every module (ADR 0029, 0049): in M6,
-        // `Option(u32)` is a call resolved there (ADR 0045).
-        if is_builtin_type(name) {
+        // `Option(u32)` is a call resolved there (ADR 0045). `core` declares
+        // the functions `Option` and `Result` (ADR 0139), the only items that
+        // have these names.
+        if !in_core && is_builtin_type(name) {
             diags.push(
                 Diagnostic::error(
                     "resolve::duplicate-type",
@@ -1879,6 +1891,9 @@ struct Lowerer<'a> {
     type_namespaces: HashMap<Def, HashMap<String, TypeName>>,
     /// Inside a function of a type, its type: what `Self` names.
     self_ty: Option<Def>,
+    /// `core::Option` and `core::Result` (ADR 0139).
+    option_fn: FnId,
+    result_fn: FnId,
     /// The index in `fn_decls` of `core`'s first function, and its id.
     core_fns: usize,
     core_fn_base: u32,
@@ -2019,6 +2034,10 @@ mod tests {
         let core = "
             pub struct PanicInfo { pub line: u32 }
             pub enum PanicReason: u8 { DivisionByZero = 0 }
+            pub fn Option(comptime T: type) -> type { enum: u8 { None = 0, Some(T) = 1 } }
+            pub fn Result(comptime T: type, comptime E: type) -> type {
+                enum: u8 { Ok(T) = 0, Err(E) = 1 }
+            }
             const LIMIT: u32 = 3;
             pub fn limit() -> u32 { crate::LIMIT }
             mod inner {

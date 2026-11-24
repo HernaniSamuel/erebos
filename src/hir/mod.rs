@@ -161,6 +161,11 @@ pub struct Hir {
     /// of a `critical` block calls, found by path as `reset` is (ADR 0086).
     pub critical_enter: FnId,
     pub critical_exit: FnId,
+    /// `core::Option` and `core::Result`, the functions that make the types
+    /// of the same names (ADR 0139): a name that resolves to one of them is
+    /// the built-in type, whatever it is spelled.
+    pub option_fn: FnId,
+    pub result_fn: FnId,
     /// Expression ids are `0..expr_count`.
     pub expr_count: u32,
     /// Where `core` starts.
@@ -2341,5 +2346,51 @@ mod tests {
         assert_eq!(file.line_column(7), (3, 3));
         // `é` takes two bytes.
         assert_eq!(file.line_column(17), (4, 7));
+    }
+
+    /// `core` declares the two functions that make `Option` and `Result`
+    /// (ADR 0139), `Hir` keeps their ids, and the variants `?` takes
+    /// (ADR 0046) are in the enums they make, by name.
+    #[test]
+    fn core_declares_the_functions_of_option_and_result() {
+        let hir = crate::driver::hir_of(
+            "entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }
+",
+        )
+        .expect("the program is well formed");
+        for (id, builtin, name, takes) in [
+            (hir.option_fn, BuiltinEnum::Option, "Option", 1),
+            (hir.result_fn, BuiltinEnum::Result, "Result", 2),
+        ] {
+            let function = hir.fn_(id);
+            assert_eq!(function.name, name);
+            assert!(hir.in_core(function.module), "`{name}` is in `core`");
+            assert_eq!(function.vis, Visibility::Pub);
+            assert_eq!(builtin.name(), name);
+            assert_eq!(builtin.arity(), takes);
+            let made = hir
+                .made_types
+                .iter()
+                .find(|made| made.maker == id)
+                .expect("the function makes a type");
+            let MadeTypeKind::Enum { variants, .. } = &made.kind else {
+                panic!("`{name}` makes an enum");
+            };
+            let (success, failure) = builtin.try_variants();
+            let (success, failure) = (&variants[success as usize], &variants[failure as usize]);
+            let (success_name, failure_name) = match builtin {
+                BuiltinEnum::Option => ("Some", "None"),
+                BuiltinEnum::Result => ("Ok", "Err"),
+            };
+            assert_eq!(success.name, success_name);
+            assert_eq!(failure.name, failure_name);
+            assert_eq!(
+                success.payload.len(),
+                1,
+                "`?` takes the value of `Some` and `Ok`"
+            );
+        }
+        assert_ne!(hir.option_fn, hir.result_fn);
     }
 }
