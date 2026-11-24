@@ -2,7 +2,8 @@
 // A made type copy in one instance and moved in another (ADR 0131): the MIR
 // shows each instance's values read with `copy` or `move` by the condition of
 // its `#[copy]`. Items too: a struct with a condition that is true is copied,
-// and one with a false condition is moved.
+// and one with a false condition is moved. A made type asking `is_copy(!)` is
+// copy.
 struct Plain { a: u32 }
 
 fn Cell(comptime T: type) -> type {
@@ -46,6 +47,14 @@ fn copies_slot(slot: WordSlot) -> WordSlot {
 fn moves_slot(slot: PlainSlot) -> PlainSlot {
     let first: PlainSlot = slot;
     first
+}
+
+// `is_copy(!)` is true (ADR 0138): the condition of `Slot(!)` holds, so its
+// value is copied, and two uses are no use after a move.
+fn copies_never_slot(slot: Slot(!)) -> Slot(!) {
+    let first: Slot(!) = slot;
+    let second: Slot(!) = slot;
+    second
 }
 
 fn copies_item(value: Yes) -> u32 {

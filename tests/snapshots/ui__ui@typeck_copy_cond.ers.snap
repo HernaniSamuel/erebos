@@ -14,6 +14,7 @@ struct FollowsYes { value: Yes at 0 } size 4, align 4
 struct Holder { back: *const Cursor(Holder) at 0 } size 4, align 4
 enum Shape: u8 { Dot(u32 at 4) = 0, Empty = 1 } size 8, align 4
 enum Moved: u8 { Dot(u32 at 4) = 0, Empty = 1 } size 8, align 4
+enum Option(!): u8 { None = 0, Some(! at 1) = 1 } size 1, align 1
 enum Option(Cell(Plain)): u8 { None = 0, Some(Cell(Plain) at 4) = 1 } size 8, align 4
 enum Option(Cell(u8)): u8 { None = 0, Some(Cell(u8) at 1) = 1 } size 2, align 1
 enum Option(u8): u8 { None = 0, Some(u8 at 1) = 1 } size 2, align 1
@@ -26,10 +27,13 @@ fn Cell(u8)() -> type
 struct Cell(Plain) { value: Plain at 0 } size 4, align 4
 struct Cell(u32) { value: u32 at 0 } size 4, align 4
 struct Cell(u8) { value: u8 at 0 } size 1, align 1
+fn Slot(!)() -> type
+    expr 14 made type 1000..1058: type
 fn Slot(Plain)() -> type
     expr 14 made type 1000..1058: type
 fn Slot(u8)() -> type
     expr 14 made type 1000..1058: type
+enum Slot(!): u8 { Free = 0, Full(! at 1) = 1 } size 1, align 1
 enum Slot(Plain): u8 { Free = 0, Full(Plain at 4) = 1 } size 8, align 4
 enum Slot(u8): u8 { Free = 0, Full(u8 at 1) = 1 } size 2, align 1
 fn Flag(false)() -> type
@@ -48,9 +52,9 @@ fn Cursor(Holder)() -> type
     expr 29 made type 1683..1725: type
 struct Cursor(Holder) { item: Holder at 0 } size 4, align 4
 entry fn main() -> !
-    expr 33 loop 2970..2977: !
+    expr 33 loop 3194..3201: !
 panic fn on_panic() -> !
-    expr 34 loop 3007..3014: !
+    expr 34 loop 3231..3238: !
 comptime fn ENABLED() -> bool
     expr 35 bool true 524..528: bool
 comptime fn comptime() -> ()
@@ -182,31 +186,43 @@ comptime fn comptime() -> ()
     expr 161 assert 2761..2784: ()
     expr 162 is_copy 2768..2783: bool
     expr 163 type Holder 2776..2782: type
-    expr 164 assert 2827..2846: ()
-    expr 165 not 2834..2845: bool
-    expr 166 is_copy 2835..2845: bool
-    expr 167 type ! 2843..2844: type
-    expr 168 assert 2852..2877: ()
-    expr 169 not 2859..2876: bool
-    expr 170 is_copy 2860..2876: bool
-    expr 171 type Channel 2868..2875: type
-    expr 172 assert 2883..2905: ()
-    expr 173 not 2890..2904: bool
-    expr 174 is_copy 2891..2904: bool
-    expr 175 array 2899..2903: type
-    expr 176 type u8 2900..2902: type
-    expr 177 assert 2911..2942: ()
-    expr 178 is_copy 2918..2941: bool
-    expr 179 type *const 2926..2940: type
-    expr 180 type Channel 2933..2940: type
+    expr 164 assert 2955..2973: ()
+    expr 165 is_copy 2962..2972: bool
+    expr 166 type ! 2970..2971: type
+    expr 167 assert 2979..3003: ()
+    expr 168 is_copy 2986..3002: bool
+    expr 169 call 2994..3001: type
+    expr 170 type ! 2999..3000: type
+    expr 171 assert 3009..3038: ()
+    expr 172 is_copy 3016..3037: bool
+    expr 173 repeat 3024..3036: type
+    expr 174 call 3025..3032: type
+    expr 175 type ! 3030..3031: type
+    expr 176 assert 3044..3070: ()
+    expr 177 is_copy 3051..3069: bool
+    expr 178 type Option 3059..3068: type
+    expr 179 type ! 3066..3067: type
+    expr 180 assert 3076..3101: ()
+    expr 181 not 3083..3100: bool
+    expr 182 is_copy 3084..3100: bool
+    expr 183 type Channel 3092..3099: type
+    expr 184 assert 3107..3129: ()
+    expr 185 not 3114..3128: bool
+    expr 186 is_copy 3115..3128: bool
+    expr 187 array 3123..3127: type
+    expr 188 type u8 3124..3126: type
+    expr 189 assert 3135..3166: ()
+    expr 190 is_copy 3142..3165: bool
+    expr 191 type *const 3150..3164: type
+    expr 192 type Channel 3157..3164: type
 comptime fn Shape::Dot() -> u8
-    expr 181 int 0 744..745: u8
+    expr 193 int 0 744..745: u8
 comptime fn Shape::Empty() -> u8
-    expr 182 int 1 755..756: u8
+    expr 194 int 1 755..756: u8
 comptime fn Moved::Dot() -> u8
-    expr 183 int 0 803..804: u8
+    expr 195 int 0 803..804: u8
 comptime fn Moved::Empty() -> u8
-    expr 184 int 1 814..815: u8
+    expr 196 int 1 814..815: u8
 comptime fn condition() -> bool
     expr 0 const ENABLED 538..545: bool
 comptime fn condition() -> bool
@@ -230,16 +246,23 @@ comptime fn condition(u32)() -> bool
 comptime fn condition(u8)() -> bool
     expr 11 is_copy 920..930: bool
     expr 12 comptime param T 928..929: type
+comptime fn condition(!)() -> bool
+    expr 15 is_copy 1007..1017: bool
+    expr 16 comptime param T 1015..1016: type
 comptime fn condition(Plain)() -> bool
     expr 15 is_copy 1007..1017: bool
     expr 16 comptime param T 1015..1016: type
 comptime fn condition(u8)() -> bool
     expr 15 is_copy 1007..1017: bool
     expr 16 comptime param T 1015..1016: type
+comptime fn Free(!)() -> u8
+    expr 17 int 0 1042..1043: u8
 comptime fn Free(Plain)() -> u8
     expr 17 int 0 1042..1043: u8
 comptime fn Free(u8)() -> u8
     expr 17 int 0 1042..1043: u8
+comptime fn Full(!)() -> u8
+    expr 19 int 1 1055..1056: u8
 comptime fn Full(Plain)() -> u8
     expr 19 int 1 1055..1056: u8
 comptime fn Full(u8)() -> u8

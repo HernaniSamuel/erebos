@@ -105,8 +105,12 @@ comptime {
     assert(!is_copy(Named()));
     assert(is_copy(Cursor(Holder)));
     assert(is_copy(Holder));
-    // No kind of its own: not copy.
-    assert(!is_copy(!));
+    // `!` has no value to duplicate, so it is copy (ADR 0138): a made type that
+    // asks `is_copy(T)` with `T = !` is copy. A peripheral type and `[T]` are not.
+    assert(is_copy(!));
+    assert(is_copy(Slot(!)));
+    assert(is_copy([Slot(!); 2]));
+    assert(is_copy(Option(!)));
     assert(!is_copy(Channel));
     assert(!is_copy([u8]));
     assert(is_copy(*const Channel));
