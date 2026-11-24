@@ -102,30 +102,10 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Command, String>
     }))
 }
 
-/// The stack of the thread the compiler runs on, in bytes. The default of the
-/// main thread, 1 MB on Windows, is too little for the nesting that the
-/// compiler allows (ADR 0129: members of made types computed 64 levels inside
-/// each other, about 22 KB each in the debug build, whatever else is on the
-/// stack); 16 MB is memory reserved, not used.
-const STACK_BYTES: usize = 16 * 1024 * 1024;
-
-/// The exit code of a process that panicked, which a panic in the thread no
-/// longer gives the process by itself.
-const PANICKED: u8 = 101;
-
+/// The compiler's own thread, with the stack that its nesting needs, is
+/// started by `driver` (ADR 0141), so that every caller has it. A panic there
+/// panics again here, and the process exits with 101, as Rust does.
 fn main() -> ExitCode {
-    // Not being able to start the thread leaves the compiler on this one, with
-    // the stack it has; a panic in the thread was printed by the hook already.
-    match std::thread::Builder::new()
-        .stack_size(STACK_BYTES)
-        .spawn(run)
-    {
-        Ok(thread) => thread.join().unwrap_or(ExitCode::from(PANICKED)),
-        Err(_) => run(),
-    }
-}
-
-fn run() -> ExitCode {
     let command = match parse_args(std::env::args().skip(1)) {
         Ok(command) => command,
         Err(e) => {

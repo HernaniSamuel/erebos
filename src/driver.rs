@@ -117,13 +117,58 @@ fn core_arch_file(arch: target::Arch) -> (&'static str, &'static str) {
     }
 }
 
+/// The stack of the thread the compiler runs on, in bytes (ADR 0141): 1 MB for
+/// each of the 256 levels that evaluations may nest, about 30 times what a
+/// level costs in the debug build. It is memory reserved, not used, and the
+/// same whatever the build or the stack of the caller.
+const STACK_BYTES: usize = 256 * 1024 * 1024;
+
+/// Runs `work` on a scoped thread with [`STACK_BYTES`] of stack and returns
+/// what it returns. A panic in `work` (the hook has printed it already)
+/// panics again here, with the same payload, so that the caller sees what it
+/// would have seen without the thread: the exit code 101 of the process, or
+/// the panic that a test catches. A thread that cannot be started is an
+/// error, not a compilation on the caller's stack, where the limit of
+/// ADR 0141 might not fit.
+fn on_compiler_stack<T: Send>(work: impl FnOnce() -> T + Send) -> Result<T, String> {
+    std::thread::scope(|scope| {
+        let thread = std::thread::Builder::new()
+            .stack_size(STACK_BYTES)
+            .spawn_scoped(scope, work)
+            .map_err(|e| {
+                format!(
+                    "error: cannot start the thread of the compiler, which needs a stack of \
+                     {} MB: {e}",
+                    STACK_BYTES / (1024 * 1024)
+                )
+            })?;
+        match thread.join() {
+            Ok(done) => Ok(done),
+            Err(payload) => std::panic::resume_unwind(payload),
+        }
+    })
+}
+
 /// Runs the pipeline up to `stage` on the program whose root file is at
 /// `path` and holds `text`: the text is compiled, and the path gives the
 /// root file its name and locates the module files. `core` is compiled
 /// with it, but dumps show the program alone (ADR 0052). The stages are
 /// those of `target` (ADR 0073). On failure, returns the rendered
-/// diagnostics.
+/// diagnostics. The work runs on a thread of its own with the stack of
+/// [`STACK_BYTES`], whatever the caller's stack is (ADR 0141).
 pub fn dump(
+    path: &Path,
+    text: &str,
+    stage: Stage,
+    target: &'static Target,
+    opt: OptLevel,
+    color: bool,
+) -> Result<String, String> {
+    on_compiler_stack(|| dump_here(path, text, stage, target, opt, color))?
+}
+
+/// `dump`, on the thread that calls it.
+fn dump_here(
     path: &Path,
     text: &str,
     stage: Stage,
@@ -182,8 +227,21 @@ pub fn dump(
 /// Compiles the program whose root file is `input` into an ELF executable
 /// at `output` for `target`, linked with the object files `link`
 /// (ADR 0026). On failure, returns the rendered diagnostics or error
-/// message.
+/// message. Like [`dump`], it runs on a thread of its own with the stack of
+/// [`STACK_BYTES`] (ADR 0141).
 pub fn build(
+    input: &Path,
+    output: &Path,
+    link: &[PathBuf],
+    target: &'static Target,
+    opt: OptLevel,
+    color: bool,
+) -> Result<(), String> {
+    on_compiler_stack(|| build_here(input, output, link, target, opt, color))?
+}
+
+/// `build`, on the thread that calls it.
+fn build_here(
     input: &Path,
     output: &Path,
     link: &[PathBuf],
@@ -1270,5 +1328,71 @@ mod tests {
             assert_eq!(walked.statics, ["main: COUNT"], "{}", target.name);
             assert_eq!(walked.peripherals, ["main: DEVICE"], "{}", target.name);
         }
+    }
+
+    /// A chain of constants written first to last, each needing the next,
+    /// within the limit of ADR 0141, through the library from a thread with
+    /// the default stack of 2 MB: the nesting overflowed it before the
+    /// compiler had a thread of its own.
+    #[test]
+    fn a_chain_of_constants_does_not_depend_on_the_callers_stack() {
+        let mut text = String::new();
+        for i in 0..250 {
+            text += &format!(
+                "const C{i}: usize = C{} + 0;
+",
+                i + 1
+            );
+        }
+        text += "const C250: usize = 1;
+                 entry fn main() -> ! { let a: [u8; C0] = [0; C0]; loop {} }
+                 panic fn on_panic() -> ! { loop {} }
+";
+        let result = std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(move || {
+                dump(
+                    Path::new("main.ers"),
+                    &text,
+                    Stage::Typeck,
+                    DEFAULT,
+                    OptLevel::None,
+                    false,
+                )
+            })
+            .map(std::thread::JoinHandle::join);
+        assert!(
+            matches!(result, Ok(Ok(Ok(_)))),
+            "the chain is not compiled: {result:?}"
+        );
+    }
+
+    /// A panic in the compiler's thread is the caller's panic again, with its
+    /// payload: the process exits with 101, and a test that catches panics
+    /// (`tests/fuzz.rs`) sees the message. The hook is the process's, shared
+    /// with the tests that run at the same time, so it is left as it is: the
+    /// message of this panic is printed once, in the output of a test that
+    /// passes.
+    #[test]
+    fn a_panic_on_the_compiler_stack_reaches_the_caller() {
+        let caught = std::panic::catch_unwind(|| on_compiler_stack(|| -> u8 { panic!("boom") }));
+        let payload = caught.expect_err("the panic must reach the caller");
+        assert_eq!(payload.downcast_ref::<&str>(), Some(&"boom"));
+    }
+
+    /// The work runs on a stack of `STACK_BYTES`: a recursion that needs far
+    /// more than the caller's 2 MB, and its result, come back.
+    #[test]
+    fn the_compiler_stack_holds_what_the_default_does_not() {
+        fn depth(n: usize) -> usize {
+            let pad = std::hint::black_box([1u8; 4096]);
+            if n == 0 {
+                0
+            } else {
+                depth(n - 1) + usize::from(pad[n % 4096])
+            }
+        }
+        // 8192 frames of more than 4 KB: over 32 MB.
+        assert_eq!(on_compiler_stack(|| depth(8192)), Ok(8192));
     }
 }
