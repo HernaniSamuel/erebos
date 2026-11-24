@@ -1543,11 +1543,10 @@ impl Builder<'_, '_> {
                 temp
             }
         };
-        let builtin = self
+        let (builtin, success, failure) = self
             .q
-            .builtin_enum(e.id)
+            .try_variants(e.id)
             .expect("`?` takes an `Option` or a `Result`");
-        let (success, failure) = builtin.try_variants();
         // Neither case is taken when its variant has no value, as a `match`
         // takes no arm for it: its payload would be a `!` read from memory
         // (ADR 0138).

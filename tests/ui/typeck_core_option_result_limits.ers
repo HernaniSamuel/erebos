@@ -1,0 +1,114 @@
+// emit: typeck
+// What the types of `core::Option` and `core::Result` count for (ADR 0126,
+// 0129, 0139). They are made by the compiler from `core`'s definitions and are
+// no level of a chain, nor counted, nor a member that nests in another type's,
+// whatever they are spelled: `d64` is the instance of the 64th call from a
+// function that is not generic, which a call or a type of `Option` or `Result`
+// in it does not push past the limit. 63 `Option`s around a made type whose
+// length needs another type's size are accepted as they were. A type too large
+// or one that contains itself is reported where the program writes it, through
+// each spelling, with no label in `rt/core.ers`.
+use core::Option as Maybe;
+use core::Result as R;
+
+fn d1(comptime T: type) { d2(T); }
+fn d2(comptime T: type) { d3(T); }
+fn d3(comptime T: type) { d4(T); }
+fn d4(comptime T: type) { d5(T); }
+fn d5(comptime T: type) { d6(T); }
+fn d6(comptime T: type) { d7(T); }
+fn d7(comptime T: type) { d8(T); }
+fn d8(comptime T: type) { d9(T); }
+fn d9(comptime T: type) { d10(T); }
+fn d10(comptime T: type) { d11(T); }
+fn d11(comptime T: type) { d12(T); }
+fn d12(comptime T: type) { d13(T); }
+fn d13(comptime T: type) { d14(T); }
+fn d14(comptime T: type) { d15(T); }
+fn d15(comptime T: type) { d16(T); }
+fn d16(comptime T: type) { d17(T); }
+fn d17(comptime T: type) { d18(T); }
+fn d18(comptime T: type) { d19(T); }
+fn d19(comptime T: type) { d20(T); }
+fn d20(comptime T: type) { d21(T); }
+fn d21(comptime T: type) { d22(T); }
+fn d22(comptime T: type) { d23(T); }
+fn d23(comptime T: type) { d24(T); }
+fn d24(comptime T: type) { d25(T); }
+fn d25(comptime T: type) { d26(T); }
+fn d26(comptime T: type) { d27(T); }
+fn d27(comptime T: type) { d28(T); }
+fn d28(comptime T: type) { d29(T); }
+fn d29(comptime T: type) { d30(T); }
+fn d30(comptime T: type) { d31(T); }
+fn d31(comptime T: type) { d32(T); }
+fn d32(comptime T: type) { d33(T); }
+fn d33(comptime T: type) { d34(T); }
+fn d34(comptime T: type) { d35(T); }
+fn d35(comptime T: type) { d36(T); }
+fn d36(comptime T: type) { d37(T); }
+fn d37(comptime T: type) { d38(T); }
+fn d38(comptime T: type) { d39(T); }
+fn d39(comptime T: type) { d40(T); }
+fn d40(comptime T: type) { d41(T); }
+fn d41(comptime T: type) { d42(T); }
+fn d42(comptime T: type) { d43(T); }
+fn d43(comptime T: type) { d44(T); }
+fn d44(comptime T: type) { d45(T); }
+fn d45(comptime T: type) { d46(T); }
+fn d46(comptime T: type) { d47(T); }
+fn d47(comptime T: type) { d48(T); }
+fn d48(comptime T: type) { d49(T); }
+fn d49(comptime T: type) { d50(T); }
+fn d50(comptime T: type) { d51(T); }
+fn d51(comptime T: type) { d52(T); }
+fn d52(comptime T: type) { d53(T); }
+fn d53(comptime T: type) { d54(T); }
+fn d54(comptime T: type) { d55(T); }
+fn d55(comptime T: type) { d56(T); }
+fn d56(comptime T: type) { d57(T); }
+fn d57(comptime T: type) { d58(T); }
+fn d58(comptime T: type) { d59(T); }
+fn d59(comptime T: type) { d60(T); }
+fn d60(comptime T: type) { d61(T); }
+fn d61(comptime T: type) { d62(T); }
+fn d62(comptime T: type) { d63(T); }
+fn d63(comptime T: type) { d64(T); }
+fn d64(comptime T: type) {
+    let a: Option(Option(T)) = .None;
+    let b: core::Option(core::Result(T, T)) = .None;
+    let c: Maybe(R(Maybe(T), T)) = .None;
+    let d: core::Option(R(T, Maybe(T))) = .None;
+}
+
+fn start() { d1(u8); }
+
+fn Pad() -> type { struct { x: u32 } }
+fn Leaf() -> type { struct { bytes: [u8; size_of(Pad())] } }
+
+fn Nest() -> type {
+    let mut t: type = Leaf();
+    let mut i: u32 = 0;
+    while i < 63 {
+        t = Option(t);
+        i += 1;
+    }
+    t
+}
+
+comptime {
+    assert(size_of(Nest()) == 67);
+}
+
+struct Huge { a: core::Option([u8; 0x7FFF_FFFF]), b: Maybe([u8; 0x7FFF_FFFF]) }
+struct Big { bytes: [u8; 0x7FFF_FFFF], more: u8 }
+fn big(a: core::Option(Big), b: Maybe(Big), c: R(u8, Big)) {}
+
+struct Plain { next: Option(Plain) }
+struct Path { next: core::Option(Path) }
+struct Renamed { next: R(u8, Renamed) }
+struct First { next: Maybe(Second) }
+struct Second { back: core::Result(First, u8) }
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

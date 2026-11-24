@@ -220,10 +220,12 @@ impl Checker<'_, '_> {
     /// type; an erroneous return type reports nothing either.
     pub(super) fn try_(&mut self, f: &Fn, expr: &Expr, operand: &Expr) -> Ty {
         let ty = self.check(f, operand, None);
-        let (e, builtin) = match ty {
+        let (e, builtin, success, failure) = match ty {
             Ty::Never | Ty::Error => return ty,
             _ if self.q.is_erroneous(ty) => return Ty::Error,
-            Ty::Enum(e) if let Some(builtin) = self.q.builtin_enum(e.id) => (e, builtin),
+            Ty::Enum(e) if let Some((builtin, success, failure)) = self.q.try_variants(e.id) => {
+                (e, builtin, success, failure)
+            }
             other => {
                 let diag = Diagnostic::error(
                     "ty::try-operand",
@@ -236,7 +238,6 @@ impl Checker<'_, '_> {
             }
         };
         let def = self.q.enum_def(e.id);
-        let (success, failure) = builtin.try_variants();
         let value_ty = def.variants[success as usize].payload[0].ty;
         // The error type of a `Result`; an `Option` fails without a value.
         let error = def.variants[failure as usize]

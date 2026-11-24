@@ -1,0 +1,89 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_core_option_result_limits.ers
+---
+--- errors ---
+ty::too-large
+
+  × `Option([u8; 2147483647])` is too large
+     ╭─[typeck_core_option_result_limits.ers:103:18]
+ 102 │ 
+ 103 │ struct Huge { a: core::Option([u8; 0x7FFF_FFFF]), b: Maybe([u8; 0x7FFF_FFFF]) }
+     ·                  ───────────────┬───────────────
+     ·                                 ╰── does not fit in the address space
+ 104 │ struct Big { bytes: [u8; 0x7FFF_FFFF], more: u8 }
+     ╰────
+  help: objects are limited to 2147483647 bytes on this target; an enum is as large as its largest
+        variant, with its tag, rounded up to its alignment (ADR 0039, 0045)
+ty::too-large
+
+  × `Option([u8; 2147483647])` is too large
+     ╭─[typeck_core_option_result_limits.ers:103:54]
+ 102 │ 
+ 103 │ struct Huge { a: core::Option([u8; 0x7FFF_FFFF]), b: Maybe([u8; 0x7FFF_FFFF]) }
+     ·                                                      ────────────┬───────────
+     ·                                                                  ╰── does not fit in the address space
+ 104 │ struct Big { bytes: [u8; 0x7FFF_FFFF], more: u8 }
+     ╰────
+  help: objects are limited to 2147483647 bytes on this target; an enum is as large as its largest
+        variant, with its tag, rounded up to its alignment (ADR 0039, 0045)
+ty::too-large
+
+  × `Big` is too large
+     ╭─[typeck_core_option_result_limits.ers:104:8]
+ 103 │ struct Huge { a: core::Option([u8; 0x7FFF_FFFF]), b: Maybe([u8; 0x7FFF_FFFF]) }
+ 104 │ struct Big { bytes: [u8; 0x7FFF_FFFF], more: u8 }
+     ·        ─┬─
+     ·         ╰── does not fit in the address space
+ 105 │ fn big(a: core::Option(Big), b: Maybe(Big), c: R(u8, Big)) {}
+     ╰────
+  help: objects are limited to 2147483647 bytes on this target
+ty::infinite-size
+
+  × these types contain each other: Plain -> Option(Plain) -> Plain
+     ╭─[typeck_core_option_result_limits.ers:107:8]
+ 106 │ 
+ 107 │ struct Plain { next: Option(Plain) }
+     ·        ──┬──
+     ·          ╰── would have infinite size
+ 108 │ struct Path { next: core::Option(Path) }
+     ╰────
+  help: contain a pointer instead, such as `*mut Plain` (ADR 0021, 0039, 0045)
+ty::infinite-size
+
+  × these types contain each other: Path -> Option(Path) -> Path
+     ╭─[typeck_core_option_result_limits.ers:108:8]
+ 107 │ struct Plain { next: Option(Plain) }
+ 108 │ struct Path { next: core::Option(Path) }
+     ·        ──┬─
+     ·          ╰── would have infinite size
+ 109 │ struct Renamed { next: R(u8, Renamed) }
+     ╰────
+  help: contain a pointer instead, such as `*mut Path` (ADR 0021, 0039, 0045)
+ty::infinite-size
+
+  × these types contain each other: Renamed -> Result(u8, Renamed) -> Renamed
+     ╭─[typeck_core_option_result_limits.ers:109:8]
+ 108 │ struct Path { next: core::Option(Path) }
+ 109 │ struct Renamed { next: R(u8, Renamed) }
+     ·        ───┬───
+     ·           ╰── would have infinite size
+ 110 │ struct First { next: Maybe(Second) }
+     ╰────
+  help: contain a pointer instead, such as `*mut Renamed` (ADR 0021, 0039, 0045)
+ty::infinite-size
+
+  × these types contain each other: First -> Option(Second) -> Second -> Result(First, u8) ->
+  │ First
+     ╭─[typeck_core_option_result_limits.ers:110:8]
+ 109 │ struct Renamed { next: R(u8, Renamed) }
+ 110 │ struct First { next: Maybe(Second) }
+     ·        ──┬──
+     ·          ╰── would have infinite size
+ 111 │ struct Second { back: core::Result(First, u8) }
+     ·        ───┬──
+     ·           ╰── part of the cycle
+ 112 │ 
+     ╰────
+  help: contain a pointer instead, such as `*mut First` (ADR 0021, 0039, 0045)

@@ -1,0 +1,37 @@
+// emit: typeck
+// `?` recognizes the types that `core::Option` and `core::Result` make, not
+// an enum that has the same variants (ADR 0046, 0139): an enum of the program
+// is `ty::try-operand`, and a function returning one does not take the
+// `.None` or the `.Err(x)` of `?` (`ty::try-return`). A made enum that has
+// the variants too is no more one of them.
+enum Maybe: u8 { None = 0, Some(u8) = 1 }
+enum Outcome: u8 { Ok(u8) = 0, Err(u8) = 1 }
+
+fn Made(comptime T: type) -> type {
+    enum: u8 { None = 0, Some(T) = 1 }
+}
+
+fn declared(m: Maybe, o: Outcome) -> Maybe {
+    m?;
+    o?;
+    .None
+}
+
+fn made(m: Made(u8)) -> Option(u8) {
+    m?;
+    .None
+}
+
+fn returns_one(o: Option(u8), r: Result(u8, u8)) -> Maybe {
+    o?;
+    r?;
+    .None
+}
+
+fn returns_made(o: Option(u8)) -> Made(u8) {
+    o?;
+    .None
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

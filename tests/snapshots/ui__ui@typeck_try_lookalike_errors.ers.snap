@@ -1,0 +1,88 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_try_lookalike_errors.ers
+---
+--- errors ---
+ty::try-operand
+
+  × `?` takes an `Option` or a `Result`, not `Maybe`
+    ╭─[typeck_try_lookalike_errors.ers:15:5]
+ 14 │ fn declared(m: Maybe, o: Outcome) -> Maybe {
+ 15 │     m?;
+    ·     ┬
+    ·     ╰── has type `Maybe`
+ 16 │     o?;
+    ╰────
+  help: `?` gives the value of an `Option(T)` or a `Result(T, E)`, and returns its `.None` or
+        `.Err(x)` from the function (ADR 0046)
+ty::try-operand
+
+  × `?` takes an `Option` or a `Result`, not `Outcome`
+    ╭─[typeck_try_lookalike_errors.ers:16:5]
+ 15 │     m?;
+ 16 │     o?;
+    ·     ┬
+    ·     ╰── has type `Outcome`
+ 17 │     .None
+    ╰────
+  help: `?` gives the value of an `Option(T)` or a `Result(T, E)`, and returns its `.None` or
+        `.Err(x)` from the function (ADR 0046)
+ty::try-operand
+
+  × `?` takes an `Option` or a `Result`, not `Made(u8)`
+    ╭─[typeck_try_lookalike_errors.ers:21:5]
+ 20 │ fn made(m: Made(u8)) -> Option(u8) {
+ 21 │     m?;
+    ·     ┬
+    ·     ╰── has type `Made(u8)`
+ 22 │     .None
+    ╰────
+  help: `?` gives the value of an `Option(T)` or a `Result(T, E)`, and returns its `.None` or
+        `.Err(x)` from the function (ADR 0046)
+ty::try-return
+
+  × `?` on an `Option` in a function that does not return an `Option`
+    ╭─[typeck_try_lookalike_errors.ers:26:5]
+ 24 │ 
+ 25 │ fn returns_one(o: Option(u8), r: Result(u8, u8)) -> Maybe {
+    ·                                                     ──┬──
+    ·                                                       ╰── the function returns `Maybe`
+ 26 │     o?;
+    ·     ─┬
+    ·      ╰── `?` on `Option(u8)`
+ 27 │     r?;
+    ╰────
+  help: on `.None`, `?` returns `.None`, so the function must return an `Option(U)`, for any `U`
+        (ADR 0046)
+ty::try-return
+
+  × `?` on a `Result` in a function that does not return a `Result`
+    ╭─[typeck_try_lookalike_errors.ers:27:5]
+ 24 │ 
+ 25 │ fn returns_one(o: Option(u8), r: Result(u8, u8)) -> Maybe {
+    ·                                                     ──┬──
+    ·                                                       ╰── the function returns `Maybe`
+ 26 │     o?;
+ 27 │     r?;
+    ·     ─┬
+    ·      ╰── `?` on `Result(u8, u8)`
+ 28 │     .None
+    ╰────
+  help: on `.Err(x)`, `?` returns `.Err(x)`, so the function must return a `Result(U, u8)`, for
+        any `U` (ADR 0046)
+ty::try-return
+
+  × `?` on an `Option` in a function that does not return an `Option`
+    ╭─[typeck_try_lookalike_errors.ers:32:5]
+ 30 │ 
+ 31 │ fn returns_made(o: Option(u8)) -> Made(u8) {
+    ·                                   ────┬───
+    ·                                       ╰── the function returns `Made(u8)`
+ 32 │     o?;
+    ·     ─┬
+    ·      ╰── `?` on `Option(u8)`
+ 33 │     .None
+    ╰────
+  help: on `.None`, `?` returns `.None`, so the function must return an `Option(U)`, for any `U`
+        (ADR 0046)

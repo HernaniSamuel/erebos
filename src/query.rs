@@ -185,10 +185,20 @@ struct MadeStruct {
 /// complete but for its variants, set when its members are computed.
 struct MadeEnum {
     made: hir::MadeTypeId,
-    instance: InstanceId,
+    maker: EnumMaker,
     id: EnumId,
     def: &'static EnumDef,
     members: State<()>,
+}
+
+/// What made an enum.
+enum EnumMaker {
+    /// An instance of a function of the program (ADR 0129).
+    Instance(InstanceId),
+    /// `core::Option` or `core::Result` with these normalized type arguments
+    /// (ADR 0139): no instance is interned, so the type is no level of a chain
+    /// and is not counted, and its members are there when it is made.
+    Core(BuiltinEnum, Vec<hir::Ty>),
 }
 
 /// A struct or an enum that a function made, by its index among the made
@@ -199,19 +209,13 @@ enum Made {
     Enum(usize),
 }
 
-/// An enum that is no declared one, numbered after the declared enums: an
-/// `Option(T)` or `Result(T, E)` (ADR 0045) or an enum that a function made
-/// (ADR 0129).
+/// An enum that is no declared one, numbered after the declared enums: one
+/// that a function made (ADR 0129), `Option(T)` and `Result(T, E)` included
+/// (ADR 0139).
 struct EnumInstance {
-    origin: EnumOrigin,
+    /// Its index in `made_enums`.
+    made: usize,
     def: &'static EnumDef,
-}
-
-enum EnumOrigin {
-    /// A built-in enum with its normalized type arguments.
-    Builtin(BuiltinEnum, Vec<hir::Ty>),
-    /// The made enum with this index in `made_enums`.
-    Made(usize),
 }
 
 /// The progress of one item through a query.
@@ -450,19 +454,18 @@ pub struct Queries<'h> {
     /// its type; `None` without one, or if it failed or does not fit in its
     /// field (reported).
     bit_defaults: Vec<Vec<State<Option<u64>>>>,
-    /// Each `Option(T)` and `Result(T, E)` made so far, with its type
-    /// arguments (ADR 0045), and each enum that a function made (ADR 0129),
-    /// numbered after the declared enums.
+    /// Each enum that a function made so far, `Option(T)` and `Result(T, E)`
+    /// included (ADR 0129, 0139), numbered after the declared enums.
     instances: Vec<EnumInstance>,
-    /// Those of them too large for the target while their arguments have
-    /// layouts: having no declaration, they are reported where they are
-    /// written (ADR 0045).
+    /// Those of `core`'s two too large for the target while their arguments
+    /// have layouts: they point nowhere, so they are reported where they are
+    /// written (ADR 0045, 0139).
     too_large_instances: Vec<EnumId>,
     /// Each struct that a function made so far, numbered after the declared
     /// ones, in the order they were made, which no output shows (ADR 0129).
     made_structs: Vec<MadeStruct>,
-    /// Each enum that a function made so far, numbered with the instances of
-    /// the built-in enums, after the declared ones (ADR 0129).
+    /// Each enum that a function made so far, numbered after the declared
+    /// ones (ADR 0129).
     made_enums: Vec<MadeEnum>,
     /// The type made by each instance of a function that makes one.
     made_by_instance: HashMap<InstanceId, Made>,
@@ -1614,7 +1617,9 @@ impl<'h> Queries<'h> {
             let made = self.made_order[*from];
             *from += 1;
             if matches!(self.made_members(made), State::NotStarted)
-                && !self.held[self.made_instance(made)]
+                && !self
+                    .made_instance(made)
+                    .is_some_and(|instance| self.held[instance])
             {
                 self.compute_members(made);
                 return true;
@@ -1824,8 +1829,8 @@ impl<'h> Queries<'h> {
             }
         }
         let symbol = |q: &Self, composite: Composite| {
-            q.made_of(composite)
-                .map(|made| q.instance_symbol(q.made_instance(made)))
+            (q.made_of(composite).and_then(|made| q.made_instance(made)))
+                .map(|instance| q.instance_symbol(instance))
         };
         let first = (0..conditions.len())
             .min_by_key(|&index| {
@@ -1929,10 +1934,10 @@ impl<'h> Queries<'h> {
         let body = match self.made_enum_index(id) {
             None => self.mir_body(body),
             Some(made) => {
-                let args = self
-                    .instance_def(self.made_enums[made].instance)
-                    .args
-                    .clone();
+                let args = match self.made_enums[made].maker {
+                    EnumMaker::Instance(instance) => self.instance_def(instance).args.clone(),
+                    EnumMaker::Core(..) => Vec::new(),
+                };
                 self.with_args(args, |q| {
                     let key = q.body_key(body)?;
                     q.mir_instance(key)
@@ -1976,7 +1981,7 @@ impl<'h> Queries<'h> {
     pub fn enum_ok(&mut self, id: EnumId) -> bool {
         let def = self.enum_def(id);
         // Its values are known, and differ (ADR 0045).
-        if !def.is_declared() {
+        if def.of_core() {
             return true;
         }
         if let Some(ok) = self.enums_ok[id.0 as usize] {
@@ -2300,6 +2305,16 @@ impl<'h> Queries<'h> {
     /// part of a generic function: a type or a length that is a `comptime`
     /// parameter, the common case, needs no body of its own (ADR 0126).
     fn parameter_body(&self, id: FnId) -> Option<(hir::Ty, &InstanceArg)> {
+        let (generic, index) = self.parameter_index(id)?;
+        let declared = generic
+            .local(*generic.comptime_params.get(index as usize)?)
+            .ty;
+        Some((declared, self.context_arg(index)?))
+    }
+
+    /// The generic function that the body `id` is part of, and the number of
+    /// its `comptime` parameter, if the body is no more than that parameter.
+    fn parameter_index(&self, id: FnId) -> Option<(&'h hir::Fn, u32)> {
         let f = self.hir.fn_(id);
         let body = f.body.as_ref()?;
         if !body.stmts.is_empty() {
@@ -2308,11 +2323,7 @@ impl<'h> Queries<'h> {
         let ExprKind::ComptimeParam(index) = body.tail.as_deref()?.kind else {
             return None;
         };
-        let generic = self.hir.fn_(f.generic_of?);
-        let declared = generic
-            .local(*generic.comptime_params.get(index as usize)?)
-            .ty;
-        Some((declared, self.context_arg(index)?))
+        Some((self.hir.fn_(f.generic_of?), index))
     }
 
     /// The value of the length `id` if it is a `usize` parameter.
@@ -2373,7 +2384,7 @@ impl<'h> Queries<'h> {
                 if args.contains(&hir::Ty::Error) || args.contains(&hir::Ty::Type) {
                     return hir::Ty::Error;
                 }
-                hir::Ty::Enum(self.instance(applied.builtin, args))
+                self.core_enum(applied.builtin, args)
             }
             hir::Ty::Computed(id) => self.computed_type(id),
             ty => ty,
@@ -2625,26 +2636,127 @@ impl<'h> Queries<'h> {
         }
     }
 
-    /// The enum `builtin` is with the normalized type arguments `args`,
-    /// made the first time they are given (ADR 0045): two are one type
-    /// when their arguments are.
-    fn instance(&mut self, builtin: BuiltinEnum, args: Vec<hir::Ty>) -> hir::EnumTy {
-        if let Some(found) = self.instances.iter().find(|found| {
-            matches!(&found.origin, EnumOrigin::Builtin(made, made_args)
+    /// The type `builtin` makes of the normalized type arguments `args`, made
+    /// the first time they are given (ADR 0045): two are one type when their
+    /// arguments are. It is an enum made from the definition that `core`
+    /// writes (ADR 0139): the tag type, the variants and their order and
+    /// values are those written there, and the payload types are the
+    /// arguments the definition names, so its members are there as soon as the
+    /// type is, with nothing evaluated. It is no instance of the function
+    /// (`EnumMaker::Core`): no edge, depth or count. `{error}` if `core` has
+    /// no such definition, which its unit test rules out.
+    fn core_enum(&mut self, builtin: BuiltinEnum, args: Vec<hir::Ty>) -> hir::Ty {
+        if let Some(found) = self.made_enums.iter().find(|found| {
+            matches!(&found.maker, EnumMaker::Core(made, made_args)
                 if *made == builtin && *made_args == args)
         }) {
-            return found.def.ty;
+            return hir::Ty::Enum(found.def.ty);
         }
-        let id = EnumId((self.hir.enums.len() + self.instances.len()) as u32);
-        let def: &'static EnumDef = Box::leak(Box::new(builtin.def(id, &args)));
-        self.push_enum(EnumOrigin::Builtin(builtin, args), def, 0);
-        def.ty
+        let hir = self.hir;
+        let Some(made) = hir.builtin_made(builtin) else {
+            debug_assert!(false, "`core` makes the enum `{}`", builtin.name());
+            return hir::Ty::Error;
+        };
+        let definition = &hir.made_types[made.0 as usize];
+        let hir::MadeTypeKind::Enum { int, variants, .. } = &definition.kind else {
+            debug_assert!(false, "`core::{}` makes an enum", builtin.name());
+            return hir::Ty::Error;
+        };
+        let shown: Vec<String> = args.iter().map(ToString::to_string).collect();
+        let name: &'static str =
+            Box::leak(format!("{}({})", builtin.name(), shown.join(", ")).into_boxed_str());
+        let id = EnumId((hir.enums.len() + self.instances.len()) as u32);
+        let ty = hir::EnumTy {
+            id,
+            name,
+            int: *int,
+            payloads: variants.iter().any(|variant| !variant.payload.is_empty()),
+        };
+        let members: Vec<hir::VariantDef> = variants
+            .iter()
+            .enumerate()
+            .map(|(index, variant)| hir::VariantDef {
+                name: variant.name.clone(),
+                span: None,
+                payload: (variant.payload.iter())
+                    .map(|value| hir::PayloadDef {
+                        span: None,
+                        ty: self.core_argument(value.ty, &args),
+                    })
+                    .collect(),
+                value: hir::VariantValue::Known(self.core_value(variant.value, index)),
+            })
+            .collect();
+        let count = members.len();
+        let def: &'static EnumDef = Box::leak(Box::new(EnumDef {
+            name: name.to_owned(),
+            name_span: None,
+            module: hir::ModuleId::ROOT,
+            vis: hir::Visibility::Pub,
+            reachable: Vec::new(),
+            ty,
+            variants: members.into(),
+            // The copy of `Option` and `Result` is still read from their
+            // arguments (`copy_value`).
+            copy: None,
+            fns: definition.fns.clone(),
+        }));
+        let index = self.made_enums.len();
+        self.made_enums.push(MadeEnum {
+            made,
+            maker: EnumMaker::Core(builtin, args),
+            id,
+            def,
+            members: State::Done(()),
+        });
+        self.push_enum(index, def, count);
+        hir::Ty::Enum(ty)
     }
 
-    /// Adds the enum `def`, numbered after the others, with the room for its
-    /// layout, its MIR type and the values of its `variants` variants.
-    fn push_enum(&mut self, origin: EnumOrigin, def: &'static EnumDef, variants: usize) {
-        self.instances.push(EnumInstance { origin, def });
+    /// The type argument that the payload type `ty`, written in the definition
+    /// of one of `core`'s two functions, names: its `comptime` parameter's
+    /// (`core_enum`).
+    fn core_argument(&self, ty: hir::Ty, args: &[hir::Ty]) -> hir::Ty {
+        let argument = match ty {
+            hir::Ty::Computed(id) => self.parameter_index(id),
+            _ => None,
+        }
+        .and_then(|(_, index)| args.get(index as usize));
+        debug_assert!(
+            argument.is_some(),
+            "a payload type of `core`'s definitions is a parameter"
+        );
+        argument.copied().unwrap_or(hir::Ty::Error)
+    }
+
+    /// The value of a variant of one of `core`'s definitions, a literal there
+    /// (`core_enum`); its position if it is not.
+    fn core_value(&self, value: VariantValue, index: usize) -> u64 {
+        let literal = match value {
+            VariantValue::Known(value) => Some(value),
+            VariantValue::Comptime(body) => {
+                let tail = self.hir.fn_(body).body.as_ref();
+                match tail.and_then(|body| body.tail.as_deref()) {
+                    Some(hir::Expr {
+                        kind: ExprKind::Int(value),
+                        ..
+                    }) => Some(*value),
+                    _ => None,
+                }
+            }
+        };
+        debug_assert!(
+            literal.is_some(),
+            "the values of `core`'s enums are literals"
+        );
+        literal.unwrap_or(index as u64)
+    }
+
+    /// Adds the enum `def`, the `made`th of the made enums, numbered after the
+    /// others, with the room for its layout, its MIR type and the values of
+    /// its `variants` variants.
+    fn push_enum(&mut self, made: usize, def: &'static EnumDef, variants: usize) {
+        self.instances.push(EnumInstance { made, def });
         self.enum_layouts.push(State::NotStarted);
         self.mir_enums.push(None);
         self.discriminants.push(vec![State::NotStarted; variants]);
@@ -2652,8 +2764,8 @@ impl<'h> Queries<'h> {
         self.enum_copies.push(State::NotStarted);
     }
 
-    /// The definition of the enum `id`: a declared one, or an `Option(T)`
-    /// or `Result(T, E)` made by `normalize` (ADR 0045).
+    /// The definition of the enum `id`: a declared one, or one that a
+    /// function made, `Option(T)` and `Result(T, E)` included (ADR 0129, 0139).
     pub fn enum_def(&self, id: EnumId) -> &'h EnumDef {
         let hir = self.hir;
         match (id.0 as usize).checked_sub(hir.enums.len()) {
@@ -2794,7 +2906,7 @@ impl<'h> Queries<'h> {
     /// `conclude_instances`.
     fn evaluate_copy(&mut self, composite: Composite, body: FnId) -> Option<bool> {
         let made = self.made_of(composite);
-        let instance = made.map(|made| self.made_instance(made));
+        let instance = made.and_then(|made| self.made_instance(made));
         if instance.is_some_and(|instance| self.held[instance]) {
             return None;
         }
@@ -2910,7 +3022,7 @@ impl<'h> Queries<'h> {
             hir::Ty::Enum(e) => Made::Enum(self.made_enum_index(e.id)?),
             _ => return None,
         };
-        Some(self.instance_def(self.made_instance(made)).args.clone())
+        Some(self.instance_def(self.made_instance(made)?).args.clone())
     }
 
     /// What the expression of the type `made` evaluates to, in the context.
@@ -2973,11 +3085,15 @@ impl<'h> Queries<'h> {
         }
     }
 
-    /// The instance of the function that made the type.
-    fn made_instance(&self, made: Made) -> InstanceId {
+    /// The instance of the function that made the type; none for an
+    /// `Option(T)` or a `Result(T, E)`, which no instance made (ADR 0139).
+    fn made_instance(&self, made: Made) -> Option<InstanceId> {
         match made {
-            Made::Struct(index) => self.made_structs[index].instance,
-            Made::Enum(index) => self.made_enums[index].instance,
+            Made::Struct(index) => Some(self.made_structs[index].instance),
+            Made::Enum(index) => match self.made_enums[index].maker {
+                EnumMaker::Instance(instance) => Some(instance),
+                EnumMaker::Core(..) => None,
+            },
         }
     }
 
@@ -3080,7 +3196,8 @@ impl<'h> Queries<'h> {
                 if let Some(index) = self.made_enum_index(e.id) {
                     return self.force_made_members(Made::Enum(index));
                 }
-                // An `Option(T)` or `Result(T, E)` holds its arguments.
+                // An `Option(T)` or `Result(T, E)` has its members, and holds
+                // its arguments.
                 if self.builtin_enum(e.id).is_none() {
                     return true;
                 }
@@ -3109,7 +3226,10 @@ impl<'h> Queries<'h> {
             self.report_members_nesting();
             return false;
         }
-        if self.held[self.made_instance(made)] {
+        if self
+            .made_instance(made)
+            .is_some_and(|instance| self.held[instance])
+        {
             return false;
         }
         self.compute_members(made);
@@ -3146,13 +3266,18 @@ impl<'h> Queries<'h> {
     /// which are computed inside this one, up to a limit
     /// (`try_compute_members`).
     fn compute_members(&mut self, made: Made) {
+        // The members of an `Option(T)` or a `Result(T, E)` are set when it is
+        // made (`core_enum`), so this is never asked for one.
+        let Some(instance) = self.made_instance(made) else {
+            debug_assert!(false, "the members of `core`'s enums are there when made");
+            return;
+        };
         let hir = self.hir;
         let expr = &hir.made_types[self.made_expr(made).0 as usize];
         let what = format!("the type `{}`", self.made_name(made));
         let started = self.start(Item::Members(made), expr.keyword, what);
         debug_assert!(started, "members not started are not in progress");
         self.set_made_members(made, State::InProgress);
-        let instance = self.made_instance(made);
         let args = self.instance_def(instance).args.clone();
         let before = self.diags.len();
         self.members_nesting.push(expr.keyword);
@@ -3283,8 +3408,8 @@ impl<'h> Queries<'h> {
             Composite::Struct(id) => self.made_index(id).map(Made::Struct),
             Composite::Enum(id) => self.made_enum_index(id).map(Made::Enum),
         };
-        match made {
-            Some(made) => diag.in_instance(self.instance_symbol(self.made_instance(made))),
+        match made.and_then(|made| self.made_instance(made)) {
+            Some(instance) => diag.in_instance(self.instance_symbol(instance)),
             None => diag,
         }
     }
@@ -3396,12 +3521,12 @@ impl<'h> Queries<'h> {
                 let index = self.made_enums.len();
                 self.made_enums.push(MadeEnum {
                     made,
-                    instance,
+                    maker: EnumMaker::Instance(instance),
                     id,
                     def,
                     members: State::NotStarted,
                 });
-                self.push_enum(EnumOrigin::Made(index), def, variants.len());
+                self.push_enum(index, def, variants.len());
                 Made::Enum(index)
             }
         };
@@ -3411,22 +3536,34 @@ impl<'h> Queries<'h> {
     }
 
     /// Which of `Option` and `Result` the enum `id` is an instance of, if
-    /// it is one (ADR 0045).
+    /// it is one (ADR 0045, 0139).
     pub fn builtin_enum(&self, id: EnumId) -> Option<BuiltinEnum> {
         let index = (id.0 as usize).checked_sub(self.hir.enums.len())?;
-        match self.instances[index].origin {
-            EnumOrigin::Builtin(builtin, _) => Some(builtin),
-            EnumOrigin::Made(_) => None,
+        match &self.made_enums[self.instances[index].made].maker {
+            EnumMaker::Core(builtin, _) => Some(*builtin),
+            EnumMaker::Instance(_) => None,
         }
     }
 
-    /// The index among the made enums of the enum `id`, if a function made
-    /// it (ADR 0129).
+    /// The indices of the variant of the enum `id` whose payload `?` gives and
+    /// of the one it returns, found by name in the definition of `core`'s
+    /// function that made it (ADR 0046, 0139); `None` if `id` is not an
+    /// `Option(T)` or a `Result(T, E)`.
+    pub fn try_variants(&self, id: EnumId) -> Option<(BuiltinEnum, u32, u32)> {
+        let builtin = self.builtin_enum(id)?;
+        let (success, failure) = builtin.try_variants(&self.enum_def(id).variants)?;
+        Some((builtin, success, failure))
+    }
+
+    /// The index among the made enums of the enum `id`, if an instance of a
+    /// function of the program made it (ADR 0129): not an `Option(T)` or a
+    /// `Result(T, E)`, which no instance made (ADR 0139).
     fn made_enum_index(&self, id: EnumId) -> Option<usize> {
         let index = (id.0 as usize).checked_sub(self.hir.enums.len())?;
-        match self.instances[index].origin {
-            EnumOrigin::Made(made) => Some(made),
-            EnumOrigin::Builtin(..) => None,
+        let made = self.instances[index].made;
+        match self.made_enums[made].maker {
+            EnumMaker::Instance(_) => Some(made),
+            EnumMaker::Core(..) => None,
         }
     }
 
@@ -3515,7 +3652,7 @@ impl<'h> Queries<'h> {
     /// (ADR 0028, 0045).
     pub fn instances_by_name(&self) -> Vec<EnumId> {
         let mut instances: Vec<&EnumDef> = (self.instances.iter())
-            .filter(|found| matches!(found.origin, EnumOrigin::Builtin(..)))
+            .filter(|found| matches!(self.made_enums[found.made].maker, EnumMaker::Core(..)))
             .map(|found| found.def)
             .collect();
         instances.sort_by(|a, b| a.name.cmp(&b.name));
@@ -3527,10 +3664,7 @@ impl<'h> Queries<'h> {
     /// computed, by how they are shown (ADR 0045, 0129).
     fn mir_enum_order(&self) -> Vec<EnumId> {
         let mut others: Vec<&EnumDef> = (self.instances.iter())
-            .filter(|found| match found.origin {
-                EnumOrigin::Builtin(..) => true,
-                EnumOrigin::Made(made) => matches!(self.made_enums[made].members, State::Done(())),
-            })
+            .filter(|found| matches!(self.made_enums[found.made].members, State::Done(())))
             .map(|found| found.def)
             .collect();
         others.sort_by(|a, b| a.name.cmp(&b.name));
@@ -3547,6 +3681,7 @@ impl<'h> Queries<'h> {
         let mut found: Vec<&EnumDef> = (self.made_enums.iter())
             .filter(|made| {
                 self.hir.made_types[made.made.0 as usize].maker == maker
+                    && matches!(made.maker, EnumMaker::Instance(_))
                     && matches!(made.members, State::Done(()))
             })
             .map(|made| made.def)
@@ -4710,6 +4845,81 @@ mod tests {
         assert_eq!(queries.tables.0.len(), made);
         assert_eq!(queries.checked.0.len(), made);
         assert_eq!(queries.bodies.0.len(), made);
+    }
+
+    /// `Option(T)` and `Result(T, E)` are made from the definitions in `core`
+    /// (ADR 0139): the variants, their values and the tag type are those
+    /// written there, the payload types are the arguments they name, equal
+    /// arguments give one type, and no instance of the function is interned,
+    /// so the type is no level of a chain and is not counted.
+    #[test]
+    fn option_and_result_are_made_from_the_definitions_in_core() {
+        let hir = crate::driver::hir_of(
+            "entry fn main() -> ! { loop {} }
+             panic fn on_panic() -> ! { loop {} }
+",
+        )
+        .expect("the program is well formed");
+        let mut queries = Queries::new(&hir, DEFAULT);
+        let instances = queries.fn_instances.len();
+        let applied = |builtin, args: Vec<hir::Ty>| hir::Ty::applied(builtin, args);
+        let (u8_ty, u32_ty) = (hir::Ty::Int(hir::IntTy::U8), hir::Ty::Int(hir::IntTy::U32));
+        let option = queries.normalize(applied(BuiltinEnum::Option, vec![u8_ty]));
+        let again = queries.normalize(applied(BuiltinEnum::Option, vec![u8_ty]));
+        let other = queries.normalize(applied(BuiltinEnum::Option, vec![u32_ty]));
+        let result = queries.normalize(applied(BuiltinEnum::Result, vec![u8_ty, u32_ty]));
+        assert_eq!(option, again);
+        assert_ne!(option, other);
+        let (hir::Ty::Enum(option), hir::Ty::Enum(result)) = (option, result) else {
+            panic!("they are enums");
+        };
+        let shown = |def: &EnumDef| -> Vec<(String, u64, Vec<hir::Ty>)> {
+            def.variants
+                .iter()
+                .map(|variant| {
+                    let VariantValue::Known(value) = variant.value else {
+                        panic!("the values are known");
+                    };
+                    let payload = variant.payload.iter().map(|value| value.ty).collect();
+                    (variant.name.clone(), value, payload)
+                })
+                .collect()
+        };
+        let def = queries.enum_def(option.id);
+        assert_eq!(def.name, "Option(u8)");
+        assert!(def.of_core() && def.ty.payloads);
+        assert_eq!(def.ty.int, hir::IntTy::U8);
+        assert_eq!(
+            shown(def),
+            [
+                ("None".to_owned(), 0, vec![]),
+                ("Some".to_owned(), 1, vec![u8_ty])
+            ]
+        );
+        let def = queries.enum_def(result.id);
+        assert_eq!(def.name, "Result(u8, u32)");
+        assert_eq!(
+            shown(def),
+            [
+                ("Ok".to_owned(), 0, vec![u8_ty]),
+                ("Err".to_owned(), 1, vec![u32_ty])
+            ]
+        );
+        assert_eq!(queries.builtin_enum(option.id), Some(BuiltinEnum::Option));
+        assert_eq!(queries.builtin_enum(result.id), Some(BuiltinEnum::Result));
+        assert_eq!(
+            queries.try_variants(result.id),
+            Some((BuiltinEnum::Result, 0, 1))
+        );
+        assert_eq!(
+            queries.try_variants(option.id),
+            Some((BuiltinEnum::Option, 1, 0))
+        );
+        // No instance of `core::Option` or `core::Result` is interned, and no
+        // enum of the program is taken for one.
+        assert_eq!(queries.fn_instances.len(), instances);
+        assert!(queries.made_enum_index(option.id).is_none());
+        assert_eq!(queries.instances_by_name().len(), 3);
     }
 
     /// The validator runs on every body as it is built, `comptime` ones

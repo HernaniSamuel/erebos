@@ -250,6 +250,27 @@ impl Hir {
         module.0 >= self.core.module.0
     }
 
+    /// The function of `core` that makes the types of `builtin` (ADR 0139).
+    pub fn builtin_fn(&self, builtin: BuiltinEnum) -> FnId {
+        match builtin {
+            BuiltinEnum::Option => self.option_fn,
+            BuiltinEnum::Result => self.result_fn,
+        }
+    }
+
+    /// The type expression of the function that makes `builtin`: the
+    /// definition that every instance of it is made from (ADR 0139). `None`
+    /// if `core` does not write one, which the unit test of `core`'s
+    /// declarations rules out.
+    pub fn builtin_made(&self, builtin: BuiltinEnum) -> Option<MadeTypeId> {
+        let maker = self.builtin_fn(builtin);
+        let found = self
+            .made_types
+            .iter()
+            .position(|made| made.maker == maker)?;
+        Some(MadeTypeId(found as u32))
+    }
+
     /// Where the first byte of `span` is: its file, its line and its
     /// column, both counted from 1, the column in bytes (ADR 0053).
     pub fn location(&self, span: Span) -> (&FileDef, u32, u32) {
@@ -1122,21 +1143,24 @@ impl BitFieldDef {
 /// `enum Name: Type { Variant = value, ... }` (ADR 0035): named values of
 /// an integer type, which the enum is stored as; or, if a variant carries a
 /// payload, an aggregate of a tag of that type and the values of the
-/// variant it holds (ADR 0039). Also an `Option(T)` or `Result(T, E)`,
-/// which is declared nowhere (ADR 0045): its spans are `None`.
+/// variant it holds (ADR 0039). Also an `Option(T)` or `Result(T, E)`, made
+/// from the definition in `core` (ADR 0139), which points nowhere: its spans
+/// are `None`.
 #[derive(Debug)]
 pub struct EnumDef {
     /// Its path from the root module, or its name in the root module, as
     /// a struct's (ADR 0049).
     pub name: String,
+    /// `None` for an instance of `core::Option` or `core::Result` and for
+    /// no other enum (`of_core`).
     pub name_span: Option<Span>,
-    /// The root module and `pub` for an enum declared nowhere, whose name
-    /// is in every module (ADR 0049).
+    /// The root module and `pub` for an enum of `core`'s two functions,
+    /// whose name is in every module (ADR 0049).
     pub module: ModuleId,
     pub vis: Visibility,
     /// The modules it is reachable from, in id order, as a struct's
-    /// (ADR 0050): its variants are visible there. Empty for an enum
-    /// declared nowhere, which is reachable from every module.
+    /// (ADR 0050): its variants are visible there. Empty for an enum of
+    /// `core`'s two functions, which is reachable from every module.
     pub reachable: Vec<ModuleId>,
     pub ty: EnumTy,
     /// Set when the enum is lowered; for a made enum, once its members are
@@ -1144,8 +1168,8 @@ pub struct EnumDef {
     pub variants: Variants,
     /// `#[copy]` or `#[copy(e)]` on an enum with payloads (ADR 0096, 0131).
     /// `None` for an `Option(T)` or a `Result(T, E)`, which are copy when their
-    /// arguments are, and for an enum without payloads, which is copy whatever
-    /// this says.
+    /// arguments are (their condition is not read yet), and for an enum without
+    /// payloads, which is copy whatever this says.
     pub copy: Option<CopyAttr>,
     /// The functions of the enum, in the order of its `impl` blocks and,
     /// within one, as written; they share its namespace with its variants
@@ -1201,26 +1225,29 @@ impl fmt::Debug for Variants {
 }
 
 impl EnumDef {
-    /// Whether it is declared in the program, unlike an `Option(T)` or a
-    /// `Result(T, E)` (ADR 0045).
-    pub fn is_declared(&self) -> bool {
-        self.name_span.is_some()
+    /// Whether it is an instance of `core::Option` or `core::Result`
+    /// (ADR 0139), made from their definitions in `core`: no diagnostic points
+    /// into `core`, so it has no span of its own, its variants have no path and
+    /// its values are known. Every other enum, declared or made by a function of
+    /// the program, has the span of its name or of its `enum` keyword.
+    pub fn of_core(&self) -> bool {
+        self.name_span.is_none()
     }
 
     /// Whether a path written in `module` can name it, so that `.V` may
     /// name its variants there (ADR 0050).
     pub fn reachable_from(&self, module: ModuleId) -> bool {
-        !self.is_declared() || self.reachable.contains(&module)
+        self.of_core() || self.reachable.contains(&module)
     }
 
     /// How diagnostics write its variant `index`: `E::V`, or `.V` for a
-    /// variant of `Option` or `Result`, which has no path (ADR 0044, 0045).
+    /// variant of `Option` or `Result`, which has no path (ADR 0044, 0139).
     pub fn variant_path(&self, index: usize) -> String {
         let variant = &self.variants[index].name;
-        if self.is_declared() {
-            format!("{}::{variant}", self.name)
-        } else {
+        if self.of_core() {
             format!(".{variant}")
+        } else {
+            format!("{}::{variant}", self.name)
         }
     }
 }
@@ -1228,7 +1255,7 @@ impl EnumDef {
 #[derive(Debug)]
 pub struct VariantDef {
     pub name: String,
-    /// The span of its name; `None` in an enum declared nowhere.
+    /// The span of its name; `None` in an instance of `core`'s two functions.
     pub span: Option<Span>,
     /// The types of its payload values, in order; empty without payload
     /// (ADR 0039).
@@ -1249,7 +1276,8 @@ pub enum VariantValue {
 /// One value of a variant's payload (ADR 0039).
 #[derive(Debug)]
 pub struct PayloadDef {
-    /// The span of its written type; `None` in an enum declared nowhere.
+    /// The span of its written type; `None` in an instance of `core`'s two
+    /// functions.
     pub span: Option<Span>,
     pub ty: Ty,
 }
@@ -1295,72 +1323,23 @@ impl BuiltinEnum {
         }
     }
 
-    /// The indices of the variant whose payload `?` gives, `Some` or `Ok`,
-    /// and of the one it returns, `None` or `Err` (ADR 0046).
-    pub fn try_variants(self) -> (u32, u32) {
-        let (success, failure) = match self {
+    /// The names of the variant whose payload `?` gives, `Some` or `Ok`, and
+    /// of the one it returns, `None` or `Err` (ADR 0046): `?` finds them by
+    /// name in the definition in `core` (ADR 0139).
+    fn try_names(self) -> (&'static str, &'static str) {
+        match self {
             BuiltinEnum::Option => ("Some", "None"),
             BuiltinEnum::Result => ("Ok", "Err"),
-        };
-        let index = |name| {
-            self.variants()
-                .iter()
-                .position(|(variant, ..)| *variant == name)
-                .expect("a variant of the built-in enum") as u32
-        };
-        (index(success), index(failure))
-    }
-
-    /// Its variants, in order: their names, values and the index of the
-    /// type argument each carries, if any.
-    fn variants(self) -> [(&'static str, u64, Option<usize>); 2] {
-        match self {
-            BuiltinEnum::Option => [("None", 0, None), ("Some", 1, Some(0))],
-            BuiltinEnum::Result => [("Ok", 0, Some(0)), ("Err", 1, Some(1))],
         }
     }
 
-    /// The enum it is with the type arguments `args`, normalized, as the
-    /// enum `id`: one with payloads on `u8`, whose variants have values
-    /// known without evaluation, and whose name shows its arguments, as in
-    /// `Result([u8; 4], ParseError)` (ADR 0045).
-    pub fn def(self, id: EnumId, args: &[Ty]) -> EnumDef {
-        let shown: Vec<String> = args.iter().map(Ty::to_string).collect();
-        let name = format!("{}({})", self.name(), shown.join(", "));
-        let ty = EnumTy {
-            id,
-            name: Box::leak(name.clone().into_boxed_str()),
-            int: IntTy::U8,
-            payloads: true,
-        };
-        let variants = self
-            .variants()
-            .into_iter()
-            .map(|(name, value, arg)| VariantDef {
-                name: name.to_owned(),
-                span: None,
-                payload: arg
-                    .map(|arg| PayloadDef {
-                        span: None,
-                        ty: args[arg],
-                    })
-                    .into_iter()
-                    .collect(),
-                value: VariantValue::Known(value),
-            })
-            .collect::<Vec<_>>()
-            .into();
-        EnumDef {
-            name,
-            name_span: None,
-            module: ModuleId::ROOT,
-            vis: Visibility::Pub,
-            reachable: Vec::new(),
-            ty,
-            variants,
-            copy: None,
-            fns: Vec::new(),
-        }
+    /// The indices, among the `variants` of an enum it made, of the variant
+    /// whose payload `?` gives and of the one it returns; `None` if one is
+    /// missing, which the unit test of `core`'s declarations rules out.
+    pub fn try_variants(self, variants: &[VariantDef]) -> Option<(u32, u32)> {
+        let (success, failure) = self.try_names();
+        let index = |name: &str| variants.iter().position(|variant| variant.name == name);
+        Some((index(success)? as u32, index(failure)? as u32))
     }
 }
 
@@ -2377,7 +2356,13 @@ panic fn on_panic() -> ! { loop {} }
             let MadeTypeKind::Enum { variants, .. } = &made.kind else {
                 panic!("`{name}` makes an enum");
             };
-            let (success, failure) = builtin.try_variants();
+            assert_eq!(hir.builtin_fn(builtin), id);
+            assert_eq!(hir.builtin_made(builtin).map(|made| made.0 as usize), {
+                hir.made_types.iter().position(|made| made.maker == id)
+            });
+            let (success, failure) = builtin
+                .try_variants(variants)
+                .expect("the variants `?` uses are written in the definition");
             let (success, failure) = (&variants[success as usize], &variants[failure as usize]);
             let (success_name, failure_name) = match builtin {
                 BuiltinEnum::Option => ("Some", "None"),
