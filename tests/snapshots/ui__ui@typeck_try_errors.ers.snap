@@ -165,18 +165,18 @@ ty::unknown-field
  57 │     .None
     ╰────
   help: its fields are `x`, `y`
-ty::never-in-memory
+ty::unsized
 
-  × `!` is not a type of memory
+  × `[u8]` has no size known at compile time
     ╭─[typeck_try_errors.ers:60:52]
  59 │ 
- 60 │ fn erroneous_return(o: Option(u32)) -> Result(u32, !) {
-    ·                                                    ┬
-    ·                                                    ╰── `!` as a type argument
+ 60 │ fn erroneous_return(o: Option(u32)) -> Result(u32, [u8]) {
+    ·                                                    ──┬─
+    ·                                                      ╰── `[u8]` as a type argument
  61 │     let v: u32 = o?;
     ╰────
-  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
-        without data, use `()` (ADR 0034)
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
 ty::try-return
 
   × `?` on an `Option` in a function that does not return an `Option`

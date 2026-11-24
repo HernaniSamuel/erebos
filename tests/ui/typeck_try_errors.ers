@@ -57,7 +57,7 @@ fn erroneous(p: Point) -> Option(u32) {
     .None
 }
 
-fn erroneous_return(o: Option(u32)) -> Result(u32, !) {
+fn erroneous_return(o: Option(u32)) -> Result(u32, [u8]) {
     let v: u32 = o?;
     .Ok(v)
 }

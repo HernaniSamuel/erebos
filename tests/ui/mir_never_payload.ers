@@ -1,0 +1,121 @@
+// emit: mir
+// A variant with a `!` payload value has no value (ADR 0138), and what is
+// built of it in MIR is nothing: an arm that names only such variants is no
+// code, though it is type checked; it has no block, and its use after a move
+// is not reported. A `match` none of whose arms can run has no join block, and
+// nothing after it is built. `?` has a case for each of the variants that has
+// a value, none for the others. A `match` that names such a variant and has a
+// `_` arm sends the tag to `_`, as any tag that is no variant goes.
+#[linear]
+struct Ticket { number: u32 }
+
+fn redeem(t: Ticket) -> u32 {
+    let n: u32 = t.number;
+    end(t);
+    n
+}
+
+// The arm for `Err` is not built; the one for `Ok` is.
+fn arm_that_never_runs(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(_) => 1000,
+    }
+}
+
+// Its code is none: a division by a constant zero in it is not reported.
+fn checks_are_off(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(_) => 1 / 0,
+    }
+}
+
+// A use after a move, in an arm that never runs, is accepted; so is a linear
+// value that it forgets. The `.Ok` arm consumes the ticket alone.
+fn moves_in_the_arm(r: Result(Ticket, !)) -> u32 {
+    match r {
+        .Ok(let t: Ticket) => redeem(t),
+        .Err(let e: !) => 0,
+    }
+}
+
+fn use_after_move(t: Ticket, r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v + redeem(t),
+        .Err(_) => redeem(t) + redeem(t),
+    }
+}
+
+// No arm can run: no code after the `match`, whatever its type, and no join
+// block.
+fn no_arm_can_run(r: Result(!, !)) -> u32 {
+    let x: u32 = match r {
+        .Ok(_) => 1,
+        .Err(_) => 2,
+    };
+    x + 1
+}
+
+fn no_arm_at_all(r: Result(!, !)) -> u32 {
+    let x: u32 = match r { };
+    x + 1
+}
+
+// One arm that can run beside several that cannot, in or-patterns.
+fn alternatives(o: Option(Result(u32, !))) -> u32 {
+    match o {
+        .None | .Some(.Err(_)) => 0,
+        .Some(.Ok(let v: u32)) => v,
+    }
+}
+
+fn nested_or(o: Option(Result(u32, !))) -> u32 {
+    match o {
+        .None => 0,
+        .Some(.Ok(_) | .Err(_)) => 1,
+    }
+}
+
+// A `_` arm after the variants: the tag of `Err` goes there.
+fn catch_all(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(_) => 1,
+        _ => 2,
+    }
+}
+
+// `?` with the success case alone, with the failure case alone, and with none.
+fn try_ok(r: Result(u32, !)) -> Result(u32, !) {
+    let v: u32 = r?;
+    .Ok(v + 1)
+}
+
+fn try_err(r: Result(!, u8)) -> Result(u32, u8) {
+    let v: ! = r?;
+    .Ok(0)
+}
+
+fn try_none(r: Result(!, !)) -> Result(u32, !) {
+    r?;
+}
+
+fn try_option(o: Option(!)) -> Option(u32) {
+    o?;
+    .Some(1)
+}
+
+// A call in the arm names its instance, which is checked and compiled all the
+// same (ADR 0126), though no call of it is built.
+fn scaled(comptime N: u32) -> u32 { N * 3 }
+
+fn only_the_arm_calls(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(_) => scaled(7),
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

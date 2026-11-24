@@ -865,6 +865,42 @@ fn try_hash(from: u32) -> u64 {
     h
 }
 
+// Functions generic over their error type (ADR 0138): `?` and a `match` with
+// an `.Err(let e: E)` arm, in the instance with `E = !`, where the arm never
+// runs, and in the one with `E = u8`.
+fn bump(comptime E: type, r: Result(u32, E)) -> Result(u32, E) {
+    let v: u32 = r?;
+    .Ok(v * 3 + 1)
+}
+
+fn fold(comptime E: type, r: Result(u32, E), fallback: u32) -> u64 {
+    match bump(E, r) {
+        .Ok(let v: u32) => mix(1, v as u64),
+        .Err(let e: E) => mix(2, fallback as u64),
+    }
+}
+
+fn infallible_hash(from: u32) -> u64 {
+    let mut h: u64 = 0;
+    let mut k: u32 = from;
+    while k < 20 {
+        h = mix(h, fold(!, .Ok(k), k + 1));
+        k += 1;
+    }
+    h
+}
+
+fn fallible_hash(from: u32) -> u64 {
+    let mut h: u64 = 0;
+    let mut k: u32 = from;
+    while k < 20 {
+        h = mix(h, fold(u8, .Ok(k), k + 1));
+        h = mix(h, fold(u8, .Err(k as u8), k + 1));
+        k += 1;
+    }
+    h
+}
+
 // Bit-field structs (ADR 0059): values made with `as` from integers C
 // hides, their fields read, written and compound-assigned, a full-width
 // field wrapping, literals with `..` taking defaults and the neutral values
@@ -1191,6 +1227,8 @@ entry fn main() -> ! {
     unsafe { failures += check(123, static_slots(opaque_u32(0)), mix(mix(mix(mix(0, 2), 2), 2), 2)); }
     unsafe { failures += check(124, comptime option_slots(5), option_slots(opaque_u32(5))); }
     failures += check(125, option_tags(&NO_TOKENS), mix(mix(mix(0, 2), 2), 2));
+    unsafe { failures += check(126, comptime infallible_hash(0), infallible_hash(opaque_u32(0))); }
+    unsafe { failures += check(127, comptime fallible_hash(0), fallible_hash(opaque_u32(0))); }
     if failures == 0 {
         putc(b'd'); putc(b'i'); putc(b'f'); putc(b'f'); putc(b'e'); putc(b'r'); putc(b'e');
         putc(b'n'); putc(b't'); putc(b'i'); putc(b'a'); putc(b'l'); putc(b' '); putc(b'o');

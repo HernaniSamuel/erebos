@@ -1468,7 +1468,13 @@ impl Builder<'_, '_> {
             }
             _ => value,
         };
-        let blocks: Vec<BasicBlock> = arms.iter().map(|_| self.new_block()).collect();
+        // An arm none of whose alternatives matches a value has no block: it
+        // is no code (ADR 0138). Only on an enum with payloads can there be one.
+        let mut blocks: Vec<Option<BasicBlock>> = Vec::with_capacity(arms.len());
+        for arm in arms {
+            let runs = !chains || !self.matches_no_value(&arm.pattern);
+            blocks.push(runs.then(|| self.new_block()));
+        }
         let taken = if chains {
             let Some(place) = in_place.or(discr.place()) else {
                 unreachable!("an enum with payloads is an aggregate, read from a place")
@@ -1477,13 +1483,17 @@ impl Builder<'_, '_> {
             // No value of an enum with payloads is known (ADR 0039).
             None
         } else {
+            // Every arm has its block here.
+            let blocks: Vec<BasicBlock> = blocks.iter().flatten().copied().collect();
             self.switch(scrutinee, scrutinee_ty, discr, arms, &blocks, keyword)
         };
 
         let result = self.result_place(ty);
         let mut ends = Vec::with_capacity(arms.len());
         for (i, (arm, &block)) in arms.iter().zip(&blocks).enumerate() {
-            self.current = Some(block);
+            // With no block, nothing of the arm is built and none of its
+            // checks is made: it is type checked only (ADR 0138).
+            self.current = block;
             // After a switch, a `let` arm copies the scrutinee; no
             // alternative of an or-pattern binds a variable there, since a
             // `let` alternative is dead or binds a name the others do not.
@@ -1493,7 +1503,7 @@ impl Builder<'_, '_> {
                 let local = self.hir_locals[local.0 as usize];
                 self.assign(Place::local(local), Rvalue::Use(discr));
             }
-            let can_run = taken.is_none_or(|taken| taken == Some(i));
+            let can_run = block.is_some() && taken.is_none_or(|taken| taken == Some(i));
             let value = self.checked_if(can_run, |this| this.expr(&arm.body));
             self.store_result(result, value);
             ends.push(self.current.take());
@@ -1538,18 +1548,30 @@ impl Builder<'_, '_> {
             .builtin_enum(e.id)
             .expect("`?` takes an `Option` or a `Result`");
         let (success, failure) = builtin.try_variants();
-        let success_bb = self.new_block();
-        let failure_bb = self.new_block();
+        // Neither case is taken when its variant has no value, as a `match`
+        // takes no arm for it: its payload would be a `!` read from memory
+        // (ADR 0138).
+        let success_bb = self
+            .q
+            .variant_has_value(e.id, success)
+            .then(|| self.new_block());
+        let failure_bb = self
+            .q
+            .variant_has_value(e.id, failure)
+            .then(|| self.new_block());
         let panic_bb = self.panic_block(question);
         // Known without evaluation (ADR 0045).
         let tag = |this: &mut Self, id: hir::EnumId, index: u32| {
             this.discriminant(id, index)
                 .expect("the values of `Option` and `Result` are known")
         };
-        let cases = vec![
-            (tag(self, e.id, success), success_bb),
-            (tag(self, e.id, failure), failure_bb),
-        ];
+        let mut cases = Vec::with_capacity(2);
+        if let Some(block) = success_bb {
+            cases.push((tag(self, e.id, success), block));
+        }
+        if let Some(block) = failure_bb {
+            cases.push((tag(self, e.id, failure), block));
+        }
         self.terminate(Terminator::Switch {
             discr: Operand::Copy(place.project(PlaceElem::Tag)),
             cases: cases.leak(),
@@ -1558,42 +1580,45 @@ impl Builder<'_, '_> {
 
         // The function returns the same kind of enum, with the operand's
         // error type for a `Result` (ADR 0046).
-        self.current = Some(failure_bb);
-        let hir = self.q.hir;
-        let ret_ty = hir.fn_(self.fn_id).ret;
-        let hir::Ty::Enum(r) = self.q.normalize(ret_ty) else {
-            unreachable!("`?` is in a function returning an `Option` or a `Result`")
-        };
-        let ret = Place::local(Local::RETURN);
-        let Ty::Enum(ret_enum) = self.locals[Local::RETURN.0 as usize].ty else {
-            unreachable!("an `Option` or a `Result` is an enum with payloads")
-        };
-        if builtin == hir::BuiltinEnum::Result {
-            let error = place.project(PlaceElem::Payload {
-                variant: failure,
-                index: 0,
-            });
-            let returned = ret.project(PlaceElem::Payload {
-                variant: failure,
-                index: 0,
-            });
-            let error = self.read(error);
-            self.assign(returned, Rvalue::Use(error));
+        if let Some(failure_bb) = failure_bb {
+            self.current = Some(failure_bb);
+            let hir = self.q.hir;
+            let ret_ty = hir.fn_(self.fn_id).ret;
+            let hir::Ty::Enum(r) = self.q.normalize(ret_ty) else {
+                unreachable!("`?` is in a function returning an `Option` or a `Result`")
+            };
+            let ret = Place::local(Local::RETURN);
+            let Ty::Enum(ret_enum) = self.locals[Local::RETURN.0 as usize].ty else {
+                unreachable!("an `Option` or a `Result` is an enum with payloads")
+            };
+            if builtin == hir::BuiltinEnum::Result {
+                let error = place.project(PlaceElem::Payload {
+                    variant: failure,
+                    index: 0,
+                });
+                let returned = ret.project(PlaceElem::Payload {
+                    variant: failure,
+                    index: 0,
+                });
+                let error = self.read(error);
+                self.assign(returned, Rvalue::Use(error));
+            }
+            let ret_tag = tag(self, r.id, failure);
+            self.assign(
+                ret.project(PlaceElem::Tag),
+                Rvalue::Use(Operand::Const(Const::Int(ret_tag, ret_enum.def().int))),
+            );
+            self.leave_criticals(0);
+            self.terminate(Terminator::Return);
         }
-        let ret_tag = tag(self, r.id, failure);
-        self.assign(
-            ret.project(PlaceElem::Tag),
-            Rvalue::Use(Operand::Const(Const::Int(ret_tag, ret_enum.def().int))),
-        );
-        self.leave_criticals(0);
-        self.terminate(Terminator::Return);
 
-        self.current = Some(success_bb);
+        // With no success case, nothing follows: the value has type `!`.
+        self.current = success_bb;
         let payload = place.project(PlaceElem::Payload {
             variant: success,
             index: 0,
         });
-        if matches!(ty, Ty::Unit) {
+        if success_bb.is_none() || matches!(ty, Ty::Unit) {
             Operand::Const(Const::Unit)
         } else {
             let payload = self.read(payload);
@@ -1684,28 +1709,35 @@ impl Builder<'_, '_> {
         scrutinee: Place,
         ty: hir::Ty,
         arms: &[hir::Arm],
-        blocks: &[BasicBlock],
+        blocks: &[Option<BasicBlock>],
         at: Span,
     ) {
         let hir::Ty::Enum(e) = ty else {
             unreachable!("chains test enums with payloads")
         };
         let head = self.current;
-        // The alternatives naming each variant, with their arms, up to the
-        // first `_` or `let` alternative, which makes its arm the
-        // catch-all one: an arm after it is dead, which is an error
-        // (ADR 0037).
-        let mut chains: Vec<(u32, Vec<(usize, &hir::Pattern)>)> = Vec::new();
+        // The alternatives naming each variant, with the blocks of their
+        // arms, up to the first `_` or `let` alternative, which makes its arm
+        // the catch-all one: an arm after it is dead, which is an error
+        // (ADR 0037). An alternative that matches no value is in no chain, and
+        // an arm with only such alternatives has no block (ADR 0138).
+        let mut chains: Vec<(u32, Vec<(BasicBlock, &hir::Pattern)>)> = Vec::new();
         let mut catch_all = None;
-        'arms: for (arm, a) in arms.iter().enumerate() {
-            for alternative in a.pattern.alternatives() {
+        'arms: for (arm, &block) in arms.iter().zip(blocks) {
+            let Some(block) = block else {
+                continue;
+            };
+            for alternative in arm.pattern.alternatives() {
+                if self.matches_no_value(alternative) {
+                    continue;
+                }
                 let Some((_, variant, _)) = self.variant_pattern(alternative) else {
-                    catch_all = Some((arm, alternative));
+                    catch_all = Some((block, alternative));
                     break 'arms;
                 };
                 match chains.iter_mut().find(|(named, _)| *named == variant) {
-                    Some((_, chain)) => chain.push((arm, alternative)),
-                    None => chains.push((variant, vec![(arm, alternative)])),
+                    Some((_, chain)) => chain.push((block, alternative)),
+                    None => chains.push((variant, vec![(block, alternative)])),
                 }
             }
         }
@@ -1718,10 +1750,10 @@ impl Builder<'_, '_> {
                 // arm is entered (ADR 0098).
                 let value = self.read_at(scrutinee, alternative.span);
                 self.assign(Place::local(local), Rvalue::Use(value));
-                self.terminate(Terminator::Goto(blocks[arm]));
+                self.terminate(Terminator::Goto(arm));
                 block
             }
-            _ => blocks[arm],
+            _ => arm,
         });
         // Without a catch-all arm, the default and the end of every chain
         // are one block calling the panic function.
@@ -1731,7 +1763,7 @@ impl Builder<'_, '_> {
             let value = self
                 .pattern_value(chain[0].1, Ty::Int(e.int))
                 .expect("a variant names a value");
-            let start = self.chain(scrutinee, &chain, blocks, end);
+            let start = self.chain(scrutinee, &chain, end);
             // Two variants with one value were reported; the body is not
             // used, and the switch holds each value once all the same.
             if !cases.iter().any(|&(case, _)| case == value) {
@@ -1754,14 +1786,13 @@ impl Builder<'_, '_> {
     fn chain(
         &mut self,
         scrutinee: Place,
-        chain: &[(usize, &hir::Pattern)],
-        blocks: &[BasicBlock],
+        chain: &[(BasicBlock, &hir::Pattern)],
         end: BasicBlock,
     ) -> BasicBlock {
         // The block where an alternative starts, and whether it tests or
         // binds anything there: one that does neither starts at its arm's
         // block.
-        let start = |this: &mut Self, (arm, alternative): (usize, &hir::Pattern)| {
+        let start = |this: &mut Self, (arm, alternative): (BasicBlock, &hir::Pattern)| {
             let Some((_, _, patterns)) = this.variant_pattern(alternative) else {
                 unreachable!("a chain holds variants")
             };
@@ -1770,7 +1801,7 @@ impl Builder<'_, '_> {
                 .iter()
                 .all(|pattern| matches!(pattern.kind, hir::PatternKind::Wildcard));
             if wildcards {
-                (blocks[arm], false)
+                (arm, false)
             } else {
                 (this.new_block(), true)
             }
@@ -1793,7 +1824,7 @@ impl Builder<'_, '_> {
                     let value = self.read_at(place, span);
                     self.assign(Place::local(local), Rvalue::Use(value));
                 }
-                self.terminate(Terminator::Goto(blocks[arm]));
+                self.terminate(Terminator::Goto(arm));
             }
             if let Some(next) = next {
                 (block, tests) = next;
@@ -1858,8 +1889,7 @@ impl Builder<'_, '_> {
             _ => {
                 // A value, or a variant's tag, then its payload.
                 let pass = self.new_block();
-                let one = std::slice::from_ref(pattern);
-                self.switch_values(scrutinee, one, position, ty, pass, fail);
+                self.switch_values(scrutinee, &[pattern], position, ty, pass, fail);
                 self.current = Some(pass);
                 if let Some((id, variant, Some(patterns))) = self.variant_pattern(pattern) {
                     self.payload(scrutinee, id, variant, patterns, position, fail);
@@ -1882,8 +1912,15 @@ impl Builder<'_, '_> {
         fail: BasicBlock,
     ) {
         let join = self.new_block();
-        let mut rest = alternatives;
-        while let Some(first) = rest.first() {
+        // The alternatives that match no value are not tested (ADR 0138).
+        let mut left = Vec::with_capacity(alternatives.len());
+        for alternative in alternatives {
+            if !self.matches_no_value(alternative) {
+                left.push(alternative);
+            }
+        }
+        let mut rest = left.as_slice();
+        while let Some(&first) = rest.first() {
             let count = if is_value(first) {
                 rest.iter()
                     .take_while(|alternative| is_value(alternative))
@@ -1917,7 +1954,7 @@ impl Builder<'_, '_> {
     fn switch_values(
         &mut self,
         scrutinee: Place,
-        patterns: &[hir::Pattern],
+        patterns: &[&hir::Pattern],
         position: &[hir::PayloadStep],
         ty: hir::Ty,
         to: BasicBlock,
@@ -2071,6 +2108,27 @@ impl Builder<'_, '_> {
             }
             _ => None,
         }
+    }
+
+    /// Whether `pattern` matches no value (ADR 0138): it names a variant
+    /// without a value, or has one at a payload position, at any depth, or is
+    /// an or-pattern none of whose alternatives matches one. The same
+    /// question type checking asks of the patterns of a `match`
+    /// (`Queries::variant_has_value`).
+    fn matches_no_value(&mut self, pattern: &hir::Pattern) -> bool {
+        if let hir::PatternKind::Or(alternatives) = &pattern.kind {
+            return alternatives
+                .iter()
+                .all(|alternative| self.matches_no_value(alternative));
+        }
+        let Some((id, index, patterns)) = self.variant_pattern(pattern) else {
+            return false;
+        };
+        !self.q.variant_has_value(id, index)
+            || patterns
+                .unwrap_or_default()
+                .iter()
+                .any(|pattern| self.matches_no_value(pattern))
     }
 
     /// The bits a pattern matches, masked to the width of `ty`, the type

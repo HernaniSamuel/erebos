@@ -127,8 +127,6 @@ fn diverges() -> NeverT { loop {} }
 // the evaluator when an operand is held in a variable of a type function.
 // Behind a pointer or a reference a `[T]` is a slice's pointee, and `!` is
 // still no type of memory.
-const NeverOption: type = Option(NeverT);
-const NeverResult: type = Result(NeverT, u8);
 const NeverArray: type = [NeverT; 2];
 const NeverSlice: type = [NeverT];
 const NeverPtr: type = *const NeverT;
@@ -139,8 +137,6 @@ const SliceArray: type = [SliceT; 2];
 const SliceSlice: type = [SliceT];
 const SlicePtr: type = *const SliceT;
 const SliceRef: type = &SliceT;
-fn VarNeverOption() -> type { let t: type = NeverT; Option(t) }
-fn VarNeverResult() -> type { let t: type = NeverT; Result(u8, t) }
 fn VarNeverArray() -> type { let t: type = NeverT; [t; 2] }
 fn VarNeverSlice() -> type { let t: type = NeverT; [t] }
 fn VarNeverPtr() -> type { let t: type = NeverT; *const t }
@@ -150,8 +146,6 @@ fn VarSliceArray() -> type { let t: type = SliceT; [t; 2] }
 fn VarSliceSlice() -> type { let t: type = SliceT; [t] }
 fn VarSlicePtr() -> type { let t: type = SliceT; *const t }
 fn VarSliceRef() -> type { let t: type = SliceT; &t }
-const FromNeverOption: type = VarNeverOption();
-const FromNeverResult: type = VarNeverResult();
 const FromNeverArray: type = VarNeverArray();
 const FromNeverSlice: type = VarNeverSlice();
 const FromNeverPtr: type = VarNeverPtr();
@@ -161,7 +155,7 @@ const FromSliceArray: type = VarSliceArray();
 const FromSliceSlice: type = VarSliceSlice();
 const FromSlicePtr: type = VarSlicePtr();
 const FromSliceRef: type = VarSliceRef();
-fn uses_never_made(a: NeverOption, b: NeverResult, c: NeverArray, d: NeverSlice, e: NeverPtr, f: NeverRef) {}
+fn uses_never_made(c: NeverArray, d: NeverSlice, e: NeverPtr, f: NeverRef) {}
 fn uses_slice_made(a: SliceOption, b: SliceResult, c: SliceArray, d: SliceSlice, e: SlicePtr, f: SliceRef) {}
-fn uses_from_never(a: FromNeverOption, b: FromNeverResult, c: FromNeverArray, d: FromNeverSlice, e: FromNeverPtr) {}
+fn uses_from_never(c: FromNeverArray, d: FromNeverSlice, e: FromNeverPtr) {}
 fn uses_from_slice(a: FromSliceOption, b: FromSliceResult, c: FromSliceArray, d: FromSliceSlice, e: FromSlicePtr, f: FromSliceRef) {}

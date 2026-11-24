@@ -1,0 +1,34 @@
+// emit: mir
+// A call in an arm that never runs is in neither graph of ADR 0120 and 0123
+// (ADR 0138), whose rules do not change: both are read from MIR, and the arm
+// is not built. `count_down` would call itself from its `.Err` arm, and
+// `ping` and `pong` would call each other from theirs, but no arm that can run
+// calls anything: they are accepted, and the MIR holds no call of them.
+fn count_down(n: u32, r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v + n,
+        .Err(_) => count_down(n - 1, r),
+    }
+}
+
+fn ping(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(_) => pong(r),
+    }
+}
+
+fn pong(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(let e: !) => ping(r),
+    }
+}
+
+entry fn main() -> ! {
+    let r: Result(u32, !) = .Ok(1);
+    let a: u32 = count_down(3, r);
+    let b: u32 = ping(r);
+    loop {}
+}
+panic fn on_panic() -> ! { loop {} }

@@ -1,7 +1,7 @@
 // emit: typeck
 // What `Option(T)` and `Result(T, E)` refuse (ADR 0045). A type argument
-// is a payload type: `!` is `ty::never-in-memory` and `[T]` is
-// `ty::unsized`, each reported once, even where nothing uses the type. A
+// is a payload type: `[T]` is `ty::unsized`, reported once, even where nothing
+// uses the type (`!` is one: ADR 0138). A
 // struct holding itself through one has infinite size, labelled at the
 // first declared type of the cycle; one too large is reported where it
 // is written, at each place, unless an argument has no layout, which was
@@ -10,7 +10,7 @@
 // variants a `match` misses, or a wrong variant, are shown as `.V`.
 enum Mode: u8 { Off = 0, Run = 1 }
 
-fn never_and_unsized(a: Option(!), b: *const Result(u32, !), c: Option([u8])) {}
+fn unsized_argument(c: Option([u8])) {}
 
 struct List { next: Option(*const List) }
 struct Node { next: Option(Node) }

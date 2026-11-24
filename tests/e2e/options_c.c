@@ -27,10 +27,19 @@ union ResultU32Fault {
     struct { uint8_t tag; enum Fault error; } err;
 };
 
+/* `Result(u32, !)` (ADR 0138): the variant without a value has no member for
+ * its payload, so the twin holds the tag alone for `Err`. */
+union ResultU32Never {
+    uint8_t tag;                                     /* 0: Ok, 1: Err */
+    struct { uint8_t tag; uint32_t value; } ok;
+    struct { uint8_t tag; } err;
+};
+
 union OptionU8 erebos_u8(union OptionU8 x);
 union OptionU32 erebos_u32(union OptionU32 x);
 union OptionU64 erebos_u64(union OptionU64 x);
 union ResultU32Fault erebos_result(union ResultU32Fault x);
+union ResultU32Never erebos_infallible(union ResultU32Never x);
 
 /* Some(0) becomes None, Some(v) becomes Some(v + 1), and None becomes
  * Some(42). */
@@ -95,6 +104,16 @@ union ResultU32Fault c_result(union ResultU32Fault x) {
     return r;
 }
 
+/* Ok(v) becomes Ok(v + 5). An Err cannot be built in Erebos, and C returns
+ * what it is given for it. */
+union ResultU32Never c_infallible(union ResultU32Never x) {
+    union ResultU32Never r = x;
+    if (x.tag == 0) {
+        r.ok.value = x.ok.value + 5;
+    }
+    return r;
+}
+
 /* Each builds the union with the tag and, for Some, the value given, calls
  * the Erebos function, and writes out the tag and the payload value of
  * what it returns, 0 for None. */
@@ -150,4 +169,20 @@ void c_sees_result(uint8_t tag, uint32_t value, uint8_t *out_tag, uint64_t *out_
     union ResultU32Fault r = erebos_result(x);
     *out_tag = r.tag;
     *out_value = r.tag == 0 ? r.ok.value : (uint64_t)r.err.error;
+}
+
+/* Builds an Ok, or an Err when `tag` says so, which Erebos could not build:
+ * it takes its tag to the first catch-all arm of the `match` that gets it.
+ * Writes out the tag and the value of what comes back, 0 for an Err. */
+void c_sees_infallible(uint8_t tag, uint32_t value, uint8_t *out_tag, uint64_t *out_value) {
+    union ResultU32Never x;
+    if (tag == 0) {
+        x.ok.tag = 0;
+        x.ok.value = value;
+    } else {
+        x.err.tag = tag;
+    }
+    union ResultU32Never r = erebos_infallible(x);
+    *out_tag = r.tag;
+    *out_value = r.tag == 0 ? r.ok.value : 0;
 }

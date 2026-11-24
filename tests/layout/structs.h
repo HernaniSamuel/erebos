@@ -75,6 +75,47 @@ struct WithOptions {
     union OptionU32x0 f;
 };
 
+/* A variant without a value has the members of its other values and none for
+ * `!` (ADR 0138): `Gap` is declared, and the others are `Result(u32, !)`,
+ * `Result(u8, !)`, `Result(!, u32)`, `Option(!)` and `Result(!, !)`. */
+union Gap {
+    uint8_t tag;
+    struct { uint8_t tag; uint32_t p0; } Done;
+    struct { uint8_t tag; uint16_t p0; } More;
+    struct { uint8_t tag; } Lost;
+    struct { uint8_t tag; uint16_t p1; } Late;
+};
+union ResultU32Never {
+    uint8_t tag;
+    struct { uint8_t tag; uint32_t p0; } Ok;
+    struct { uint8_t tag; } Err;
+};
+union ResultU8Never {
+    uint8_t tag;
+    struct { uint8_t tag; uint8_t p0; } Ok;
+    struct { uint8_t tag; } Err;
+};
+union ResultNeverU32 {
+    uint8_t tag;
+    struct { uint8_t tag; } Ok;
+    struct { uint8_t tag; uint32_t p0; } Err;
+};
+union OptionNever { uint8_t tag; struct { uint8_t tag; } Some; };
+union ResultNeverNever {
+    uint8_t tag;
+    struct { uint8_t tag; } Ok;
+    struct { uint8_t tag; } Err;
+};
+struct WithNever {
+    union ResultU32Never a;
+    union ResultU8Never b;
+    union ResultNeverU32 c;
+    union OptionNever d;
+    union ResultNeverNever e;
+    union Gap f;
+    uint8_t g;
+};
+
 struct Message {
     uint8_t kind;
     struct { const uint8_t *ptr; size_t len; } text;

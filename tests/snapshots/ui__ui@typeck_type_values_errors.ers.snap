@@ -1,6 +1,5 @@
 ---
 source: tests/ui.rs
-assertion_line: 24
 expression: output
 input_file: tests/ui/typeck_type_values_errors.ers
 ---
@@ -778,228 +777,180 @@ ty::never-in-memory
 ty::never-in-memory
 
   × `!` is not a type of memory
-     ╭─[typeck_type_values_errors.ers:130:27]
+     ╭─[typeck_type_values_errors.ers:130:26]
  129 │ // still no type of memory.
- 130 │ const NeverOption: type = Option(NeverT);
-     ·                           ───────┬──────
-     ·                                  ╰── `!` as a type argument
- 131 │ const NeverResult: type = Result(NeverT, u8);
-     ╰────
-  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
-        without data, use `()` (ADR 0034)
-ty::never-in-memory
-
-  × `!` is not a type of memory
-     ╭─[typeck_type_values_errors.ers:131:27]
- 130 │ const NeverOption: type = Option(NeverT);
- 131 │ const NeverResult: type = Result(NeverT, u8);
-     ·                           ─────────┬────────
-     ·                                    ╰── `!` as a type argument
- 132 │ const NeverArray: type = [NeverT; 2];
-     ╰────
-  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
-        without data, use `()` (ADR 0034)
-ty::never-in-memory
-
-  × `!` is not a type of memory
-     ╭─[typeck_type_values_errors.ers:132:26]
- 131 │ const NeverResult: type = Result(NeverT, u8);
- 132 │ const NeverArray: type = [NeverT; 2];
+ 130 │ const NeverArray: type = [NeverT; 2];
      ·                          ─────┬─────
      ·                               ╰── `!` as an array element
- 133 │ const NeverSlice: type = [NeverT];
+ 131 │ const NeverSlice: type = [NeverT];
      ╰────
   help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
         without data, use `()` (ADR 0034)
 ty::never-in-memory
 
   × `!` is not a type of memory
-     ╭─[typeck_type_values_errors.ers:133:26]
- 132 │ const NeverArray: type = [NeverT; 2];
- 133 │ const NeverSlice: type = [NeverT];
+     ╭─[typeck_type_values_errors.ers:131:26]
+ 130 │ const NeverArray: type = [NeverT; 2];
+ 131 │ const NeverSlice: type = [NeverT];
      ·                          ────┬───
      ·                              ╰── `!` as the element type of a slice
- 134 │ const NeverPtr: type = *const NeverT;
+ 132 │ const NeverPtr: type = *const NeverT;
      ╰────
   help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
         without data, use `()` (ADR 0034)
 ty::never-in-memory
 
   × `!` is not a type of memory
-     ╭─[typeck_type_values_errors.ers:134:24]
- 133 │ const NeverSlice: type = [NeverT];
- 134 │ const NeverPtr: type = *const NeverT;
+     ╭─[typeck_type_values_errors.ers:132:24]
+ 131 │ const NeverSlice: type = [NeverT];
+ 132 │ const NeverPtr: type = *const NeverT;
      ·                        ──────┬──────
      ·                              ╰── `!` as the pointee of a pointer
- 135 │ const NeverRef: type = &NeverT;
+ 133 │ const NeverRef: type = &NeverT;
      ╰────
   help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
         without data, use `()` (ADR 0034)
 ty::never-in-memory
 
   × `!` is not a type of memory
-     ╭─[typeck_type_values_errors.ers:135:24]
- 134 │ const NeverPtr: type = *const NeverT;
- 135 │ const NeverRef: type = &NeverT;
+     ╭─[typeck_type_values_errors.ers:133:24]
+ 132 │ const NeverPtr: type = *const NeverT;
+ 133 │ const NeverRef: type = &NeverT;
      ·                        ───┬───
      ·                           ╰── `!` as the referent of a reference
- 136 │ const SliceOption: type = Option(SliceT);
+ 134 │ const SliceOption: type = Option(SliceT);
      ╰────
   help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
         without data, use `()` (ADR 0034)
 ty::unsized
 
   × `[u8]` has no size known at compile time
-     ╭─[typeck_type_values_errors.ers:136:27]
- 135 │ const NeverRef: type = &NeverT;
- 136 │ const SliceOption: type = Option(SliceT);
+     ╭─[typeck_type_values_errors.ers:134:27]
+ 133 │ const NeverRef: type = &NeverT;
+ 134 │ const SliceOption: type = Option(SliceT);
      ·                           ───────┬──────
      ·                                  ╰── `[u8]` as a type argument
- 137 │ const SliceResult: type = Result(u8, SliceT);
+ 135 │ const SliceResult: type = Result(u8, SliceT);
      ╰────
   help: its length is known only at run time, so it exists only behind a pointer, as a slice:
         `*const [T]` or `*mut [T]` (ADR 0031)
 ty::unsized
 
   × `[u8]` has no size known at compile time
-     ╭─[typeck_type_values_errors.ers:137:27]
- 136 │ const SliceOption: type = Option(SliceT);
- 137 │ const SliceResult: type = Result(u8, SliceT);
+     ╭─[typeck_type_values_errors.ers:135:27]
+ 134 │ const SliceOption: type = Option(SliceT);
+ 135 │ const SliceResult: type = Result(u8, SliceT);
      ·                           ─────────┬────────
      ·                                    ╰── `[u8]` as a type argument
- 138 │ const SliceArray: type = [SliceT; 2];
+ 136 │ const SliceArray: type = [SliceT; 2];
      ╰────
   help: its length is known only at run time, so it exists only behind a pointer, as a slice:
         `*const [T]` or `*mut [T]` (ADR 0031)
 ty::unsized
 
   × `[u8]` has no size known at compile time
-     ╭─[typeck_type_values_errors.ers:138:26]
- 137 │ const SliceResult: type = Result(u8, SliceT);
- 138 │ const SliceArray: type = [SliceT; 2];
+     ╭─[typeck_type_values_errors.ers:136:26]
+ 135 │ const SliceResult: type = Result(u8, SliceT);
+ 136 │ const SliceArray: type = [SliceT; 2];
      ·                          ─────┬─────
      ·                               ╰── `[u8]` as an array element
- 139 │ const SliceSlice: type = [SliceT];
+ 137 │ const SliceSlice: type = [SliceT];
      ╰────
   help: its length is known only at run time, so it exists only behind a pointer, as a slice:
         `*const [T]` or `*mut [T]` (ADR 0031)
 ty::unsized
 
   × `[u8]` has no size known at compile time
-     ╭─[typeck_type_values_errors.ers:139:26]
- 138 │ const SliceArray: type = [SliceT; 2];
- 139 │ const SliceSlice: type = [SliceT];
+     ╭─[typeck_type_values_errors.ers:137:26]
+ 136 │ const SliceArray: type = [SliceT; 2];
+ 137 │ const SliceSlice: type = [SliceT];
      ·                          ────┬───
      ·                              ╰── `[u8]` as the element type of a slice
- 140 │ const SlicePtr: type = *const SliceT;
+ 138 │ const SlicePtr: type = *const SliceT;
      ╰────
   help: its length is known only at run time, so it exists only behind a pointer, as a slice:
         `*const [T]` or `*mut [T]` (ADR 0031)
 ty::never-in-memory
 
   × `!` is not a type of memory
-     ╭─[typeck_type_values_errors.ers:142:53]
- 141 │ const SliceRef: type = &SliceT;
- 142 │ fn VarNeverOption() -> type { let t: type = NeverT; Option(t) }
-     ·                                                     ────┬────
-     ·                                                         ╰── `!` as a type argument
- 143 │ fn VarNeverResult() -> type { let t: type = NeverT; Result(u8, t) }
-     ╰────
-  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
-        without data, use `()` (ADR 0034)
-ty::never-in-memory
-
-  × `!` is not a type of memory
-     ╭─[typeck_type_values_errors.ers:143:53]
- 142 │ fn VarNeverOption() -> type { let t: type = NeverT; Option(t) }
- 143 │ fn VarNeverResult() -> type { let t: type = NeverT; Result(u8, t) }
-     ·                                                     ──────┬──────
-     ·                                                           ╰── `!` as a type argument
- 144 │ fn VarNeverArray() -> type { let t: type = NeverT; [t; 2] }
-     ╰────
-  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
-        without data, use `()` (ADR 0034)
-ty::never-in-memory
-
-  × `!` is not a type of memory
-     ╭─[typeck_type_values_errors.ers:144:52]
- 143 │ fn VarNeverResult() -> type { let t: type = NeverT; Result(u8, t) }
- 144 │ fn VarNeverArray() -> type { let t: type = NeverT; [t; 2] }
+     ╭─[typeck_type_values_errors.ers:140:52]
+ 139 │ const SliceRef: type = &SliceT;
+ 140 │ fn VarNeverArray() -> type { let t: type = NeverT; [t; 2] }
      ·                                                    ───┬──
      ·                                                       ╰── `!` as an array element
- 145 │ fn VarNeverSlice() -> type { let t: type = NeverT; [t] }
+ 141 │ fn VarNeverSlice() -> type { let t: type = NeverT; [t] }
      ╰────
   help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
         without data, use `()` (ADR 0034)
 ty::never-in-memory
 
   × `!` is not a type of memory
-     ╭─[typeck_type_values_errors.ers:145:52]
- 144 │ fn VarNeverArray() -> type { let t: type = NeverT; [t; 2] }
- 145 │ fn VarNeverSlice() -> type { let t: type = NeverT; [t] }
+     ╭─[typeck_type_values_errors.ers:141:52]
+ 140 │ fn VarNeverArray() -> type { let t: type = NeverT; [t; 2] }
+ 141 │ fn VarNeverSlice() -> type { let t: type = NeverT; [t] }
      ·                                                    ─┬─
      ·                                                     ╰── `!` as the element type of a slice
- 146 │ fn VarNeverPtr() -> type { let t: type = NeverT; *const t }
+ 142 │ fn VarNeverPtr() -> type { let t: type = NeverT; *const t }
      ╰────
   help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
         without data, use `()` (ADR 0034)
 ty::never-in-memory
 
   × `!` is not a type of memory
-     ╭─[typeck_type_values_errors.ers:146:50]
- 145 │ fn VarNeverSlice() -> type { let t: type = NeverT; [t] }
- 146 │ fn VarNeverPtr() -> type { let t: type = NeverT; *const t }
+     ╭─[typeck_type_values_errors.ers:142:50]
+ 141 │ fn VarNeverSlice() -> type { let t: type = NeverT; [t] }
+ 142 │ fn VarNeverPtr() -> type { let t: type = NeverT; *const t }
      ·                                                  ────┬───
      ·                                                      ╰── `!` as the pointee of a pointer
- 147 │ fn VarSliceOption() -> type { let t: type = SliceT; Option(t) }
+ 143 │ fn VarSliceOption() -> type { let t: type = SliceT; Option(t) }
      ╰────
   help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
         without data, use `()` (ADR 0034)
 ty::unsized
 
   × `[u8]` has no size known at compile time
-     ╭─[typeck_type_values_errors.ers:147:53]
- 146 │ fn VarNeverPtr() -> type { let t: type = NeverT; *const t }
- 147 │ fn VarSliceOption() -> type { let t: type = SliceT; Option(t) }
+     ╭─[typeck_type_values_errors.ers:143:53]
+ 142 │ fn VarNeverPtr() -> type { let t: type = NeverT; *const t }
+ 143 │ fn VarSliceOption() -> type { let t: type = SliceT; Option(t) }
      ·                                                     ────┬────
      ·                                                         ╰── `[u8]` as a type argument
- 148 │ fn VarSliceResult() -> type { let t: type = SliceT; Result(t, u8) }
+ 144 │ fn VarSliceResult() -> type { let t: type = SliceT; Result(t, u8) }
      ╰────
   help: its length is known only at run time, so it exists only behind a pointer, as a slice:
         `*const [T]` or `*mut [T]` (ADR 0031)
 ty::unsized
 
   × `[u8]` has no size known at compile time
-     ╭─[typeck_type_values_errors.ers:148:53]
- 147 │ fn VarSliceOption() -> type { let t: type = SliceT; Option(t) }
- 148 │ fn VarSliceResult() -> type { let t: type = SliceT; Result(t, u8) }
+     ╭─[typeck_type_values_errors.ers:144:53]
+ 143 │ fn VarSliceOption() -> type { let t: type = SliceT; Option(t) }
+ 144 │ fn VarSliceResult() -> type { let t: type = SliceT; Result(t, u8) }
      ·                                                     ──────┬──────
      ·                                                           ╰── `[u8]` as a type argument
- 149 │ fn VarSliceArray() -> type { let t: type = SliceT; [t; 2] }
+ 145 │ fn VarSliceArray() -> type { let t: type = SliceT; [t; 2] }
      ╰────
   help: its length is known only at run time, so it exists only behind a pointer, as a slice:
         `*const [T]` or `*mut [T]` (ADR 0031)
 ty::unsized
 
   × `[u8]` has no size known at compile time
-     ╭─[typeck_type_values_errors.ers:149:52]
- 148 │ fn VarSliceResult() -> type { let t: type = SliceT; Result(t, u8) }
- 149 │ fn VarSliceArray() -> type { let t: type = SliceT; [t; 2] }
+     ╭─[typeck_type_values_errors.ers:145:52]
+ 144 │ fn VarSliceResult() -> type { let t: type = SliceT; Result(t, u8) }
+ 145 │ fn VarSliceArray() -> type { let t: type = SliceT; [t; 2] }
      ·                                                    ───┬──
      ·                                                       ╰── `[u8]` as an array element
- 150 │ fn VarSliceSlice() -> type { let t: type = SliceT; [t] }
+ 146 │ fn VarSliceSlice() -> type { let t: type = SliceT; [t] }
      ╰────
   help: its length is known only at run time, so it exists only behind a pointer, as a slice:
         `*const [T]` or `*mut [T]` (ADR 0031)
 ty::unsized
 
   × `[u8]` has no size known at compile time
-     ╭─[typeck_type_values_errors.ers:150:52]
- 149 │ fn VarSliceArray() -> type { let t: type = SliceT; [t; 2] }
- 150 │ fn VarSliceSlice() -> type { let t: type = SliceT; [t] }
+     ╭─[typeck_type_values_errors.ers:146:52]
+ 145 │ fn VarSliceArray() -> type { let t: type = SliceT; [t; 2] }
+ 146 │ fn VarSliceSlice() -> type { let t: type = SliceT; [t] }
      ·                                                    ─┬─
      ·                                                     ╰── `[u8]` as the element type of a slice
- 151 │ fn VarSlicePtr() -> type { let t: type = SliceT; *const t }
+ 147 │ fn VarSlicePtr() -> type { let t: type = SliceT; *const t }
      ╰────
   help: its length is known only at run time, so it exists only behind a pointer, as a slice:
         `*const [T]` or `*mut [T]` (ADR 0031)

@@ -1,0 +1,43 @@
+// `?` on a `Result(u32, !)` whose tag is that of `.Err` (ADR 0138): the
+// failure has no value, so `?` has no case for it, and the tag calls the panic
+// function as any tag that is no variant does (ADR 0036, 0046).
+// expect-output: ok 6
+// expect-output: panic
+// expect-exit: 1
+
+mod board;
+use board::{exit, print, print_u32, putc};
+
+// `.Ok(5)`, then the tag of `.Err`.
+#[align(4)]
+static BYTES: [u8; 16] = [
+    0, 0, 0, 0, 5, 0, 0, 0,
+    1, 0, 0, 0, 0, 0, 0, 0,
+];
+
+fn add_one(r: Result(u32, !)) -> Result(u32, !) {
+    let v: u32 = r?;
+    .Ok(v + 1)
+}
+
+fn show(r: Result(u32, !)) {
+    match r {
+        .Ok(let v: u32) => {
+            print(&b"ok ");
+            print_u32(v);
+            putc(b'\n');
+        }
+    }
+}
+
+entry fn main() -> ! {
+    let results: *const Result(u32, !) = &raw const BYTES as *const Result(u32, !);
+    unsafe { show(add_one(results[0])); }
+    unsafe { show(add_one(results[1])); }
+    exit(0)
+}
+
+panic fn on_panic() -> ! {
+    print(&b"panic\n");
+    exit(1)
+}

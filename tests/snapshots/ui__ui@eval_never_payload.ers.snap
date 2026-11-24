@@ -1,0 +1,91 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/eval_never_payload.ers
+---
+--- errors ---
+eval::panic
+
+  × the evaluation called the panic function: enum value is no variant
+    ╭─[eval_never_payload.ers:20:5]
+ 19 │     fn ok_alone(r: Result(u32, !)) -> u32 {
+ 20 │ ╭─▶     match r {
+ 21 │ │           .Ok(let v: u32) => v,
+ 22 │ ├─▶     }
+    · ╰──── enum value is no variant
+ 23 │     }
+    ╰────
+    ╭─[eval_never_payload.ers:51:7]
+ 50 │ 
+ 51 │ const PANICS: u32 = ok_alone(err_tag());
+    ·       ───┬──        ─────────┬─────────
+    ·          │                   ╰── called here
+    ·          ╰── while evaluating the constant `PANICS`
+ 52 │ const PANICS_TOO: u32 = names_err(err_tag());
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::panic
+
+  × the evaluation called the panic function: enum value is no variant
+    ╭─[eval_never_payload.ers:26:5]
+ 25 │     fn names_err(r: Result(u32, !)) -> u32 {
+ 26 │ ╭─▶     match r {
+ 27 │ │           .Ok(let v: u32) => v,
+ 28 │ │           .Err(_) => 1,
+ 29 │ ├─▶     }
+    · ╰──── enum value is no variant
+ 30 │     }
+ 31 │     
+ 32 │     fn catch_all(r: Result(u32, !)) -> u32 {
+ 33 │         match r {
+ 34 │             .Ok(let v: u32) => v,
+ 35 │             .Err(_) => 1,
+ 36 │             _ => 2,
+ 37 │         }
+ 38 │     }
+ 39 │     
+ 40 │     fn through_try(r: Result(u32, !)) -> Result(u32, !) {
+ 41 │         let v: u32 = r?;
+ 42 │         .Ok(v + 1)
+ 43 │     }
+ 44 │     
+ 45 │     const OK_ALONE: u32 = ok_alone(ok_value());
+ 46 │     const CATCH_ALL: u32 = catch_all(err_tag());
+ 47 │     const TRY_OK: u32 = match through_try(ok_value()) {
+ 48 │         .Ok(let v: u32) => v,
+ 49 │     };
+ 50 │     
+ 51 │     const PANICS: u32 = ok_alone(err_tag());
+ 52 │     const PANICS_TOO: u32 = names_err(err_tag());
+    ·           ─────┬────        ──────────┬─────────
+    ·                │                      ╰── called here
+    ·                ╰── while evaluating the constant `PANICS_TOO`
+ 53 │     const PANICS_IN_TRY: u32 = match through_try(err_tag()) {
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::panic
+
+  × the evaluation called the panic function: enum value is no variant
+    ╭─[eval_never_payload.ers:41:18]
+ 40 │ fn through_try(r: Result(u32, !)) -> Result(u32, !) {
+ 41 │     let v: u32 = r?;
+    ·                  ─┬
+    ·                   ╰── enum value is no variant
+ 42 │     .Ok(v + 1)
+ 43 │ }
+ 44 │ 
+ 45 │ const OK_ALONE: u32 = ok_alone(ok_value());
+ 46 │ const CATCH_ALL: u32 = catch_all(err_tag());
+ 47 │ const TRY_OK: u32 = match through_try(ok_value()) {
+ 48 │     .Ok(let v: u32) => v,
+ 49 │ };
+ 50 │ 
+ 51 │ const PANICS: u32 = ok_alone(err_tag());
+ 52 │ const PANICS_TOO: u32 = names_err(err_tag());
+ 53 │ const PANICS_IN_TRY: u32 = match through_try(err_tag()) {
+    ·       ──────┬──────              ───────────┬──────────
+    ·             │                               ╰── called here
+    ·             ╰── while evaluating the constant `PANICS_IN_TRY`
+ 54 │     .Ok(let v: u32) => v,
+    ╰────
+  help: this code runs at compile time (ADR 0027)

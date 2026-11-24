@@ -16,6 +16,10 @@ impl Lowerer<'_> {
     /// type checker (ADR 0034).
     pub(super) fn memory_ty(&mut self, ty: &ast::Ty, position: NeverPosition) -> Ty {
         if let ast::TyKind::Never = ty.kind {
+            // A payload type may be `!` (ADR 0138).
+            if position.is_payload_type() {
+                return Ty::Never;
+            }
             self.never_in_memory.push(NeverInMemory {
                 span: ty.span,
                 position,
@@ -47,6 +51,11 @@ impl Lowerer<'_> {
     /// argument of `Option` or `Result` (ADR 0045, 0125).
     fn memory_expr_ty(&mut self, expr: &ast::Expr, position: NeverPosition) -> Ty {
         if let ast::ExprKind::NeverTy = expr.kind {
+            // A type argument of `Option` or `Result` is a payload type
+            // (ADR 0138).
+            if position.is_payload_type() {
+                return Ty::Never;
+            }
             self.never_in_memory.push(NeverInMemory {
                 span: expr.span,
                 position,

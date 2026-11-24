@@ -114,7 +114,7 @@ fn report_computed_use(q: &mut Queries, found: &ComputedUse) {
             q.diags
                 .push(type_in_memory(span, &memory_position(position)));
         }
-        (Ty::Never, UnsizedPosition::Memory(position)) => {
+        (Ty::Never, UnsizedPosition::Memory(position)) if !position.is_payload_type() => {
             let help = match position {
                 NeverPosition::Static => NeverHelp::Static,
                 NeverPosition::Register => NeverHelp::Register,

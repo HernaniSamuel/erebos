@@ -1,0 +1,451 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/codegen_never_payload.ers
+---
+--- llvm-ir ---
+; ModuleID = 'erebos'
+source_filename = "erebos"
+target datalayout = "e-m:e-p:32:32-i64:64-n32-S128"
+target triple = "riscv32-unknown-none-elf"
+
+@__erebos_panicking = internal global i8 0, align 1
+
+; Function Attrs: nounwind null_pointer_is_valid
+define i32 @ok_only([2 x i32] %0) #0 {
+bb0:
+  %1 = alloca [2 x i32], align 8
+  %_1 = alloca [8 x i8], align 4
+  %_3 = alloca [8 x i8], align 4
+  store [2 x i32] %0, ptr %1, align 4
+  call void @llvm.memcpy.p0.p0.i32(ptr align 4 %_1, ptr align 8 %1, i32 8, i1 false)
+  call void @llvm.memcpy.p0.p0.i32(ptr align 4 %_3, ptr align 4 %_1, i32 8, i1 false)
+  %2 = load i8, ptr %_3, align 1
+  switch i8 %2, label %bb2 [
+    i8 0, label %bb3
+  ]
+
+bb1:                                              ; preds = %bb3
+  br label %bb4
+
+bb2:                                              ; preds = %bb0
+  call void @on_panic()
+  unreachable
+
+bb3:                                              ; preds = %bb0
+  %3 = getelementptr i8, ptr %_3, i32 4
+  %4 = load i32, ptr %3, align 4
+  br label %bb1
+
+bb4:                                              ; preds = %bb1
+  ret i32 %4
+}
+
+; Function Attrs: nounwind null_pointer_is_valid
+define i32 @names_the_arm([2 x i32] %0) #0 {
+bb0:
+  %1 = alloca [2 x i32], align 8
+  %_1 = alloca [8 x i8], align 4
+  %_3 = alloca [8 x i8], align 4
+  store [2 x i32] %0, ptr %1, align 4
+  call void @llvm.memcpy.p0.p0.i32(ptr align 4 %_1, ptr align 8 %1, i32 8, i1 false)
+  call void @llvm.memcpy.p0.p0.i32(ptr align 4 %_3, ptr align 4 %_1, i32 8, i1 false)
+  %2 = load i8, ptr %_3, align 1
+  switch i8 %2, label %bb2 [
+    i8 0, label %bb3
+  ]
+
+bb1:                                              ; preds = %bb3
+  br label %bb4
+
+bb2:                                              ; preds = %bb0
+  call void @on_panic()
+  unreachable
+
+bb3:                                              ; preds = %bb0
+  %3 = getelementptr i8, ptr %_3, i32 4
+  %4 = load i32, ptr %3, align 4
+  br label %bb1
+
+bb4:                                              ; preds = %bb1
+  ret i32 %4
+}
+
+; Function Attrs: nounwind null_pointer_is_valid
+define i32 @catch_all([2 x i32] %0) #0 {
+bb0:
+  %1 = alloca [2 x i32], align 8
+  %_1 = alloca [8 x i8], align 4
+  %_3 = alloca [8 x i8], align 4
+  store [2 x i32] %0, ptr %1, align 4
+  call void @llvm.memcpy.p0.p0.i32(ptr align 4 %_1, ptr align 8 %1, i32 8, i1 false)
+  call void @llvm.memcpy.p0.p0.i32(ptr align 4 %_3, ptr align 4 %_1, i32 8, i1 false)
+  %2 = load i8, ptr %_3, align 1
+  switch i8 %2, label %bb2 [
+    i8 0, label %bb3
+  ]
+
+bb1:                                              ; preds = %bb3
+  br label %bb4
+
+bb2:                                              ; preds = %bb0
+  br label %bb4
+
+bb3:                                              ; preds = %bb0
+  %3 = getelementptr i8, ptr %_3, i32 4
+  %4 = load i32, ptr %3, align 4
+  br label %bb1
+
+bb4:                                              ; preds = %bb2, %bb1
+  %_4.0 = phi i32 [ 2000, %bb2 ], [ %4, %bb1 ]
+  ret i32 %_4.0
+}
+
+; Function Attrs: nounwind null_pointer_is_valid
+define i32 @small(i32 %0) #0 {
+bb0:
+  %1 = alloca i32, align 8
+  %2 = alloca i32, align 8
+  %_0 = alloca [2 x i8], align 1
+  %_1 = alloca [2 x i8], align 1
+  %_3 = alloca [2 x i8], align 1
+  %_5 = alloca [2 x i8], align 1
+  store i32 %0, ptr %2, align 4
+  call void @llvm.memcpy.p0.p0.i32(ptr align 1 %_1, ptr align 8 %2, i32 2, i1 false)
+  call void @llvm.memcpy.p0.p0.i32(ptr align 1 %_3, ptr align 1 %_1, i32 2, i1 false)
+  %3 = load i8, ptr %_3, align 1
+  switch i8 %3, label %bb2 [
+    i8 0, label %bb1
+  ]
+
+bb1:                                              ; preds = %bb0
+  %4 = getelementptr i8, ptr %_3, i32 1
+  %5 = load i8, ptr %4, align 1
+  %6 = getelementptr i8, ptr %_5, i32 1
+  store i8 %5, ptr %6, align 1
+  store i8 0, ptr %_5, align 1
+  call void @llvm.memcpy.p0.p0.i32(ptr align 1 %_0, ptr align 1 %_5, i32 2, i1 false)
+  call void @llvm.memcpy.p0.p0.i32(ptr align 8 %1, ptr align 1 %_0, i32 2, i1 false)
+  %7 = load i32, ptr %1, align 4
+  ret i32 %7
+
+bb2:                                              ; preds = %bb0
+  call void @on_panic()
+  unreachable
+}
+
+; Function Attrs: nounwind null_pointer_is_valid
+define [2 x i32] @through_a_call([2 x i32] %0) #0 {
+bb0:
+  %1 = alloca [2 x i32], align 8
+  %2 = alloca [2 x i32], align 8
+  %3 = alloca [2 x i32], align 8
+  %_0 = alloca [8 x i8], align 4
+  %_1 = alloca [8 x i8], align 4
+  %_3 = alloca [8 x i8], align 4
+  %_5 = alloca [8 x i8], align 4
+  %_8 = alloca [8 x i8], align 4
+  store [2 x i32] %0, ptr %3, align 4
+  call void @llvm.memcpy.p0.p0.i32(ptr align 4 %_1, ptr align 8 %3, i32 8, i1 false)
+  call void @llvm.memcpy.p0.p0.i32(ptr align 4 %_3, ptr align 4 %_1, i32 8, i1 false)
+  %4 = load i8, ptr %_3, align 1
+  switch i8 %4, label %bb2 [
+    i8 0, label %bb1
+  ]
+
+bb1:                                              ; preds = %bb0
+  %5 = getelementptr i8, ptr %_3, i32 4
+  %6 = load i32, ptr %5, align 4
+  %7 = getelementptr i8, ptr %_5, i32 4
+  store i32 %6, ptr %7, align 4
+  store i8 0, ptr %_5, align 1
+  call void @llvm.memcpy.p0.p0.i32(ptr align 8 %2, ptr align 4 %_5, i32 8, i1 false)
+  %8 = load [2 x i32], ptr %2, align 4
+  %9 = call i32 @ok_only([2 x i32] %8)
+  %10 = add i32 %9, 1
+  %11 = getelementptr i8, ptr %_8, i32 4
+  store i32 %10, ptr %11, align 4
+  store i8 0, ptr %_8, align 1
+  call void @llvm.memcpy.p0.p0.i32(ptr align 4 %_0, ptr align 4 %_8, i32 8, i1 false)
+  call void @llvm.memcpy.p0.p0.i32(ptr align 8 %1, ptr align 4 %_0, i32 8, i1 false)
+  %12 = load [2 x i32], ptr %1, align 4
+  ret [2 x i32] %12
+
+bb2:                                              ; preds = %bb0
+  call void @on_panic()
+  unreachable
+}
+
+; Function Attrs: nounwind null_pointer_is_valid
+define i32 @nothing_follows(i32 %0) #0 {
+bb0:
+  %1 = alloca i32, align 8
+  %_1 = alloca [1 x i8], align 1
+  %_3 = alloca [1 x i8], align 1
+  store i32 %0, ptr %1, align 4
+  call void @llvm.memcpy.p0.p0.i32(ptr align 1 %_1, ptr align 8 %1, i32 1, i1 false)
+  call void @llvm.memcpy.p0.p0.i32(ptr align 1 %_3, ptr align 1 %_1, i32 1, i1 false)
+  %2 = load i8, ptr %_3, align 1
+  switch i8 %2, label %bb1 [
+  ]
+
+bb1:                                              ; preds = %bb0
+  call void @on_panic()
+  unreachable
+}
+
+; Function Attrs: nounwind null_pointer_is_valid
+define [2 x i32] @failure_alone(i32 %0) #0 {
+bb0:
+  %1 = alloca [2 x i32], align 8
+  %2 = alloca i32, align 8
+  %_0 = alloca [8 x i8], align 4
+  %_1 = alloca [2 x i8], align 1
+  %_2 = alloca [2 x i8], align 1
+  store i32 %0, ptr %2, align 4
+  call void @llvm.memcpy.p0.p0.i32(ptr align 1 %_1, ptr align 8 %2, i32 2, i1 false)
+  call void @llvm.memcpy.p0.p0.i32(ptr align 1 %_2, ptr align 1 %_1, i32 2, i1 false)
+  %3 = load i8, ptr %_2, align 1
+  switch i8 %3, label %bb2 [
+    i8 1, label %bb1
+  ]
+
+bb1:                                              ; preds = %bb0
+  %4 = getelementptr i8, ptr %_2, i32 1
+  %5 = load i8, ptr %4, align 1
+  %6 = getelementptr i8, ptr %_0, i32 1
+  store i8 %5, ptr %6, align 1
+  store i8 1, ptr %_0, align 1
+  call void @llvm.memcpy.p0.p0.i32(ptr align 8 %1, ptr align 4 %_0, i32 8, i1 false)
+  %7 = load [2 x i32], ptr %1, align 4
+  ret [2 x i32] %7
+
+bb2:                                              ; preds = %bb0
+  call void @on_panic()
+  unreachable
+}
+
+; Function Attrs: nounwind null_pointer_is_valid
+define [2 x i32] @none_of_them(i32 %0) #0 {
+bb0:
+  %1 = alloca [2 x i32], align 8
+  %2 = alloca i32, align 8
+  %_0 = alloca [8 x i8], align 4
+  %_1 = alloca [1 x i8], align 1
+  %_2 = alloca [1 x i8], align 1
+  store i32 %0, ptr %2, align 4
+  call void @llvm.memcpy.p0.p0.i32(ptr align 1 %_1, ptr align 8 %2, i32 1, i1 false)
+  call void @llvm.memcpy.p0.p0.i32(ptr align 1 %_2, ptr align 1 %_1, i32 1, i1 false)
+  %3 = load i8, ptr %_2, align 1
+  switch i8 %3, label %bb2 [
+    i8 0, label %bb1
+  ]
+
+bb1:                                              ; preds = %bb0
+  store i8 0, ptr %_0, align 1
+  call void @llvm.memcpy.p0.p0.i32(ptr align 8 %1, ptr align 4 %_0, i32 8, i1 false)
+  %4 = load [2 x i32], ptr %1, align 4
+  ret [2 x i32] %4
+
+bb2:                                              ; preds = %bb0
+  call void @on_panic()
+  unreachable
+}
+
+; Function Attrs: noreturn nounwind null_pointer_is_valid
+define void @main() #1 {
+bb0:
+  br label %bb1
+
+bb1:                                              ; preds = %bb1, %bb0
+  br label %bb1
+}
+
+; Function Attrs: noinline noreturn nounwind null_pointer_is_valid
+define void @on_panic() #2 {
+guard:
+  %panicking = load volatile i8, ptr @__erebos_panicking, align 1
+  %second = icmp ne i8 %panicking, 0
+  br i1 %second, label %spin, label %first
+
+spin:                                             ; preds = %spin, %guard
+  br label %spin
+
+first:                                            ; preds = %guard
+  store volatile i8 1, ptr @__erebos_panicking, align 1
+  br label %bb0
+
+bb0:                                              ; preds = %first
+  br label %bb1
+
+bb1:                                              ; preds = %bb1, %bb0
+  br label %bb1
+}
+
+; Function Attrs: nocallback nofree nounwind willreturn memory(argmem: readwrite)
+declare void @llvm.memcpy.p0.p0.i32(ptr noalias writeonly captures(none), ptr noalias readonly captures(none), i32, i1 immarg) #3
+
+attributes #0 = { nounwind null_pointer_is_valid }
+attributes #1 = { noreturn nounwind null_pointer_is_valid }
+attributes #2 = { noinline noreturn nounwind null_pointer_is_valid }
+attributes #3 = { nocallback nofree nounwind willreturn memory(argmem: readwrite) }
+--- llvm-ir -O ---
+; ModuleID = 'erebos'
+source_filename = "erebos"
+target datalayout = "e-m:e-p:32:32-i64:64-n32-S128"
+target triple = "riscv32-unknown-none-elf"
+
+@__erebos_panicking = internal global i8 0, align 1
+
+; Function Attrs: nofree norecurse nounwind null_pointer_is_valid memory(readwrite, target_mem0: none, target_mem1: none)
+define i32 @ok_only([2 x i32] %0) local_unnamed_addr #0 {
+bb0:
+  %.fca.0.extract = extractvalue [2 x i32] %0, 0
+  %1 = and i32 %.fca.0.extract, 255
+  %cond = icmp eq i32 %1, 0
+  br i1 %cond, label %bb3, label %bb2
+
+bb2:                                              ; preds = %bb0
+  tail call void @on_panic()
+  unreachable
+
+bb3:                                              ; preds = %bb0
+  %.fca.1.extract = extractvalue [2 x i32] %0, 1
+  ret i32 %.fca.1.extract
+}
+
+; Function Attrs: nofree norecurse nounwind null_pointer_is_valid memory(readwrite, target_mem0: none, target_mem1: none)
+define i32 @names_the_arm([2 x i32] %0) local_unnamed_addr #0 {
+bb0:
+  %.fca.0.extract = extractvalue [2 x i32] %0, 0
+  %1 = and i32 %.fca.0.extract, 255
+  %cond = icmp eq i32 %1, 0
+  br i1 %cond, label %bb3, label %bb2
+
+bb2:                                              ; preds = %bb0
+  tail call void @on_panic()
+  unreachable
+
+bb3:                                              ; preds = %bb0
+  %.fca.1.extract = extractvalue [2 x i32] %0, 1
+  ret i32 %.fca.1.extract
+}
+
+; Function Attrs: mustprogress nofree norecurse nosync nounwind null_pointer_is_valid willreturn memory(none)
+define i32 @catch_all([2 x i32] %0) local_unnamed_addr #1 {
+bb0:
+  %.fca.0.extract = extractvalue [2 x i32] %0, 0
+  %1 = and i32 %.fca.0.extract, 255
+  %cond = icmp eq i32 %1, 0
+  %.fca.1.extract = extractvalue [2 x i32] %0, 1
+  %_4.0 = select i1 %cond, i32 %.fca.1.extract, i32 2000
+  ret i32 %_4.0
+}
+
+; Function Attrs: nofree norecurse nounwind null_pointer_is_valid memory(readwrite, target_mem0: none, target_mem1: none)
+define range(i32 0, 65281) i32 @small(i32 %0) local_unnamed_addr #0 {
+bb0:
+  %1 = and i32 %0, 255
+  %cond = icmp eq i32 %1, 0
+  br i1 %cond, label %bb1, label %bb2
+
+bb1:                                              ; preds = %bb0
+  %.sroa.22.0.insert.ext = and i32 %0, 65280
+  ret i32 %.sroa.22.0.insert.ext
+
+bb2:                                              ; preds = %bb0
+  tail call void @on_panic()
+  unreachable
+}
+
+; Function Attrs: nofree norecurse nounwind null_pointer_is_valid memory(readwrite, target_mem0: none, target_mem1: none)
+define [2 x i32] @through_a_call([2 x i32] %0) local_unnamed_addr #0 {
+bb0:
+  %.fca.0.extract = extractvalue [2 x i32] %0, 0
+  %1 = and i32 %.fca.0.extract, 255
+  %cond = icmp eq i32 %1, 0
+  br i1 %cond, label %ok_only.exit, label %bb2
+
+ok_only.exit:                                     ; preds = %bb0
+  %.fca.1.extract = extractvalue [2 x i32] %0, 1
+  %2 = add i32 %.fca.1.extract, 1
+  %.fca.1.insert8 = insertvalue [2 x i32] [i32 0, i32 poison], i32 %2, 1
+  ret [2 x i32] %.fca.1.insert8
+
+bb2:                                              ; preds = %bb0
+  tail call void @on_panic()
+  unreachable
+}
+
+; Function Attrs: nofree norecurse noreturn nounwind null_pointer_is_valid memory(readwrite, target_mem0: none, target_mem1: none)
+define noundef i32 @nothing_follows(i32 %0) local_unnamed_addr #2 {
+bb0:
+  tail call void @on_panic()
+  unreachable
+}
+
+; Function Attrs: nofree norecurse nounwind null_pointer_is_valid memory(readwrite, target_mem0: none, target_mem1: none)
+define [2 x i32] @failure_alone(i32 %0) local_unnamed_addr #0 {
+bb0:
+  %1 = and i32 %0, 255
+  %cond = icmp eq i32 %1, 1
+  br i1 %cond, label %bb1, label %bb2
+
+bb1:                                              ; preds = %bb0
+  %.sroa.01.sroa.0.0.insert.insert = and i32 %0, 65281
+  %.fca.0.insert = insertvalue [2 x i32] poison, i32 %.sroa.01.sroa.0.0.insert.insert, 0
+  %.fca.1.insert = insertvalue [2 x i32] %.fca.0.insert, i32 undef, 1
+  ret [2 x i32] %.fca.1.insert
+
+bb2:                                              ; preds = %bb0
+  tail call void @on_panic()
+  unreachable
+}
+
+; Function Attrs: nofree norecurse nounwind null_pointer_is_valid memory(readwrite, target_mem0: none, target_mem1: none)
+define [2 x i32] @none_of_them(i32 %0) local_unnamed_addr #0 {
+bb0:
+  %1 = and i32 %0, 255
+  %cond = icmp eq i32 %1, 0
+  br i1 %cond, label %bb1, label %bb2
+
+bb1:                                              ; preds = %bb0
+  ret [2 x i32] [i32 0, i32 undef]
+
+bb2:                                              ; preds = %bb0
+  tail call void @on_panic()
+  unreachable
+}
+
+; Function Attrs: nofree norecurse noreturn nosync nounwind null_pointer_is_valid memory(none)
+define void @main() local_unnamed_addr #3 {
+bb0:
+  br label %bb1
+
+bb1:                                              ; preds = %bb1, %bb0
+  br label %bb1
+}
+
+; Function Attrs: nofree noinline norecurse noreturn nounwind null_pointer_is_valid memory(readwrite, argmem: none, target_mem0: none, target_mem1: none)
+define void @on_panic() local_unnamed_addr #4 {
+guard:
+  %panicking = load volatile i8, ptr @__erebos_panicking, align 1
+  %second.not = icmp eq i8 %panicking, 0
+  br i1 %second.not, label %first, label %spin
+
+spin:                                             ; preds = %guard, %spin
+  br label %spin
+
+first:                                            ; preds = %guard
+  store volatile i8 1, ptr @__erebos_panicking, align 1
+  br label %bb1
+
+bb1:                                              ; preds = %bb1, %first
+  br label %bb1
+}
+
+attributes #0 = { nofree norecurse nounwind null_pointer_is_valid memory(readwrite, target_mem0: none, target_mem1: none) }
+attributes #1 = { mustprogress nofree norecurse nosync nounwind null_pointer_is_valid willreturn memory(none) }
+attributes #2 = { nofree norecurse noreturn nounwind null_pointer_is_valid memory(readwrite, target_mem0: none, target_mem1: none) }
+attributes #3 = { nofree norecurse noreturn nosync nounwind null_pointer_is_valid memory(none) }
+attributes #4 = { nofree noinline norecurse noreturn nounwind null_pointer_is_valid memory(readwrite, argmem: none, target_mem0: none, target_mem1: none) }

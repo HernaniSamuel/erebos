@@ -144,6 +144,11 @@ fn check(target: &'static Target) {
             )
             .unwrap();
             for (i, value) in split_top_level(payload).iter().enumerate() {
+                // A `!` takes no bytes and has no member in the twin
+                // (ADR 0138); the others keep their indices.
+                if value.starts_with("! at ") {
+                    continue;
+                }
                 let offset = value.rsplit_once(" at ").unwrap().1;
                 writeln!(
                     checks,
@@ -222,7 +227,7 @@ fn check(target: &'static Target) {
 /// The name of the C twin of the struct or enum `name`: itself, with `__`
 /// for each `::` of a path (`regs::Block` is `regs__Block`), or for an
 /// `Option(T)` or `Result(T, E)`, its name and arguments run together,
-/// each capitalized, `()` as `Unit`, an array `[T; N]` as `<T>x<N>`:
+/// each capitalized, `()` as `Unit`, `!` as `Never`, an array `[T; N]` as `<T>x<N>`:
 /// `Result(u32, Mode)` is `ResultU32Mode`, `Option([u32; 0])` is
 /// `OptionU32x0` (not `OptionU320`, which reads as a 320-bit integer), and
 /// `[Option(u8); 2]` is `OptionU8x2`.
@@ -231,6 +236,7 @@ fn c_name(name: &str) -> String {
         return name.replace("::", "__");
     }
     name.replace("()", "Unit")
+        .replace('!', "Never")
         .replace(['[', ']'], "")
         .replace("; ", "x")
         .split(|c: char| !c.is_ascii_alphanumeric())
@@ -274,5 +280,7 @@ fn c_names() {
     assert_eq!(c_name("Result(u32, Mode)"), "ResultU32Mode");
     assert_eq!(c_name("Option([u32; 0])"), "OptionU32x0");
     assert_eq!(c_name("Option(())"), "OptionUnit");
+    assert_eq!(c_name("Result(u32, !)"), "ResultU32Never");
+    assert_eq!(c_name("Result(!, !)"), "ResultNeverNever");
     assert_eq!(c_name("[Option(u8); 2]"), "OptionU8x2");
 }

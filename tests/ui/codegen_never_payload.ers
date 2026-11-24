@@ -1,0 +1,58 @@
+// emit: llvm-ir
+// opt: both
+// Code generation of an enum with a variant without a value (ADR 0138): a `!`
+// payload takes no bytes, and a type with one is laid out and crosses calls as
+// the enum without that value would. `Result(u32, !)` is two words, `Result(u8,
+// !)` one register, and `Option(!)` and `Result(!, !)` one byte. An arm that
+// never runs is no code, the tag of a variant without a value goes where any
+// tag that is no variant goes, and nothing follows a `match` none of whose arms
+// can run.
+fn ok_only(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+    }
+}
+
+fn names_the_arm(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(_) => 1000,
+    }
+}
+
+fn catch_all(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(_) => 1000,
+        _ => 2000,
+    }
+}
+
+fn small(r: Result(u8, !)) -> Result(u8, !) {
+    let v: u8 = r?;
+    .Ok(v)
+}
+
+fn through_a_call(r: Result(u32, !)) -> Result(u32, !) {
+    let v: u32 = r?;
+    .Ok(ok_only(.Ok(v)) + 1)
+}
+
+fn nothing_follows(r: Result(!, !)) -> u32 {
+    let x: u32 = match r {
+        .Ok(_) => 1,
+    };
+    x + 1
+}
+
+fn failure_alone(r: Result(!, u8)) -> Result(u32, u8) {
+    r?;
+}
+
+fn none_of_them(o: Option(!)) -> Option(u32) {
+    o?;
+    .Some(1)
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

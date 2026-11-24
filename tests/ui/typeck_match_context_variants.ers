@@ -11,7 +11,7 @@
 // nothing; at a position of erroneous type, a `.V` reports nothing.
 enum Mode: u8 { Off = 0, Run = 1 }
 enum Msg: u8 { Nop = 0, Led(bool) = 1, Write(u8, u16) = 2, SetMode(Mode) = 3 }
-enum Broken: u8 { A(u32, !) = 0, B = 1 }
+enum Broken: u8 { A(u32, type) = 0, B = 1 }
 
 fn decode(m: Msg) -> u16 {
     match m {

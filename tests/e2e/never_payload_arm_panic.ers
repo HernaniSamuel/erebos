@@ -1,0 +1,41 @@
+// The same with a `match` that names `.Err(_)` too (ADR 0138): the arm never
+// runs, so the tag of `.Err` is still a value that is no variant, and without
+// a catch-all arm it calls the panic function.
+// expect-output: ok 5
+// expect-output: panic
+// expect-exit: 1
+
+mod board;
+use board::{exit, print, print_u32, putc};
+
+// `.Ok(5)`, then the tag of `.Err`.
+#[align(4)]
+static BYTES: [u8; 16] = [
+    0, 0, 0, 0, 5, 0, 0, 0,
+    1, 0, 0, 0, 0, 0, 0, 0,
+];
+
+fn names_the_arm(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(_) => 2000,
+    }
+}
+
+fn show(n: u32) {
+    print(&b"ok ");
+    print_u32(n);
+    putc(b'\n');
+}
+
+entry fn main() -> ! {
+    let results: *const Result(u32, !) = &raw const BYTES as *const Result(u32, !);
+    unsafe { show(names_the_arm(results[0])); }
+    unsafe { show(names_the_arm(results[1])); }
+    exit(0)
+}
+
+panic fn on_panic() -> ! {
+    print(&b"panic\n");
+    exit(1)
+}

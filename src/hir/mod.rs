@@ -780,10 +780,10 @@ pub enum NeverPosition {
     SliceElement,
     Element,
     Field,
-    /// A type of a variant's payload (ADR 0039).
+    /// A type of a variant's payload (ADR 0039); `!` is one (ADR 0138).
     Payload,
     /// A type argument of `Option` or `Result`, which is a payload type
-    /// (ADR 0045).
+    /// (ADR 0045); `!` is one (ADR 0138).
     TypeArgument,
     /// The type of a `static` or `extern static`.
     Static,
@@ -794,6 +794,14 @@ pub enum NeverPosition {
     BitField,
     /// The operand of `size_of`, `align_of` or `offset_of`, named.
     LayoutQuery(&'static str),
+}
+
+impl NeverPosition {
+    /// Whether `!` is a type at this position: a payload type, written as
+    /// such or as a type argument of `Option` or `Result` (ADR 0138).
+    pub fn is_payload_type(self) -> bool {
+        matches!(self, NeverPosition::Payload | NeverPosition::TypeArgument)
+    }
 }
 
 /// A reference type written where none may be (ADR 0105, "Where a

@@ -1,0 +1,110 @@
+// `!` as a payload type (ADR 0138), at run time: a variant without a value
+// is never built, and the tag it would have is a value that is no variant.
+// `Result(u32, !)` is the type of a driver that cannot fail; it is read from
+// a static byte array aligned as it is, once with the tag of `Ok` and once
+// with that of `Err`, which only memory written by other means can hold. A
+// `match` with `.Ok` alone, one that names `.Err(_)` too and a `?` call the
+// panic function on that tag (`never_payload_panic.ers`,
+// `never_payload_arm_panic.ers` and `never_payload_try_panic.ers`); a `_` arm
+// takes it, also after an arm that names `.Err`. `?` on `Result(!, u8)` gives
+// the error, and `Option(!)` has `.None` alone.
+// expect-output: ok 5
+// expect-output: tag?
+// expect-output: ok 5
+// expect-output: tag?
+// expect-output: size 8 2 1
+// expect-output: sum 12
+// expect-output: err 7
+// expect-output: none
+// expect-exit: 0
+
+mod board;
+use board::{exit, print, print_u32, putc};
+
+// `.Ok(5)`, then the tag 1, that of `.Err`.
+#[align(4)]
+static BYTES: [u8; 16] = [
+    0, 0, 0, 0, 5, 0, 0, 0,
+    1, 0, 0, 0, 0, 0, 0, 0,
+];
+
+fn line(s: &[u8]) {
+    print(s);
+    putc(b'\n');
+}
+
+fn handled(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        _ => 1000,
+    }
+}
+
+// The arm for `.Err` never runs: the tag goes to `_`.
+fn names_the_arm(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(_) => 2000,
+        _ => 1000,
+    }
+}
+
+fn show(n: u32) {
+    if n == 1000 {
+        line(&b"tag?");
+    } else {
+        print(&b"ok ");
+        print_u32(n);
+        putc(b'\n');
+    }
+}
+
+fn add_one(r: Result(u32, !)) -> Result(u32, !) {
+    let v: u32 = r?;
+    .Ok(v + 1)
+}
+
+fn fails() -> Result(!, u8) { .Err(7) }
+
+fn passes_on() -> Result(u32, u8) {
+    let v: ! = fails()?;
+    .Ok(0)
+}
+
+fn nothing() -> Option(!) { .None }
+
+entry fn main() -> ! {
+    let results: *const Result(u32, !) = &raw const BYTES as *const Result(u32, !);
+    unsafe { show(handled(results[0])); }
+    unsafe { show(handled(results[1])); }
+    unsafe { show(names_the_arm(results[0])); }
+    unsafe { show(names_the_arm(results[1])); }
+    print(&b"size ");
+    print_u32(size_of(Result(u32, !)) as u32);
+    putc(b' ');
+    print_u32(size_of(Result(u8, !)) as u32);
+    putc(b' ');
+    print_u32(size_of(Result(!, !)) as u32);
+    putc(b'\n');
+    // `?` takes `.Ok(5)` through, and `.Ok(v + 1)` is built.
+    print(&b"sum ");
+    unsafe { print_u32(handled(add_one(results[0])) + handled(add_one(results[0]))); }
+    putc(b'\n');
+    match passes_on() {
+        .Ok(_) => line(&b"ok"),
+        .Err(let e: u8) => {
+            print(&b"err ");
+            print_u32(e as u32);
+            putc(b'\n');
+        }
+    }
+    match nothing() {
+        .None => line(&b"none"),
+    }
+    exit(0)
+}
+
+panic fn on_panic() -> ! {
+    line(&b"panic");
+    exit(1)
+}

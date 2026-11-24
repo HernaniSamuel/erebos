@@ -4,35 +4,37 @@ expression: output
 input_file: tests/ui/typeck_enum_payload_types.ers
 ---
 --- errors ---
-ty::never-in-memory
+ty::type-in-memory
 
-  × `!` is not a type of memory
+  × `type` is not a type of memory
    ╭─[typeck_enum_payload_types.ers:6:21]
  5 │ // `match` and as a parameter report nothing more.
- 6 │ enum Unused: u8 { A(!) = 0 }
-   ·                     ┬
-   ·                     ╰── `!` as a payload type
- 7 │ enum Broken: u8 { A(u32, !) = 0, B = 1 }
+ 6 │ enum Unused: u8 { A(type) = 0 }
+   ·                     ──┬─
+   ·                       ╰── `type` as a payload type
+ 7 │ enum Broken: u8 { A(u32, type) = 0, B = 1 }
    ╰────
-  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
-        without data, use `()` (ADR 0034)
-ty::never-in-memory
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::type-in-memory
 
-  × `!` is not a type of memory
+  × `type` is not a type of memory
    ╭─[typeck_enum_payload_types.ers:7:26]
- 6 │ enum Unused: u8 { A(!) = 0 }
- 7 │ enum Broken: u8 { A(u32, !) = 0, B = 1 }
-   ·                          ┬
-   ·                          ╰── `!` as a payload type
+ 6 │ enum Unused: u8 { A(type) = 0 }
+ 7 │ enum Broken: u8 { A(u32, type) = 0, B = 1 }
+   ·                          ──┬─
+   ·                            ╰── `type` as a payload type
  8 │ enum Unsized: u8 { A([u8]) = 0 }
    ╰────
-  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
-        without data, use `()` (ADR 0034)
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
 ty::unsized
 
   × `[u8]` has no size known at compile time
    ╭─[typeck_enum_payload_types.ers:8:22]
- 7 │ enum Broken: u8 { A(u32, !) = 0, B = 1 }
+ 7 │ enum Broken: u8 { A(u32, type) = 0, B = 1 }
  8 │ enum Unsized: u8 { A([u8]) = 0 }
    ·                      ──┬─
    ·                        ╰── `[u8]` as a payload type

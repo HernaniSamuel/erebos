@@ -1,0 +1,64 @@
+// emit: mir
+// At compile time, the tag of a variant without a value (ADR 0138) is a value
+// that is no variant: a `Result(u32, !)` read from bytes whose tag says `Err`
+// fails the evaluation of a `match` that has no catch-all arm, with `.Ok` alone
+// or with `.Err(_)` too, and of a `?`, as the panic function would at run time
+// (ADR 0036, 0040); a `_` arm takes it. The bytes are a static aligned as the
+// type is; the second value holds the tag of `Ok` and the number 77.
+#[align(4)]
+static BYTES: [u8; 16] = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 77, 0, 0, 0];
+
+fn err_tag() -> Result(u32, !) {
+    unsafe { (&raw const BYTES as *const Result(u32, !))[0] }
+}
+
+fn ok_value() -> Result(u32, !) {
+    unsafe { (&raw const BYTES as *const Result(u32, !))[1] }
+}
+
+fn ok_alone(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+    }
+}
+
+fn names_err(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(_) => 1,
+    }
+}
+
+fn catch_all(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(_) => 1,
+        _ => 2,
+    }
+}
+
+fn through_try(r: Result(u32, !)) -> Result(u32, !) {
+    let v: u32 = r?;
+    .Ok(v + 1)
+}
+
+const OK_ALONE: u32 = ok_alone(ok_value());
+const CATCH_ALL: u32 = catch_all(err_tag());
+const TRY_OK: u32 = match through_try(ok_value()) {
+    .Ok(let v: u32) => v,
+};
+
+const PANICS: u32 = ok_alone(err_tag());
+const PANICS_TOO: u32 = names_err(err_tag());
+const PANICS_IN_TRY: u32 = match through_try(err_tag()) {
+    .Ok(let v: u32) => v,
+};
+
+comptime {
+    assert(OK_ALONE == 77);
+    assert(CATCH_ALL == 2);
+    assert(TRY_OK == 78);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

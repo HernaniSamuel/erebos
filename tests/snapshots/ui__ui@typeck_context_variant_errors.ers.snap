@@ -4,18 +4,19 @@ expression: output
 input_file: tests/ui/typeck_context_variant_errors.ers
 ---
 --- errors ---
-ty::never-in-memory
+ty::type-in-memory
 
-  × `!` is not a type of memory
+  × `type` is not a type of memory
     ╭─[typeck_context_variant_errors.ers:16:26]
  15 │ enum Msg: u8 { Nop = 0, Set(Mode) = 1, Write(u8, u16) = 2 }
- 16 │ enum Broken: u8 { A(u32, !) = 0, B = 1 }
-    ·                          ┬
-    ·                          ╰── `!` as a payload type
+ 16 │ enum Broken: u8 { A(u32, type) = 0, B = 1 }
+    ·                          ──┬─
+    ·                            ╰── `type` as a payload type
  17 │ 
     ╰────
-  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
-        without data, use `()` (ADR 0034)
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
 ty::untyped-variant
 
   × cannot tell the enum of `.Run`
@@ -192,7 +193,7 @@ ty::unknown-variant
  15 │ enum Msg: u8 { Nop = 0, Set(Mode) = 1, Write(u8, u16) = 2 }
     ·      ─┬─
     ·       ╰── `Msg` is declared here
- 16 │ enum Broken: u8 { A(u32, !) = 0, B = 1 }
+ 16 │ enum Broken: u8 { A(u32, type) = 0, B = 1 }
     ╰────
     ╭─[typeck_context_variant_errors.ers:46:19]
  45 │     let a: Mode = .Walk;
@@ -210,7 +211,7 @@ ty::wrong-payload-count
  15 │ enum Msg: u8 { Nop = 0, Set(Mode) = 1, Write(u8, u16) = 2 }
     ·                                        ──┬──
     ·                                          ╰── declared here
- 16 │ enum Broken: u8 { A(u32, !) = 0, B = 1 }
+ 16 │ enum Broken: u8 { A(u32, type) = 0, B = 1 }
     ╰────
     ╭─[typeck_context_variant_errors.ers:50:18]
  49 │ fn counts() {
@@ -227,7 +228,7 @@ ty::wrong-payload-count
  15 │ enum Msg: u8 { Nop = 0, Set(Mode) = 1, Write(u8, u16) = 2 }
     ·                ─┬─
     ·                 ╰── declared here
- 16 │ enum Broken: u8 { A(u32, !) = 0, B = 1 }
+ 16 │ enum Broken: u8 { A(u32, type) = 0, B = 1 }
     ╰────
     ╭─[typeck_context_variant_errors.ers:51:18]
  50 │     let a: Msg = .Write(3);
@@ -245,7 +246,7 @@ ty::wrong-payload-count
  15 │ enum Msg: u8 { Nop = 0, Set(Mode) = 1, Write(u8, u16) = 2 }
     ·                                        ──┬──
     ·                                          ╰── declared here
- 16 │ enum Broken: u8 { A(u32, !) = 0, B = 1 }
+ 16 │ enum Broken: u8 { A(u32, type) = 0, B = 1 }
     ╰────
     ╭─[typeck_context_variant_errors.ers:52:18]
  51 │     let b: Msg = .Nop();

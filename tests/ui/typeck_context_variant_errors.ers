@@ -13,7 +13,7 @@
 enum Mode: u8 { Off = 0, Run = 3 }
 enum Power: u8 { Off = 0, Low = 1 }
 enum Msg: u8 { Nop = 0, Set(Mode) = 1, Write(u8, u16) = 2 }
-enum Broken: u8 { A(u32, !) = 0, B = 1 }
+enum Broken: u8 { A(u32, type) = 0, B = 1 }
 
 fn untyped() {
     match .Run {

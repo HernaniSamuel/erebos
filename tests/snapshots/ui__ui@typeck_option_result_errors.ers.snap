@@ -4,38 +4,14 @@ expression: output
 input_file: tests/ui/typeck_option_result_errors.ers
 ---
 --- errors ---
-ty::never-in-memory
-
-  × `!` is not a type of memory
-    ╭─[typeck_option_result_errors.ers:13:32]
- 12 │ 
- 13 │ fn never_and_unsized(a: Option(!), b: *const Result(u32, !), c: Option([u8])) {}
-    ·                                ┬
-    ·                                ╰── `!` as a type argument
- 14 │ 
-    ╰────
-  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
-        without data, use `()` (ADR 0034)
-ty::never-in-memory
-
-  × `!` is not a type of memory
-    ╭─[typeck_option_result_errors.ers:13:58]
- 12 │ 
- 13 │ fn never_and_unsized(a: Option(!), b: *const Result(u32, !), c: Option([u8])) {}
-    ·                                                          ┬
-    ·                                                          ╰── `!` as a type argument
- 14 │ 
-    ╰────
-  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
-        without data, use `()` (ADR 0034)
 ty::unsized
 
   × `[u8]` has no size known at compile time
-    ╭─[typeck_option_result_errors.ers:13:72]
+    ╭─[typeck_option_result_errors.ers:13:31]
  12 │ 
- 13 │ fn never_and_unsized(a: Option(!), b: *const Result(u32, !), c: Option([u8])) {}
-    ·                                                                        ──┬─
-    ·                                                                          ╰── `[u8]` as a type argument
+ 13 │ fn unsized_argument(c: Option([u8])) {}
+    ·                               ──┬─
+    ·                                 ╰── `[u8]` as a type argument
  14 │ 
     ╰────
   help: its length is known only at run time, so it exists only behind a pointer, as a slice:

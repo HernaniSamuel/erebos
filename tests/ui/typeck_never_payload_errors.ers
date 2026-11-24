@@ -1,0 +1,99 @@
+// emit: typeck
+// What stays an error with `!` as a payload type (ADR 0138): a variant that
+// has a value is covered still, the witnesses never name one that has none,
+// the patterns of a position of type `!` are as at a position of struct type,
+// `?` keeps its types, an arm that never runs is type checked, and `!` is no
+// type of memory anywhere else.
+const NONE: u32 = 0;
+enum Mode: u8 { Off = 0, Run = 1 }
+
+// Missing `.Ok`: the only witness is `.Ok(_)`, not `.Err(_)`.
+fn missing_ok(r: Result(u32, !)) -> u32 {
+    match r { }
+}
+
+fn missing_nested(o: Option(Result(!, !))) -> u32 {
+    match o {
+        .None => 0,
+    }
+}
+
+// An arm for `Err` does not cover `Ok`.
+fn only_the_arm_that_never_runs(r: Result(u32, !)) -> u32 {
+    match r {
+        .Err(_) => 0,
+    }
+}
+
+// A literal, a variant and a constant at a position of type `!`.
+fn literal(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(1) => 1,
+    }
+}
+
+fn variant(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(Mode::Off) => 1,
+    }
+}
+
+fn constant(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(NONE) => 1,
+    }
+}
+
+// `?` on `Result(T, !)` keeps the error type and the kind of the function.
+fn other_error(r: Result(u32, !)) -> Result(u32, u8) {
+    let v: u32 = r?;
+    .Ok(v)
+}
+
+fn not_a_result(r: Result(u32, !)) -> u32 {
+    let v: u32 = r?;
+    v
+}
+
+// A type error in an arm that never runs is reported; a dead arm beside it is
+// still dead.
+fn type_error_in_the_arm(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(_) => true,
+    }
+}
+
+fn dead_beside_the_arm(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(_) => 0,
+        .Err(_) => 1,
+        .Ok(let v: u32) => v,
+    }
+}
+
+// `match` on a value of type `!` is not a `match` on an enum.
+fn on_never(e: !) -> u32 {
+    match e { }
+}
+
+// `!` is no type of memory in any other position.
+struct Field { never: ! }
+fn array(a: [!; 2]) {}
+fn pointee(p: *const !) {}
+
+fn Holder(comptime T: type) -> type {
+    struct { value: T }
+}
+
+const NeverHolder: type = Holder(!);
+
+// A parameter of type `!` in an instance stays rejected.
+fn log(comptime E: type, e: E) {}
+fn call() { log(!, loop {}); }
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

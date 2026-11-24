@@ -8,7 +8,7 @@ use crate::hir::literal;
 use crate::hir::{
     Asm, AsmOperand, AsmOperandKind, AsmOption, AsmReg, AsmSym, BitStructId, Block, BuiltinEnum,
     EnumId, Expr, ExprId, ExprKind, FnId, IntTy, Local, LocalId, MadeTypeId, MadeTypeKind,
-    ModuleId, NeverInMemory, NeverPosition, Stmt, StructId, Ty, UnsizedPosition,
+    ModuleId, NeverPosition, Stmt, StructId, Ty, UnsizedPosition,
 };
 use crate::span::Span;
 use crate::syntax::ast;
@@ -908,20 +908,7 @@ impl Lowerer<'_> {
                         span: expr.span,
                     };
                 }
-                let args = args
-                    .iter()
-                    .map(|arg| match arg.kind {
-                        // `!` is no type argument (ADR 0034, 0045).
-                        ast::ExprKind::NeverTy => {
-                            self.never_in_memory.push(NeverInMemory {
-                                span: arg.span,
-                                position: NeverPosition::TypeArgument,
-                            });
-                            self.new_expr(ExprKind::TypeValue(Ty::Error), arg.span)
-                        }
-                        _ => self.expr(arg),
-                    })
-                    .collect();
+                let args = args.iter().map(|arg| self.expr(arg)).collect();
                 ExprKind::AppliedTy(builtin, args)
             }
             // A function's arguments, or the values of a variant's payload

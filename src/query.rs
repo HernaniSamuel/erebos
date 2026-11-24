@@ -2026,10 +2026,13 @@ impl<'h> Queries<'h> {
     /// and MIR building ask this one question.
     pub fn variant_has_value(&mut self, id: EnumId, index: u32) -> bool {
         let def = self.enum_def(id);
-        def.variants[index as usize]
-            .payload
-            .iter()
-            .all(|value| self.normalize(value.ty) != hir::Ty::Never)
+        def.variants[index as usize].payload.iter().all(|value| {
+            // Only a type computed at compile time may normalize to `!`.
+            match value.ty {
+                hir::Ty::Computed(_) => self.normalize(value.ty) != hir::Ty::Never,
+                ty => ty != hir::Ty::Never,
+            }
+        })
     }
 
     /// The initial value of a static (ADR 0030), computed once. An `extern
@@ -2394,7 +2397,11 @@ impl<'h> Queries<'h> {
         match (ty, found.map(|found| found.position)) {
             // A constant is a value, not memory (ADR 0029).
             (hir::Ty::Type, Some(P::Memory(position))) if position != N::Const => hir::Ty::Error,
-            (hir::Ty::Never, Some(P::Memory(_))) => hir::Ty::Error,
+            // A payload type may be `!`, written as a type argument too
+            // (ADR 0138).
+            (hir::Ty::Never, Some(P::Memory(position))) if !position.is_payload_type() => {
+                hir::Ty::Error
+            }
             // Behind a pointer or a reference it is a slice's pointee.
             (hir::Ty::Slice(_), Some(P::Memory(N::Pointee | N::Referent))) => ty,
             (hir::Ty::Slice(_), Some(_)) => hir::Ty::Error,
@@ -2528,7 +2535,13 @@ impl<'h> Queries<'h> {
             let behind = matches!(form, mir::TypeForm::Ptr { .. } | mir::TypeForm::Ref { .. });
             match self.type_of_value(operand) {
                 hir::Ty::Type => return Err(ty::MadeTypeFailure::Type),
-                hir::Ty::Never => return Err(ty::MadeTypeFailure::Never),
+                // An `Option` or a `Result` holds payload values, whose type
+                // may be `!` (ADR 0138).
+                hir::Ty::Never
+                    if !matches!(form, mir::TypeForm::Option | mir::TypeForm::Result) =>
+                {
+                    return Err(ty::MadeTypeFailure::Never);
+                }
                 slice @ hir::Ty::Slice(_) if !behind => {
                     return Err(ty::MadeTypeFailure::Unsized(slice));
                 }

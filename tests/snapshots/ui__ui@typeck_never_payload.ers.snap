@@ -1,0 +1,234 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_never_payload.ers
+---
+--- typeck ---
+enum Never: u8 { A(! at 1) = 0, B(u32 at 4, ! at 8) = 1, C = 2 } size 8, align 4
+enum Option(!): u8 { None = 0, Some(! at 1) = 1 } size 1, align 1
+enum Option(Result(u32, !)): u8 { None = 0, Some(Result(u32, !) at 4) = 1 } size 12, align 4
+enum Option(u32): u8 { None = 0, Some(u32 at 4) = 1 } size 8, align 4
+enum Result(!, !): u8 { Ok(! at 1) = 0, Err(! at 1) = 1 } size 1, align 1
+enum Result(!, u32): u8 { Ok(! at 1) = 0, Err(u32 at 4) = 1 } size 8, align 4
+enum Result(!, u8): u8 { Ok(! at 1) = 0, Err(u8 at 1) = 1 } size 2, align 1
+enum Result(u32, !): u8 { Ok(u32 at 4) = 0, Err(! at 1) = 1 } size 8, align 4
+enum Result(u32, u8): u8 { Ok(u32 at 4) = 0, Err(u8 at 1) = 1 } size 8, align 4
+enum Result(u8, !): u8 { Ok(u8 at 1) = 0, Err(! at 1) = 1 } size 2, align 1
+fn Slot(!)() -> type
+    expr 0 made type 502..557: type
+enum Slot(!): u8 { Free = 0, Used(! at 1) = 1 } size 1, align 1
+fn through_a_variable() -> type
+    let t: type
+    expr 4 type ! 696..699: type
+    expr 5 type Option 705..714: type
+    expr 6 local t 712..713: type
+fn through_a_parameter(!)() -> type
+    expr 7 type Result 768..780: type
+    expr 8 comptime param T 775..776: type
+    expr 9 comptime param T 778..779: type
+fn written(a: Option(!), b: Result(u32, !), c: Result(!, u8), d: Result(!, !)) -> ()
+fn computed(a: Result(u32, !), b: Option(!), c: Result(!, !), d: Slot(!)) -> ()
+fn without_the_arm(r: Result(u32, !)) -> u32
+    let v: u32
+    expr 16 match 1669..1714: u32
+    expr 17 local r 1675..1676: Result(u32, !)
+    expr 18 local v 1706..1707: u32
+fn option_without_the_arm(o: Option(!)) -> u32
+    expr 19 match 1771..1806: u32
+    expr 20 local o 1777..1778: Option(!)
+    expr 21 int 0 1798..1799: u32
+fn with_the_arm(r: Result(u32, !)) -> u32
+    let v: u32
+    expr 22 match 1927..1994: u32
+    expr 23 local r 1933..1934: Result(u32, !)
+    expr 24 local v 1964..1965: u32
+    expr 25 int 1 1986..1987: u32
+fn with_the_arm_twice(r: Result(u32, !)) -> u32
+    let v: u32
+    let e: !
+    expr 26 match 2052..2148: u32
+    expr 27 local r 2058..2059: Result(u32, !)
+    expr 28 local v 2089..2090: u32
+    expr 29 int 1 2111..2112: u32
+    expr 30 int 2 2140..2141: u32
+fn with_the_arm_after_a_catch_all(r: Result(u32, !)) -> u32
+    expr 31 match 2218..2271: u32
+    expr 32 local r 2224..2225: Result(u32, !)
+    expr 33 int 0 2241..2242: u32
+    expr 34 int 1 2263..2264: u32
+fn catch_all_after_both(r: Result(u32, !)) -> u32
+    let v: u32
+    expr 35 match 2452..2535: u32
+    expr 36 local r 2458..2459: Result(u32, !)
+    expr 37 local v 2489..2490: u32
+    expr 38 int 1 2511..2512: u32
+    expr 39 int 2 2527..2528: u32
+fn nested(o: Option(Result(u32, !))) -> u32
+    let v: u32
+    expr 40 match 2641..2713: u32
+    expr 41 local o 2647..2648: Option(Result(u32, !))
+    expr 42 int 0 2668..2669: u32
+    expr 43 local v 2705..2706: u32
+fn nested_or(o: Option(Result(u32, !))) -> u32
+    expr 44 match 2770..2843: u32
+    expr 45 local o 2776..2777: Option(Result(u32, !))
+    expr 46 int 0 2797..2798: u32
+    expr 47 int 1 2835..2836: u32
+fn alternatives(r: Result(u32, !)) -> u32
+    expr 48 match 2895..2941: u32
+    expr 49 local r 2901..2902: Result(u32, !)
+    expr 50 int 1 2933..2934: u32
+fn nothing(r: Result(!, !)) -> u32
+    expr 51 match 3132..3143: !
+    expr 52 local r 3138..3139: Result(!, !)
+fn one_arm_after(r: Result(!, !)) -> u32
+    let x: u32
+    expr 53 match 3207..3243: u32
+    expr 54 local r 3213..3214: Result(!, !)
+    expr 55 int 7 3235..3236: u32
+    expr 56 binary + 3249..3254: u32
+    expr 57 local x 3249..3250: u32
+    expr 58 int 1 3253..3254: u32
+fn pass_on(!)(r: Result(u32, !)) -> u32
+    let v: u32
+    let e: !
+    expr 60 match 3461..3535: u32
+    expr 61 local r 3467..3468: Result(u32, !)
+    expr 62 local v 3498..3499: u32
+    expr 64 int 0 3527..3528: u32
+fn pass_on(u8)(r: Result(u32, u8)) -> u32
+    let v: u32
+    let e: u8
+    expr 60 match 3461..3535: u32
+    expr 61 local r 3467..3468: Result(u32, u8)
+    expr 62 local v 3498..3499: u32
+    expr 64 int 0 3527..3528: u32
+fn instances(a: Result(u32, !), b: Result(u32, u8)) -> u32
+    expr 65 binary + 3604..3634: u32
+    expr 66 call 3604..3617: u32
+    expr 67 type ! 3612..3613: type
+    expr 68 local a 3615..3616: Result(u32, !)
+    expr 69 call 3620..3634: u32
+    expr 70 type u8 3628..3630: type
+    expr 71 local b 3632..3633: Result(u32, u8)
+fn try_ok(r: Result(u32, !)) -> Result(u32, !)
+    let v: u32
+    expr 72 try 3837..3839: u32
+    expr 73 local r 3837..3838: Result(u32, !)
+    expr 74 variant .Ok (Result(u32, !)::Ok) 3845..3855: Result(u32, !)
+    expr 75 binary + 3849..3854: u32
+    expr 76 local v 3849..3850: u32
+    expr 77 int 1 3853..3854: u32
+fn try_err(r: Result(!, u8)) -> Result(u32, u8)
+    let v: !
+    expr 78 try 3924..3926: !
+    expr 79 local r 3924..3925: Result(!, u8)
+    expr 80 variant .Ok (Result(u32, u8)::Ok) 3932..3938: Result(u32, u8)
+    expr 81 int 0 3936..3937: u32
+fn try_none(o: Option(!)) -> Option(u32)
+    expr 82 try 3989..3991: !
+    expr 83 local o 3989..3990: Option(!)
+    expr 84 variant .Some (Option(u32)::Some) 3997..4005: Option(u32)
+    expr 85 int 0 4003..4004: u32
+fn try_as_the_last_statement(r: Result(!, u8)) -> Result(u32, u8)
+    expr 86 try 4081..4083: !
+    expr 87 local r 4081..4082: Result(!, u8)
+fn die() -> !
+    expr 88 loop 4169..4176: !
+fn built() -> Result(u32, !)
+    expr 89 variant .Err (Result(u32, !)::Err) 4210..4221: Result(u32, !)
+    expr 90 call 4215..4220: !
+fn built_and_kept() -> u32
+    let x: Result(u32, !)
+    expr 91 variant .Err (Result(u32, !)::Err) 4281..4292: Result(u32, !)
+    expr 92 call 4286..4291: !
+    expr 93 int 0 4298..4299: u32
+fn twice(r: Result(u32, !)) -> u32
+    let a: Result(u32, !)
+    let b: Result(u32, !)
+    expr 94 local r 4438..4439: Result(u32, !)
+    expr 95 local r 4469..4470: Result(u32, !)
+    expr 96 binary + 4476..4515: u32
+    expr 97 call 4476..4494: u32
+    expr 98 local a 4492..4493: Result(u32, !)
+    expr 99 call 4497..4515: u32
+    expr 100 local b 4513..4514: Result(u32, !)
+fn the_arm_is_type_checked(r: Result(u32, !)) -> u32
+    let v: u32
+    let e: !
+    expr 101 match 4717..4795: u32
+    expr 102 local r 4723..4724: Result(u32, !)
+    expr 103 local v 4754..4755: u32
+    expr 104 binary + 4783..4788: u32
+    expr 105 int 1 4783..4784: u32
+    expr 106 int 1 4787..4788: u32
+entry fn main() -> !
+    expr 107 loop 4822..4829: !
+panic fn on_panic() -> !
+    expr 108 loop 4859..4866: !
+comptime fn NeverType() -> type
+    expr 109 type ! 585..588: type
+comptime fn ThroughConstant() -> type
+    expr 110 type Result 620..642: type
+    expr 111 type u32 627..630: type
+    expr 112 const NeverType 632..641: type
+comptime fn comptime() -> ()
+    expr 113 assert 1192..1228: ()
+    expr 114 binary == 1199..1227: bool
+    expr 115 size_of(Result(u32, !)) 1199..1222: usize
+    expr 116 int 8 1226..1227: usize
+    expr 117 assert 1234..1271: ()
+    expr 118 binary == 1241..1270: bool
+    expr 119 align_of(Result(u32, !)) 1241..1265: usize
+    expr 120 int 4 1269..1270: usize
+    expr 121 assert 1277..1312: ()
+    expr 122 binary == 1284..1311: bool
+    expr 123 size_of(Result(u8, !)) 1284..1306: usize
+    expr 124 int 2 1310..1311: usize
+    expr 125 assert 1318..1354: ()
+    expr 126 binary == 1325..1353: bool
+    expr 127 align_of(Result(u8, !)) 1325..1348: usize
+    expr 128 int 1 1352..1353: usize
+    expr 129 assert 1360..1396: ()
+    expr 130 binary == 1367..1395: bool
+    expr 131 size_of(Result(!, u32)) 1367..1390: usize
+    expr 132 int 8 1394..1395: usize
+    expr 133 assert 1402..1433: ()
+    expr 134 binary == 1409..1432: bool
+    expr 135 size_of(Option(!)) 1409..1427: usize
+    expr 136 int 1 1431..1432: usize
+    expr 137 assert 1439..1473: ()
+    expr 138 binary == 1446..1472: bool
+    expr 139 size_of(Result(!, !)) 1446..1467: usize
+    expr 140 int 1 1471..1472: usize
+    expr 141 assert 1479..1514: ()
+    expr 142 binary == 1486..1513: bool
+    expr 143 align_of(Result(!, !)) 1486..1508: usize
+    expr 144 int 1 1512..1513: usize
+    expr 145 assert 1520..1549: ()
+    expr 146 binary == 1527..1548: bool
+    expr 147 size_of(_) 1527..1543: usize
+    expr 150 int 1 1547..1548: usize
+comptime fn Never::A() -> u8
+    expr 151 int 0 435..436: u8
+comptime fn Never::B() -> u8
+    expr 152 int 1 450..451: u8
+comptime fn Never::C() -> u8
+    expr 153 int 2 457..458: u8
+comptime fn Free(!)() -> u8
+    expr 1 int 0 528..529: u8
+comptime fn Used(!)() -> u8
+    expr 3 int 1 549..550: u8
+comptime fn type() -> type
+    expr 10 const ThroughConstant 1028..1043: type
+comptime fn type() -> type
+    expr 11 call 1052..1072: type
+comptime fn type() -> type
+    expr 13 call 1081..1103: type
+    expr 12 type ! 1101..1102: type
+comptime fn type() -> type
+    expr 15 call 1112..1119: type
+    expr 14 type ! 1117..1118: type
+comptime fn type() -> type
+    expr 149 call 1535..1542: type
+    expr 148 type ! 1540..1541: type

@@ -20,6 +20,9 @@
 // expect-output: result ok 4000000001
 // expect-output: result err 7
 // expect-output: result ok 300
+// expect-output: infallible ok 4000000000
+// expect-output: infallible ok 11
+// expect-output: infallible ok 2
 // expect-output: c sees u8 1 15
 // expect-output: c sees u8 0 0
 // expect-output: c sees u8 1 9
@@ -32,6 +35,8 @@
 // expect-output: c sees result 0 1500
 // expect-output: c sees result 1 3
 // expect-output: c sees result 0 1007
+// expect-output: c sees infallible 0 14
+// expect-output: c sees infallible 0 4040
 // expect-exit: 0
 
 mod board;
@@ -60,6 +65,11 @@ extern fn c_sees_u32(tag: u8, value: u32, out_tag: *mut u8, out_value: *mut u64)
 extern fn c_sees_u64(tag: u8, value: u64, out_tag: *mut u8, out_value: *mut u64);
 #[stack(368)]
 extern fn c_sees_result(tag: u8, value: u32, out_tag: *mut u8, out_value: *mut u64);
+
+#[stack(32)]
+extern fn c_infallible(x: Result(u32, !)) -> Result(u32, !);
+#[stack(336)]
+extern fn c_sees_infallible(tag: u8, value: u32, out_tag: *mut u8, out_value: *mut u64);
 
 // Called from C: `.Some(0)` becomes `.None`, `.Some(v)` becomes
 // `.Some(v * 3)`, and `.None` becomes `.Some(9)`.
@@ -94,6 +104,16 @@ fn erebos_result(x: Result(u32, Fault)) -> Result(u32, Fault) {
         .Ok(0) => .Err(.Timeout),
         .Ok(let v: u32) => .Ok(v * 3),
         .Err(let e: Fault) => .Ok(1000 + e as u32),
+    }
+}
+
+// Called from C with a `Result(u32, !)` (ADR 0138): `.Ok(v)` becomes
+// `.Ok(v * 2)`. Only C can write the tag of `.Err`, which no `match` can name
+// a value for; the arm that takes any other tag answers `.Ok(4040)`.
+fn erebos_infallible(x: Result(u32, !)) -> Result(u32, !) {
+    match x {
+        .Ok(let v: u32) => .Ok(v * 2),
+        _ => .Ok(4040),
     }
 }
 
@@ -149,6 +169,19 @@ fn show_result(x: Result(u32, Fault)) {
     putc(b'\n');
 }
 
+// A `Result(u32, !)` passes as the `Result(u32, E)` of its size does: the tag
+// and the value, with no member for the variant that has none.
+fn show_infallible(x: Result(u32, !)) {
+    print(&b"infallible");
+    match x {
+        .Ok(let v: u32) => {
+            print(&b" ok");
+            field(v as u64);
+        }
+    }
+    putc(b'\n');
+}
+
 // What C saw: the tag and the payload value it read from its union.
 fn seen(name: &[u8], tag: u8, value: u64) {
     print(&b"c sees ");
@@ -176,6 +209,14 @@ entry fn main() -> ! {
     show_result(unsafe { c_result(.Ok(0)) });
     show_result(unsafe { c_result(.Err(.Timeout)) });
 
+    // C: `.Ok(v)` becomes `.Ok(v + 5)`, in the one direction of the call...
+    show_infallible(unsafe { c_infallible(.Ok(3_999_999_995)) });
+    show_infallible(unsafe { c_infallible(.Ok(6)) });
+    // ... and, in the other, C calls Erebos (`c_sees_infallible`, at the end),
+    // once with the tag of `.Ok` and once with that of `.Err`, which Erebos
+    // takes to its `_` arm.
+    show_infallible(erebos_infallible(.Ok(1)));
+
     let mut tag: u8 = 0;
     let mut value: u64 = 0;
     unsafe { c_sees_u8(1, 5, &raw mut tag, &raw mut value); }
@@ -202,6 +243,10 @@ entry fn main() -> ! {
     seen(&b"result", tag, value);
     unsafe { c_sees_result(1, 7, &raw mut tag, &raw mut value); }
     seen(&b"result", tag, value);
+    unsafe { c_sees_infallible(0, 7, &raw mut tag, &raw mut value); }
+    seen(&b"infallible", tag, value);
+    unsafe { c_sees_infallible(1, 0, &raw mut tag, &raw mut value); }
+    seen(&b"infallible", tag, value);
     exit(0)
 }
 

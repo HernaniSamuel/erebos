@@ -4,18 +4,19 @@ expression: output
 input_file: tests/ui/typeck_match_context_variants.ers
 ---
 --- errors ---
-ty::never-in-memory
+ty::type-in-memory
 
-  × `!` is not a type of memory
+  × `type` is not a type of memory
     ╭─[typeck_match_context_variants.ers:14:26]
  13 │ enum Msg: u8 { Nop = 0, Led(bool) = 1, Write(u8, u16) = 2, SetMode(Mode) = 3 }
- 14 │ enum Broken: u8 { A(u32, !) = 0, B = 1 }
-    ·                          ┬
-    ·                          ╰── `!` as a payload type
+ 14 │ enum Broken: u8 { A(u32, type) = 0, B = 1 }
+    ·                          ──┬─
+    ·                            ╰── `type` as a payload type
  15 │ 
     ╰────
-  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
-        without data, use `()` (ADR 0034)
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
 ty::non-exhaustive-match
 
   × non-exhaustive `match`: `Msg::Led(false)`, `Msg::Write(_, _)` and `Msg::SetMode(Mode::Run)`
@@ -253,7 +254,7 @@ ty::unknown-variant
  13 │ enum Msg: u8 { Nop = 0, Led(bool) = 1, Write(u8, u16) = 2, SetMode(Mode) = 3 }
     ·      ─┬─
     ·       ╰── `Msg` is declared here
- 14 │ enum Broken: u8 { A(u32, !) = 0, B = 1 }
+ 14 │ enum Broken: u8 { A(u32, type) = 0, B = 1 }
     ╰────
      ╭─[typeck_match_context_variants.ers:113:10]
  112 │     match m {
@@ -271,7 +272,7 @@ ty::wrong-payload-count
  13 │ enum Msg: u8 { Nop = 0, Led(bool) = 1, Write(u8, u16) = 2, SetMode(Mode) = 3 }
     ·                                        ──┬──
     ·                                          ╰── declared here
- 14 │ enum Broken: u8 { A(u32, !) = 0, B = 1 }
+ 14 │ enum Broken: u8 { A(u32, type) = 0, B = 1 }
     ╰────
      ╭─[typeck_match_context_variants.ers:114:9]
  113 │         .Walk => 0,
@@ -290,7 +291,7 @@ ty::wrong-payload-count
  13 │ enum Msg: u8 { Nop = 0, Led(bool) = 1, Write(u8, u16) = 2, SetMode(Mode) = 3 }
     ·                ─┬─
     ·                 ╰── declared here
- 14 │ enum Broken: u8 { A(u32, !) = 0, B = 1 }
+ 14 │ enum Broken: u8 { A(u32, type) = 0, B = 1 }
     ╰────
      ╭─[typeck_match_context_variants.ers:115:9]
  114 │         .Write(_) => 1,
@@ -308,7 +309,7 @@ ty::wrong-payload-count
  13 │ enum Msg: u8 { Nop = 0, Led(bool) = 1, Write(u8, u16) = 2, SetMode(Mode) = 3 }
     ·                                        ──┬──
     ·                                          ╰── declared here
- 14 │ enum Broken: u8 { A(u32, !) = 0, B = 1 }
+ 14 │ enum Broken: u8 { A(u32, type) = 0, B = 1 }
     ╰────
      ╭─[typeck_match_context_variants.ers:116:9]
  115 │         .Nop() => 2,
@@ -350,7 +351,7 @@ ty::unknown-variant
  13 │ enum Msg: u8 { Nop = 0, Led(bool) = 1, Write(u8, u16) = 2, SetMode(Mode) = 3 }
     ·      ─┬─
     ·       ╰── `Msg` is declared here
- 14 │ enum Broken: u8 { A(u32, !) = 0, B = 1 }
+ 14 │ enum Broken: u8 { A(u32, type) = 0, B = 1 }
     ╰────
      ╭─[typeck_match_context_variants.ers:119:10]
  118 │         .Led(.On) => 4,
@@ -368,7 +369,7 @@ ty::wrong-payload-count
  13 │ enum Msg: u8 { Nop = 0, Led(bool) = 1, Write(u8, u16) = 2, SetMode(Mode) = 3 }
     ·                                        ──┬──
     ·                                          ╰── declared here
- 14 │ enum Broken: u8 { A(u32, !) = 0, B = 1 }
+ 14 │ enum Broken: u8 { A(u32, type) = 0, B = 1 }
     ╰────
      ╭─[typeck_match_context_variants.ers:120:9]
  119 │         .Bad(let v: u32) => v as u8,

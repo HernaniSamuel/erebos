@@ -1,0 +1,42 @@
+// A `match` with `.Ok` alone on a `Result(u32, !)` whose tag, 1, is that of
+// `.Err` (ADR 0138): the variant has no value, so the `match` need not cover
+// it, and the tag is a value that is no variant, which calls the panic function
+// as it does for any other (ADR 0036, 0040). The value is read through a cast
+// pointer from a static byte array aligned as it is.
+// expect-output: ok 5
+// expect-output: panic
+// expect-exit: 1
+
+mod board;
+use board::{exit, print, print_u32, putc};
+
+// `.Ok(5)`, then the tag of `.Err`.
+#[align(4)]
+static BYTES: [u8; 16] = [
+    0, 0, 0, 0, 5, 0, 0, 0,
+    1, 0, 0, 0, 0, 0, 0, 0,
+];
+
+fn ok_alone(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+    }
+}
+
+fn show(n: u32) {
+    print(&b"ok ");
+    print_u32(n);
+    putc(b'\n');
+}
+
+entry fn main() -> ! {
+    let results: *const Result(u32, !) = &raw const BYTES as *const Result(u32, !);
+    unsafe { show(ok_alone(results[0])); }
+    unsafe { show(ok_alone(results[1])); }
+    exit(0)
+}
+
+panic fn on_panic() -> ! {
+    print(&b"panic\n");
+    exit(1)
+}

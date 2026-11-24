@@ -1,0 +1,212 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_never_payload_errors.ers
+---
+--- errors ---
+ty::non-exhaustive-match
+
+  × non-exhaustive `match`: `.Ok(_)` not covered
+    ╭─[typeck_never_payload_errors.ers:12:11]
+ 11 │ fn missing_ok(r: Result(u32, !)) -> u32 {
+ 12 │     match r { }
+    ·           ┬
+    ·           ╰── missing: `.Ok(_)`
+ 13 │ }
+    ╰────
+  help: add `.Ok(_) => ...`, or a `_` arm (ADR 0037)
+ty::non-exhaustive-match
+
+  × non-exhaustive `match`: `.Some(_)` not covered
+    ╭─[typeck_never_payload_errors.ers:16:11]
+ 15 │ fn missing_nested(o: Option(Result(!, !))) -> u32 {
+ 16 │     match o {
+    ·           ┬
+    ·           ╰── missing: `.Some(_)`
+ 17 │         .None => 0,
+    ╰────
+  help: add `.Some(_) => ...`, or a `_` arm (ADR 0037)
+ty::non-exhaustive-match
+
+  × non-exhaustive `match`: `.Ok(_)` not covered
+    ╭─[typeck_never_payload_errors.ers:23:11]
+ 22 │ fn only_the_arm_that_never_runs(r: Result(u32, !)) -> u32 {
+ 23 │     match r {
+    ·           ┬
+    ·           ╰── missing: `.Ok(_)`
+ 24 │         .Err(_) => 0,
+    ╰────
+  help: add `.Ok(_) => ...`, or a `_` arm (ADR 0037)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_never_payload_errors.ers:32:14]
+ 31 │         .Ok(let v: u32) => v,
+ 32 │         .Err(1) => 1,
+    ·              ┬
+    ·              ╰── expected `!`, found an integer
+ 33 │     }
+    ╰────
+  help: a `!` is matched only with `_` or a `let` (ADR 0040)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_never_payload_errors.ers:39:14]
+ 38 │         .Ok(let v: u32) => v,
+ 39 │         .Err(Mode::Off) => 1,
+    ·              ────┬────
+    ·                  ╰── expected `!`, found `Mode`
+ 40 │     }
+    ╰────
+  help: a variant in a pattern has the type of the value matched, which a pattern never converts
+        (ADR 0037)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_never_payload_errors.ers:46:14]
+ 45 │         .Ok(let v: u32) => v,
+ 46 │         .Err(NONE) => 1,
+    ·              ──┬─
+    ·                ╰── expected `!`, found `u32`
+ 47 │     }
+    ╰────
+  help: a constant in a pattern has the type of the value matched, which a pattern never converts
+        (ADR 0037)
+ty::try-return
+
+  × `?` on a `Result` whose error type is not the function's
+    ╭─[typeck_never_payload_errors.ers:52:18]
+ 50 │ // `?` on `Result(T, !)` keeps the error type and the kind of the function.
+ 51 │ fn other_error(r: Result(u32, !)) -> Result(u32, u8) {
+    ·                                      ───────┬───────
+    ·                                             ╰── the function returns `Result(u32, u8)`
+ 52 │     let v: u32 = r?;
+    ·                  ─┬
+    ·                   ╰── `?` on `Result(u32, !)`
+ 53 │     .Ok(v)
+    ╰────
+  help: errors are never converted (ADR 0008): on `.Err(x)`, `?` returns `.Err(x)` as it is, so
+        the function must return a `Result(U, !)`; convert the error with a `match` (ADR 0046)
+ty::try-return
+
+  × `?` on a `Result` in a function that does not return a `Result`
+    ╭─[typeck_never_payload_errors.ers:57:18]
+ 55 │ 
+ 56 │ fn not_a_result(r: Result(u32, !)) -> u32 {
+    ·                                       ─┬─
+    ·                                        ╰── the function returns `u32`
+ 57 │     let v: u32 = r?;
+    ·                  ─┬
+    ·                   ╰── `?` on `Result(u32, !)`
+ 58 │     v
+    ╰────
+  help: on `.Err(x)`, `?` returns `.Err(x)`, so the function must return a `Result(U, !)`, for any
+        `U` (ADR 0046)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_never_payload_errors.ers:66:20]
+ 65 │         .Ok(let v: u32) => v,
+ 66 │         .Err(_) => true,
+    ·                    ──┬─
+    ·                      ╰── expected `u32`, found `bool`
+ 67 │     }
+    ╰────
+ty::unreachable-pattern
+
+  × unreachable arm
+    ╭─[typeck_never_payload_errors.ers:74:9]
+ 71 │     match r {
+ 72 │         .Ok(_) => 0,
+    ·         ───┬──
+    ·            ╰── every value it matches is matched here
+ 73 │         .Err(_) => 1,
+ 74 │         .Ok(let v: u32) => v,
+    ·         ───────┬───────
+    ·                ╰── matches no value that the arms before it leave
+ 75 │     }
+    ╰────
+  help: a `match` takes the first arm that matches, so this one never runs; remove it (ADR 0037)
+ty::param-type
+
+  × a parameter cannot have type `!`
+    ╭─[typeck_never_payload_errors.ers:79:13]
+ 78 │ // `match` on a value of type `!` is not a `match` on an enum.
+ 79 │ fn on_never(e: !) -> u32 {
+    ·             ┬
+    ·             ╰── has no value to pass
+ 80 │     match e { }
+    ╰────
+ty::match-type
+
+  × cannot `match` on a value of type `!`
+    ╭─[typeck_never_payload_errors.ers:80:11]
+ 79 │ fn on_never(e: !) -> u32 {
+ 80 │     match e { }
+    ·           ┬
+    ·           ╰── has type `!`
+ 81 │ }
+    ╰────
+  help: a `match` takes an integer, a `bool` or an enum (ADR 0037)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_never_payload_errors.ers:84:23]
+ 83 │ // `!` is no type of memory in any other position.
+ 84 │ struct Field { never: ! }
+    ·                       ┬
+    ·                       ╰── `!` as the type of a field
+ 85 │ fn array(a: [!; 2]) {}
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_never_payload_errors.ers:85:14]
+ 84 │ struct Field { never: ! }
+ 85 │ fn array(a: [!; 2]) {}
+    ·              ┬
+    ·              ╰── `!` as an array element
+ 86 │ fn pointee(p: *const !) {}
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_never_payload_errors.ers:86:22]
+ 85 │ fn array(a: [!; 2]) {}
+ 86 │ fn pointee(p: *const !) {}
+    ·                      ┬
+    ·                      ╰── `!` as the pointee of a pointer
+ 87 │ 
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_never_payload_errors.ers:89:21]
+ 88 │ fn Holder(comptime T: type) -> type {
+ 89 │     struct { value: T }
+    ·                     ┬
+    ·                     ╰── `!` as the type of a field
+ 90 │ }
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+
+  in `Holder(!)`, called at typeck_never_payload_errors.ers:92:27
+ty::param-type
+
+  × a parameter cannot have type `!`
+    ╭─[typeck_never_payload_errors.ers:95:26]
+ 94 │ // A parameter of type `!` in an instance stays rejected.
+ 95 │ fn log(comptime E: type, e: E) {}
+    ·                          ┬
+    ·                          ╰── has no value to pass
+ 96 │ fn call() { log(!, loop {}); }
+    ╰────
+
+  in `log(!)`, called at typeck_never_payload_errors.ers:96:13

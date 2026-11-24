@@ -1,0 +1,469 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/mir_never_payload.ers
+---
+--- mir ---
+struct Ticket { 0 number: u32 at 0 } // size 4, align 4
+enum Option(!): u8 { 0 None = 0, 1 Some(0 ! at 1) = 1 } // size 1, align 1
+enum Option(Result(u32, !)): u8 { 0 None = 0, 1 Some(0 Result(u32, !) at 4) = 1 } // size 12, align 4
+enum Option(u32): u8 { 0 None = 0, 1 Some(0 u32 at 4) = 1 } // size 8, align 4
+enum Result(!, !): u8 { 0 Ok(0 ! at 1) = 0, 1 Err(0 ! at 1) = 1 } // size 1, align 1
+enum Result(!, u8): u8 { 0 Ok(0 ! at 1) = 0, 1 Err(0 u8 at 1) = 1 } // size 2, align 1
+enum Result(Ticket, !): u8 { 0 Ok(0 Ticket at 4) = 0, 1 Err(0 ! at 1) = 1 } // size 8, align 4
+enum Result(u32, !): u8 { 0 Ok(0 u32 at 4) = 0, 1 Err(0 ! at 1) = 1 } // size 8, align 4
+enum Result(u32, u8): u8 { 0 Ok(0 u32 at 4) = 0, 1 Err(0 u8 at 1) = 1 } // size 8, align 4
+
+fn redeem(_1: Ticket) -> u32 {
+    let _0: u32;
+    let _1: Ticket; // t
+    let _2: u32; // n
+    let _3: u32;
+
+    bb0: {
+        _3 = copy _1.0;
+        _2 = copy _3;
+        end _1;
+        _0 = copy _2;
+        return;
+    }
+}
+
+fn arm_that_never_runs(_1: Result(u32, !)) -> u32 {
+    let _0: u32;
+    let _1: Result(u32, !); // r
+    let _2: u32; // v
+    let _3: Result(u32, !);
+    let _4: u32;
+
+    bb0: {
+        _3 = copy _1;
+        switch copy _3.tag -> [0_u8: bb3, otherwise: bb2];
+    }
+
+    bb1: {
+        _4 = copy _2;
+        goto -> bb4;
+    }
+
+    bb2: {
+        panic(enum value is no variant);
+    }
+
+    bb3: {
+        _2 = copy (_3 as 0).0;
+        goto -> bb1;
+    }
+
+    bb4: {
+        _0 = copy _4;
+        return;
+    }
+}
+
+fn checks_are_off(_1: Result(u32, !)) -> u32 {
+    let _0: u32;
+    let _1: Result(u32, !); // r
+    let _2: u32; // v
+    let _3: Result(u32, !);
+    let _4: u32;
+
+    bb0: {
+        _3 = copy _1;
+        switch copy _3.tag -> [0_u8: bb3, otherwise: bb2];
+    }
+
+    bb1: {
+        _4 = copy _2;
+        goto -> bb4;
+    }
+
+    bb2: {
+        panic(enum value is no variant);
+    }
+
+    bb3: {
+        _2 = copy (_3 as 0).0;
+        goto -> bb1;
+    }
+
+    bb4: {
+        _0 = copy _4;
+        return;
+    }
+}
+
+fn moves_in_the_arm(_1: Result(Ticket, !)) -> u32 {
+    let _0: u32;
+    let _1: Result(Ticket, !); // r
+    let _2: Ticket; // t
+    let _3: !; // e
+    let _4: u32;
+    let _5: u32;
+
+    bb0: {
+        switch copy _1.tag -> [0_u8: bb3, otherwise: bb2];
+    }
+
+    bb1: {
+        _5 = call redeem(move _2);
+        _4 = copy _5;
+        goto -> bb4;
+    }
+
+    bb2: {
+        panic(enum value is no variant);
+    }
+
+    bb3: {
+        _2 = move (_1 as 0).0;
+        goto -> bb1;
+    }
+
+    bb4: {
+        _0 = copy _4;
+        return;
+    }
+}
+
+fn use_after_move(_1: Ticket, _2: Result(u32, !)) -> u32 {
+    let _0: u32;
+    let _1: Ticket; // t
+    let _2: Result(u32, !); // r
+    let _3: u32; // v
+    let _4: Result(u32, !);
+    let _5: u32;
+    let _6: u32;
+    let _7: u32;
+    let _8: u32;
+
+    bb0: {
+        _4 = copy _2;
+        switch copy _4.tag -> [0_u8: bb3, otherwise: bb2];
+    }
+
+    bb1: {
+        _6 = copy _3;
+        _7 = call redeem(move _1);
+        _8 = Add(copy _6, copy _7);
+        _5 = copy _8;
+        goto -> bb4;
+    }
+
+    bb2: {
+        panic(enum value is no variant);
+    }
+
+    bb3: {
+        _3 = copy (_4 as 0).0;
+        goto -> bb1;
+    }
+
+    bb4: {
+        _0 = copy _5;
+        return;
+    }
+}
+
+fn no_arm_can_run(_1: Result(!, !)) -> u32 {
+    let _0: u32;
+    let _1: Result(!, !); // r
+    let _2: u32; // x
+    let _3: Result(!, !);
+    let _4: u32;
+
+    bb0: {
+        _3 = copy _1;
+        switch copy _3.tag -> [otherwise: bb1];
+    }
+
+    bb1: {
+        panic(enum value is no variant);
+    }
+}
+
+fn no_arm_at_all(_1: Result(!, !)) -> u32 {
+    let _0: u32;
+    let _1: Result(!, !); // r
+    let _2: u32; // x
+    let _3: Result(!, !);
+
+    bb0: {
+        _3 = copy _1;
+        switch copy _3.tag -> [otherwise: bb1];
+    }
+
+    bb1: {
+        panic(enum value is no variant);
+    }
+}
+
+fn alternatives(_1: Option(Result(u32, !))) -> u32 {
+    let _0: u32;
+    let _1: Option(Result(u32, !)); // o
+    let _2: u32; // v
+    let _3: Option(Result(u32, !));
+    let _4: u32;
+
+    bb0: {
+        _3 = copy _1;
+        switch copy _3.tag -> [0_u8: bb1, 1_u8: bb4, otherwise: bb3];
+    }
+
+    bb1: {
+        _4 = const 0_u32;
+        goto -> bb6;
+    }
+
+    bb2: {
+        _4 = copy _2;
+        goto -> bb6;
+    }
+
+    bb3: {
+        panic(enum value is no variant);
+    }
+
+    bb4: {
+        switch copy (_3 as 1).0.tag -> [0_u8: bb5, otherwise: bb3];
+    }
+
+    bb5: {
+        _2 = copy ((_3 as 1).0 as 0).0;
+        goto -> bb2;
+    }
+
+    bb6: {
+        _0 = copy _4;
+        return;
+    }
+}
+
+fn nested_or(_1: Option(Result(u32, !))) -> u32 {
+    let _0: u32;
+    let _1: Option(Result(u32, !)); // o
+    let _2: Option(Result(u32, !));
+    let _3: u32;
+
+    bb0: {
+        _2 = copy _1;
+        switch copy _2.tag -> [0_u8: bb1, 1_u8: bb4, otherwise: bb3];
+    }
+
+    bb1: {
+        _3 = const 0_u32;
+        goto -> bb7;
+    }
+
+    bb2: {
+        _3 = const 1_u32;
+        goto -> bb7;
+    }
+
+    bb3: {
+        panic(enum value is no variant);
+    }
+
+    bb4: {
+        switch copy (_2 as 1).0.tag -> [0_u8: bb6, otherwise: bb3];
+    }
+
+    bb5: {
+        goto -> bb2;
+    }
+
+    bb6: {
+        goto -> bb5;
+    }
+
+    bb7: {
+        _0 = copy _3;
+        return;
+    }
+}
+
+fn catch_all(_1: Result(u32, !)) -> u32 {
+    let _0: u32;
+    let _1: Result(u32, !); // r
+    let _2: u32; // v
+    let _3: Result(u32, !);
+    let _4: u32;
+
+    bb0: {
+        _3 = copy _1;
+        switch copy _3.tag -> [0_u8: bb3, otherwise: bb2];
+    }
+
+    bb1: {
+        _4 = copy _2;
+        goto -> bb4;
+    }
+
+    bb2: {
+        _4 = const 2_u32;
+        goto -> bb4;
+    }
+
+    bb3: {
+        _2 = copy (_3 as 0).0;
+        goto -> bb1;
+    }
+
+    bb4: {
+        _0 = copy _4;
+        return;
+    }
+}
+
+fn try_ok(_1: Result(u32, !)) -> Result(u32, !) {
+    let _0: Result(u32, !);
+    let _1: Result(u32, !); // r
+    let _2: u32; // v
+    let _3: Result(u32, !);
+    let _4: u32;
+    let _5: u32;
+    let _6: Result(u32, !);
+
+    bb0: {
+        _3 = copy _1;
+        switch copy _3.tag -> [0_u8: bb1, otherwise: bb2];
+    }
+
+    bb1: {
+        _4 = copy (_3 as 0).0;
+        _2 = copy _4;
+        _5 = Add(copy _2, const 1_u32);
+        (_6 as 0).0 = copy _5;
+        _6.tag = const 0_u8;
+        _0 = copy _6;
+        return;
+    }
+
+    bb2: {
+        panic(enum value is no variant);
+    }
+}
+
+fn try_err(_1: Result(!, u8)) -> Result(u32, u8) {
+    let _0: Result(u32, u8);
+    let _1: Result(!, u8); // r
+    let _2: !; // v
+    let _3: Result(!, u8);
+
+    bb0: {
+        _3 = copy _1;
+        switch copy _3.tag -> [1_u8: bb1, otherwise: bb2];
+    }
+
+    bb1: {
+        (_0 as 1).0 = copy (_3 as 1).0;
+        _0.tag = const 1_u8;
+        return;
+    }
+
+    bb2: {
+        panic(enum value is no variant);
+    }
+}
+
+fn try_none(_1: Result(!, !)) -> Result(u32, !) {
+    let _0: Result(u32, !);
+    let _1: Result(!, !); // r
+    let _2: Result(!, !);
+
+    bb0: {
+        _2 = copy _1;
+        switch copy _2.tag -> [otherwise: bb1];
+    }
+
+    bb1: {
+        panic(enum value is no variant);
+    }
+}
+
+fn try_option(_1: Option(!)) -> Option(u32) {
+    let _0: Option(u32);
+    let _1: Option(!); // o
+    let _2: Option(!);
+
+    bb0: {
+        _2 = copy _1;
+        switch copy _2.tag -> [0_u8: bb1, otherwise: bb2];
+    }
+
+    bb1: {
+        _0.tag = const 0_u8;
+        return;
+    }
+
+    bb2: {
+        panic(enum value is no variant);
+    }
+}
+
+fn scaled(7)() -> u32 {
+    let _0: u32;
+    let _1: u32;
+
+    bb0: {
+        _1 = Mul(const 7_u32, const 3_u32);
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn only_the_arm_calls(_1: Result(u32, !)) -> u32 {
+    let _0: u32;
+    let _1: Result(u32, !); // r
+    let _2: u32; // v
+    let _3: Result(u32, !);
+    let _4: u32;
+
+    bb0: {
+        _3 = copy _1;
+        switch copy _3.tag -> [0_u8: bb3, otherwise: bb2];
+    }
+
+    bb1: {
+        _4 = copy _2;
+        goto -> bb4;
+    }
+
+    bb2: {
+        panic(enum value is no variant);
+    }
+
+    bb3: {
+        _2 = copy (_3 as 0).0;
+        goto -> bb1;
+    }
+
+    bb4: {
+        _0 = copy _4;
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}

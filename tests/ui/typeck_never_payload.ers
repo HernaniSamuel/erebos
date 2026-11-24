@@ -1,0 +1,187 @@
+// emit: typeck
+// `!` is a payload type (ADR 0138): in a declared enum, alone and beside
+// another value, in a made enum, and as each argument of `Option` and
+// `Result`, written, through a constant, through a `comptime` parameter and
+// from a variable of a type function. A variant with a `!` payload value has
+// no value: a `match` need not cover it, and one that names it is accepted and
+// never runs.
+enum Never: u8 { A(!) = 0, B(u32, !) = 1, C = 2 }
+
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+    }
+}
+
+const NeverType: type = (!);
+const ThroughConstant: type = Result(u32, NeverType);
+fn through_a_variable() -> type {
+    let t: type = (!);
+    Option(t)
+}
+fn through_a_parameter(comptime T: type) -> type { Result(T, T) }
+
+// Each position of `Option` and `Result` that may be `!`, as written, through
+// a constant, a variable and a parameter, and in a made enum.
+fn written(a: Option(!), b: Result(u32, !), c: Result(!, u8), d: Result(!, !)) {}
+fn computed(
+    a: ThroughConstant,
+    b: through_a_variable(),
+    c: through_a_parameter(!),
+    d: Slot(!),
+) {}
+
+// The layouts, in a `comptime` block (ADR 0138).
+comptime {
+    assert(size_of(Result(u32, !)) == 8);
+    assert(align_of(Result(u32, !)) == 4);
+    assert(size_of(Result(u8, !)) == 2);
+    assert(align_of(Result(u8, !)) == 1);
+    assert(size_of(Result(!, u32)) == 8);
+    assert(size_of(Option(!)) == 1);
+    assert(size_of(Result(!, !)) == 1);
+    assert(align_of(Result(!, !)) == 1);
+    assert(size_of(Slot(!)) == 1);
+}
+
+// A `match` without the arm for the variant that has no value.
+fn without_the_arm(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+    }
+}
+
+fn option_without_the_arm(o: Option(!)) -> u32 {
+    match o {
+        .None => 0,
+    }
+}
+
+// With the arm, which is accepted and never runs; twice; after `_`.
+fn with_the_arm(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(_) => 1,
+    }
+}
+
+fn with_the_arm_twice(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(_) => 1,
+        .Err(let e: !) => 2,
+    }
+}
+
+fn with_the_arm_after_a_catch_all(r: Result(u32, !)) -> u32 {
+    match r {
+        _ => 0,
+        .Err(_) => 1,
+    }
+}
+
+// A catch-all after both variants: the tag of `Err` is a value that is no
+// variant, which `_` takes (ADR 0036, 0138).
+fn catch_all_after_both(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(_) => 1,
+        _ => 2,
+    }
+}
+
+// Inside another enum, and in a nested or-pattern.
+fn nested(o: Option(Result(u32, !))) -> u32 {
+    match o {
+        .None => 0,
+        .Some(.Ok(let v: u32)) => v,
+    }
+}
+
+fn nested_or(o: Option(Result(u32, !))) -> u32 {
+    match o {
+        .None => 0,
+        .Some(.Ok(_) | .Err(_)) => 1,
+    }
+}
+
+fn alternatives(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(_) | .Err(_) => 1,
+    }
+}
+
+// `match r { }` on a value with no variant that has a value, where a `u32` is
+// expected; and one arm of type `u32` and code after the `match`.
+fn nothing(r: Result(!, !)) -> u32 {
+    match r { }
+}
+
+fn one_arm_after(r: Result(!, !)) -> u32 {
+    let x: u32 = match r {
+        .Ok(_) => 7,
+    };
+    x + 1
+}
+
+// A generic function whose `match` has both arms: the instance with `E = !`
+// accepts the arm for `Err`, and so does the one with `E = u8`.
+fn pass_on(comptime E: type, r: Result(u32, E)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(let e: E) => 0,
+    }
+}
+
+fn instances(a: Result(u32, !), b: Result(u32, u8)) -> u32 {
+    pass_on(!, a) + pass_on(u8, b)
+}
+
+// `?` on `Result(T, !)`, `Result(!, E)` and `Option(!)`: the function returns
+// the same kind, with the same `E` (ADR 0046, 0138).
+fn try_ok(r: Result(u32, !)) -> Result(u32, !) {
+    let v: u32 = r?;
+    .Ok(v + 1)
+}
+
+fn try_err(r: Result(!, u8)) -> Result(u32, u8) {
+    let v: ! = r?;
+    .Ok(0)
+}
+
+fn try_none(o: Option(!)) -> Option(u32) {
+    o?;
+    .Some(0)
+}
+
+fn try_as_the_last_statement(r: Result(!, u8)) -> Result(u32, u8) {
+    r?;
+}
+
+// Building a variant without a value takes a value of type `!`.
+fn die() -> ! { loop {} }
+fn built() -> Result(u32, !) { .Err(die()) }
+fn built_and_kept() -> u32 {
+    let x: Result(u32, !) = .Err(die());
+    0
+}
+
+// A value used twice: `Result(u32, !)` is copy by its payload types.
+fn twice(r: Result(u32, !)) -> u32 {
+    let a: Result(u32, !) = r;
+    let b: Result(u32, !) = r;
+    without_the_arm(a) + without_the_arm(b)
+}
+
+// An error in an arm that never runs is found when it is a type error (see
+// `typeck_never_payload_errors.ers`); one that is not is not.
+fn the_arm_is_type_checked(r: Result(u32, !)) -> u32 {
+    match r {
+        .Ok(let v: u32) => v,
+        .Err(let e: !) => 1 + 1,
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }
