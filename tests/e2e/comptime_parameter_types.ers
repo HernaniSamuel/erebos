@@ -1,0 +1,306 @@
+// The types of the parameters of a generic function (ADR 0136, 0137): a
+// `comptime` parameter whose type is a constant of type `type` or a call, not
+// only a written type, and run-time parameters whose types need computing. The
+// program calls
+// - `pick`, `total` and `byte`, `turn`, whose first `comptime` parameter is
+//   typed by a constant that is a declared enum, by one that is `usize` (a
+//   length, also in the type of the result), by a call that gives `u8` and by
+//   a call that gives a made enum,
+// - `same` and `plus`, whose second `comptime` parameter is typed `Id(T)`, by
+//   a call that names the first,
+// - `lead`, `trail` and `between`, with run-time parameters of a computed type
+//   and of a computed length before the first `comptime` parameter, after it
+//   and between two, and the same in a function of a declared type,
+// - a made struct whose maker has a `comptime` parameter of a computed type,
+//   with a function that has one of its own,
+// - `ordered`, whose run-time arguments on both sides of a `comptime` one
+//   print a letter each: they are evaluated in the order they are written.
+// Every result is printed and compared with the same call evaluated at compile
+// time.
+// expect-output: 1 0 3 1
+// expect-output: 7 200 9 1
+// expect-output: 7 5000000000 3 12
+// expect-output: 3 10 8 6
+// expect-output: 9 11 13
+// expect-output: 4 6 7 12
+// expect-output: abcd 10
+// expect-output: ok
+// expect-exit: 0
+mod board;
+use board::{exit, print_u32, print_u64, putc};
+
+enum Mode: u8 {
+    Slow = 0,
+    Fast = 1,
+}
+
+const Switch: type = Mode;
+const Count: type = usize;
+const K: usize = 3;
+
+fn Byte() -> type {
+    u8
+}
+
+fn Id(comptime T: type) -> type {
+    T
+}
+
+fn Dir() -> type {
+    enum: u8 {
+        Back = 0,
+        Forward = 1,
+    }
+}
+
+// The first parameter, typed by a constant of type `type` that is an enum.
+fn pick(comptime m: Switch) -> u32 {
+    match m {
+        .Slow => 0,
+        .Fast => 1,
+    }
+}
+
+// By a constant that is `usize`: a length in the type of the result, and a
+// bound of a loop.
+fn filled(comptime n: Count) -> [u8; n] {
+    [7; n]
+}
+
+fn total(comptime n: Count) -> u32 {
+    let mut sum: u32 = 0;
+    let mut i: usize = 0;
+    while i < n {
+        sum += i as u32;
+        i += 1;
+    }
+    sum
+}
+
+// By a call that gives `u8`.
+fn byte(comptime n: Byte()) -> u8 {
+    n
+}
+
+// By a call that gives a made enum.
+fn turn(comptime d: Dir()) -> u32 {
+    match d {
+        .Back => 0,
+        .Forward => 1,
+    }
+}
+
+// The type of the second parameter names the first.
+fn same(comptime T: type, comptime v: Id(T)) -> T {
+    v
+}
+
+fn plus(comptime T: type, comptime a: Id(T), comptime b: Id(T)) -> T {
+    a + b
+}
+
+// Run-time parameters of a computed type and length: before the first
+// `comptime` parameter, after it, and between two.
+fn lead(a: Byte(), b: [u8; K], comptime n: u8) -> u32 {
+    a as u32 + b[2] as u32 + n as u32
+}
+
+fn trail(comptime n: usize, a: [u8; n], b: Id(u8)) -> u32 {
+    a[n - 1] as u32 + b as u32
+}
+
+fn between(a: Byte(), comptime T: type, b: T, comptime n: usize, c: [T; n]) -> T {
+    if a > 0 { c[n - 1] } else { b }
+}
+
+#[copy]
+struct Store {
+    data: [u8; 4],
+}
+
+// A method and a function of a declared type.
+impl Store {
+    fn get(&self, comptime i: Count) -> u8 {
+        self.data[i]
+    }
+
+    fn lead(a: Byte(), comptime n: Count, b: [u8; n]) -> u32 {
+        a as u32 + b[n - 1] as u32
+    }
+}
+
+// A made struct whose maker has a `comptime` parameter of a computed type,
+// with a function that has a `comptime` parameter of its own.
+fn Wide(comptime T: type, comptime n: Id(T)) -> type {
+    struct {
+        value: T,
+
+        pub fn new() -> Self {
+            Self { value: n }
+        }
+
+        pub fn get(&self) -> T {
+            self.value
+        }
+
+        pub fn offset(comptime by: Id(T)) -> T {
+            n + by
+        }
+    }
+}
+
+const WideFive: type = Wide(u8, 5);
+const WideSeven: type = Wide(u16, 7);
+
+const DATA: Store = Store { data: [4, 3, 2, 1] };
+
+// A run-time argument on each side of the `comptime` ones: each prints a letter
+// when it is evaluated.
+fn ordered(a: u32, comptime n: usize, b: [u32; n], comptime m: Count, c: Id(u32)) -> u32 {
+    let mut sum: u32 = a + c;
+    let mut i: usize = 0;
+    while i < n {
+        sum += b[i];
+        i += 1;
+    }
+    sum + m as u32 - 1
+}
+
+fn say(letter: u8, value: u32) -> u32 {
+    putc(letter);
+    value
+}
+
+// A comparison with the same call evaluated at compile time failed.
+fn check(same: bool) {
+    if !same {
+        putc(b'X');
+        putc(b'\n');
+        exit(1);
+    }
+}
+
+fn space() {
+    putc(b' ');
+}
+
+fn line() {
+    putc(b'\n');
+}
+
+entry fn main() -> ! {
+    // The first `comptime` parameter, typed by a constant and by a call.
+    let slow: u32 = pick(.Slow);
+    let fast: u32 = pick(.Fast);
+    let sum3: u32 = total(3);
+    let sum5: u32 = total(5);
+    print_u32(fast);
+    space();
+    print_u32(slow);
+    space();
+    print_u32(sum3);
+    space();
+    print_u32(sum5 - sum3 * 3);
+    line();
+    check(slow == (comptime pick(.Slow)) && fast == (comptime pick(.Fast)));
+    check(sum3 == (comptime total(3)) && sum5 == (comptime total(5)));
+
+    let bytes: [u8; 3] = filled(3);
+    let seven: u8 = byte(7);
+    let high: u8 = byte(200);
+    let forward: u32 = turn(.Forward);
+    let back: u32 = turn(.Back);
+    print_u32(bytes[0] as u32);
+    space();
+    print_u32(high as u32);
+    space();
+    print_u32(seven as u32 + 2);
+    space();
+    print_u32(forward - back);
+    line();
+    check(bytes[2] == (comptime filled(3)[2]));
+    check(seven == (comptime byte(7)) && high == (comptime byte(200)));
+    check(forward == (comptime turn(.Forward)) && back == (comptime turn(.Back)));
+
+    // The type of the second parameter names the first.
+    let small: u8 = same(u8, 7);
+    let wide: u64 = same(u64, 5_000_000_000);
+    let added: u16 = plus(u16, 1, 2);
+    let added_wide: u32 = plus(u32, 5, 7);
+    print_u32(small as u32);
+    space();
+    print_u64(wide);
+    space();
+    print_u32(added as u32);
+    space();
+    print_u32(added_wide);
+    line();
+    check(small == (comptime same(u8, 7)) && wide == (comptime same(u64, 5_000_000_000)));
+    check(added == (comptime plus(u16, 1, 2)) && added_wide == (comptime plus(u32, 5, 7)));
+
+    // Run-time parameters of a computed type before, after and between the
+    // `comptime` ones.
+    let led: u32 = lead(1, [2; 3], 4);
+    let trailed: u32 = trail(2, [1, 2], 8);
+    let between_a: u16 = between(1, u16, 5, 2, [3, 6]);
+    let between_b: u16 = between(0, u16, 5, 2, [3, 6]);
+    print_u32(led - 4);
+    space();
+    print_u32(trailed);
+    space();
+    print_u32(between_a as u32 + 2);
+    space();
+    print_u32(between_b as u32 + 1);
+    line();
+    check(led == (comptime lead(1, [2; 3], 4)) && trailed == (comptime trail(2, [1, 2], 8)));
+    check(between_a == (comptime between(1, u16, 5, 2, [3, 6])));
+    check(between_b == (comptime between(0, u16, 5, 2, [3, 6])));
+
+    // The same, with a method and a function of a declared type.
+    let store: Store = Store { data: [4, 3, 2, 1] };
+    let at3: u8 = store.get(3);
+    let at0: u8 = store.get(0);
+    let made: u32 = Store::lead(1, 2, [8, 9]);
+    print_u32(at0 as u32 + 5);
+    space();
+    print_u32(at3 as u32 + 10);
+    space();
+    print_u32(made + 3);
+    line();
+    check(at3 == (comptime DATA.get(3)) && at0 == (comptime DATA.get(0)));
+    check(made == (comptime Store::lead(1, 2, [8, 9])));
+
+    // A made struct, with a function of its own that has a `comptime` parameter.
+    let five: WideFive = WideFive::new();
+    let seven_wide: WideSeven = WideSeven::new();
+    let offset_five: u8 = WideFive::offset(2);
+    let offset_seven: u16 = WideSeven::offset(5);
+    print_u32(five.get() as u32 - 1);
+    space();
+    print_u32(seven_wide.get() as u32 - 1);
+    space();
+    print_u32(offset_five as u32);
+    space();
+    print_u32(offset_seven as u32);
+    line();
+    check(offset_five == (comptime WideFive::offset(2)));
+    check(offset_seven == (comptime WideSeven::offset(5)));
+    check(size_of(WideFive) == 1 && size_of(WideSeven) == 2);
+
+    // The order of the run-time arguments, on both sides of a `comptime` one.
+    let result: u32 = ordered(say(b'a', 1), 2, [say(b'b', 2), say(b'c', 3)], 1, say(b'd', 4));
+    space();
+    print_u32(result);
+    line();
+    check(result == (comptime ordered(1, 2, [2, 3], 1, 4)));
+
+    putc(b'o');
+    putc(b'k');
+    line();
+    exit(0)
+}
+
+panic fn on_panic() -> ! {
+    putc(b'p');
+    exit(1)
+}
