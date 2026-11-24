@@ -363,10 +363,9 @@ fn the_order_of_items_changes_nothing_a_made_enum_reports_or_dumps() {
 /// of it is asked for first (ADR 0126, 0129): `typeck_made_types_order_c.ers`
 /// asks for `Ring(u8, 4)` first and `_d.ers` for `Ring(u8, 10)`. The first
 /// instance past depth 64 is the same: its chain is that of the shortest path
-/// from the constants, which both write. The members past the depth are not
-/// computed while their instance is held, so no other limit is reached (ADR
-/// 0141, 0142). Only the file name and the line and column of the calls in
-/// the notes differ.
+/// from the constants, which both write. Only that instance is reported, and
+/// the limit on nesting is left out for its chain (ADR 0141, 0142). Only the
+/// file name and the line and column of the calls in the notes differ.
 #[test]
 fn the_type_a_chain_of_made_types_is_entered_from_changes_no_diagnostic() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ui");
@@ -384,6 +383,44 @@ fn the_type_a_chain_of_made_types_is_entered_from_changes_no_diagnostic() {
     assert_eq!(c.matches("instances deep").count(), 1, "{c}");
     assert!(!c.contains("members of made types computed"), "{c}");
     assert_eq!(c, d);
+}
+
+/// An endless chain is one diagnostic, `ty::instantiation-depth` at the first
+/// instance past depth 64, whatever it goes through: an evaluation, a length,
+/// an argument, a type, a signature (ADR 0126, 0136, 0142). Two separate
+/// chains are two. The files are snapshots too; this says what they say, in
+/// one place: not the nesting of evaluations, not the limit on instances.
+#[test]
+fn an_endless_chain_of_instances_is_reported_once_at_its_first_instance_past_the_depth() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ui");
+    let files: [(&str, &[&str]); 6] = [
+        ("evaluation", &["`f(64)`"]),
+        ("length", &["`f(64)`"]),
+        ("argument", &["`f(64)`"]),
+        ("type", &["`F(64)`"]),
+        ("two_chains", &["`f(64)`", "`k(64)`"]),
+        ("past_signature", &["`T(22)`"]),
+    ];
+    for (name, first) in files {
+        let output = compile(&dir.join(format!("typeck_endless_{name}.ers")));
+        assert_eq!(
+            output.matches("×").count(),
+            first.len(),
+            "{name}:
+{output}"
+        );
+        for instance in first {
+            let told = format!("{instance} is more than 64 instances deep");
+            assert_eq!(
+                output.matches(&told).count(),
+                1,
+                "{name}:
+{output}"
+            );
+        }
+        assert!(!output.contains("eval::nesting-depth"), "{name}");
+        assert!(!output.contains("ty::too-many-instances"), "{name}");
+    }
 }
 
 /// An endless chain with two positions that it alternates between gives the

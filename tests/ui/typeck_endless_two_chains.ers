@@ -1,0 +1,16 @@
+// emit: typeck
+// Two separate endless chains (ADR 0142): each has its own first instance past
+// depth 64, `f(64)` and `k(64)`, so each is reported, once.
+fn f(comptime N: usize) -> usize { comptime f(N + 1) }
+fn k(comptime N: usize) -> usize { comptime k(N + 1) }
+
+const A: usize = f(0);
+const B: usize = k(0);
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

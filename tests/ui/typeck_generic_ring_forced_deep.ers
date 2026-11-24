@@ -2,9 +2,9 @@
 // The ring of `typeck_generic_ring_forced.ers` without the way in at
 // `ring(50)`: the evaluation of `LONG` needs the bodies of `ring(64)` and
 // `ring(65)`, so they are checked although they are held, and the instance they
-// make past them is held and not checked. Every instance that is still held
-// when nothing is left to check is `ty::instantiation-depth`, the ones that
-// were checked on demand too (ADR 0126).
+// make past them is held and not checked. Only the first instance on the chain
+// that is still held when nothing is left to check is reported, `ring(64)`,
+// not the ones made past it, though they were checked on demand (ADR 0126, 0142).
 fn ring(comptime N: usize, n: u32) -> u32 {
     if n == 0 { 0 } else { ring((N + 1) % 100, n - 1) }
 }

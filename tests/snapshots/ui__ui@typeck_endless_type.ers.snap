@@ -1,0 +1,84 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_endless_type.ers
+---
+--- errors ---
+ty::instantiation-depth
+
+  × `F(64)` is more than 64 instances deep
+   ╭─[typeck_endless_type.ers:5:42]
+ 4 │ // type. One report, at the first instance past depth 64.
+ 5 │ fn F(comptime N: usize) -> type { let x: F(N + 1) = 0; u8 }
+   ·                                          ────┬───
+   ·                                              ╰── this call makes `F(64)`
+ 6 │ 
+   ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `F(63)`, called at typeck_endless_type.ers:5:42
+  in `F(62)`, called at typeck_endless_type.ers:5:42
+  in `F(61)`, called at typeck_endless_type.ers:5:42
+  in `F(60)`, called at typeck_endless_type.ers:5:42
+  in `F(59)`, called at typeck_endless_type.ers:5:42
+  in `F(58)`, called at typeck_endless_type.ers:5:42
+  in `F(57)`, called at typeck_endless_type.ers:5:42
+  in `F(56)`, called at typeck_endless_type.ers:5:42
+  in `F(55)`, called at typeck_endless_type.ers:5:42
+  in `F(54)`, called at typeck_endless_type.ers:5:42
+  in `F(53)`, called at typeck_endless_type.ers:5:42
+  in `F(52)`, called at typeck_endless_type.ers:5:42
+  in `F(51)`, called at typeck_endless_type.ers:5:42
+  in `F(50)`, called at typeck_endless_type.ers:5:42
+  in `F(49)`, called at typeck_endless_type.ers:5:42
+  in `F(48)`, called at typeck_endless_type.ers:5:42
+  in `F(47)`, called at typeck_endless_type.ers:5:42
+  in `F(46)`, called at typeck_endless_type.ers:5:42
+  in `F(45)`, called at typeck_endless_type.ers:5:42
+  in `F(44)`, called at typeck_endless_type.ers:5:42
+  in `F(43)`, called at typeck_endless_type.ers:5:42
+  in `F(42)`, called at typeck_endless_type.ers:5:42
+  in `F(41)`, called at typeck_endless_type.ers:5:42
+  in `F(40)`, called at typeck_endless_type.ers:5:42
+  in `F(39)`, called at typeck_endless_type.ers:5:42
+  in `F(38)`, called at typeck_endless_type.ers:5:42
+  in `F(37)`, called at typeck_endless_type.ers:5:42
+  in `F(36)`, called at typeck_endless_type.ers:5:42
+  in `F(35)`, called at typeck_endless_type.ers:5:42
+  in `F(34)`, called at typeck_endless_type.ers:5:42
+  in `F(33)`, called at typeck_endless_type.ers:5:42
+  in `F(32)`, called at typeck_endless_type.ers:5:42
+  in `F(31)`, called at typeck_endless_type.ers:5:42
+  in `F(30)`, called at typeck_endless_type.ers:5:42
+  in `F(29)`, called at typeck_endless_type.ers:5:42
+  in `F(28)`, called at typeck_endless_type.ers:5:42
+  in `F(27)`, called at typeck_endless_type.ers:5:42
+  in `F(26)`, called at typeck_endless_type.ers:5:42
+  in `F(25)`, called at typeck_endless_type.ers:5:42
+  in `F(24)`, called at typeck_endless_type.ers:5:42
+  in `F(23)`, called at typeck_endless_type.ers:5:42
+  in `F(22)`, called at typeck_endless_type.ers:5:42
+  in `F(21)`, called at typeck_endless_type.ers:5:42
+  in `F(20)`, called at typeck_endless_type.ers:5:42
+  in `F(19)`, called at typeck_endless_type.ers:5:42
+  in `F(18)`, called at typeck_endless_type.ers:5:42
+  in `F(17)`, called at typeck_endless_type.ers:5:42
+  in `F(16)`, called at typeck_endless_type.ers:5:42
+  in `F(15)`, called at typeck_endless_type.ers:5:42
+  in `F(14)`, called at typeck_endless_type.ers:5:42
+  in `F(13)`, called at typeck_endless_type.ers:5:42
+  in `F(12)`, called at typeck_endless_type.ers:5:42
+  in `F(11)`, called at typeck_endless_type.ers:5:42
+  in `F(10)`, called at typeck_endless_type.ers:5:42
+  in `F(9)`, called at typeck_endless_type.ers:5:42
+  in `F(8)`, called at typeck_endless_type.ers:5:42
+  in `F(7)`, called at typeck_endless_type.ers:5:42
+  in `F(6)`, called at typeck_endless_type.ers:5:42
+  in `F(5)`, called at typeck_endless_type.ers:5:42
+  in `F(4)`, called at typeck_endless_type.ers:5:42
+  in `F(3)`, called at typeck_endless_type.ers:5:42
+  in `F(2)`, called at typeck_endless_type.ers:5:42
+  in `F(1)`, called at typeck_endless_type.ers:5:42
+  in `F(0)`, called at typeck_endless_type.ers:7:17

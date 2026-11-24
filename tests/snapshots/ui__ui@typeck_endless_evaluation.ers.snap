@@ -1,0 +1,84 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_endless_evaluation.ers
+---
+--- errors ---
+ty::instantiation-depth
+
+  × `f(64)` is more than 64 instances deep
+   ╭─[typeck_endless_evaluation.ers:8:45]
+ 7 │ // is the one of that instance.
+ 8 │ fn f(comptime N: usize) -> usize { comptime f(N + 1) }
+   ·                                             ────┬───
+   ·                                                 ╰── this call makes `f(64)`
+ 9 │ 
+   ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `f(63)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(62)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(61)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(60)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(59)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(58)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(57)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(56)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(55)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(54)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(53)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(52)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(51)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(50)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(49)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(48)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(47)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(46)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(45)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(44)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(43)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(42)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(41)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(40)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(39)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(38)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(37)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(36)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(35)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(34)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(33)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(32)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(31)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(30)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(29)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(28)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(27)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(26)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(25)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(24)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(23)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(22)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(21)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(20)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(19)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(18)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(17)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(16)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(15)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(14)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(13)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(12)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(11)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(10)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(9)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(8)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(7)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(6)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(5)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(4)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(3)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(2)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(1)`, called at typeck_endless_evaluation.ers:8:45
+  in `f(0)`, called at typeck_endless_evaluation.ers:10:18

@@ -1,0 +1,85 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_endless_past_signature.ers
+---
+--- errors ---
+ty::instantiation-depth
+
+  × `T(22)` is more than 64 instances deep
+    ╭─[typeck_endless_past_signature.ers:11:37]
+ 10 │ 
+ 11 │ fn g(comptime N: usize, comptime x: T(N)) -> usize { 0 }
+    ·                                     ──┬─
+    ·                                       ╰── this call makes `T(22)`
+ 12 │ 
+    ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(21)`, called at typeck_endless_past_signature.ers:7:20
+  in `T(21)`, called at typeck_endless_past_signature.ers:11:37
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(20)`, called at typeck_endless_past_signature.ers:7:20
+  in `T(20)`, called at typeck_endless_past_signature.ers:11:37
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(19)`, called at typeck_endless_past_signature.ers:7:20
+  in `T(19)`, called at typeck_endless_past_signature.ers:11:37
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(18)`, called at typeck_endless_past_signature.ers:7:20
+  in `T(18)`, called at typeck_endless_past_signature.ers:11:37
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(17)`, called at typeck_endless_past_signature.ers:7:20
+  in `T(17)`, called at typeck_endless_past_signature.ers:11:37
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(16)`, called at typeck_endless_past_signature.ers:7:20
+  in `T(16)`, called at typeck_endless_past_signature.ers:11:37
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(15)`, called at typeck_endless_past_signature.ers:7:20
+  in `T(15)`, called at typeck_endless_past_signature.ers:11:37
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(14)`, called at typeck_endless_past_signature.ers:7:20
+  in `T(14)`, called at typeck_endless_past_signature.ers:11:37
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(13)`, called at typeck_endless_past_signature.ers:7:20
+  in `T(13)`, called at typeck_endless_past_signature.ers:11:37
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(12)`, called at typeck_endless_past_signature.ers:7:20
+  in `T(12)`, called at typeck_endless_past_signature.ers:11:37
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(11)`, called at typeck_endless_past_signature.ers:7:20
+  in `T(11)`, called at typeck_endless_past_signature.ers:11:37
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(10)`, called at typeck_endless_past_signature.ers:7:20
+  in `T(10)`, called at typeck_endless_past_signature.ers:11:37
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(9)`, called at typeck_endless_past_signature.ers:7:20
+  in `T(9)`, called at typeck_endless_past_signature.ers:11:37
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(8)`, called at typeck_endless_past_signature.ers:7:20
+  in `T(8)`, called at typeck_endless_past_signature.ers:11:37
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(7)`, called at typeck_endless_past_signature.ers:7:20
+  in `T(7)`, called at typeck_endless_past_signature.ers:11:37
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(6)`, called at typeck_endless_past_signature.ers:7:20
+  in `T(6)`, called at typeck_endless_past_signature.ers:11:37
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(5)`, called at typeck_endless_past_signature.ers:7:20
+  in `T(5)`, called at typeck_endless_past_signature.ers:11:37
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(4)`, called at typeck_endless_past_signature.ers:7:20
+  in `T(4)`, called at typeck_endless_past_signature.ers:11:37
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(3)`, called at typeck_endless_past_signature.ers:7:20
+  in `T(3)`, called at typeck_endless_past_signature.ers:11:37
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(2)`, called at typeck_endless_past_signature.ers:7:20
+  in `T(2)`, called at typeck_endless_past_signature.ers:11:37
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(1)`, called at typeck_endless_past_signature.ers:7:20
+  in `T(1)`, called at typeck_endless_past_signature.ers:11:37
+  in `g`, called at typeck_endless_past_signature.ers:13:36
+  in `h(0)`, called at typeck_endless_past_signature.ers:15:18

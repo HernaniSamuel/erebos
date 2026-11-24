@@ -380,3 +380,141 @@ fn static_ring(n: usize) -> Vec<String> {
 fn a_ring_of_statics_by_address_is_accepted() {
     verdict("ring of 300 statics", &static_ring(300), true);
 }
+
+// Holding an instance only delays (ADR 0142, "Conformance tests", "order").
+
+/// The chain of `n` generic makers, each with a field of the next type, that
+/// `by` writes, and a constant that makes the first: through the instances of
+/// the makers it is `n` deep, past ADR 0126's 64 when `n` is 70. With `mid`, a
+/// constant that makes the middle one too, whose path to the end is shorter.
+fn generic_makers(n: usize, mid: bool, by: impl Fn(&str) -> String) -> Vec<String> {
+    let mut found = items(1, n, |i| match i == n {
+        true => format!("fn M{i}(comptime T: type) -> type {{ struct {{ v: T }} }}"),
+        false => format!(
+            "fn M{i}(comptime T: type) -> type {{ struct {{ {}, v: T }} }}",
+            by(&format!("M{}(T)", i + 1))
+        ),
+    });
+    found.push("const Far: usize = size_of(M1(u8));".to_owned());
+    if mid {
+        found.push(format!("const Mid: usize = size_of(M{}(u8));", n / 2));
+    }
+    found
+}
+
+/// What a maker holds of the next one, from the next one's name.
+type Field = fn(&str) -> String;
+
+/// A field that holds the next type behind a pointer, by value, and as the
+/// length of an array (two evaluations a maker).
+const FIELDS: [(&str, Field); 3] = [
+    ("pointer", |next| format!("next: *const {next}")),
+    ("value", |next| format!("next: {next}")),
+    ("length", |next| format!("bytes: [u8; size_of({next})]")),
+];
+
+/// The structs and enums of a dump, sorted, with their members and layouts:
+/// what the types are, whatever the order of the items or the numbers the
+/// dump gives to the expressions.
+fn sorted_types(text: &str) -> Vec<&str> {
+    let mut lines: Vec<&str> = (text.lines())
+        .filter(|line| line.starts_with("struct ") || line.starts_with("enum "))
+        .collect();
+    lines.sort();
+    lines
+}
+
+/// The lines of a report that do not depend on where the items are written,
+/// sorted: each diagnostic's code, message and help, and the instances of the
+/// notes.
+fn what_is_reported(text: &str) -> Vec<String> {
+    let mut found: Vec<String> = (text.lines())
+        .filter(|line| {
+            line.starts_with("ty::")
+                || line.starts_with("eval::")
+                || line.contains('×')
+                || line.trim_start().starts_with("help:")
+                || line.starts_with("  in `")
+        })
+        .map(|line| {
+            line.find("called at ")
+                .map_or(line, |at| &line[..at])
+                .to_owned()
+        })
+        .collect();
+    found.sort();
+    found
+}
+
+#[test]
+fn a_chain_past_the_depth_that_a_shorter_path_reaches_is_accepted_in_any_order() {
+    for (kind, by) in FIELDS {
+        let mut dumps: Vec<(Stage, Vec<String>)> = Vec::new();
+        for order in ORDERS {
+            for swap in [false, true] {
+                let mut chain = generic_makers(70, true, by);
+                if swap {
+                    // `Mid` before `Far`.
+                    let at = chain.len();
+                    chain.swap(at - 1, at - 2);
+                }
+                let text = written(chain, order);
+                for stage in [Stage::Typeck, Stage::Mir] {
+                    let dump = compile(&text, stage)
+                        .unwrap_or_else(|e| panic!("{kind}, {order:?}, swap {swap}: {e}"));
+                    // No field of a type that was held when it was asked for
+                    // is left a failed value.
+                    assert!(!dump.contains("{error}"), "{kind}, {order:?}:\n{dump}");
+                    assert!(dump.contains("struct M70(u8) "), "{kind}, {order:?}");
+                    if stage == Stage::Typeck && kind == "pointer" {
+                        assert!(
+                            dump.contains(
+                                "struct M69(u8) { next: *const M70(u8) at 0, v: u8 at 4 }"
+                            ),
+                            "{order:?}:\n{dump}"
+                        );
+                    }
+                    let lines: Vec<String> =
+                        sorted_types(&dump).into_iter().map(str::to_owned).collect();
+                    match dumps.iter().find(|(s, _)| *s == stage) {
+                        Some((_, first)) => {
+                            assert_eq!(first, &lines, "{kind}, {order:?}, swap {swap}")
+                        }
+                        None => dumps.push((stage, lines)),
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_chain_past_the_depth_that_no_shorter_path_reaches_is_rejected_in_any_order() {
+    for (kind, by) in FIELDS {
+        let mut first: Option<Vec<String>> = None;
+        for order in ORDERS {
+            let text = written(generic_makers(70, false, by), order);
+            let typeck = compile(&text, Stage::Typeck).expect_err(kind);
+            let mir = compile(&text, Stage::Mir).expect_err(kind);
+            // One report, at the first instance past the depth: not the
+            // ones made past it, not the limit of the nesting, not the limit
+            // of the instances.
+            assert_eq!(
+                typeck.matches("instances deep").count(),
+                1,
+                "{kind}:\n{typeck}"
+            );
+            assert_eq!(typeck.matches("×").count(), 1, "{kind}:\n{typeck}");
+            assert!(
+                typeck.contains("`M65(u8)` is more than 64"),
+                "{kind}:\n{typeck}"
+            );
+            assert_eq!(what_is_reported(&typeck), what_is_reported(&mir));
+            let reported = what_is_reported(&typeck);
+            match &first {
+                Some(first) => assert_eq!(first, &reported, "{kind}, {order:?}"),
+                None => first = Some(reported),
+            }
+        }
+    }
+}

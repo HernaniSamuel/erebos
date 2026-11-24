@@ -418,6 +418,11 @@ pub struct Queries<'h> {
     /// limit, so its body is not checked until the depths computed from all
     /// the edges release it (ADR 0126).
     held: PerInstance<bool>,
+    /// The instances that the loop of `check_all` checked, in order: what the
+    /// tests read to see that a held instance, and the parts of one, are not
+    /// checked by it, and are once released.
+    #[cfg(test)]
+    loop_checks: Vec<InstanceId>,
     /// The signatures made so far, by id, and the id of each (ADR 0136), and
     /// the provisional depth of each, as for an instance.
     signatures: Vec<Signature>,
@@ -603,6 +608,8 @@ impl<'h> Queries<'h> {
             own_instances: Vec::new(),
             provisional: PerInstance(Vec::new()),
             held: PerInstance(Vec::new()),
+            #[cfg(test)]
+            loop_checks: Vec::new(),
             signatures: Vec::new(),
             signature_ids: HashMap::new(),
             signature_provisional: Vec::new(),
@@ -1370,21 +1377,51 @@ impl<'h> Queries<'h> {
         released
     }
 
-    /// What is left to do when nothing is left to check (ADR 0126): the
-    /// instances still held are `ty::instantiation-depth`; those never
+    /// The instances still held that a call reaches and that no instance
+    /// before them on their chain is: the ones that are reported as
+    /// `ty::instantiation-depth` (ADR 0142). The chain of an instance is the
+    /// path `paths` gives it, through instances and signatures; a signature
+    /// is never reported and never ends the walk.
+    fn first_held(&self, paths: &PerNode<Option<Path>>) -> HashSet<InstanceId> {
+        let mut first = HashSet::new();
+        for (index, path) in paths.instances.iter().enumerate() {
+            let id = InstanceId(index as u32);
+            if path.is_none() || !self.held[id] {
+                continue;
+            }
+            let mut before = path.as_ref().and_then(|path| path.from);
+            let mut held_before = false;
+            while let Some(node) = before {
+                if let Node::Instance(instance) = node
+                    && self.held[instance]
+                {
+                    held_before = true;
+                    break;
+                }
+                before = paths[node].as_ref().and_then(|path| path.from);
+            }
+            if !held_before {
+                first.insert(id);
+            }
+        }
+        first
+    }
+
+    /// What is left to do when nothing is left to check (ADR 0126, 0142): the
+    /// instances still held, the first on each chain, are
+    /// `ty::instantiation-depth`; those never
     /// checked, held or cut off by the limit, count as having failed; and the
     /// chains of the instances and signatures are given to the diagnostics,
     /// whose final pass adds them and orders the diagnostics of instances.
     fn conclude_instances(&mut self) {
         let paths = self.shortest_paths();
-        let mut too_deep: HashSet<InstanceId> = HashSet::new();
+        let too_deep = self.first_held(&paths);
         for (index, path) in paths.instances.iter().enumerate() {
             let id = InstanceId(index as u32);
             let Some(path) = path else { continue };
-            if !self.held[id] {
+            if !too_deep.contains(&id) {
                 continue;
             }
-            too_deep.insert(id);
             let name = self.instance_name(id);
             let mut diag = Diagnostic::error(
                 "ty::instantiation-depth",
@@ -1453,14 +1490,9 @@ impl<'h> Queries<'h> {
         !self.needs.refusals().is_empty()
     }
 
-    /// The instances that `conclude_instances` reports as too deep: those
-    /// still held that a call reaches.
+    /// The instances that `conclude_instances` reports as too deep.
     fn instances_too_deep(&self) -> HashSet<InstanceId> {
-        let paths = self.shortest_paths();
-        (paths.instances.iter().enumerate())
-            .filter(|(index, path)| path.is_some() && self.held[InstanceId(*index as u32)])
-            .map(|(index, _)| InstanceId(index as u32))
-            .collect()
+        self.first_held(&self.shortest_paths())
     }
 
     /// The instance that `need` is computed in, or made by, if it is of a
@@ -1744,9 +1776,17 @@ impl<'h> Queries<'h> {
         // checked in turn; the rounds repeat until none is released. The types
         // that instances made have their members computed as well, those of
         // the instances not held (ADR 0129); computing them makes instances.
+        // Holding only delays (ADR 0142): what asks for a type's members or
+        // its copy condition gets them whether its instance is held or not.
         let mut next = 0;
         let mut next_made = 0;
         let mut released: Vec<InstanceId> = Vec::new();
+        // The parts of a held instance (the bodies of its lengths, types and
+        // `comptime` expressions) are not checked while it is held: they would
+        // ask for the members of the types it makes, and so start the chains
+        // that holding it stops again (ADR 0142). They are checked once, when
+        // it is released.
+        let mut parts_of_held: Vec<InstanceId> = Vec::new();
         loop {
             while !self.stopped {
                 let id = match released.pop() {
@@ -1762,7 +1802,14 @@ impl<'h> Queries<'h> {
                         break;
                     }
                 };
-                if self.is_generic_instance(id) && !self.held[id] {
+                if !self.is_generic_instance(id) || self.held[id] {
+                    continue;
+                }
+                if self.is_part_of_held(id) {
+                    parts_of_held.push(id);
+                } else {
+                    #[cfg(test)]
+                    self.loop_checks.push(id);
                     self.check_comptime_exprs(id);
                 }
             }
@@ -1773,12 +1820,29 @@ impl<'h> Queries<'h> {
             if released.is_empty() {
                 break;
             }
+            let (ready, waiting): (Vec<InstanceId>, Vec<InstanceId>) = parts_of_held
+                .into_iter()
+                .partition(|&part| !self.is_part_of_held(part));
+            parts_of_held = waiting;
+            // They are popped after the instances released with them.
+            released.splice(0..0, ready);
             // A type whose instance was held when the cursor passed it is
             // met again.
             next_made = 0;
         }
         self.report_unused_unsafe();
         self.conclude_instances();
+    }
+
+    /// Whether `id` is a part of a held instance: the body of a length, a
+    /// type or a `comptime` expression written in the code of a generic
+    /// function, whose instance is held (ADR 0142). A part of a signature is
+    /// never held back, and nor is any other instance.
+    fn is_part_of_held(&self, id: InstanceId) -> bool {
+        self.hir.fn_(self.instance_fn(id)).generic_of.is_some()
+            && self
+                .generic_instance(id)
+                .is_some_and(|whole| whole != id && self.held[whole])
     }
 
     /// Computes the members of the first made type from number `*from` on
@@ -2459,8 +2523,8 @@ impl<'h> Queries<'h> {
     /// is written; `None` if it failed, which was reported, if it was refused
     /// for the nesting of evaluations (ADR 0141), reported when nothing is left
     /// to check, so that no instance is made, or if the type it gave could not
-    /// have its members: one of a held instance is reported when the instances
-    /// are concluded (`force_members_in`).
+    /// have its members, which only the nesting of evaluations refuses
+    /// (`force_members_in`).
     pub fn comptime_argument(
         &mut self,
         instance: InstanceId,
@@ -3208,16 +3272,12 @@ impl<'h> Queries<'h> {
     }
 
     /// Evaluates the condition `body` of `composite`, in the instance that made
-    /// the type if a function did (ADR 0131). `Some(None)` if it failed, or if
-    /// the instance that made the type is held (ADR 0126), which is reported by
-    /// `conclude_instances`; `None` if the evaluation was refused for the
+    /// the type if a function did (ADR 0131), held or not (ADR 0142).
+    /// `Some(None)` if it failed; `None` if the evaluation was refused for the
     /// nesting of evaluations (ADR 0141), which is no result to remember.
     fn evaluate_copy(&mut self, composite: Composite, body: FnId) -> Option<Option<bool>> {
         let made = self.made_of(composite);
         let instance = made.and_then(|made| self.made_instance(made));
-        if instance.is_some_and(|instance| self.held[instance]) {
-            return Some(None);
-        }
         let (span, what) = self.copy_item(composite, body);
         match self.begin(Item::Copy(composite), Some(span), what) {
             Began::Started => {}
@@ -3553,21 +3613,13 @@ impl<'h> Queries<'h> {
     }
 
     /// Computes the members of the made type `made`, which has not been, if
-    /// it may be now (ADR 0129). Not when the instance that made the type is
-    /// held (ADR 0126): the depth that instances may have bounds the members
-    /// too, the instance is reported by `conclude_instances`, and the loop over
-    /// instances computes the members if the instance is released. Not when
-    /// the evaluation of the members would be refused for the nesting of
-    /// evaluations (ADR 0141): they stay not computed, and the one that asked
-    /// has a failed value.
+    /// it may be now (ADR 0129). Whether the instance that made the type is
+    /// held is not asked: holding only delays (ADR 0142), and what stops an
+    /// endless chain of types is the nesting of evaluations. Not when the
+    /// evaluation of the members would be refused for it (ADR 0141): they stay
+    /// not computed, and the one that asked has a failed value.
     fn try_compute_members(&mut self, made: Made) -> bool {
         self.need_members(made);
-        if self
-            .made_instance(made)
-            .is_some_and(|instance| self.held[instance])
-        {
-            return false;
-        }
         if self
             .needs
             .refuses(Need::Item(Item::Members(made)), MAX_NESTING)
@@ -5627,5 +5679,115 @@ const Start: type = M1();"
             assert_eq!(height(q, first), ITEMS);
             assert_eq!(height(q, second), ITEMS);
         });
+    }
+
+    /// A chain of 70 generic makers, each with a length that is the size of
+    /// the next, and a constant that makes the first, which puts the last
+    /// past depth 64 (ADR 0126); with `mid`, one that makes the 35th, whose
+    /// path to the last is shorter.
+    fn generic_makers(mid: bool) -> String {
+        let makers = chain(70, |n, last| match last {
+            true => format!("fn M{n}(comptime T: type) -> type {{ struct {{ v: T }} }}"),
+            false => format!(
+                "fn M{n}(comptime T: type) -> type {{ struct {{ b: [u8; size_of(M{}(T))] }} }}",
+                n + 1
+            ),
+        });
+        let mid = if mid {
+            "
+const Mid: usize = size_of(M35(u8));"
+        } else {
+            ""
+        };
+        format!(
+            "{makers}
+const Far: usize = size_of(M1(u8));{mid}"
+        )
+    }
+
+    /// How many times the loop checked an instance, and whether the instance
+    /// it is, or is part of, is held at the end.
+    type Checks = (usize, bool);
+
+    /// How many times the loop of `check_all` checked each generic instance
+    /// that is a whole (a function's) and each that is a part of one (the
+    /// body of a length or a type written in it), and whether the whole is
+    /// held at the end.
+    fn loop_checks(q: &Queries<'_>) -> (Vec<Checks>, Vec<Checks>) {
+        let (mut wholes, mut parts) = (Vec::new(), Vec::new());
+        for index in 0..q.fn_instances.len() {
+            let id = InstanceId(index as u32);
+            if !q.is_generic_instance(id) {
+                continue;
+            }
+            let count = q
+                .loop_checks
+                .iter()
+                .filter(|&&checked| checked == id)
+                .count();
+            match q.generic_instance(id) {
+                Some(whole) if whole != id => parts.push((count, q.held[whole])),
+                _ => wholes.push((count, q.held[id])),
+            }
+        }
+        (wholes, parts)
+    }
+
+    /// An instance that is released, and the parts of it that the loop passed
+    /// while it was held, are each checked once by the loop (ADR 0142).
+    #[test]
+    fn a_released_instance_has_its_parts_checked_once() {
+        queried(&generic_makers(true), false, |q| {
+            let (wholes, parts) = loop_checks(q);
+            assert_eq!(wholes.len(), 70);
+            assert!(parts.len() >= 69, "a length for each maker but the last");
+            assert!(wholes.iter().all(|&(count, held)| count == 1 && !held));
+            assert!(parts.iter().all(|&(count, held)| count == 1 && !held));
+            // A part is checked after the instance it is part of, released
+            // or not.
+            let at = |id: InstanceId| q.loop_checks.iter().position(|&c| c == id);
+            for index in 0..q.fn_instances.len() {
+                let id = InstanceId(index as u32);
+                let whole = q.generic_instance(id).filter(|&whole| whole != id);
+                if let (Some(whole), true) = (whole, q.is_generic_instance(id)) {
+                    assert!(
+                        at(whole) < at(id),
+                        "{} before its part",
+                        q.instance_name(whole)
+                    );
+                }
+            }
+        });
+    }
+
+    /// While an instance is held, neither it nor its parts are checked by the
+    /// loop, and a chain whose instances stay held is checked up to the depth.
+    #[test]
+    fn the_parts_of_an_instance_that_stays_held_are_not_checked() {
+        let source = Box::leak(
+            format!(
+                "{}
+{ENTRY}",
+                generic_makers(false)
+            )
+            .into_boxed_str(),
+        );
+        let hir = crate::driver::hir_of(source).expect("the program is well formed");
+        let mut queries = Queries::new(&hir, DEFAULT);
+        queries.check_all();
+        let (wholes, parts) = loop_checks(&queries);
+        let held = wholes.iter().filter(|&&(_, held)| held).count();
+        assert_eq!(held, 70 - 64, "M65 to M70");
+        assert!(
+            wholes
+                .iter()
+                .all(|&(count, held)| count == usize::from(!held))
+        );
+        assert!(
+            parts
+                .iter()
+                .all(|&(count, held)| count == usize::from(!held))
+        );
+        assert!(parts.iter().any(|&(_, held)| held));
     }
 }

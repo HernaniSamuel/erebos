@@ -1,0 +1,23 @@
+// emit: typeck
+// An endless chain that passes through signatures (ADR 0136, 0142): `h(N)` calls
+// `g(N + 1, 0)`, whose parameter `x` has the type `T(N + 1)`, which needs
+// `h(N + 1)`. A signature is a level of the chain and is never reported: the
+// first instance past depth 64, an instance that a signature made, is, once.
+fn T(comptime N: usize) -> type {
+    let v: usize = h(N);
+    u8
+}
+
+fn g(comptime N: usize, comptime x: T(N)) -> usize { 0 }
+
+fn h(comptime N: usize) -> usize { g(N + 1, 0) }
+
+const A: usize = h(0);
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}
