@@ -770,7 +770,7 @@ impl Checker<'_, '_> {
         if let Ty::Enum(e) = target {
             let def = self.q.enum_def(e.id);
             let variant = match def.variants.first() {
-                Some(_) => format!("`N => {}`", def.variant_path(0)),
+                Some(_) => format!("`N => {}`", def.variant_to_write(0)),
                 None => "`N => ...`".to_owned(),
             };
             self.q.diags.push(

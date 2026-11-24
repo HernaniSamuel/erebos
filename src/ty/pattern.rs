@@ -808,8 +808,8 @@ impl Checker<'_, '_> {
         match column {
             Column::Bool => (*value != 0).to_string(),
             Column::Int(int) => int.display_bits(*value),
-            // A variant of `Option` or `Result` is shown as `.V`
-            // (ADR 0045).
+            // A variant of an enum made by a function, `Option` and `Result`
+            // included, is shown as `.V` (ADR 0045, 0140).
             Column::Enum(e) => {
                 let def = self.q.enum_def(e.id);
                 let variants = &enums[&e.id];
@@ -817,7 +817,7 @@ impl Checker<'_, '_> {
                     .iter()
                     .position(|variant| variant.value == *value)
                     .expect("a value a `match` misses at an enum position is a variant");
-                let name = def.variant_path(index);
+                let name = def.variant_to_write(index);
                 if subs.is_empty() {
                     return name;
                 }
@@ -838,10 +838,10 @@ impl Checker<'_, '_> {
 /// each of its payload values.
 fn variant_pattern_example(def: &hir::EnumDef) -> String {
     match def.variants.first() {
-        Some(variant) if variant.payload.is_empty() => def.variant_path(0),
+        Some(variant) if variant.payload.is_empty() => def.variant_to_write(0),
         Some(variant) => format!(
             "{}({})",
-            def.variant_path(0),
+            def.variant_to_write(0),
             vec!["_"; variant.payload.len()].join(", ")
         ),
         None => def.name.clone(),

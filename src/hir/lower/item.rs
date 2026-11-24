@@ -791,6 +791,7 @@ impl Lowerer<'_> {
             vis: visibility(decl.vis),
             // Filled in once every `use` is resolved, by `reachability`.
             reachable: Vec::new(),
+            made: false,
             ty,
             variants: variants.into(),
             copy,

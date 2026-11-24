@@ -1,0 +1,247 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_made_enums_shown.ers
+---
+--- errors ---
+ty::non-exhaustive-match
+
+  × non-exhaustive `match`: `.Used(_)` not covered
+    ╭─[typeck_made_enums_shown.ers:56:11]
+ 55 │ fn flat(s: ByteSlot) -> u32 {
+ 56 │     match s {
+    ·           ┬
+    ·           ╰── missing: `.Used(_)`
+ 57 │         .Free => 0,
+    ╰────
+  help: add `.Used(_) => ...`, or a `_` arm (ADR 0037)
+ty::non-exhaustive-match
+
+  × non-exhaustive `match`: `.Forward` not covered
+    ╭─[typeck_made_enums_shown.ers:63:11]
+ 62 │ fn directions(d: Direction) -> u32 {
+ 63 │     match d {
+    ·           ┬
+    ·           ╰── missing: `.Forward`
+ 64 │         .Back => 0,
+    ╰────
+  help: add `.Forward => ...`, or a `_` arm (ADR 0037)
+ty::non-exhaustive-match
+
+  × non-exhaustive `match`: `.Full(.Used(_))`, `.Mixed(.Free, Mode::Fast)` and `.Mixed(.Used(_),
+  │ Mode::Fast)` not covered
+    ╭─[typeck_made_enums_shown.ers:70:11]
+ 69 │ fn nested(w: Nested) -> u32 {
+ 70 │     match w {
+    ·           ┬
+    ·           ╰── missing: `.Full(.Used(_))`, `.Mixed(.Free, Mode::Fast)` and `.Mixed(.Used(_), Mode::Fast)`
+ 71 │         .Empty => 0,
+    ╰────
+  help: add `.Full(.Used(_)) => ...`, `.Mixed(.Free, Mode::Fast) => ...` and `.Mixed(.Used(_),
+        Mode::Fast) => ...`, or a `_` arm (ADR 0037)
+ty::non-exhaustive-match
+
+  × non-exhaustive `match`: `.Some(.Used(_))` not covered
+    ╭─[typeck_made_enums_shown.ers:80:24]
+ 79 │ fn around(o: Option(ByteSlot), s: Slot(Option(u8))) -> u32 {
+ 80 │     let a: u32 = match o {
+    ·                        ┬
+    ·                        ╰── missing: `.Some(.Used(_))`
+ 81 │         .None => 0,
+    ╰────
+  help: add `.Some(.Used(_)) => ...`, or a `_` arm (ADR 0037)
+ty::non-exhaustive-match
+
+  × non-exhaustive `match`: `.Used(.Some(_))` not covered
+    ╭─[typeck_made_enums_shown.ers:84:24]
+ 83 │     };
+ 84 │     let b: u32 = match s {
+    ·                        ┬
+    ·                        ╰── missing: `.Used(.Some(_))`
+ 85 │         .Free => 0,
+    ╰────
+  help: add `.Used(.Some(_)) => ...`, or a `_` arm (ADR 0037)
+ty::non-exhaustive-match
+
+  × non-exhaustive `match`: `.Used(1)` not covered
+    ╭─[typeck_made_enums_shown.ers:93:11]
+ 92 │ fn unfinished(s: ByteSlot) -> u32 {
+ 93 │     match s {
+    ·           ┬
+    ·           ╰── missing: `.Used(1)`
+ 94 │         .Used(0) => 0,
+    ╰────
+  help: add `.Used(1) => ...`, or a `_` arm (ADR 0037)
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_made_enums_shown.ers:101:23]
+ 100 │ fn integers() {
+ 101 │     let s: ByteSlot = 1;
+     ·                       ┬
+     ·                       ╰── expected `Slot(u8)`, found an integer
+ 102 │     let d: Direction = 0;
+     ╰────
+  help: write a variant of `Slot(u8)`, such as `.Free` (ADR 0035)
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_made_enums_shown.ers:102:24]
+ 101 │     let s: ByteSlot = 1;
+ 102 │     let d: Direction = 0;
+     ·                        ┬
+     ·                        ╰── expected `Dir()`, found an integer
+ 103 │ }
+     ╰────
+  help: write a variant of `Dir()`, such as `.Back` (ADR 0035)
+ty::invalid-cast
+
+  × cannot cast to `Slot(u8)`
+     ╭─[typeck_made_enums_shown.ers:107:28]
+ 106 │ fn casts(n: u8) {
+ 107 │     let s: ByteSlot = n as ByteSlot;
+     ·                            ────┬───
+     ·                                ╰── nothing converts to an enum
+ 108 │     let d: Direction = n as Direction;
+     ╰────
+  help: a value of an enum with payloads is built from one of its variants, such as `.Free` (ADR
+        0039)
+ty::invalid-cast
+
+  × cannot cast to `Dir()`
+     ╭─[typeck_made_enums_shown.ers:108:29]
+ 107 │     let s: ByteSlot = n as ByteSlot;
+ 108 │     let d: Direction = n as Direction;
+     ·                             ────┬────
+     ·                                 ╰── nothing converts to an enum
+ 109 │ }
+     ╰────
+  help: decode the integer with a `match`, with an arm such as `N => .Back` for each value (ADR
+        0035)
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_made_enums_shown.ers:114:9]
+ 113 │     let a: u32 = match s {
+ 114 │         1 => 0,
+     ·         ┬
+     ·         ╰── expected `Slot(u8)`, found an integer
+ 115 │         _ => 1,
+     ╰────
+  help: an enum with payloads is matched with its variant patterns, such as `.Free` (ADR 0040)
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_made_enums_shown.ers:118:9]
+ 117 │     let b: u32 = match d {
+ 118 │         0 => 0,
+     ·         ┬
+     ·         ╰── expected `Dir()`, found an integer
+ 119 │         _ => 1,
+     ╰────
+  help: an enum is matched with its variants, such as `.Back`, or with constants of its type (ADR
+        0037)
+ty::constant-pattern-type
+
+  × a constant of type `Cell(u8)` cannot be a pattern
+     ╭─[typeck_made_enums_shown.ers:122:9]
+ 121 │     let c: u32 = match h {
+ 122 │         Empty => 0,
+     ·         ──┬──
+     ·           ╰── `Empty` has type `Cell(u8)`
+ 123 │         _ => 1,
+     ╰────
+  help: match a `Cell(u8)` with its variant patterns instead, such as `.Empty` (ADR 0040)
+ty::wrong-payload-count
+
+  × `Slot(u8)::Used` carries 1 value, but none are given
+    ╭─[typeck_made_enums_shown.ers:18:9]
+ 17 │         Free = 0,
+ 18 │         Used(T) = 1,
+    ·         ──┬─
+    ·           ╰── declared here
+ 19 │     }
+    ╰────
+     ╭─[typeck_made_enums_shown.ers:130:23]
+ 129 │ fn identified(s: ByteSlot) {
+ 130 │     let a: ByteSlot = .Used;
+     ·                       ──┬──
+     ·                         ╰── built without its values
+ 131 │     let b: ByteSlot = .Free(1);
+     ╰────
+  help: a variant with a payload is built with its values, as in `Slot(u8)::Used(...)`; it is not
+        a function (ADR 0039)
+ty::wrong-payload-count
+
+  × `Slot(u8)::Free` carries no values, but 1 was given
+    ╭─[typeck_made_enums_shown.ers:17:9]
+ 16 │     enum: u8 {
+ 17 │         Free = 0,
+    ·         ──┬─
+    ·           ╰── declared here
+ 18 │         Used(T) = 1,
+    ╰────
+     ╭─[typeck_made_enums_shown.ers:131:23]
+ 130 │     let a: ByteSlot = .Used;
+ 131 │     let b: ByteSlot = .Free(1);
+     ·                       ────┬───
+     ·                           ╰── in this variant
+ 132 │     let c: ByteSlot = .Missing;
+     ╰────
+  help: a variant without payload is named without parentheses: `Slot(u8)::Free` (ADR 0039)
+ty::unknown-variant
+
+  × `Slot(u8)` has no variant `Missing`
+    ╭─[typeck_made_enums_shown.ers:16:5]
+ 15 │ fn Slot(comptime T: type) -> type {
+ 16 │     enum: u8 {
+    ·     ──┬─
+    ·       ╰── `Slot(u8)` is declared here
+ 17 │         Free = 0,
+    ╰────
+     ╭─[typeck_made_enums_shown.ers:132:24]
+ 131 │     let b: ByteSlot = .Free(1);
+ 132 │     let c: ByteSlot = .Missing;
+     ·                        ───┬───
+     ·                           ╰── unknown variant
+ 133 │     match s {
+     ╰────
+  help: its variants are `Free`, `Used`
+ty::wrong-payload-count
+
+  × `Slot(u8)::Used` carries 1 value, but no patterns are given for them
+    ╭─[typeck_made_enums_shown.ers:18:9]
+ 17 │         Free = 0,
+ 18 │         Used(T) = 1,
+    ·         ──┬─
+    ·           ╰── declared here
+ 19 │     }
+    ╰────
+     ╭─[typeck_made_enums_shown.ers:134:9]
+ 133 │     match s {
+ 134 │         .Used => {},
+     ·         ──┬──
+     ·           ╰── matched without its values
+ 135 │         .Free(_) => {},
+     ╰────
+  help: a variant with a payload is matched with a pattern for each value, as in
+        `Slot(u8)::Used(_)` (ADR 0040)
+ty::wrong-payload-count
+
+  × `Slot(u8)::Free` carries no values, but 1 was given
+    ╭─[typeck_made_enums_shown.ers:17:9]
+ 16 │     enum: u8 {
+ 17 │         Free = 0,
+    ·         ──┬─
+    ·           ╰── declared here
+ 18 │         Used(T) = 1,
+    ╰────
+     ╭─[typeck_made_enums_shown.ers:135:9]
+ 134 │         .Used => {},
+ 135 │         .Free(_) => {},
+     ·         ────┬───
+     ·             ╰── in this pattern
+ 136 │         _ => {},
+     ╰────
+  help: a variant without payload is matched without parentheses: `Slot(u8)::Free` (ADR 0040)

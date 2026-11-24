@@ -1162,6 +1162,10 @@ pub struct EnumDef {
     /// (ADR 0050): its variants are visible there. Empty for an enum of
     /// `core`'s two functions, which is reachable from every module.
     pub reachable: Vec<ModuleId>,
+    /// Whether a function made it, `Option(T)` and `Result(T, E)` included, and
+    /// not a declaration (ADR 0129, 0139): no path names its variants, only
+    /// `.V` does (ADR 0140, `variant_to_write`).
+    pub made: bool,
     pub ty: EnumTy,
     /// Set when the enum is lowered; for a made enum, once its members are
     /// computed (ADR 0129).
@@ -1240,14 +1244,26 @@ impl EnumDef {
         self.of_core() || self.reachable.contains(&module)
     }
 
-    /// How diagnostics write its variant `index`: `E::V`, or `.V` for a
-    /// variant of `Option` or `Result` (ADR 0044, 0139, 0140).
+    /// How diagnostics and dumps name its variant `index` where they identify
+    /// it: `E::V`, `Slot(u8)::V` for a made enum, or `.V` for a variant of
+    /// `Option` or `Result` (ADR 0044, 0139, 0140).
     pub fn variant_path(&self, index: usize) -> String {
         let variant = &self.variants[index].name;
         if self.of_core() {
             format!(".{variant}")
         } else {
             format!("{}::{variant}", self.name)
+        }
+    }
+
+    /// How a diagnostic shows variant `index` where it shows what to write, in
+    /// a pattern or an example: `E::V` for a declared enum, `.V` for one a
+    /// function made, which no path names in a pattern (ADR 0140).
+    pub fn variant_to_write(&self, index: usize) -> String {
+        if self.made {
+            format!(".{}", self.variants[index].name)
+        } else {
+            self.variant_path(index)
         }
     }
 }

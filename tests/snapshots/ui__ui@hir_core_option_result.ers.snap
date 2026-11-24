@@ -1,5 +1,6 @@
 ---
 source: tests/ui.rs
+assertion_line: 24
 expression: output
 input_file: tests/ui/hir_core_option_result.ers
 ---
@@ -31,6 +32,7 @@ Hir {
                     0,
                 ),
             ],
+            made: false,
             ty: EnumTy {
                 id: EnumId(
                     0,

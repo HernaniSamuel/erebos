@@ -2763,6 +2763,7 @@ impl<'h> Queries<'h> {
             module: hir::ModuleId::ROOT,
             vis: hir::Visibility::Pub,
             reachable: Vec::new(),
+            made: true,
             ty,
             variants: members.into(),
             // The condition written in `core`, evaluated with the arguments
@@ -3571,6 +3572,7 @@ impl<'h> Queries<'h> {
                     module: definition.module,
                     vis,
                     reachable: definition.reachable.clone(),
+                    made: true,
                     ty,
                     variants: hir::Variants::unset(),
                     copy: *copy,

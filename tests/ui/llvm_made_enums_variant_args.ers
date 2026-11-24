@@ -1,0 +1,31 @@
+// emit: llvm-ir
+// A variant of an enum made by a function as the `comptime` argument of an
+// instance (ADR 0126, 0129) is named as it identifies the variant, `Dir()::Back`,
+// in the name of the instance and in its symbol; only the help that shows what
+// to write uses `.V` (ADR 0140).
+fn Dir() -> type {
+    enum: u8 {
+        Back = 0,
+        Forward = 1,
+    }
+}
+
+fn turn(comptime d: Dir()) -> u8 {
+    match d {
+        .Back => 0,
+        .Forward => 1,
+    }
+}
+
+fn run() -> u8 {
+    turn(.Back) + turn(.Forward)
+}
+
+entry fn main() -> ! {
+    run();
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

@@ -1,5 +1,6 @@
 ---
 source: tests/ui.rs
+assertion_line: 24
 expression: output
 input_file: tests/ui/resolve_bit_struct.ers
 ---
@@ -249,6 +250,7 @@ Hir {
                     2,
                 ),
             ],
+            made: false,
             ty: EnumTy {
                 id: EnumId(
                     0,

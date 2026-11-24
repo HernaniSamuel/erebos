@@ -1809,13 +1809,14 @@ fn unknown_variant(def: &hir::EnumDef, name: &str, span: Span, module: ModuleId)
 }
 
 /// `, such as `E::V``, naming the first variant of `def` as it is
-/// written, with `(...)` if it has a payload; empty without variants.
+/// written (`.V` for a made enum, ADR 0140), with `(...)` if it has a payload;
+/// empty without variants.
 fn such_as_variant(def: &hir::EnumDef) -> String {
     match def.variants.first() {
         Some(variant) if variant.payload.is_empty() => {
-            format!(", such as `{}`", def.variant_path(0))
+            format!(", such as `{}`", def.variant_to_write(0))
         }
-        Some(_) => format!(", such as `{}(...)`", def.variant_path(0)),
+        Some(_) => format!(", such as `{}(...)`", def.variant_to_write(0)),
         None => String::new(),
     }
 }

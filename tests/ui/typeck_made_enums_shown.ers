@@ -1,0 +1,146 @@
+// emit: typeck
+// How a variant of an enum made by a function is shown (ADR 0140). Where a
+// diagnostic shows what to write, it is `.V`, as those of `Option` and `Result`
+// are, since no path names it in a pattern: the witnesses of a `match` that
+// misses a value, flat and nested, and in a made enum that holds a declared one
+// (whose variants stay `Mode::V`); the help of that `match`, of a cast, of an
+// integer where an enum is expected and of a literal or a constant in a
+// pattern. Where a diagnostic identifies a variant it is `Slot(u8)::V`, as it
+// was: the payload count, the unknown variant.
+enum Mode: u8 {
+    Slow = 0,
+    Fast = 1,
+}
+
+fn Slot(comptime T: type) -> type {
+    enum: u8 {
+        Free = 0,
+        Used(T) = 1,
+    }
+}
+
+// Nothing but variants without values.
+fn Dir() -> type {
+    enum: u8 {
+        Back = 0,
+        Forward = 1,
+    }
+}
+
+// A made enum in the payload of another, and a declared one.
+fn Wrap(comptime T: type) -> type {
+    enum: u8 {
+        Empty = 0,
+        Full(T) = 1,
+        Mixed(T, Mode) = 2,
+    }
+}
+
+// Copy, so that a constant may be of it.
+fn Cell(comptime T: type) -> type {
+    #[copy]
+    enum: u8 {
+        Empty = 0,
+        Full(T) = 1,
+    }
+}
+
+const ByteSlot: type = Slot(u8);
+const Direction: type = Dir();
+const Nested: type = Wrap(Slot(u8));
+const Held: type = Cell(u8);
+const Empty: Held = .Empty;
+
+// The witness, flat.
+fn flat(s: ByteSlot) -> u32 {
+    match s {
+        .Free => 0,
+    }
+}
+
+// Several values missing: the first is shown.
+fn directions(d: Direction) -> u32 {
+    match d {
+        .Back => 0,
+    }
+}
+
+// The witness, nested in a made enum, and a declared one inside a made one.
+fn nested(w: Nested) -> u32 {
+    match w {
+        .Empty => 0,
+        .Full(.Free) => 1,
+        .Mixed(.Free, Mode::Slow) => 2,
+        .Mixed(.Used(_), Mode::Slow) => 3,
+    }
+}
+
+// A made enum in the payload of `Option`, and the other way round.
+fn around(o: Option(ByteSlot), s: Slot(Option(u8))) -> u32 {
+    let a: u32 = match o {
+        .None => 0,
+        .Some(.Free) => 1,
+    };
+    let b: u32 = match s {
+        .Free => 0,
+        .Used(.None) => 1,
+    };
+    a + b
+}
+
+// A value in a payload that the patterns leave out.
+fn unfinished(s: ByteSlot) -> u32 {
+    match s {
+        .Used(0) => 0,
+        .Free => 1,
+    }
+}
+
+// An integer where an enum is expected: the help names a variant.
+fn integers() {
+    let s: ByteSlot = 1;
+    let d: Direction = 0;
+}
+
+// A cast to a made enum, with payloads and without.
+fn casts(n: u8) {
+    let s: ByteSlot = n as ByteSlot;
+    let d: Direction = n as Direction;
+}
+
+// A literal and a constant as patterns.
+fn literals(s: ByteSlot, d: Direction, h: Held) -> u32 {
+    let a: u32 = match s {
+        1 => 0,
+        _ => 1,
+    };
+    let b: u32 = match d {
+        0 => 0,
+        _ => 1,
+    };
+    let c: u32 = match h {
+        Empty => 0,
+        _ => 1,
+    };
+    a + b + c
+}
+
+// These identify a variant: they keep `Slot(u8)::Used`.
+fn identified(s: ByteSlot) {
+    let a: ByteSlot = .Used;
+    let b: ByteSlot = .Free(1);
+    let c: ByteSlot = .Missing;
+    match s {
+        .Used => {},
+        .Free(_) => {},
+        _ => {},
+    }
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

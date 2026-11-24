@@ -64,12 +64,12 @@ ty::infinite-size
   in `Loop(u8)`, called at typeck_made_enums_errors.ers:61:23
 ty::non-exhaustive-match
 
-  × non-exhaustive `match`: `Slot(u8)::Used(_)` not covered
+  × non-exhaustive `match`: `.Used(_)` not covered
     ╭─[typeck_made_enums_errors.ers:65:11]
  64 │ fn partial(s: ByteSlot) -> u32 {
  65 │     match s {
     ·           ┬
-    ·           ╰── missing: `Slot(u8)::Used(_)`
+    ·           ╰── missing: `.Used(_)`
  66 │         .Free => 0,
     ╰────
-  help: add `Slot(u8)::Used(_) => ...`, or a `_` arm (ADR 0037)
+  help: add `.Used(_) => ...`, or a `_` arm (ADR 0037)

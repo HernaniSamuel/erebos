@@ -1,5 +1,6 @@
 ---
 source: tests/ui.rs
+assertion_line: 24
 expression: output
 input_file: tests/ui/resolve_type_value_paths.ers
 ---
@@ -83,6 +84,7 @@ Hir {
                     1,
                 ),
             ],
+            made: false,
             ty: EnumTy {
                 id: EnumId(
                     0,
