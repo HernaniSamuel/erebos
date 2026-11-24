@@ -11,11 +11,11 @@ M3.1 to M3.3 on 2026-10-28; these remain.
 ## Code
 
 - Values computed at compile time are numbered after `core`'s bodies, so
-  their `FnId` in a `hir` dump moves whenever `core` gains a body; no
-  snapshot shows one today. `core`'s ids must be known before the
-  program is lowered, and the number of values only after, so keeping
-  them stable means renumbering after lowering; left until a snapshot
-  needs it. (M2.6)
+  their `FnId` in a `hir` dump moves whenever `core` gains a body; eight
+  `hir` snapshots show them since M6.3 step 4, which shifted them by 2.
+  `core`'s ids must be known before the program is lowered, and the number
+  of values only after, so keeping them stable means renumbering after
+  lowering; left until the shifts hurt. (M2.6, M6.3)
 - The `ty::step-too-small` label in `src/query/hardware.rs` reads "each
   element of `u8` takes 1 bytes"; the plural is wrong for 1. (M3.4a)
 - The overlap check of ADR 0064 costs about the shorter length per pair of
@@ -522,6 +522,24 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   (`report_signature_types`). The suite stays in its usual time; a program near
   10,000 instances was not measured. Worth a look if M6.4 or M7 sees slow
   compiles. (M6.2-comptime-type-param)
+- `src/ty/usefulness.rs`: the doc comment of `missing` (around lines 299 to 306)
+  is rewrapped raggedly; reflow it. (M6.3)
+- `src/hir/lower.rs`, `declare`: `!in_core && is_builtin_type(name)` skips
+  `resolve::duplicate-type` for any item of `core` with a built-in type name,
+  not only `Option` and `Result`; only the shipped `core` is affected. The
+  `resolve::type-argument-count` label for a call in an expression position
+  (`const A: type = core::Option(u8, u8)`) reads "in this type". (M6.3)
+- The `Ty::Applied` arm of `ty::copy_value` and the `false` for `Option` and
+  `Result` in `lacks_layout` were kept when their copy moved to `core`'s
+  condition; they may be dead and could go. (M6.3)
+- The help of `resolve::not-an-enum` for `Option::None` says "write
+  `Option(T)::None` ... or `.None`", but in a pattern only `.None` works, since
+  `Option(T)::None` there is `parser::unexpected-token`. `Slot(u8)::Free()` as a
+  type gives two errors (the payload count, then `ty::not-a-type`), and
+  `Option(Pair(..)::First())` written as an expression stays on the fallback of
+  `expr_ty_written`. `N::Element()` with `comptime N: usize`, and `y::Element()`
+  with a variable, say "not found in the root module" (wording that misleads,
+  as noted for M6.2). (M6.3)
 
 ## Tests
 
@@ -830,6 +848,18 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   `typeck_generic_too_many_arguments` carry an `assertion_line:` header that
   most snapshots lack, and `tests/e2e/comptime_parameter_types.ers` names a
   parameter `same` like a function of the file. (M6.2-comptime-type-param)
+- The header comment of `tests/ui/typeck_option_result_errors.ers` keeps a short
+  orphan line after the case that left, and the doc comment of `c_name` in
+  `tests/c_layout.rs` is over 100 columns. The unit test
+  `core_declares_the_functions_of_option_and_result` (`src/hir/mod.rs`) repeats
+  the body of `builtin_made` in an assertion; a check that `made.maker == id`
+  would be stronger. The snapshots that step 9 added or changed carry an
+  `assertion_line:` header that most lack, and the help of
+  `ty::wrong-payload-count` for a pattern with the wrong number of patterns
+  (`.Used(_, _)` on `Slot(u8)`) has no snapshot of its own. ADR 0139's item
+  "`ty::private-variant` is never reported for `Option` and `Result`, from any
+  module" has no test of its own; a one-line case in
+  `typeck_private_variants.ers` would pin it. (M6.3)
 
 ## Docs
 
@@ -859,6 +889,9 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   parenthesis. `docs/roadmap.md` (lines 67 to 69 and 203 to 216) still
   speaks of M3.5 in the future. `CONTRIBUTING.md` says the ELF tests'
   checks run for every target; three of them stay on riscv32. (M3.5)
+- ADR 0063 (lines about 6 and 43) still names `builtin` as a shared module, which
+  M6.3 step 7 removed; ADR 0139 does not list 0063 among the ADRs it amends. An
+  accepted ADR, so the user's call. (M6.3)
 - `docs/reference.md`, the `ty::asm-operand-type` row of the diagnostics
   table: it omits the `const` that is not an integer (`asm("{}", const
   true)`), which ADR 0079 and the compiler give this code; the "Operands"
