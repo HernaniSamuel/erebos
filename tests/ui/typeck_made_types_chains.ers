@@ -3,8 +3,8 @@
 // a type from its own arguments plus one makes endless instances, since a
 // branch does not stop the instances it names (ADR 0126): the instances past
 // depth 64 are `ty::instantiation-depth` with their chain, and the members
-// computed inside each other past 64 are reported once, at the member that
-// asked. The chain is held by a pointer, by value, and in a length; it ends in
+// of an instance that is held are not computed (ADR 0141, 0142). The chain is
+// held by a pointer, by value, and in a length; it ends in
 // a diagnostic, never in an overflow. The members of an instance that is made
 // and not used are computed, and what is wrong in them reported; those of a
 // function that nothing evaluates are not.

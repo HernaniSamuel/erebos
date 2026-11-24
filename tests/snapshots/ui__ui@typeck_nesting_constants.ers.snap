@@ -1,0 +1,19 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_nesting_constants.ers
+---
+--- errors ---
+eval::nesting-depth
+
+  × compile-time evaluations nested more than 256 deep
+   ╭─[typeck_nesting_constants.ers:8:7]
+ 7 │ // them in other orders: the verdict is the same).
+ 8 │ const K1: usize = K2 + 1;
+   ·       ─┬
+   ·        ╰── this needs others, which need others, more than 256 deep
+ 9 │ const K2: usize = K3 + 1;
+   ╰────
+  help: evaluating something at compile time may need other values, which need others, to a fixed
+        height, so that compiling ends; a chain that never ends is the usual cause (ADR 0141)

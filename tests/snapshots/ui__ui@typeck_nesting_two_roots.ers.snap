@@ -1,0 +1,19 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_nesting_two_roots.ers
+---
+--- errors ---
+eval::nesting-depth
+
+  × compile-time evaluations nested more than 256 deep
+   ╭─[typeck_nesting_two_roots.ers:6:37]
+ 5 │ // reported once.
+ 6 │ fn A(comptime N: usize, comptime x: B(N + 1, 0)) -> type { u8 }
+   ·                                     ─────┬─────
+   ·                                          ╰── this needs others, which need others, more than 256 deep
+ 7 │ fn B(comptime N: usize, comptime x: A(N + 1, 0)) -> type { u8 }
+   ╰────
+  help: evaluating something at compile time may need other values, which need others, to a fixed
+        height, so that compiling ends; a chain that never ends is the usual cause (ADR 0141)

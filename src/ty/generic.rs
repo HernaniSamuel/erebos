@@ -197,12 +197,14 @@ impl Checker<'_, '_> {
     }
 
     /// A call that makes no instance has an error reported, by now: an
-    /// argument, a parameter's type, or the limit on instances (ADR 0136).
+    /// argument, a parameter's type, or the limit on instances (ADR 0136); or
+    /// an evaluation was refused for the nesting of evaluations, which is
+    /// reported when nothing is left to check (ADR 0141).
     /// A silent failure would come out as an internal error in the MIR
     /// builder, which this catches earlier.
     fn no_instance_is_reported(&self) {
         debug_assert!(
-            self.q.diags.has_errors(),
+            self.q.diags.has_errors() || self.q.nesting_refused(),
             "a call that makes no instance has an error reported"
         );
     }

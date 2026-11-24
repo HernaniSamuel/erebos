@@ -361,11 +361,12 @@ fn the_order_of_items_changes_nothing_a_made_enum_reports_or_dumps() {
 
 /// An endless chain of made types gives the same diagnostics whichever type
 /// of it is asked for first (ADR 0126, 0129): `typeck_made_types_order_c.ers`
-/// asks for `Ring(u8, 4)` first and `_d.ers` for `Ring(u8, 10)`. The members
-/// computed past the limit are reported once, at one member, naming no
-/// instance, and the first instance past depth 64 is the same: its chain is
-/// that of the shortest path from the constants, which both write. Only the
-/// file name and the line and column of the calls in the notes differ.
+/// asks for `Ring(u8, 4)` first and `_d.ers` for `Ring(u8, 10)`. The first
+/// instance past depth 64 is the same: its chain is that of the shortest path
+/// from the constants, which both write. The members past the depth are not
+/// computed while their instance is held, so no other limit is reached (ADR
+/// 0141, 0142). Only the file name and the line and column of the calls in
+/// the notes differ.
 #[test]
 fn the_type_a_chain_of_made_types_is_entered_from_changes_no_diagnostic() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ui");
@@ -380,19 +381,36 @@ fn the_type_a_chain_of_made_types_is_entered_from_changes_no_diagnostic() {
     };
     let (c, d) = (read("c"), read("d"));
     assert!(c.contains("--- errors ---"), "{c}");
-    let nested = "members of made types computed more than 64 levels inside each other";
-    assert_eq!(c.matches(nested).count(), 1, "{c}");
     assert_eq!(c.matches("instances deep").count(), 1, "{c}");
+    assert!(!c.contains("members of made types computed"), "{c}");
     assert_eq!(c, d);
 }
 
-/// The compiler binary reaches the limit on members computed inside each
-/// other (ADR 0129) with a chain of lengths, the deepest in stack: the binary
-/// runs the compiler on a thread of its own with a large stack, where the main
-/// thread's would overflow in the debug build at about 46 levels. The tests
-/// above run on the harness's threads and prove nothing about it.
+/// An endless chain with two positions that it alternates between gives the
+/// same diagnostic whichever of them it is entered from (ADR 0141):
+/// `typeck_nesting_alternating_a.ers` asks for the signature of `A` first and
+/// `_b.ers` for that of `B`. It is `eval::nesting-depth`, once, at the first
+/// of the two positions that the evaluations in progress repeat.
 #[test]
-fn the_compiler_binary_reaches_the_limit_on_members_without_overflowing() {
+fn the_position_a_chain_of_signatures_is_entered_from_changes_no_diagnostic() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ui");
+    let read = |name: &str| {
+        let output = compile(&dir.join(format!("typeck_nesting_alternating_{name}.ers")));
+        output.replace(&format!("typeck_nesting_alternating_{name}"), "alternating")
+    };
+    let (a, b) = (read("a"), read("b"));
+    assert!(a.contains("eval::nesting-depth"), "{a}");
+    assert_eq!(a.matches("nested more than 256 deep").count(), 1, "{a}");
+    assert_eq!(a, b);
+}
+
+/// The compiler binary ends an endless chain of lengths, the deepest in
+/// stack, with a diagnostic: it runs the compiler on a thread of its own with
+/// a large stack, where the main thread's would overflow in the debug build
+/// at about 46 levels. The tests above run on the harness's threads and prove
+/// nothing about it.
+#[test]
+fn the_compiler_binary_ends_an_endless_chain_of_members_without_overflowing() {
     let input =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ui/typeck_made_types_order_c.ers");
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_erebos"))
@@ -404,8 +422,6 @@ fn the_compiler_binary_reaches_the_limit_on_members_without_overflowing() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{stderr}");
     assert!(!stderr.contains("overflowed"), "{stderr}");
-    let nested = "members of made types computed more than 64 levels inside each other";
-    assert_eq!(stderr.matches(nested).count(), 1, "{stderr}");
     assert_eq!(stderr.matches("instances deep").count(), 1, "{stderr}");
 }
 

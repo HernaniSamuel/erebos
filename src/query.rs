@@ -163,6 +163,16 @@ fn variant_name(def: &EnumDef, index: u32) -> String {
     format!("the variant `{}`", def.variant_path(index as usize))
 }
 
+/// What came of asking to begin an item (`Queries::begin`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Began {
+    Started,
+    /// It is in progress already: a cycle, reported once.
+    Cycle,
+    /// An evaluation too deep inside others (ADR 0141).
+    Refused,
+}
+
 /// An item being computed, as cycles report it.
 struct InProgress {
     item: Item,
@@ -269,6 +279,10 @@ pub enum ReportScope {
 
 /// The most instances of generic functions a program may make (ADR 0126).
 const MAX_INSTANCES: usize = 10_000;
+
+/// The greatest height an evaluation may have: how many evaluations may need
+/// each other, one after the other (ADR 0141).
+const MAX_NESTING: usize = 256;
 
 /// What computes the type of a `comptime` parameter of a generic function
 /// from the arguments of the `comptime` parameters before it (ADR 0136, "The
@@ -477,13 +491,13 @@ pub struct Queries<'h> {
     /// The structs and enums made so far, in the order they were made: what
     /// the loop over instances goes through to compute their members.
     made_order: Vec<Made>,
-    /// The computations of members in progress (ADR 0129), outermost first,
-    /// each with the span of the member it is computing: the member that asks
-    /// is the last. Their number is what the limit on nesting counts.
-    members_nesting: Vec<Span>,
-    /// The members that asked for a computation past the limit, each told
-    /// once.
+    /// The positions that `eval::nesting-depth` was reported at, each once
+    /// (ADR 0141).
     nesting_reported: Vec<Span>,
+    /// How many of the refusals of `needs` were concluded already, and whether
+    /// the one report of an evaluation over the limit was made.
+    nesting_concluded: usize,
+    nesting_height_reported: bool,
 
     /// The MIR type of each struct.
     mir_structs: Vec<Option<StructRef>>,
@@ -623,8 +637,9 @@ impl<'h> Queries<'h> {
             made_enums: Vec::new(),
             made_by_instance: HashMap::new(),
             made_order: Vec::new(),
-            members_nesting: Vec::new(),
             nesting_reported: Vec::new(),
+            nesting_concluded: 0,
+            nesting_height_reported: false,
 
             mir_structs: vec![None; hir.structs.len()], // the declared ones, as `layouts`
             mir_enums: vec![None; hir.enums.len()],
@@ -1362,12 +1377,14 @@ impl<'h> Queries<'h> {
     /// whose final pass adds them and orders the diagnostics of instances.
     fn conclude_instances(&mut self) {
         let paths = self.shortest_paths();
+        let mut too_deep: HashSet<InstanceId> = HashSet::new();
         for (index, path) in paths.instances.iter().enumerate() {
             let id = InstanceId(index as u32);
             let Some(path) = path else { continue };
             if !self.held[id] {
                 continue;
             }
+            too_deep.insert(id);
             let name = self.instance_name(id);
             let mut diag = Diagnostic::error(
                 "ty::instantiation-depth",
@@ -1426,6 +1443,149 @@ impl<'h> Queries<'h> {
             );
         }
         self.diags.set_chains(chains);
+        self.conclude_nesting(&too_deep);
+    }
+
+    /// Whether an evaluation was refused for the nesting of evaluations, which
+    /// is reported when nothing is left to check (ADR 0141): what a failed
+    /// value that has no diagnostic yet may come from.
+    pub fn nesting_refused(&self) -> bool {
+        !self.needs.refusals().is_empty()
+    }
+
+    /// The instances that `conclude_instances` reports as too deep: those
+    /// still held that a call reaches.
+    fn instances_too_deep(&self) -> HashSet<InstanceId> {
+        let paths = self.shortest_paths();
+        (paths.instances.iter().enumerate())
+            .filter(|(index, path)| path.is_some() && self.held[InstanceId(*index as u32)])
+            .map(|(index, _)| InstanceId(index as u32))
+            .collect()
+    }
+
+    /// The instance that `need` is computed in, or made by, if it is of a
+    /// generic function: what tells whether an evaluation is in one that is
+    /// reported as too deep.
+    fn need_instance(&self, need: Need) -> Option<InstanceId> {
+        let Need::Item(item) = need else {
+            return None;
+        };
+        match item {
+            Item::Check(id) | Item::Body(id) | Item::Comptime(id, _) | Item::Value(id) => {
+                match self.chain_node(id)? {
+                    Node::Instance(instance) => Some(instance),
+                    Node::Signature(_) => None,
+                }
+            }
+            Item::Members(made) => self.made_instance(made),
+            Item::Copy(composite) => self
+                .made_of(composite)
+                .and_then(|made| self.made_instance(made)),
+            Item::Layout(id) => self
+                .made_index(id)
+                .map(|index| self.made_structs[index].instance),
+            Item::EnumLayout(id) | Item::Discriminant(id, _) => self
+                .made_enum_index(id)
+                .and_then(|index| self.made_instance(Made::Enum(index))),
+            _ => None,
+        }
+    }
+
+    /// `eval::nesting-depth` (ADR 0141, "The diagnostic"), for what was
+    /// recorded so far that was not concluded yet; `too_deep` are the
+    /// instances reported as `ty::instantiation-depth`, whose chains it leaves
+    /// out.
+    ///
+    /// After a refusal, at the evaluations that were in progress; without one,
+    /// at an evaluation whose height is over the limit, from the heights that
+    /// the records give. Called when nothing is left to check, and again when
+    /// every body is built, which may need values that checking did not.
+    fn conclude_nesting(&mut self, too_deep: &HashSet<InstanceId>) {
+        let refusals: Vec<Vec<u32>> = self.needs.refusals()[self.nesting_concluded..].to_vec();
+        self.nesting_concluded += refusals.len();
+        for chain in refusals {
+            // The positions that occur more than once are those that a chain
+            // that does not end repeats: the first of them is where it is
+            // told, and the outermost evaluation if none repeats.
+            let positions: Vec<(u32, Span)> = (chain.iter())
+                .filter_map(|&node| self.needs.span(node).map(|span| (node, span)))
+                .collect();
+            let repeated = positions
+                .iter()
+                .filter(|(_, span)| positions.iter().filter(|(_, other)| other == span).count() > 1)
+                .min_by_key(|(_, span)| (span.file, span.lo, span.hi));
+            let Some(&(node, span)) = repeated.or(positions.first()) else {
+                continue;
+            };
+            if self.nesting_reported.contains(&span) || self.is_left_out(node, too_deep) {
+                continue;
+            }
+            self.nesting_reported.push(span);
+            self.report_nesting(span);
+        }
+        // Heights are the verdict when nothing was refused: a chain that was
+        // computed from its far end is as long as one computed from its head.
+        if !self.needs.refusals().is_empty() || self.nesting_height_reported {
+            return;
+        }
+        let heights = self.needs.heights();
+        let over: Vec<u32> = (0..heights.len() as u32)
+            .filter(|&node| {
+                self.needs.nodes()[node as usize].is_evaluation()
+                    && heights[node as usize] as usize > MAX_NESTING
+                    && self.needs.span(node).is_some()
+            })
+            .collect();
+        let Some(least) = over.iter().map(|&node| heights[node as usize]).min() else {
+            return;
+        };
+        let candidate = over
+            .into_iter()
+            .filter(|&node| heights[node as usize] == least)
+            .filter_map(|node| {
+                let span = self.needs.span(node)?;
+                let symbol = self
+                    .need_instance(self.needs.nodes()[node as usize])
+                    .map(|instance| self.instance_symbol(instance));
+                Some(((span.file, span.lo, span.hi, symbol), node, span))
+            })
+            .min_by(|a, b| a.0.cmp(&b.0));
+        let Some((_, node, span)) = candidate else {
+            return;
+        };
+        if self.is_left_out(node, too_deep) {
+            return;
+        }
+        self.nesting_height_reported = true;
+        self.nesting_reported.push(span);
+        self.report_nesting(span);
+    }
+
+    /// Whether the evaluation `node`, or what it needs, directly or not, is in
+    /// an instance that is `ty::instantiation-depth`: the chain is reported
+    /// with the name of its instance and its notes, which say more (ADR 0141).
+    fn is_left_out(&self, node: u32, too_deep: &HashSet<InstanceId>) -> bool {
+        self.needs.reaches(node, |need| {
+            self.need_instance(need)
+                .is_some_and(|instance| too_deep.contains(&instance))
+        })
+    }
+
+    /// `eval::nesting-depth` at `at`. It names no instance and has no chain,
+    /// since the evaluations it is about have no instance in common.
+    fn report_nesting(&mut self, at: Span) {
+        self.diags.push(
+            Diagnostic::error(
+                "eval::nesting-depth",
+                format!("compile-time evaluations nested more than {MAX_NESTING} deep"),
+            )
+            .label(
+                at,
+                format!("this needs others, which need others, more than {MAX_NESTING} deep"),
+            )
+            .help("evaluating something at compile time may need other values, which need others, to a fixed height, so that compiling ends; a chain that never ends is the usual cause (ADR 0141)")
+            .unchained(),
+        );
     }
 
     /// The note for a level of a chain: ``in `max(bool)`, called at
@@ -1746,21 +1906,31 @@ impl<'h> Queries<'h> {
     }
 
     /// `start`, for an item that may have no span.
+    fn start_at(&mut self, item: Item, span: Option<Span>, what: String) -> bool {
+        self.begin(item, span, what) == Began::Started
+    }
+
+    /// Marks `item` in progress, unless it is refused for the nesting of
+    /// evaluations (ADR 0141), or reports a cycle if it already is.
     ///
     /// An item that begins is the one that asks until it is `finish`ed, and
-    /// what was being computed needs it, whether it begins or is in progress
-    /// already (ADR 0141).
-    fn start_at(&mut self, item: Item, span: Option<Span>, what: String) -> bool {
+    /// what was being computed needs it, whether it begins, is refused or is
+    /// in progress already. A refused item is not begun and nothing is
+    /// remembered about it: whoever asked has a failed value.
+    fn begin(&mut self, item: Item, span: Option<Span>, what: String) -> Began {
         self.needs.need(Need::Item(item));
         let Some(at) = self.in_progress.iter().position(|p| p.item == item) else {
+            if self.needs.refuses(Need::Item(item), MAX_NESTING) {
+                return Began::Refused;
+            }
             self.in_progress.push(InProgress {
                 item,
                 span,
                 what,
                 cycle_reported: false,
             });
-            self.needs.enter(Need::Item(item));
-            return true;
+            self.needs.enter(Need::Item(item), span);
+            return Began::Started;
         };
         // Peripheral types laid out inside each other, with no evaluation
         // between: containment through clusters (ADR 0064).
@@ -1773,7 +1943,7 @@ impl<'h> Queries<'h> {
             .collect();
         if let Some(types) = peripherals {
             self.report_peripheral_cycle(&types);
-            return false;
+            return Began::Cycle;
         }
         // Structs and enums with payloads laid out inside each other, with
         // no evaluation between: containment by value (ADR 0021, 0039).
@@ -1787,7 +1957,7 @@ impl<'h> Queries<'h> {
             .collect();
         if let Some(types) = types {
             self.report_containment_cycle(&types);
-            return false;
+            return Began::Cycle;
         }
         // Conditions of `#[copy]` that need each other (ADR 0131).
         if self.in_progress[at..]
@@ -1795,11 +1965,11 @@ impl<'h> Queries<'h> {
             .any(|p| matches!(p.item, Item::Copy(_)))
         {
             self.report_copy_cycle(at);
-            return false;
+            return Began::Cycle;
         }
         // Asked for again within the cycle reported already.
         if std::mem::replace(&mut self.in_progress[at].cycle_reported, true) {
-            return false;
+            return Began::Cycle;
         }
         let first_what = &self.in_progress[at].what;
         let mut diag = Diagnostic::error(
@@ -1828,7 +1998,7 @@ impl<'h> Queries<'h> {
         }
         self.diags
             .push(diag.help("break the cycle: a value cannot depend on itself (ADR 0028)"));
-        false
+        Began::Cycle
     }
 
     /// `ty::cycle` for a cycle of items that holds conditions of `#[copy]`,
@@ -1923,7 +2093,7 @@ impl<'h> Queries<'h> {
     /// result that is already there is recorded by the caller before it
     /// returns (ADR 0141).
     fn computing<T>(&mut self, need: Need, f: impl FnOnce(&mut Self) -> T) -> T {
-        self.needs.enter(need);
+        self.needs.enter(need, None);
         let result = f(self);
         self.needs.leave(need);
         result
@@ -2286,10 +2456,11 @@ impl<'h> Queries<'h> {
 
     /// The value of the argument `expr` of a `comptime` parameter of type
     /// `declared` in instance `instance` (ADR 0126), evaluated where the call
-    /// is written; `None` if it failed, which was reported, or if the type it
-    /// gave could not have its members: one past the limit on nesting is
-    /// reported, one of a held instance is reported when the instances are
-    /// concluded (`force_members_in`).
+    /// is written; `None` if it failed, which was reported, if it was refused
+    /// for the nesting of evaluations (ADR 0141), reported when nothing is left
+    /// to check, so that no instance is made, or if the type it gave could not
+    /// have its members: one of a held instance is reported when the instances
+    /// are concluded (`force_members_in`).
     pub fn comptime_argument(
         &mut self,
         instance: InstanceId,
@@ -3029,25 +3200,29 @@ impl<'h> Queries<'h> {
         let value = match self.copy_attr(composite).map(|attr| attr.cond) {
             None => Some(false),
             Some(hir::CopyCond::Known(value)) => Some(value),
-            Some(hir::CopyCond::Comptime(body)) => self.evaluate_copy(composite, body),
+            // A refusal, `None` here, is no result to remember (ADR 0141).
+            Some(hir::CopyCond::Comptime(body)) => self.evaluate_copy(composite, body)?,
         };
         self.set_copy_state(composite, State::Done(value));
         value
     }
 
     /// Evaluates the condition `body` of `composite`, in the instance that made
-    /// the type if a function did (ADR 0131). `None` if it failed, or if the
-    /// instance that made the type is held (ADR 0126), which is reported by
-    /// `conclude_instances`.
-    fn evaluate_copy(&mut self, composite: Composite, body: FnId) -> Option<bool> {
+    /// the type if a function did (ADR 0131). `Some(None)` if it failed, or if
+    /// the instance that made the type is held (ADR 0126), which is reported by
+    /// `conclude_instances`; `None` if the evaluation was refused for the
+    /// nesting of evaluations (ADR 0141), which is no result to remember.
+    fn evaluate_copy(&mut self, composite: Composite, body: FnId) -> Option<Option<bool>> {
         let made = self.made_of(composite);
         let instance = made.and_then(|made| self.made_instance(made));
         if instance.is_some_and(|instance| self.held[instance]) {
-            return None;
+            return Some(None);
         }
         let (span, what) = self.copy_item(composite, body);
-        if !self.start(Item::Copy(composite), span, what) {
-            return None;
+        match self.begin(Item::Copy(composite), Some(span), what) {
+            Began::Started => {}
+            Began::Cycle => return Some(None),
+            Began::Refused => return None,
         }
         self.set_copy_state(composite, State::InProgress);
         let before = self.diags.len();
@@ -3074,7 +3249,7 @@ impl<'h> Queries<'h> {
             self.annotate(before, instance);
         }
         self.finish(Item::Copy(composite));
-        value.and_then(|value| value.bytes.first().map(|&byte| byte != 0))
+        Some(value.and_then(|value| value.bytes.first().map(|&byte| byte != 0)))
     }
 
     /// Whether the type that the number `value` names is copy, as `is_copy`
@@ -3378,24 +3553,24 @@ impl<'h> Queries<'h> {
     }
 
     /// Computes the members of the made type `made`, which has not been, if
-    /// it may be now (ADR 0129). Not when 64 computations of members
-    /// are in progress, each forced from inside the one before: that is
-    /// `ty::instantiation-depth`, told once for the member that asked, which
-    /// is a failed value. Not when the instance that made the type is held
-    /// (ADR 0126): the depth that instances may have bounds the members too,
-    /// the instance is reported by `conclude_instances`, and the loop over
-    /// instances computes the members if the instance is released. Which
-    /// instance meets either limit depends on where a chain was entered; no
-    /// verdict does, as the chain of one maker is endless.
+    /// it may be now (ADR 0129). Not when the instance that made the type is
+    /// held (ADR 0126): the depth that instances may have bounds the members
+    /// too, the instance is reported by `conclude_instances`, and the loop over
+    /// instances computes the members if the instance is released. Not when
+    /// the evaluation of the members would be refused for the nesting of
+    /// evaluations (ADR 0141): they stay not computed, and the one that asked
+    /// has a failed value.
     fn try_compute_members(&mut self, made: Made) -> bool {
         self.need_members(made);
-        if self.members_nesting.len() >= MAX_INSTANCE_DEPTH as usize {
-            self.report_members_nesting();
-            return false;
-        }
         if self
             .made_instance(made)
             .is_some_and(|instance| self.held[instance])
+        {
+            return false;
+        }
+        if self
+            .needs
+            .refuses(Need::Item(Item::Members(made)), MAX_NESTING)
         {
             return false;
         }
@@ -3403,35 +3578,10 @@ impl<'h> Queries<'h> {
         true
     }
 
-    /// `ty::instantiation-depth` of the members of made types computed too far
-    /// inside each other (ADR 0129): at the member that asked, which names no
-    /// instance, since which one reaches the limit depends on where the chain
-    /// was entered, and has no chain.
-    fn report_members_nesting(&mut self) {
-        let Some(&at) = self.members_nesting.last() else {
-            return;
-        };
-        if self.nesting_reported.contains(&at) {
-            return;
-        }
-        self.nesting_reported.push(at);
-        self.diags.push(
-            Diagnostic::error(
-                "ty::instantiation-depth",
-                format!(
-                    "members of made types computed more than {MAX_INSTANCE_DEPTH} levels inside each other"
-                ),
-            )
-            .label(at, "this member needs the members of another made type")
-            .help("the members of a made type that need those of another, which need those of a third, are limited to a fixed depth so that compiling ends, as a chain of calls is (ADR 0126, 0129)")
-            .unchained(),
-        );
-    }
-
     /// Computes the members of the made type `made`, which has not been.
     /// Evaluating a field or payload type may need other made types' members,
-    /// which are computed inside this one, up to a limit
-    /// (`try_compute_members`).
+    /// which are computed inside this one, to the height that evaluations may
+    /// have (`try_compute_members`, ADR 0141).
     fn compute_members(&mut self, made: Made) {
         // The members of an `Option(T)` or a `Result(T, E)` are set when it is
         // made (`core_enum`), so this is never asked for one.
@@ -3447,23 +3597,16 @@ impl<'h> Queries<'h> {
         self.set_made_members(made, State::InProgress);
         let args = self.instance_def(instance).args.clone();
         let before = self.diags.len();
-        self.members_nesting.push(expr.keyword);
         match (made, &expr.kind) {
             (Made::Struct(index), hir::MadeTypeKind::Struct { fields, .. }) => {
                 let normalized: Vec<hir::FieldDef> = self.with_args(args.clone(), |q| {
                     fields
                         .iter()
-                        .map(|field| {
-                            // The member that asks for another type's members.
-                            if let Some(asking) = q.members_nesting.last_mut() {
-                                *asking = field.span;
-                            }
-                            hir::FieldDef {
-                                name: field.name.clone(),
-                                span: field.span,
-                                vis: field.vis,
-                                ty: q.normalize(field.ty),
-                            }
+                        .map(|field| hir::FieldDef {
+                            name: field.name.clone(),
+                            span: field.span,
+                            vis: field.vis,
+                            ty: q.normalize(field.ty),
                         })
                         .collect()
                 });
@@ -3477,18 +3620,9 @@ impl<'h> Queries<'h> {
                             name: variant.name.clone(),
                             span: variant.span,
                             payload: (variant.payload.iter())
-                                .map(|value| {
-                                    // The member that asks for another type's
-                                    // members.
-                                    if let (Some(asking), Some(span)) =
-                                        (q.members_nesting.last_mut(), value.span)
-                                    {
-                                        *asking = span;
-                                    }
-                                    hir::PayloadDef {
-                                        span: value.span,
-                                        ty: q.normalize(value.ty),
-                                    }
+                                .map(|value| hir::PayloadDef {
+                                    span: value.span,
+                                    ty: q.normalize(value.ty),
                                 })
                                 .collect(),
                             value: variant.value,
@@ -3521,16 +3655,6 @@ impl<'h> Queries<'h> {
             }
             Made::Enum(index) => Composite::Enum(self.made_enums[index].id),
         };
-        if let Some(hir::CopyAttr {
-            cond: hir::CopyCond::Comptime(body),
-            ..
-        }) = self.copy_attr(composite)
-        {
-            // The member that asks for another type's members.
-            if let Some(asking) = self.members_nesting.last_mut() {
-                *asking = hir.fn_(body).span;
-            }
-        }
         self.copy_value(composite);
         // A `#[copy]` whose fields are not all copy, in this instance (ADR
         // 0096, 0129): what the declared types' check does for each, run for
@@ -3544,12 +3668,8 @@ impl<'h> Queries<'h> {
         // whether the alignment is valid is told when the struct is laid out,
         // which needs its natural alignment (ADR 0022, 0048, 0129).
         if let Made::Struct(index) = made
-            && let Some((len, span)) = self.made_structs[index].def.align
+            && let Some((len, _)) = self.made_structs[index].def.align
         {
-            // The member that asks for another type's members.
-            if let Some(asking) = self.members_nesting.last_mut() {
-                *asking = span;
-            }
             self.with_args(args, |q| q.array_len(len));
         }
         // The values of a made enum's variants are computed with it, each in
@@ -3557,16 +3677,11 @@ impl<'h> Queries<'h> {
         if let Made::Enum(index) = made {
             let id = self.made_enums[index].id;
             let def = self.made_enums[index].def;
-            for (variant, found) in def.variants.iter().enumerate() {
-                // The member that asks for another type's members.
-                if let (Some(asking), Some(span)) = (self.members_nesting.last_mut(), found.span) {
-                    *asking = span;
-                }
+            for variant in 0..def.variants.len() {
                 self.discriminant(id, variant as u32);
             }
             self.enum_ok(id);
         }
-        self.members_nesting.pop();
         self.needs.leave(Need::Item(Item::Members(made)));
         self.annotate(before, instance);
     }
@@ -4523,6 +4638,10 @@ impl<'h> Queries<'h> {
             }
             index += 1;
         }
+        // Values that only building MIR needed are in the records now
+        // (ADR 0141).
+        let too_deep = self.instances_too_deep();
+        self.conclude_nesting(&too_deep);
         // The table's byte strings follow every other one, and must exist
         // before `core_parts`, whose mask covers the byte strings made so far.
         if !self.diags.has_errors() {

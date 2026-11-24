@@ -4,16 +4,498 @@ assertion_line: 24
 expression: output
 input_file: tests/ui/typeck_made_types_nesting_makers.ers
 ---
---- errors ---
-ty::instantiation-depth
-
-  × members of made types computed more than 64 levels inside each other
-     ╭─[typeck_made_types_nesting_makers.ers:268:14]
- 267 │ fn F65() -> type {
- 268 │     struct { bytes: [u8; size_of(F66())] }
-     ·              ──┬──
-     ·                ╰── this member needs the members of another made type
- 269 │ }
-     ╰────
-  help: the members of a made type that need those of another, which need those of a third, are
-        limited to a fixed depth so that compiling ends, as a chain of calls is (ADR 0126, 0129)
+--- typeck ---
+fn F1() -> type
+    expr 0 made type 471..508: type
+struct F1() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F2() -> type
+    expr 3 made type 534..571: type
+struct F2() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F3() -> type
+    expr 6 made type 597..634: type
+struct F3() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F4() -> type
+    expr 9 made type 660..697: type
+struct F4() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F5() -> type
+    expr 12 made type 723..760: type
+struct F5() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F6() -> type
+    expr 15 made type 786..823: type
+struct F6() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F7() -> type
+    expr 18 made type 849..886: type
+struct F7() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F8() -> type
+    expr 21 made type 912..949: type
+struct F8() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F9() -> type
+    expr 24 made type 975..1013: type
+struct F9() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F10() -> type
+    expr 27 made type 1040..1078: type
+struct F10() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F11() -> type
+    expr 30 made type 1105..1143: type
+struct F11() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F12() -> type
+    expr 33 made type 1170..1208: type
+struct F12() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F13() -> type
+    expr 36 made type 1235..1273: type
+struct F13() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F14() -> type
+    expr 39 made type 1300..1338: type
+struct F14() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F15() -> type
+    expr 42 made type 1365..1403: type
+struct F15() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F16() -> type
+    expr 45 made type 1430..1468: type
+struct F16() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F17() -> type
+    expr 48 made type 1495..1533: type
+struct F17() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F18() -> type
+    expr 51 made type 1560..1598: type
+struct F18() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F19() -> type
+    expr 54 made type 1625..1663: type
+struct F19() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F20() -> type
+    expr 57 made type 1690..1728: type
+struct F20() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F21() -> type
+    expr 60 made type 1755..1793: type
+struct F21() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F22() -> type
+    expr 63 made type 1820..1858: type
+struct F22() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F23() -> type
+    expr 66 made type 1885..1923: type
+struct F23() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F24() -> type
+    expr 69 made type 1950..1988: type
+struct F24() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F25() -> type
+    expr 72 made type 2015..2053: type
+struct F25() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F26() -> type
+    expr 75 made type 2080..2118: type
+struct F26() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F27() -> type
+    expr 78 made type 2145..2183: type
+struct F27() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F28() -> type
+    expr 81 made type 2210..2248: type
+struct F28() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F29() -> type
+    expr 84 made type 2275..2313: type
+struct F29() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F30() -> type
+    expr 87 made type 2340..2378: type
+struct F30() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F31() -> type
+    expr 90 made type 2405..2443: type
+struct F31() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F32() -> type
+    expr 93 made type 2470..2508: type
+struct F32() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F33() -> type
+    expr 96 made type 2535..2573: type
+struct F33() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F34() -> type
+    expr 99 made type 2600..2638: type
+struct F34() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F35() -> type
+    expr 102 made type 2665..2703: type
+struct F35() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F36() -> type
+    expr 105 made type 2730..2768: type
+struct F36() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F37() -> type
+    expr 108 made type 2795..2833: type
+struct F37() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F38() -> type
+    expr 111 made type 2860..2898: type
+struct F38() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F39() -> type
+    expr 114 made type 2925..2963: type
+struct F39() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F40() -> type
+    expr 117 made type 2990..3028: type
+struct F40() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F41() -> type
+    expr 120 made type 3055..3093: type
+struct F41() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F42() -> type
+    expr 123 made type 3120..3158: type
+struct F42() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F43() -> type
+    expr 126 made type 3185..3223: type
+struct F43() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F44() -> type
+    expr 129 made type 3250..3288: type
+struct F44() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F45() -> type
+    expr 132 made type 3315..3353: type
+struct F45() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F46() -> type
+    expr 135 made type 3380..3418: type
+struct F46() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F47() -> type
+    expr 138 made type 3445..3483: type
+struct F47() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F48() -> type
+    expr 141 made type 3510..3548: type
+struct F48() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F49() -> type
+    expr 144 made type 3575..3613: type
+struct F49() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F50() -> type
+    expr 147 made type 3640..3678: type
+struct F50() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F51() -> type
+    expr 150 made type 3705..3743: type
+struct F51() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F52() -> type
+    expr 153 made type 3770..3808: type
+struct F52() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F53() -> type
+    expr 156 made type 3835..3873: type
+struct F53() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F54() -> type
+    expr 159 made type 3900..3938: type
+struct F54() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F55() -> type
+    expr 162 made type 3965..4003: type
+struct F55() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F56() -> type
+    expr 165 made type 4030..4068: type
+struct F56() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F57() -> type
+    expr 168 made type 4095..4133: type
+struct F57() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F58() -> type
+    expr 171 made type 4160..4198: type
+struct F58() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F59() -> type
+    expr 174 made type 4225..4263: type
+struct F59() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F60() -> type
+    expr 177 made type 4290..4328: type
+struct F60() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F61() -> type
+    expr 180 made type 4355..4393: type
+struct F61() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F62() -> type
+    expr 183 made type 4420..4458: type
+struct F62() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F63() -> type
+    expr 186 made type 4485..4523: type
+struct F63() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F64() -> type
+    expr 189 made type 4550..4588: type
+struct F64() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F65() -> type
+    expr 192 made type 4615..4653: type
+struct F65() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F66() -> type
+    expr 195 made type 4680..4718: type
+struct F66() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F67() -> type
+    expr 198 made type 4745..4783: type
+struct F67() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F68() -> type
+    expr 201 made type 4810..4848: type
+struct F68() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F69() -> type
+    expr 204 made type 4875..4913: type
+struct F69() { bytes: [u8; 1] at 0 } size 1, align 1
+fn F70() -> type
+    expr 207 made type 4940..4959: type
+struct F70() { last: u8 at 0 } size 1, align 1
+entry fn main() -> !
+    expr 208 loop 5027..5034: !
+panic fn on_panic() -> !
+    expr 209 loop 5069..5076: !
+comptime fn Asked() -> usize
+    expr 210 size_of(_) 4984..4997: usize
+comptime fn type() -> type
+    expr 2 call 500..504: type
+comptime fn length() -> usize
+    expr 1 size_of(_) 492..505: usize
+comptime fn type() -> type
+    expr 5 call 563..567: type
+comptime fn length() -> usize
+    expr 4 size_of(_) 555..568: usize
+comptime fn type() -> type
+    expr 8 call 626..630: type
+comptime fn length() -> usize
+    expr 7 size_of(_) 618..631: usize
+comptime fn type() -> type
+    expr 11 call 689..693: type
+comptime fn length() -> usize
+    expr 10 size_of(_) 681..694: usize
+comptime fn type() -> type
+    expr 14 call 752..756: type
+comptime fn length() -> usize
+    expr 13 size_of(_) 744..757: usize
+comptime fn type() -> type
+    expr 17 call 815..819: type
+comptime fn length() -> usize
+    expr 16 size_of(_) 807..820: usize
+comptime fn type() -> type
+    expr 20 call 878..882: type
+comptime fn length() -> usize
+    expr 19 size_of(_) 870..883: usize
+comptime fn type() -> type
+    expr 23 call 941..945: type
+comptime fn length() -> usize
+    expr 22 size_of(_) 933..946: usize
+comptime fn type() -> type
+    expr 26 call 1004..1009: type
+comptime fn length() -> usize
+    expr 25 size_of(_) 996..1010: usize
+comptime fn type() -> type
+    expr 29 call 1069..1074: type
+comptime fn length() -> usize
+    expr 28 size_of(_) 1061..1075: usize
+comptime fn type() -> type
+    expr 32 call 1134..1139: type
+comptime fn length() -> usize
+    expr 31 size_of(_) 1126..1140: usize
+comptime fn type() -> type
+    expr 35 call 1199..1204: type
+comptime fn length() -> usize
+    expr 34 size_of(_) 1191..1205: usize
+comptime fn type() -> type
+    expr 38 call 1264..1269: type
+comptime fn length() -> usize
+    expr 37 size_of(_) 1256..1270: usize
+comptime fn type() -> type
+    expr 41 call 1329..1334: type
+comptime fn length() -> usize
+    expr 40 size_of(_) 1321..1335: usize
+comptime fn type() -> type
+    expr 44 call 1394..1399: type
+comptime fn length() -> usize
+    expr 43 size_of(_) 1386..1400: usize
+comptime fn type() -> type
+    expr 47 call 1459..1464: type
+comptime fn length() -> usize
+    expr 46 size_of(_) 1451..1465: usize
+comptime fn type() -> type
+    expr 50 call 1524..1529: type
+comptime fn length() -> usize
+    expr 49 size_of(_) 1516..1530: usize
+comptime fn type() -> type
+    expr 53 call 1589..1594: type
+comptime fn length() -> usize
+    expr 52 size_of(_) 1581..1595: usize
+comptime fn type() -> type
+    expr 56 call 1654..1659: type
+comptime fn length() -> usize
+    expr 55 size_of(_) 1646..1660: usize
+comptime fn type() -> type
+    expr 59 call 1719..1724: type
+comptime fn length() -> usize
+    expr 58 size_of(_) 1711..1725: usize
+comptime fn type() -> type
+    expr 62 call 1784..1789: type
+comptime fn length() -> usize
+    expr 61 size_of(_) 1776..1790: usize
+comptime fn type() -> type
+    expr 65 call 1849..1854: type
+comptime fn length() -> usize
+    expr 64 size_of(_) 1841..1855: usize
+comptime fn type() -> type
+    expr 68 call 1914..1919: type
+comptime fn length() -> usize
+    expr 67 size_of(_) 1906..1920: usize
+comptime fn type() -> type
+    expr 71 call 1979..1984: type
+comptime fn length() -> usize
+    expr 70 size_of(_) 1971..1985: usize
+comptime fn type() -> type
+    expr 74 call 2044..2049: type
+comptime fn length() -> usize
+    expr 73 size_of(_) 2036..2050: usize
+comptime fn type() -> type
+    expr 77 call 2109..2114: type
+comptime fn length() -> usize
+    expr 76 size_of(_) 2101..2115: usize
+comptime fn type() -> type
+    expr 80 call 2174..2179: type
+comptime fn length() -> usize
+    expr 79 size_of(_) 2166..2180: usize
+comptime fn type() -> type
+    expr 83 call 2239..2244: type
+comptime fn length() -> usize
+    expr 82 size_of(_) 2231..2245: usize
+comptime fn type() -> type
+    expr 86 call 2304..2309: type
+comptime fn length() -> usize
+    expr 85 size_of(_) 2296..2310: usize
+comptime fn type() -> type
+    expr 89 call 2369..2374: type
+comptime fn length() -> usize
+    expr 88 size_of(_) 2361..2375: usize
+comptime fn type() -> type
+    expr 92 call 2434..2439: type
+comptime fn length() -> usize
+    expr 91 size_of(_) 2426..2440: usize
+comptime fn type() -> type
+    expr 95 call 2499..2504: type
+comptime fn length() -> usize
+    expr 94 size_of(_) 2491..2505: usize
+comptime fn type() -> type
+    expr 98 call 2564..2569: type
+comptime fn length() -> usize
+    expr 97 size_of(_) 2556..2570: usize
+comptime fn type() -> type
+    expr 101 call 2629..2634: type
+comptime fn length() -> usize
+    expr 100 size_of(_) 2621..2635: usize
+comptime fn type() -> type
+    expr 104 call 2694..2699: type
+comptime fn length() -> usize
+    expr 103 size_of(_) 2686..2700: usize
+comptime fn type() -> type
+    expr 107 call 2759..2764: type
+comptime fn length() -> usize
+    expr 106 size_of(_) 2751..2765: usize
+comptime fn type() -> type
+    expr 110 call 2824..2829: type
+comptime fn length() -> usize
+    expr 109 size_of(_) 2816..2830: usize
+comptime fn type() -> type
+    expr 113 call 2889..2894: type
+comptime fn length() -> usize
+    expr 112 size_of(_) 2881..2895: usize
+comptime fn type() -> type
+    expr 116 call 2954..2959: type
+comptime fn length() -> usize
+    expr 115 size_of(_) 2946..2960: usize
+comptime fn type() -> type
+    expr 119 call 3019..3024: type
+comptime fn length() -> usize
+    expr 118 size_of(_) 3011..3025: usize
+comptime fn type() -> type
+    expr 122 call 3084..3089: type
+comptime fn length() -> usize
+    expr 121 size_of(_) 3076..3090: usize
+comptime fn type() -> type
+    expr 125 call 3149..3154: type
+comptime fn length() -> usize
+    expr 124 size_of(_) 3141..3155: usize
+comptime fn type() -> type
+    expr 128 call 3214..3219: type
+comptime fn length() -> usize
+    expr 127 size_of(_) 3206..3220: usize
+comptime fn type() -> type
+    expr 131 call 3279..3284: type
+comptime fn length() -> usize
+    expr 130 size_of(_) 3271..3285: usize
+comptime fn type() -> type
+    expr 134 call 3344..3349: type
+comptime fn length() -> usize
+    expr 133 size_of(_) 3336..3350: usize
+comptime fn type() -> type
+    expr 137 call 3409..3414: type
+comptime fn length() -> usize
+    expr 136 size_of(_) 3401..3415: usize
+comptime fn type() -> type
+    expr 140 call 3474..3479: type
+comptime fn length() -> usize
+    expr 139 size_of(_) 3466..3480: usize
+comptime fn type() -> type
+    expr 143 call 3539..3544: type
+comptime fn length() -> usize
+    expr 142 size_of(_) 3531..3545: usize
+comptime fn type() -> type
+    expr 146 call 3604..3609: type
+comptime fn length() -> usize
+    expr 145 size_of(_) 3596..3610: usize
+comptime fn type() -> type
+    expr 149 call 3669..3674: type
+comptime fn length() -> usize
+    expr 148 size_of(_) 3661..3675: usize
+comptime fn type() -> type
+    expr 152 call 3734..3739: type
+comptime fn length() -> usize
+    expr 151 size_of(_) 3726..3740: usize
+comptime fn type() -> type
+    expr 155 call 3799..3804: type
+comptime fn length() -> usize
+    expr 154 size_of(_) 3791..3805: usize
+comptime fn type() -> type
+    expr 158 call 3864..3869: type
+comptime fn length() -> usize
+    expr 157 size_of(_) 3856..3870: usize
+comptime fn type() -> type
+    expr 161 call 3929..3934: type
+comptime fn length() -> usize
+    expr 160 size_of(_) 3921..3935: usize
+comptime fn type() -> type
+    expr 164 call 3994..3999: type
+comptime fn length() -> usize
+    expr 163 size_of(_) 3986..4000: usize
+comptime fn type() -> type
+    expr 167 call 4059..4064: type
+comptime fn length() -> usize
+    expr 166 size_of(_) 4051..4065: usize
+comptime fn type() -> type
+    expr 170 call 4124..4129: type
+comptime fn length() -> usize
+    expr 169 size_of(_) 4116..4130: usize
+comptime fn type() -> type
+    expr 173 call 4189..4194: type
+comptime fn length() -> usize
+    expr 172 size_of(_) 4181..4195: usize
+comptime fn type() -> type
+    expr 176 call 4254..4259: type
+comptime fn length() -> usize
+    expr 175 size_of(_) 4246..4260: usize
+comptime fn type() -> type
+    expr 179 call 4319..4324: type
+comptime fn length() -> usize
+    expr 178 size_of(_) 4311..4325: usize
+comptime fn type() -> type
+    expr 182 call 4384..4389: type
+comptime fn length() -> usize
+    expr 181 size_of(_) 4376..4390: usize
+comptime fn type() -> type
+    expr 185 call 4449..4454: type
+comptime fn length() -> usize
+    expr 184 size_of(_) 4441..4455: usize
+comptime fn type() -> type
+    expr 188 call 4514..4519: type
+comptime fn length() -> usize
+    expr 187 size_of(_) 4506..4520: usize
+comptime fn type() -> type
+    expr 191 call 4579..4584: type
+comptime fn length() -> usize
+    expr 190 size_of(_) 4571..4585: usize
+comptime fn type() -> type
+    expr 194 call 4644..4649: type
+comptime fn length() -> usize
+    expr 193 size_of(_) 4636..4650: usize
+comptime fn type() -> type
+    expr 197 call 4709..4714: type
+comptime fn length() -> usize
+    expr 196 size_of(_) 4701..4715: usize
+comptime fn type() -> type
+    expr 200 call 4774..4779: type
+comptime fn length() -> usize
+    expr 199 size_of(_) 4766..4780: usize
+comptime fn type() -> type
+    expr 203 call 4839..4844: type
+comptime fn length() -> usize
+    expr 202 size_of(_) 4831..4845: usize
+comptime fn type() -> type
+    expr 206 call 4904..4909: type
+comptime fn length() -> usize
+    expr 205 size_of(_) 4896..4910: usize
+comptime fn type() -> type
+    expr 211 call 4992..4996: type

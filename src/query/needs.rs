@@ -13,11 +13,17 @@
 //! The heights are computed from the whole graph, not while it is built, and
 //! without recursion on the compiler's stack: the chains it holds may be as
 //! long as the program makes them.
+//!
+//! The evaluations in progress are counted as they begin: one that would begin
+//! with `limit` others in progress is refused, and so is every other until none
+//! is in progress (ADR 0141, "How it is found"). What was in progress at the
+//! refusal is kept.
 
 use std::collections::{HashMap, HashSet};
 
 use super::{Item, SignatureId};
 use crate::hir::{EnumId, FnId, PeripheralId, PeripheralTypeId, StaticId, StructId};
+use crate::span::Span;
 
 /// A result that can be asked for: a node of the graph of needs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -47,7 +53,7 @@ impl Need {
     /// Whether the result is an evaluation (ADR 0141): the computation of a
     /// value at compile time, or of the members of a made type. The others
     /// only ask for results and count what those count.
-    fn is_evaluation(self) -> bool {
+    pub(super) fn is_evaluation(self) -> bool {
         match self {
             Need::Item(item) => matches!(
                 item,
@@ -78,6 +84,17 @@ pub(super) struct Needs {
     /// The nodes being computed, outermost first: the one that asks is the
     /// last.
     stack: Vec<u32>,
+    /// Where each node is written, once it was computed: the position that
+    /// `eval::nesting-depth` is reported at.
+    spans: Vec<Option<Span>>,
+    /// How many of the nodes in `stack` are evaluations.
+    evaluating: usize,
+    /// An evaluation was refused, and some are still in progress: every one
+    /// that would begin is refused.
+    refusing: bool,
+    /// For each time that an evaluation was refused for want of room, the
+    /// evaluations that were in progress, outermost first.
+    refusals: Vec<Vec<u32>>,
 }
 
 impl Needs {
@@ -89,6 +106,7 @@ impl Needs {
         self.index.insert(need, index);
         self.nodes.push(need);
         self.needed.push(Vec::new());
+        self.spans.push(None);
         index
     }
 
@@ -105,10 +123,17 @@ impl Needs {
         }
     }
 
-    /// Begins the computation of `need`: what is asked for until `leave` is
-    /// what it needs. It is a node of the graph from here on.
-    pub(super) fn enter(&mut self, need: Need) {
+    /// Begins the computation of `need`, written at `span` if it is written
+    /// anywhere: what is asked for until `leave` is what it needs. It is a node
+    /// of the graph from here on.
+    pub(super) fn enter(&mut self, need: Need, span: Option<Span>) {
         let index = self.node(need);
+        if span.is_some() {
+            self.spans[index as usize] = span;
+        }
+        if need.is_evaluation() {
+            self.evaluating += 1;
+        }
         self.stack.push(index);
     }
 
@@ -120,12 +145,70 @@ impl Needs {
             Some(need),
             "computations end in the reverse order they began"
         );
+        if need.is_evaluation() {
+            self.evaluating = self.evaluating.saturating_sub(1);
+            if self.evaluating == 0 {
+                self.refusing = false;
+            }
+        }
+    }
+
+    /// Whether `need`, which would begin now, is refused (ADR 0141): it is an
+    /// evaluation, and `limit` others are in progress, or one was refused and
+    /// some are still in progress. The first refusal for want of room keeps
+    /// the evaluations in progress; the ones that follow it add nothing, since
+    /// what is in progress is a part of those.
+    pub(super) fn refuses(&mut self, need: Need, limit: usize) -> bool {
+        if !need.is_evaluation() {
+            return false;
+        }
+        if self.refusing {
+            return true;
+        }
+        if self.evaluating < limit {
+            return false;
+        }
+        self.refusing = true;
+        let chain = (self.stack.iter().copied())
+            .filter(|&index| self.nodes[index as usize].is_evaluation())
+            .collect();
+        self.refusals.push(chain);
+        true
+    }
+
+    /// The evaluations that were in progress each time one was refused for
+    /// want of room, as nodes, outermost first.
+    pub(super) fn refusals(&self) -> &[Vec<u32>] {
+        &self.refusals
     }
 
     /// Every node of the graph.
-    #[allow(dead_code, reason = "read by the tests, and by the limit on nesting")]
     pub(super) fn nodes(&self) -> &[Need] {
         &self.nodes
+    }
+
+    /// Where the node `index` is written, if it was computed.
+    pub(super) fn span(&self, index: u32) -> Option<Span> {
+        self.spans[index as usize]
+    }
+
+    /// Whether `found` is true of the node `from` or of one that it needs,
+    /// directly or not.
+    pub(super) fn reaches(&self, from: u32, mut found: impl FnMut(Need) -> bool) -> bool {
+        let mut seen = vec![false; self.nodes.len()];
+        let mut open = vec![from];
+        seen[from as usize] = true;
+        while let Some(node) = open.pop() {
+            if found(self.nodes[node as usize]) {
+                return true;
+            }
+            for &to in &self.needed[node as usize] {
+                if !std::mem::replace(&mut seen[to as usize], true) {
+                    open.push(to);
+                }
+            }
+        }
+        false
     }
 
     /// The height (ADR 0141, "Height") of each node, in the order of `nodes`.
@@ -134,7 +217,6 @@ impl Needs {
     /// Tarjan's algorithm; the groups come out each after those that its nodes
     /// need, so the height of a group is known when it comes out: the number of
     /// evaluations in it, plus the greatest height among the groups it needs.
-    #[allow(dead_code, reason = "read by the tests, and by the limit on nesting")]
     pub(super) fn heights(&self) -> Vec<u32> {
         const NONE: u32 = u32::MAX;
         let count = self.nodes.len();
@@ -234,7 +316,7 @@ mod tests {
     fn graph(edges: &[(Need, Need)]) -> Needs {
         let mut needs = Needs::default();
         for &(from, to) in edges {
-            needs.enter(from);
+            needs.enter(from, None);
             needs.need(to);
             needs.leave(from);
         }
@@ -372,10 +454,81 @@ mod tests {
     fn a_very_long_chain_is_no_recursion() {
         let mut needs = Needs::default();
         for index in 0..100_000 {
-            needs.enter(eval(index));
+            needs.enter(eval(index), None);
             needs.need(eval(index + 1));
             needs.leave(eval(index));
         }
         assert_eq!(height(&needs, eval(0)), 100_001);
+    }
+
+    /// Begins `need` and returns whether it was refused, with `limit` 3.
+    fn begin(needs: &mut Needs, need: Need) -> bool {
+        if needs.refuses(need, 3) {
+            return true;
+        }
+        needs.enter(need, None);
+        false
+    }
+
+    /// An evaluation that would begin with the limit in progress is refused,
+    /// and so is every other until none is in progress; the one that is no
+    /// evaluation is never refused.
+    #[test]
+    fn an_evaluation_past_the_limit_is_refused_until_none_is_in_progress() {
+        let mut needs = Needs::default();
+        for index in 1..=3 {
+            assert!(
+                !begin(&mut needs, eval(index)),
+                "{index} is within the limit"
+            );
+            // What is no evaluation takes no room.
+            assert!(!begin(&mut needs, plain(index)));
+        }
+        assert!(
+            begin(&mut needs, eval(4)),
+            "the fourth would be 3 deep inside"
+        );
+        // Leaving one makes room, but a refusal is still being answered.
+        needs.leave(plain(3));
+        needs.leave(eval(3));
+        assert!(begin(&mut needs, eval(5)));
+        assert!(!begin(&mut needs, plain(9)));
+        needs.leave(plain(9));
+        needs.leave(plain(2));
+        needs.leave(eval(2));
+        needs.leave(plain(1));
+        needs.leave(eval(1));
+        // None is in progress: the next one begins.
+        assert!(!begin(&mut needs, eval(6)));
+    }
+
+    /// Only the first refusal for want of room keeps what was in progress,
+    /// the evaluations alone and outermost first, with where each is written.
+    #[test]
+    fn a_refusal_keeps_the_evaluations_in_progress() {
+        let mut needs = Needs::default();
+        for index in 1..=3 {
+            needs.enter(eval(index), None);
+            needs.enter(plain(index), None);
+        }
+        assert!(needs.refuses(eval(4), 3));
+        assert!(needs.refuses(eval(5), 3));
+        let kept: Vec<Need> = needs.refusals()[0]
+            .iter()
+            .map(|&node| needs.nodes()[node as usize])
+            .collect();
+        assert_eq!(kept, [eval(1), eval(2), eval(3)]);
+        assert_eq!(needs.refusals().len(), 1);
+    }
+
+    /// What a node needs is found from it, itself included, and not from
+    /// what only needs it.
+    #[test]
+    fn what_is_reached_from_a_node_includes_what_it_needs_and_itself() {
+        let needs = graph(&[(eval(1), eval(2)), (eval(2), eval(3)), (eval(4), eval(1))]);
+        let from = |need: Need| needs.index[&need];
+        assert!(needs.reaches(from(eval(1)), |need| need == eval(3)));
+        assert!(needs.reaches(from(eval(3)), |need| need == eval(3)));
+        assert!(!needs.reaches(from(eval(1)), |need| need == eval(4)));
     }
 }

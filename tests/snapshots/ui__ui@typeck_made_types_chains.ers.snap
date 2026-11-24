@@ -7,18 +7,6 @@ input_file: tests/ui/typeck_made_types_chains.ers
 --- errors ---
 ty::instantiation-depth
 
-  × members of made types computed more than 64 levels inside each other
-    ╭─[typeck_made_types_chains.ers:12:27]
- 11 │ fn ByPointer(comptime T: type, comptime N: usize) -> type {
- 12 │     struct { head: usize, next: *const ByPointer(T, N + 1) }
-    ·                           ──┬─
-    ·                             ╰── this member needs the members of another made type
- 13 │ }
-    ╰────
-  help: the members of a made type that need those of another, which need those of a third, are
-        limited to a fixed depth so that compiling ends, as a chain of calls is (ADR 0126, 0129)
-ty::instantiation-depth
-
   × `ByPointer(u8, 68)` is more than 64 instances deep
     ╭─[typeck_made_types_chains.ers:12:40]
  11 │ fn ByPointer(comptime T: type, comptime N: usize) -> type {
@@ -97,18 +85,6 @@ ty::instantiation-depth
   in `ByPointer(u8, 4)`, called at typeck_made_types_chains.ers:23:24
 ty::instantiation-depth
 
-  × members of made types computed more than 64 levels inside each other
-    ╭─[typeck_made_types_chains.ers:16:27]
- 15 │ fn ByValue(comptime T: type, comptime N: usize) -> type {
- 16 │     struct { head: usize, inner: ByValue(T, N + 1) }
-    ·                           ──┬──
-    ·                             ╰── this member needs the members of another made type
- 17 │ }
-    ╰────
-  help: the members of a made type that need those of another, which need those of a third, are
-        limited to a fixed depth so that compiling ends, as a chain of calls is (ADR 0126, 0129)
-ty::instantiation-depth
-
   × `ByValue(u8, 68)` is more than 64 instances deep
     ╭─[typeck_made_types_chains.ers:16:34]
  15 │ fn ByValue(comptime T: type, comptime N: usize) -> type {
@@ -185,18 +161,6 @@ ty::instantiation-depth
   in `ByValue(u8, 6)`, called at typeck_made_types_chains.ers:16:34
   in `ByValue(u8, 5)`, called at typeck_made_types_chains.ers:16:34
   in `ByValue(u8, 4)`, called at typeck_made_types_chains.ers:24:22
-ty::instantiation-depth
-
-  × members of made types computed more than 64 levels inside each other
-    ╭─[typeck_made_types_chains.ers:20:14]
- 19 │ fn ByLength(comptime T: type, comptime N: usize) -> type {
- 20 │     struct { bytes: [u8; size_of(ByLength(T, N + 1))] }
-    ·              ──┬──
-    ·                ╰── this member needs the members of another made type
- 21 │ }
-    ╰────
-  help: the members of a made type that need those of another, which need those of a third, are
-        limited to a fixed depth so that compiling ends, as a chain of calls is (ADR 0126, 0129)
 ty::instantiation-depth
 
   × `ByLength(u8, 68)` is more than 64 instances deep

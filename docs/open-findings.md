@@ -429,6 +429,17 @@ M3.1 to M3.3 on 2026-10-28; these remain.
 - `release_held` and `conclude_instances` each recompute `shortest_paths` over
   all the edges, cloning the call-site vectors; it is quadratic only in an
   adversarial chain that releases one instance per round. (M6.1, step 5)
+- Computing the members of N made types takes time cubic in N in the debug
+  build: 125 makers, each with a length that is the next one's size, 0.3 s; 200,
+  1.1 s; 300, 3.5 s; 400, 8 s. Cause: each made type's members run the report
+  passes over every written type of the program (`ty::report_member_types`),
+  and each pass calls `Queries::reaches` for each of them, which scans all the
+  generic functions and all the made types (`made_members_at`): N types times N
+  records times N. A chain at the limit of ADR 0141 (129 makers through a
+  length) takes 0.4 s, so the limit is not what it costs; a program of many
+  makers does. A table from a span to the type whose members are written there,
+  or to the generic function it is in, would make `reaches` constant. (M6.4a,
+  step 3)
 - Functions of `core` that a program never calls stay in its executable:
   `rt/builtins.ers` and the rest of `core` are compiled into every program
   (ADR 0020, 0052), and `ld.lld` is run with no `--gc-sections` (ADR 0051 and

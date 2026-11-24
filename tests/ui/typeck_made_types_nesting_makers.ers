@@ -1,13 +1,10 @@
 // emit: typeck
-// The known exception of ADR 0129: 70 makers, each with a length that is the
-// size of the next one's type. The checker computes the types written in the
-// functions first, in source order, so the first it computes is `F2()`, in
-// `F1`'s member, and the members nest from `F2`: the 65th level, `F66`, is
-// refused, at the member of `F65` that asked for it, and every maker that
-// needs it fails with them. Had `F35` been asked first, the chain would be
-// 36 deep and every maker would pass. The chain is finite, but whether it is
-// accepted depends on which maker was asked first, which ADR 0129 accepts for
-// M6.2 and M6.4 revisits.
+// 70 makers, each with a length that is the size of the next one's type: a
+// chain of about 140 evaluations, each maker's members and its length, below the
+// limit of 256 (ADR 0141). It is accepted, whichever maker is asked first. It
+// was the known exception of ADR 0129, which refused it written this way and
+// accepted it in another order: the limit it had, 64 members inside each other,
+// depended on what was asked first.
 fn F1() -> type {
     struct { bytes: [u8; size_of(F2())] }
 }

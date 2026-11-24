@@ -1,0 +1,19 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_nesting_alternating_b.ers
+---
+--- errors ---
+eval::nesting-depth
+
+  × compile-time evaluations nested more than 256 deep
+   ╭─[typeck_nesting_alternating_b.ers:7:37]
+ 6 │ // them, whichever the chain was entered from: the output is the same.
+ 7 │ fn A(comptime N: usize, comptime x: B(N + 1, 0)) -> type { u8 }
+   ·                                     ─────┬─────
+   ·                                          ╰── this needs others, which need others, more than 256 deep
+ 8 │ fn B(comptime N: usize, comptime x: A(N + 1, 0)) -> type { u8 }
+   ╰────
+  help: evaluating something at compile time may need other values, which need others, to a fixed
+        height, so that compiling ends; a chain that never ends is the usual cause (ADR 0141)

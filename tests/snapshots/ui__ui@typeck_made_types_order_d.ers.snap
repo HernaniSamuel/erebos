@@ -7,18 +7,6 @@ input_file: tests/ui/typeck_made_types_order_d.ers
 --- errors ---
 ty::instantiation-depth
 
-  × members of made types computed more than 64 levels inside each other
-    ╭─[typeck_made_types_order_d.ers:9:14]
-  8 │ fn Ring(comptime T: type, comptime N: usize) -> type {
-  9 │     struct { slots: [u8; size_of(Ring(T, N + 1))], count: usize }
-    ·              ──┬──
-    ·                ╰── this member needs the members of another made type
- 10 │ }
-    ╰────
-  help: the members of a made type that need those of another, which need those of a third, are
-        limited to a fixed depth so that compiling ends, as a chain of calls is (ADR 0126, 0129)
-ty::instantiation-depth
-
   × `Ring(u8, 74)` is more than 64 instances deep
     ╭─[typeck_made_types_order_d.ers:9:34]
   8 │ fn Ring(comptime T: type, comptime N: usize) -> type {

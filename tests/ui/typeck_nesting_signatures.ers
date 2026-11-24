@@ -1,0 +1,17 @@
+// emit: typeck
+// A signature that needs another, endlessly (ADR 0136, 0141): the type of the
+// parameter `x` calls `F` with a new argument, which needs the type of its own
+// `x`, and so on. No instance is made, so the chain is no
+// `ty::instantiation-depth`: it is `eval::nesting-depth`, once, at the call in
+// the type, which is the one position the chain repeats.
+fn F(comptime N: usize, comptime x: F(N + 1, 0)) -> type { u8 }
+
+const Start: type = F(0, 0);
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

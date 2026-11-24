@@ -1,0 +1,18 @@
+// emit: typeck
+// The same endless chain entered from two roots (ADR 0141): `A(0, 0)` and
+// `B(0, 0)` each make signatures that the other does not, and each is refused
+// at 256 evaluations deep, but the positions that repeat are the same, so it is
+// reported once.
+fn A(comptime N: usize, comptime x: B(N + 1, 0)) -> type { u8 }
+fn B(comptime N: usize, comptime x: A(N + 1, 0)) -> type { u8 }
+
+const First: type = A(0, 0);
+const Second: type = B(0, 0);
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

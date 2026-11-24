@@ -750,16 +750,17 @@ fn injected_use() {
     injected_deep(0);
 }"
     ),
-    // The other report under the code: members of made types computed too far
-    // inside each other (ADR 0129), at the member that asked, with no instance.
+    // Evaluations nested without end (ADR 0141): the type of a `comptime`
+    // parameter that needs the signature of the next call, so that no instance
+    // is made and the report is the evaluations', not an instance's.
     s!(
-        "ty::instantiation-depth",
+        "eval::nesting-depth",
         Mir,
         Items,
-        "fn injected_ring(comptime injected_n: usize) -> type {
-    struct { injected_len: [u8; size_of(injected_ring(injected_n + 1))] }
+        "fn injected_sig(comptime injected_n: usize, comptime injected_x: injected_sig(injected_n + 1, 0)) -> type {
+    u8
 }
-const injected_size: usize = size_of(injected_ring(0));"
+const INJ_SIG: type = injected_sig(0, 0);"
     ),
     s!(
         "ty::too-many-instances",
