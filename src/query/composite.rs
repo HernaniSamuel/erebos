@@ -14,6 +14,7 @@ use crate::hir::{self, EnumDef, EnumId, StructDef, StructId};
 use crate::layout::{self, Composite, EnumLayout, Layout, MAX_SIZE, StructLayout};
 use crate::span::Span;
 
+use super::needs::Need;
 use super::{Item, Queries, State};
 
 /// A struct being laid out: its fields up to `next` are done.
@@ -81,6 +82,7 @@ impl<'h> Queries<'h> {
     /// contain themselves, too large ones, and misused attributes. A struct
     /// whose `#[align(N)]` failed is laid out without it, and marked so.
     pub fn struct_layout(&mut self, id: StructId) -> Option<StructLayout> {
+        self.needs.need(Need::Item(Item::Layout(id)));
         if let State::Done(layout) = &self.layouts[id.0 as usize] {
             return layout.clone();
         }
@@ -98,6 +100,7 @@ impl<'h> Queries<'h> {
     /// `Result(T, E)` too large while its arguments have layouts is
     /// recorded instead, to be reported where it is written (ADR 0045).
     pub fn enum_layout(&mut self, id: EnumId) -> Option<EnumLayout> {
+        self.needs.need(Need::Item(Item::EnumLayout(id)));
         if let State::Done(layout) = &self.enum_layouts[id.0 as usize] {
             return layout.clone();
         }
@@ -231,6 +234,7 @@ impl<'h> Queries<'h> {
             let mut needed = None;
             let failed = frame.failed;
             let field_layout = layout::of(field_ty, &mut |composite| {
+                self.needs.need(layout_need(composite));
                 let inner = if failed == Some(composite) {
                     None
                 } else if let Some(known) = self.laid_out(composite) {
@@ -356,6 +360,7 @@ impl<'h> Queries<'h> {
             let mut needed = None;
             let failed = frame.failed;
             let value_layout = layout::of(ty, &mut |composite| {
+                self.needs.need(layout_need(composite));
                 let inner = if failed == Some(composite) {
                     None
                 } else if let Some(known) = self.laid_out(composite) {
@@ -423,6 +428,15 @@ impl<'h> Queries<'h> {
         self.enum_layouts[frame.id.0 as usize] = State::Done(layout);
         Step::Finished
     }
+}
+
+/// The result that the layout of `composite` is: what is being laid out needs
+/// it, whether it is laid out already or is the next to be (ADR 0141).
+fn layout_need(composite: Composite) -> Need {
+    Need::Item(match composite {
+        Composite::Struct(id) => Item::Layout(id),
+        Composite::Enum(id) => Item::EnumLayout(id),
+    })
 }
 
 /// `ty::too-large` for a payload value of type `ty`, at `span`.

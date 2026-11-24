@@ -8,6 +8,7 @@ use crate::eval::{self, Origin};
 use crate::hir::{self, BitFieldDef, BitStructDef, BitStructId, IntTy};
 use crate::layout::{self, BitLayout};
 
+use super::needs::Need;
 use super::{Item, Queries, State, describe};
 
 impl Queries<'_> {
@@ -48,6 +49,7 @@ impl Queries<'_> {
     /// own bits, as through `size_of` of it, which `start` reports as
     /// `ty::cycle` (ADR 0062).
     pub fn bit_layout(&mut self, id: BitStructId) -> Option<Rc<BitLayout>> {
+        self.needs.need(Need::Item(Item::BitLayout(id)));
         if let State::Done(layout) = &self.bit_layouts[id.0 as usize] {
             return Some(layout.clone());
         }
@@ -274,6 +276,7 @@ impl Queries<'_> {
         let field = &def.fields[index as usize];
         let (body, span) = field.default?;
         let slot = (id.0 as usize, index as usize);
+        self.needs.need(Need::Item(Item::BitDefault(id, index)));
         if let State::Done(value) = self.bit_defaults[slot.0][slot.1] {
             return value;
         }

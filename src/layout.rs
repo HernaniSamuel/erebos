@@ -239,7 +239,7 @@ pub fn peripheral_layout(entries: &[EntryPlace]) -> PeripheralLayout {
 
 /// A type laid out by rules of its own, once, on demand: a struct
 /// (ADR 0022) or an enum with payloads (ADR 0039).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Composite {
     Struct(StructId),
     Enum(EnumId),

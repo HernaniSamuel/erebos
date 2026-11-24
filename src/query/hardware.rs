@@ -9,6 +9,7 @@ use crate::memory::{MemoryMap, Region};
 use crate::span::Span;
 use crate::target;
 
+use super::needs::Need;
 use super::{Item, PeripheralFailures, Queries, State};
 
 impl Queries<'_> {
@@ -359,6 +360,7 @@ impl Queries<'_> {
     /// no layout, or a type that contains itself through clusters, all
     /// reported (by `check_peripherals` for the register types).
     pub fn peripheral_layout(&mut self, id: PeripheralTypeId) -> Option<PeripheralLayout> {
+        self.needs.need(Need::Item(Item::PeripheralLayout(id)));
         if let State::Done(layout) = &self.peripheral_layouts[id.0 as usize] {
             return layout.clone();
         }
@@ -435,8 +437,9 @@ impl Queries<'_> {
     /// silent, as a type reaching a failed value does (ADR 0058, as settled
     /// in M3.2 step 3).
     pub(super) fn peripheral_explained(&mut self, id: PeripheralTypeId) -> bool {
+        self.needs.need(Need::PeripheralsExplained);
         if self.peripherals_explained.is_none() {
-            self.explain_peripherals();
+            self.computing(Need::PeripheralsExplained, |q| q.explain_peripherals());
         }
         let explained = self.peripherals_explained.as_ref();
         explained.expect("computed above")[id.0 as usize]

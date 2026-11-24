@@ -32,8 +32,10 @@ use crate::ty::{self, Tables};
 mod bit_struct;
 mod composite;
 mod hardware;
+mod needs;
 
 pub(crate) use bit_struct::{bit_count, max_value};
+use needs::{Need, Needs};
 
 /// Where a piece of constant data comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -67,7 +69,7 @@ impl PanicFields {
 
 /// An item being computed; one requested again while in progress depends
 /// on itself.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Item {
     /// Type checking a body, which may need values computed at compile
     /// time, such as the length of an array type.
@@ -95,6 +97,9 @@ enum Item {
     BitLayout(BitStructId),
     /// The default of a field, by index, of a bit-field struct (ADR 0059).
     BitDefault(BitStructId, u32),
+    /// A `comptime { ... }` item, which nothing asks for: what it needs is
+    /// recorded, and it counts as an evaluation (ADR 0141).
+    Block(FnId),
 }
 
 /// Which peripheral types `lacks_layout` counts as in error (ADR 0058).
@@ -203,7 +208,7 @@ enum EnumMaker {
 
 /// A struct or an enum that a function made, by its index among the made
 /// structs or among the made enums.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Made {
     Struct(usize),
     Enum(usize),
@@ -564,6 +569,8 @@ pub struct Queries<'h> {
     pub linear_arrays: Vec<hir::Ty>,
     /// Items being computed, outermost first.
     in_progress: Vec<InProgress>,
+    /// What each result needs, and the results being computed (ADR 0141).
+    needs: Needs,
 }
 
 impl<'h> Queries<'h> {
@@ -660,6 +667,7 @@ impl<'h> Queries<'h> {
             vector_table: None,
             linear_arrays: Vec::new(),
             in_progress: Vec::new(),
+            needs: Needs::default(),
         };
         for (id, f) in hir.fns() {
             // A generic function, and what is computed inside one, exist only
@@ -1217,14 +1225,19 @@ impl<'h> Queries<'h> {
             at,
         });
         let before = self.diags.len();
-        let result = self.with_args(args, |q| {
-            let result = f(q);
-            if let (true, Some(ty)) = (new, ty) {
-                let found = q.diags.len();
-                ty::report_signature_types(q, callee, ty);
-                q.signature_reported[id.0 as usize] = q.diags.len() > found;
-            }
-            result
+        // What computing the type asks for is what the signature needs, and
+        // what asks for the signature needs it (ADR 0141).
+        self.needs.need(Need::Signature(id));
+        let result = self.computing(Need::Signature(id), |q| {
+            q.with_args(args, |q| {
+                let result = f(q);
+                if let (true, Some(ty)) = (new, ty) {
+                    let found = q.diags.len();
+                    ty::report_signature_types(q, callee, ty);
+                    q.signature_reported[id.0 as usize] = q.diags.len() > found;
+                }
+                result
+            })
         });
         self.annotate_node(before, Node::Signature(id), callee);
         (result, self.signature_reported[id.0 as usize])
@@ -1681,6 +1694,7 @@ impl<'h> Queries<'h> {
 
     /// Type checks an instance, once; returns whether it had no errors.
     pub fn typeck_instance(&mut self, id: InstanceId) -> bool {
+        self.needs.need(Need::Item(Item::Check(id)));
         if let State::Done(ok) = self.checked[id] {
             return ok;
         }
@@ -1732,7 +1746,12 @@ impl<'h> Queries<'h> {
     }
 
     /// `start`, for an item that may have no span.
+    ///
+    /// An item that begins is the one that asks until it is `finish`ed, and
+    /// what was being computed needs it, whether it begins or is in progress
+    /// already (ADR 0141).
     fn start_at(&mut self, item: Item, span: Option<Span>, what: String) -> bool {
+        self.needs.need(Need::Item(item));
         let Some(at) = self.in_progress.iter().position(|p| p.item == item) else {
             self.in_progress.push(InProgress {
                 item,
@@ -1740,6 +1759,7 @@ impl<'h> Queries<'h> {
                 what,
                 cycle_reported: false,
             });
+            self.needs.enter(Need::Item(item));
             return true;
         };
         // Peripheral types laid out inside each other, with no evaluation
@@ -1886,12 +1906,32 @@ impl<'h> Queries<'h> {
     }
 
     fn finish(&mut self, item: Item) {
+        self.leave_in_progress(item);
+        self.needs.leave(Need::Item(item));
+    }
+
+    /// `finish` for the cycles alone: `item` is no longer in progress, but the
+    /// computation that it began goes on asking for what it needs, until its
+    /// `Need` is left.
+    fn leave_in_progress(&mut self, item: Item) {
         let done = self.in_progress.pop().expect("started");
         debug_assert_eq!(done.item, item);
     }
 
+    /// Runs `f`, which computes `need`, a result that the queries remember
+    /// without an item of its own: what it asks for is what it needs. A
+    /// result that is already there is recorded by the caller before it
+    /// returns (ADR 0141).
+    fn computing<T>(&mut self, need: Need, f: impl FnOnce(&mut Self) -> T) -> T {
+        self.needs.enter(need);
+        let result = f(self);
+        self.needs.leave(need);
+        result
+    }
+
     /// The value of a constant (ADR 0029), computed once.
     pub fn const_value(&mut self, id: ConstId) -> Option<ConstValue> {
+        self.needs.need(Need::Item(Item::Const(id)));
         match &self.consts[id.0 as usize] {
             State::Done(value) => return value.clone(),
             State::InProgress | State::NotStarted => {}
@@ -1930,6 +1970,7 @@ impl<'h> Queries<'h> {
             VariantValue::Comptime(body) => body,
         };
         let slot = (id.0 as usize, index as usize);
+        self.needs.need(Need::Item(Item::Discriminant(id, index)));
         if let State::Done(value) = self.discriminants[slot.0][slot.1] {
             return value;
         }
@@ -1996,9 +2037,16 @@ impl<'h> Queries<'h> {
         if def.of_core() {
             return true;
         }
+        self.needs.need(Need::EnumOk(id));
         if let Some(ok) = self.enums_ok[id.0 as usize] {
             return ok;
         }
+        self.computing(Need::EnumOk(id), |q| q.compute_enum_ok(id))
+    }
+
+    /// `enum_ok` of an enum that has not been computed.
+    fn compute_enum_ok(&mut self, id: EnumId) -> bool {
+        let def = self.enum_def(id);
         // A made enum's variants are there once its members are computed; if
         // they cannot be, nothing is said here (ADR 0129).
         if !self.enum_members(id) {
@@ -2056,6 +2104,10 @@ impl<'h> Queries<'h> {
     /// static` has none, and evaluation never asks for it: it refuses to
     /// read one first.
     pub fn static_value(&mut self, id: StaticId) -> Option<ConstValue> {
+        let hir = self.hir;
+        if hir.static_(id).init.is_some() {
+            self.needs.need(Need::Item(Item::Static(id)));
+        }
         match &self.statics[id.0 as usize] {
             State::Done(value) => return value.clone(),
             State::InProgress | State::NotStarted => {}
@@ -2086,9 +2138,15 @@ impl<'h> Queries<'h> {
     /// leaves its type's alignment: it is part of no type, so nothing else
     /// is affected (ADR 0048).
     pub fn static_align(&mut self, id: StaticId) -> Option<u64> {
+        self.needs.need(Need::StaticAlign(id));
         if let Some(align) = self.static_aligns[id.0 as usize] {
             return align;
         }
+        self.computing(Need::StaticAlign(id), |q| q.compute_static_align(id))
+    }
+
+    /// `static_align` of a static whose alignment has not been computed.
+    fn compute_static_align(&mut self, id: StaticId) -> Option<u64> {
         let hir = self.hir;
         let def = hir.static_(id);
         let ty = self.normalize(def.ty);
@@ -2123,16 +2181,19 @@ impl<'h> Queries<'h> {
     /// has no natural alignment in the language, so the rule of ADR 0022
     /// asks nothing more than a power of two up to `MAX_ALIGN`.
     pub fn fn_align(&mut self, id: FnId) -> Option<u64> {
+        // Without the attribute there is nothing to compute, and no result.
+        let (len, span) = self.hir.fn_(id).align?;
+        self.needs.need(Need::FnAlign(id));
         if let Some(align) = self.fn_aligns[id.0 as usize] {
             return align;
         }
-        let hir = self.hir;
-        let align = hir.fn_(id).align.and_then(|(len, span)| {
-            let wanted = self.array_len(len)?;
-            self.checked_align(wanted, span, 1, "a function")
-        });
-        self.fn_aligns[id.0 as usize] = Some(align);
-        align
+        self.computing(Need::FnAlign(id), |q| {
+            let align = q
+                .array_len(len)
+                .and_then(|wanted| q.checked_align(wanted, span, 1, "a function"));
+            q.fn_aligns[id.0 as usize] = Some(align);
+            align
+        })
     }
 
     /// The bytes a function declares with `#[stack(N)]` (ADR 0122), or `None`
@@ -2177,18 +2238,24 @@ impl<'h> Queries<'h> {
     fn comptime_block(&mut self, id: FnId) {
         let f = self.hir.fn_(id);
         let span = f.name_span;
+        let what = "this `comptime` block".to_owned();
+        // Nothing asks for a block, so it is never in progress already: it
+        // is an item for what it needs (ADR 0141).
+        if !self.start(Item::Block(id), span, what.clone()) {
+            return;
+        }
         if let Some(body) = self.mir_body(id) {
-            let origin = Origin {
-                what: "this `comptime` block".to_owned(),
-                span,
-            };
+            let origin = Origin { what, span };
             eval::evaluate(self, body, origin);
         }
+        self.finish(Item::Block(id));
     }
 
     /// The value of `comptime expr` (ADR 0029), where `expr` is part of
     /// instance `instance`, which has a value of its own for it.
     pub fn comptime_value(&mut self, instance: InstanceId, expr: &hir::Expr) -> Option<ConstValue> {
+        self.needs
+            .need(Need::Item(Item::Comptime(instance, expr.id)));
         if let Some(State::Done(value)) = self.comptime.get(&(instance, expr.id)) {
             return value.clone();
         }
@@ -2294,6 +2361,7 @@ impl<'h> Queries<'h> {
         // Outside the instance of a generic function a length that is part of
         // one has no value; nothing asks for it.
         let key = self.body_key(id)?;
+        self.needs.need(Need::Item(Item::Value(key)));
         if let Some(value) = self.values.get(&key) {
             return *value;
         }
@@ -2452,7 +2520,12 @@ impl<'h> Queries<'h> {
         let Some(key) = self.body_key(id) else {
             return hir::Ty::Error;
         };
+        self.needs.need(Need::Item(Item::Value(key)));
         if let Some(&ty) = self.computed_types.get(&key) {
+            // The members of the made types in it, which were forced when it
+            // was computed, are needed by whatever asks for it now as well
+            // (ADR 0141).
+            self.note_members_in(ty);
             return ty;
         }
         let f = self.hir.fn_(id);
@@ -2884,6 +2957,15 @@ impl<'h> Queries<'h> {
         {
             return None;
         }
+        // A condition that is written needs evaluating; one known is no
+        // evaluation (ADR 0141).
+        if let Some(hir::CopyAttr {
+            cond: hir::CopyCond::Comptime(_),
+            ..
+        }) = self.copy_attr(composite)
+        {
+            self.needs.need(Need::Item(Item::Copy(composite)));
+        }
         match self.copy_state(composite) {
             State::Done(copy) => copy,
             State::InProgress => {
@@ -3209,6 +3291,7 @@ impl<'h> Queries<'h> {
     /// the type. `false` if they are being computed already, a cycle reported
     /// by `start`: a reader that needs them cannot have them.
     fn members_of(&mut self, made: Made) -> bool {
+        self.need_members(made);
         match self.made_members(made) {
             State::Done(()) => true,
             State::NotStarted => self.try_compute_members(made),
@@ -3224,11 +3307,22 @@ impl<'h> Queries<'h> {
     /// `members_of`, for a type that is only being handed on: those being
     /// computed are left alone, as the type may be one of their own parts
     /// (`*const Self`). `false` if the members of a type are wanted and
-    /// cannot be had (`try_compute_members`).
-    fn force_made_members(&mut self, made: Made) -> bool {
+    /// cannot be had (`try_compute_members`). Without `compute`, none is
+    /// computed: they are only recorded as needed (`note_members_in`).
+    fn force_made_members(&mut self, made: Made, compute: bool) -> bool {
+        self.need_members(made);
         match self.made_members(made) {
-            State::NotStarted => self.try_compute_members(made),
+            State::NotStarted if compute => self.try_compute_members(made),
             _ => true,
+        }
+    }
+
+    /// Records that what is being computed needs the members of `made`, which
+    /// are computed or not yet (ADR 0141). The members of an `Option(T)` or a
+    /// `Result(T, E)` are no evaluation: they are there when the type is made.
+    fn need_members(&mut self, made: Made) {
+        if self.made_instance(made).is_some() {
+            self.needs.need(Need::Item(Item::Members(made)));
         }
     }
 
@@ -3240,20 +3334,33 @@ impl<'h> Queries<'h> {
     /// were computed with it. `false` if some could not be computed: the type
     /// is then a failed value, and no reader gets a type without members.
     fn force_members_in(&mut self, ty: hir::Ty) -> bool {
+        self.members_in(ty, true)
+    }
+
+    /// `force_members_in` for a type whose members were forced when it was
+    /// computed: they are only recorded as needed by whatever asks for the
+    /// type now, and none is computed (ADR 0141).
+    fn note_members_in(&mut self, ty: hir::Ty) {
+        self.members_in(ty, false);
+    }
+
+    /// The walk of `force_members_in`, which computes the members that are not
+    /// there if `compute`; each one it meets is needed by what asks.
+    fn members_in(&mut self, ty: hir::Ty, compute: bool) -> bool {
         if self.made_order.is_empty() {
             return true;
         }
         match ty {
             hir::Ty::Struct(s) => match self.made_index(s.id) {
-                Some(index) => self.force_made_members(Made::Struct(index)),
+                Some(index) => self.force_made_members(Made::Struct(index), compute),
                 None => true,
             },
-            hir::Ty::Ptr(ptr) => self.force_members_in(*ptr.pointee),
-            hir::Ty::Ref(r) => self.force_members_in(*r.referent),
-            hir::Ty::Array(elem, _) | hir::Ty::Slice(elem) => self.force_members_in(*elem),
+            hir::Ty::Ptr(ptr) => self.members_in(*ptr.pointee, compute),
+            hir::Ty::Ref(r) => self.members_in(*r.referent, compute),
+            hir::Ty::Array(elem, _) | hir::Ty::Slice(elem) => self.members_in(*elem, compute),
             hir::Ty::Enum(e) => {
                 if let Some(index) = self.made_enum_index(e.id) {
-                    return self.force_made_members(Made::Enum(index));
+                    return self.force_made_members(Made::Enum(index), compute);
                 }
                 // An `Option(T)` or `Result(T, E)` has its members, and holds
                 // its arguments.
@@ -3264,7 +3371,7 @@ impl<'h> Queries<'h> {
                     .flat_map(|variant| &variant.payload)
                     .map(|value| value.ty)
                     .collect();
-                parts.into_iter().all(|part| self.force_members_in(part))
+                parts.into_iter().all(|part| self.members_in(part, compute))
             }
             _ => true,
         }
@@ -3281,6 +3388,7 @@ impl<'h> Queries<'h> {
     /// instance meets either limit depends on where a chain was entered; no
     /// verdict does, as the chain of one maker is endless.
     fn try_compute_members(&mut self, made: Made) -> bool {
+        self.need_members(made);
         if self.members_nesting.len() >= MAX_INSTANCE_DEPTH as usize {
             self.report_members_nesting();
             return false;
@@ -3393,7 +3501,10 @@ impl<'h> Queries<'h> {
             // enum expression.
             _ => debug_assert!(false, "a made type has the members of its kind"),
         }
-        self.finish(Item::Members(made));
+        // The node of the members is the one asking until the end of this
+        // function: the condition, the alignment and the values it computes
+        // are needed by it (ADR 0141).
+        self.leave_in_progress(Item::Members(made));
         self.set_made_members(made, State::Done(()));
         // What is written in the members is reported here, in the instance,
         // once the type has its members: not when the function is checked,
@@ -3456,6 +3567,7 @@ impl<'h> Queries<'h> {
             self.enum_ok(id);
         }
         self.members_nesting.pop();
+        self.needs.leave(Need::Item(Item::Members(made)));
         self.annotate(before, instance);
     }
 
@@ -3891,9 +4003,15 @@ impl<'h> Queries<'h> {
     /// The MIR type of a struct, with its layout. Its fields are set after
     /// it exists, since they may point back to it.
     pub fn mir_struct(&mut self, id: StructId) -> StructRef {
+        self.needs.need(Need::MirStruct(id));
         if let Some(s) = self.mir_structs[id.0 as usize] {
             return s;
         }
+        self.computing(Need::MirStruct(id), |q| q.build_mir_struct(id))
+    }
+
+    /// `mir_struct` of a struct whose MIR type does not exist yet.
+    fn build_mir_struct(&mut self, id: StructId) -> StructRef {
         let def = self.struct_def(id);
         let layout = self
             .struct_layout(id)
@@ -3929,9 +4047,15 @@ impl<'h> Queries<'h> {
     /// variants (ADR 0038): it stores those known when it is made, and
     /// `discriminant` stores the others when it computes them (ADR 0104).
     pub fn mir_enum(&mut self, id: EnumId) -> EnumRef {
+        self.needs.need(Need::MirEnum(id));
         if let Some(e) = self.mir_enums[id.0 as usize] {
             return e;
         }
+        self.computing(Need::MirEnum(id), |q| q.build_mir_enum(id))
+    }
+
+    /// `mir_enum` of an enum whose MIR type does not exist yet.
+    fn build_mir_enum(&mut self, id: EnumId) -> EnumRef {
         let def = self.enum_def(id);
         let layout = self
             .enum_layout(id)
@@ -3990,9 +4114,17 @@ impl<'h> Queries<'h> {
     /// asks for every layout, so that code generation and dumps find them
     /// all.
     pub fn mir_peripheral_type(&mut self, id: PeripheralTypeId) -> PeripheralTypeRef {
+        self.needs.need(Need::MirPeripheralType(id));
         if let Some(p) = self.mir_peripheral_types[id.0 as usize] {
             return p;
         }
+        self.computing(Need::MirPeripheralType(id), |q| {
+            q.build_mir_peripheral_type(id)
+        })
+    }
+
+    /// `mir_peripheral_type` of a type whose MIR type does not exist yet.
+    fn build_mir_peripheral_type(&mut self, id: PeripheralTypeId) -> PeripheralTypeRef {
         let hir = self.hir;
         let def = hir.peripheral_type(id);
         // A register type is written as `u8`, `u16` or `u32`, or as a
@@ -4044,9 +4176,15 @@ impl<'h> Queries<'h> {
     /// compile time, and its type. MIR is built only for bodies that name
     /// no erroneous peripheral, so both exist.
     pub fn mir_peripheral(&mut self, id: PeripheralId) -> PeripheralRef {
+        self.needs.need(Need::MirPeripheral(id));
         if let Some(p) = self.mir_peripherals[id.0 as usize] {
             return p;
         }
+        self.computing(Need::MirPeripheral(id), |q| q.build_mir_peripheral(id))
+    }
+
+    /// `mir_peripheral` of a peripheral whose MIR view does not exist yet.
+    fn build_mir_peripheral(&mut self, id: PeripheralId) -> PeripheralRef {
         let hir = self.hir;
         let def = hir.peripheral(id);
         let hir::Ty::Peripheral(ty) = def.ty else {
@@ -4063,9 +4201,16 @@ impl<'h> Queries<'h> {
 
     /// The MIR view of a static.
     pub fn mir_static(&mut self, id: StaticId) -> StaticRef {
+        self.needs.need(Need::MirStatic(id));
         if let Some(s) = self.mir_statics[id.0 as usize] {
             return s;
         }
+        self.computing(Need::MirStatic(id), |q| q.build_mir_static(id))
+    }
+
+    /// `mir_static` of a static whose MIR view does not exist yet. It asks for
+    /// the MIR type of the static's type and for no value (ADR 0030, 0141).
+    fn build_mir_static(&mut self, id: StaticId) -> StaticRef {
         let hir = self.hir;
         let def = hir.static_(id);
         let ty = self.mir_ty(def.ty);
@@ -4274,6 +4419,21 @@ impl<'h> Queries<'h> {
 
     /// `mir_body` for an instance.
     pub fn mir_instance(&mut self, id: InstanceId) -> Option<Rc<mir::Body>> {
+        // The body of a function is a result of its own, which needs what
+        // checking it and building it do; that of a constant, a length or the
+        // like is built for whatever evaluates it, which needs it (ADR 0141).
+        if self.hir.fn_(self.instance_fn(id)).comptime.is_some() {
+            return self.mir_instance_of(id);
+        }
+        self.needs.need(Need::Item(Item::Body(id)));
+        if let State::Done(body) = &self.bodies[id] {
+            return body.clone();
+        }
+        self.computing(Need::Item(Item::Body(id)), |q| q.mir_instance_of(id))
+    }
+
+    /// `mir_instance`, as part of what asks for it.
+    fn mir_instance_of(&mut self, id: InstanceId) -> Option<Rc<mir::Body>> {
         match &self.bodies[id] {
             State::Done(body) => return body.clone(),
             State::InProgress | State::NotStarted => {}
@@ -4894,6 +5054,77 @@ mod tests {
     use super::*;
     use crate::target::DEFAULT;
 
+    /// What every program of these tests ends with.
+    const ENTRY: &str = "entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }
+";
+
+    /// Type checks `source`, and lowers it to MIR if `lower`, and runs `f` on
+    /// the queries. The program has no errors.
+    fn queried<R>(source: &str, lower: bool, f: impl FnOnce(&mut Queries<'_>) -> R) -> R {
+        let source: &'static str = Box::leak(
+            format!(
+                "{source}
+{ENTRY}"
+            )
+            .into_boxed_str(),
+        );
+        let hir = crate::driver::hir_of(source).expect("the program is well formed");
+        let mut queries = Queries::new(&hir, DEFAULT);
+        queries.check_all();
+        if lower {
+            queries.lower_all();
+        }
+        let diags = std::mem::take(&mut queries.diags).into_vec();
+        let codes: Vec<_> = diags.iter().map(|d| (d.code, d.message.as_str())).collect();
+        assert!(codes.is_empty(), "the program has errors: {codes:?}");
+        f(&mut queries)
+    }
+
+    /// The height of the greatest result that `which` picks.
+    fn highest(queries: &Queries<'_>, which: impl Fn(Need) -> bool) -> u32 {
+        let heights = queries.needs.heights();
+        (queries.needs.nodes().iter().zip(heights))
+            .filter(|&(&need, _)| which(need))
+            .map(|(_, height)| height)
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// The height of `need`, which the program asked for.
+    fn height(queries: &Queries<'_>, need: Need) -> u32 {
+        let found = queries.needs.nodes().iter().position(|&node| node == need);
+        queries.needs.heights()[found.expect("the result was asked for")]
+    }
+
+    fn members(need: Need) -> bool {
+        matches!(need, Need::Item(Item::Members(_)))
+    }
+
+    fn values(need: Need) -> bool {
+        matches!(need, Need::Item(Item::Value(_)))
+    }
+
+    /// `count` items numbered from 1, the last one told so, one after the
+    /// other.
+    fn chain(count: u32, item: impl Fn(u32, bool) -> String) -> String {
+        let items: Vec<String> = (1..=count).map(|n| item(n, n == count)).collect();
+        items.join(
+            "
+",
+        )
+    }
+
+    /// The program of a chain of `count` makers, each made by `maker` from the
+    /// number of the next, and a constant that makes the first.
+    fn makers(count: u32, maker: impl Fn(u32, bool) -> String) -> String {
+        let makers = chain(count, maker);
+        format!(
+            "{makers}
+const Start: type = M1();"
+        )
+    }
+
     /// Two requests for the same instance give one id, so one check and one
     /// body (ADR 0126): the instance of a function without arguments is the
     /// function's own, made once, and another function's is another.
@@ -5037,5 +5268,245 @@ mod tests {
         // checks each of its bodies again.
         assert_eq!(mir::programs_checked(), programs + 1);
         assert_eq!(mir::bodies_checked() - before, validated + mir.bodies.len());
+    }
+
+    // The rows of the table of ADR 0141, "Height": a chain of items that each
+    // need the next, the last one needing no evaluation, is as high as the
+    // number of evaluations an item counts says. Each test is one row.
+
+    const ITEMS: u32 = 6;
+
+    fn constants(need: Need) -> bool {
+        matches!(need, Need::Item(Item::Const(_)))
+    }
+
+    fn statics(need: Need) -> bool {
+        matches!(need, Need::Item(Item::Static(_)))
+    }
+
+    fn comptimes(need: Need) -> bool {
+        matches!(need, Need::Item(Item::Comptime(..)))
+    }
+
+    /// A constant that names the next, directly and through a function; a
+    /// static that reads a constant (and one that reads a static) has the
+    /// height of the chain it names, plus its own.
+    #[test]
+    fn constants_and_statics_count_one_each() {
+        let direct = chain(ITEMS, |n, last| match last {
+            true => format!("const A{n}: usize = 1;"),
+            false => format!("const A{n}: usize = A{} + 0;", n + 1),
+        });
+        queried(&format!("{direct}\nstatic S: usize = A1;"), false, |q| {
+            assert_eq!(highest(q, constants), ITEMS);
+            assert_eq!(highest(q, statics), ITEMS + 1);
+        });
+        let through = chain(ITEMS, |n, last| match last {
+            true => format!("const A{n}: usize = 1;"),
+            false => format!(
+                "const A{n}: usize = g{n}();\nfn g{n}() -> usize {{ A{} }}",
+                n + 1
+            ),
+        });
+        queried(&through, false, |q| {
+            assert_eq!(highest(q, constants), ITEMS)
+        });
+        let chained = chain(ITEMS, |n, last| match last {
+            true => format!("static S{n}: usize = 1;"),
+            false => format!("static S{n}: usize = S{};", n + 1),
+        });
+        queried(&chained, false, |q| assert_eq!(highest(q, statics), ITEMS));
+    }
+
+    /// A `comptime` expression in a function that the one before calls.
+    #[test]
+    fn a_comptime_expression_counts_one() {
+        let source = chain(ITEMS, |n, last| match last {
+            true => format!("fn f{n}() -> usize {{ comptime 1 }}"),
+            false => format!("fn f{n}() -> usize {{ comptime f{}() }}", n + 1),
+        });
+        queried(&source, false, |q| assert_eq!(highest(q, comptimes), ITEMS));
+    }
+
+    /// An argument of a `comptime` parameter.
+    #[test]
+    fn an_argument_counts_one() {
+        let source = chain(ITEMS, |n, last| match last {
+            true => format!("fn f{n}() -> usize {{ id(1) }}"),
+            false => format!("fn f{n}() -> usize {{ id(f{}()) }}", n + 1),
+        });
+        let source = format!("fn id(comptime N: usize) -> usize {{ N }}\n{source}");
+        queried(&source, false, |q| assert_eq!(highest(q, comptimes), ITEMS));
+    }
+
+    /// An array length that calls the function the next length is in.
+    #[test]
+    fn a_length_counts_one() {
+        let source = chain(ITEMS, |n, last| match last {
+            true => format!("fn f{n}() -> usize {{ let a: [u8; 1 + 0] = [0; 1 + 0]; 0 }}"),
+            false => format!(
+                "fn f{n}() -> usize {{ let a: [u8; f{0}()] = [0; f{0}()]; 0 }}",
+                n + 1
+            ),
+        });
+        queried(
+            &format!("{source}\nconst Start: usize = f1();"),
+            false,
+            |q| {
+                assert_eq!(highest(q, values), ITEMS);
+            },
+        );
+    }
+
+    /// A type computed in a type function, which the one before calls.
+    #[test]
+    fn a_type_counts_one() {
+        let source = chain(ITEMS, |n, last| match last {
+            true => format!("fn f{n}() -> type {{ let x: Leaf() = 0; u8 }}"),
+            false => format!("fn f{n}() -> type {{ let x: f{}() = 0; u8 }}", n + 1),
+        });
+        let source = format!("fn Leaf() -> type {{ u8 }}\n{source}\nconst Start: type = f1();");
+        queried(&source, false, |q| assert_eq!(highest(q, values), ITEMS));
+    }
+
+    /// The signature of a function whose parameter's type calls the next.
+    #[test]
+    fn a_signature_counts_one() {
+        let source = chain(ITEMS, |n, last| match (n, last) {
+            (_, true) => format!("fn S{n}(comptime n: usize, comptime x: Leaf()) -> type {{ u8 }}"),
+            (1, _) => format!(
+                "fn S{n}(comptime n: usize, comptime x: S{}(n, 0)) {{}}",
+                n + 1
+            ),
+            _ => format!(
+                "fn S{n}(comptime n: usize, comptime x: S{}(n, 0)) -> type {{ u8 }}",
+                n + 1
+            ),
+        });
+        let source = format!("fn Leaf() -> type {{ u8 }}\n{source}\nfn root() {{ S1(1, 0); }}");
+        queried(&source, false, |q| {
+            let signatures = highest(q, |need| matches!(need, Need::Signature(_)));
+            assert_eq!(signatures, ITEMS);
+            assert_eq!(highest(q, values), ITEMS);
+        });
+    }
+
+    /// A maker with a field that holds the next type, by value or behind a
+    /// pointer.
+    #[test]
+    fn a_field_counts_one() {
+        for held in ["M@()", "*const M@()"] {
+            let source = makers(ITEMS, |n, last| match last {
+                true => format!("fn M{n}() -> type {{ struct {{ x: u8 }} }}"),
+                false => {
+                    let field = held.replace('@', &(n + 1).to_string());
+                    format!("fn M{n}() -> type {{ struct {{ x: {field} }} }}")
+                }
+            });
+            queried(&source, false, |q| {
+                assert_eq!(highest(q, members), ITEMS, "{held}")
+            });
+        }
+    }
+
+    /// A maker with a length, an `#[align(N)]`, a variant's value or a
+    /// condition of `#[copy]` that needs the next type's members: 2 an item,
+    /// and the last, a struct that computes nothing, 1. The last item cannot
+    /// be an enum: the value of each of its variants is evaluated, a literal
+    /// included.
+    #[test]
+    fn what_needs_the_next_members_counts_two() {
+        let makers_with = |attr: &str, body: &str| {
+            makers(ITEMS, |n, last| match last {
+                true => format!("fn M{n}() -> type {{ struct {{ x: u8 }} }}"),
+                false => {
+                    let next = (n + 1).to_string();
+                    let (attr, body) = (attr.replace('@', &next), body.replace('@', &next));
+                    format!("fn M{n}() -> type {{ {attr} {body} }}")
+                }
+            })
+        };
+        let cases = [
+            (
+                "a length",
+                makers_with("", "struct { x: [u8; size_of(M@())] }"),
+            ),
+            (
+                "an alignment",
+                makers_with("#[align(size_of(M@()))]", "struct { x: u8 }"),
+            ),
+            (
+                "a copy condition",
+                makers_with("#[copy(size_of(M@()) == 1)]", "struct { x: u8 }"),
+            ),
+            (
+                "a variant",
+                makers_with("", "enum: u8 { A = size_of(M@()) as u8 }"),
+            ),
+        ];
+        for (what, source) in cases {
+            queried(&source, false, |q| {
+                assert_eq!(highest(q, members), 2 * ITEMS - 1, "{what}");
+            });
+        }
+    }
+
+    /// Made types that point to each other count one a type, whatever their
+    /// fields: a ring of N has a height of N + 1, the field types being
+    /// evaluations that need nothing.
+    #[test]
+    fn a_ring_of_made_types_counts_one_a_type() {
+        for fields in 1..=2 {
+            let source = makers(ITEMS, |n, _| {
+                let next = n % ITEMS + 1;
+                let fields: Vec<String> = (0..fields)
+                    .map(|field| format!("f{field}: *const M{next}()"))
+                    .collect();
+                format!("fn M{n}() -> type {{ struct {{ {} }} }}", fields.join(", "))
+            });
+            queried(&source, false, |q| {
+                assert_eq!(highest(q, members), ITEMS + 1, "{fields} fields");
+            });
+        }
+    }
+
+    /// A ring of statics that point to each other by address needs no value:
+    /// each is an evaluation of its own, of height 1.
+    #[test]
+    fn statics_that_point_to_each_other_need_no_value() {
+        let source = chain(ITEMS, |n, _| {
+            let next = n % ITEMS + 1;
+            format!("static S{n}: Node = Node {{ next: &raw const S{next}, value: {n} }};")
+        });
+        let source = format!("struct Node {{ next: *const Node, value: u32 }}\n{source}");
+        queried(&source, true, |q| {
+            let found = q.needs.nodes().iter().filter(|&&need| statics(need));
+            assert_eq!(found.count(), ITEMS as usize);
+            assert_eq!(highest(q, statics), 1);
+        });
+    }
+
+    /// What a result needs is recorded when it is found as when it is
+    /// computed: the second of two bodies that use a constant needs what the
+    /// constant needs, which it did not compute.
+    #[test]
+    fn a_need_found_in_a_cache_is_recorded() {
+        let constants = chain(ITEMS, |n, last| match last {
+            true => format!("const A{n}: usize = 1;"),
+            false => format!("const A{n}: usize = A{} + 0;", n + 1),
+        });
+        let source =
+            format!("{constants}\nfn first() -> usize {{ A1 }}\nfn second() -> usize {{ A1 }}");
+        queried(&source, true, |q| {
+            let body = |q: &Queries<'_>, name: &str| {
+                let (id, _) = (q.hir.fns())
+                    .find(|(_, f)| f.path == name)
+                    .expect("a function");
+                Need::Item(Item::Body(q.own_instance(id)))
+            };
+            let (first, second) = (body(q, "first"), body(q, "second"));
+            assert_eq!(height(q, first), ITEMS);
+            assert_eq!(height(q, second), ITEMS);
+        });
     }
 }
