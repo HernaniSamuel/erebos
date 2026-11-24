@@ -1,6 +1,6 @@
 # 0044. Variants named by the expected type
 
-- Status: Accepted
+- Status: Accepted; amended by 0140 (`Option(T)::V` is a path; variants of made enums shown as `.V`)
 - Date: 2026-10-19
 - Amends: 0035 (a variant may also be named `.V`), 0037 and 0040 (`.V`
   patterns, and the enums a `match` needs), 0039 (`.V(args)` builds a

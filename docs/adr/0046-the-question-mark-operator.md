@@ -1,6 +1,6 @@
 # 0046. The `?` operator
 
-- Status: Accepted
+- Status: Accepted; amended by 0138 (`?` on variants without a value)
 - Date: 2026-10-19
 
 ## Context

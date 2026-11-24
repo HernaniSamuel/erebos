@@ -1,6 +1,6 @@
 # 0129. Types made by functions
 
-- Status: Accepted
+- Status: Accepted; amended by 0139 (how `Option` and `Result` are shown, and their members)
 - Date: 2026-11-18
 - Amends: 0126 (the spelling table of symbols gains a row for a made type),
   0128 (a made type counts for the depth of a type as `Option` does)

@@ -937,11 +937,12 @@ ADRs:
     failed value stay erroneous, ADR 0048 kept) and 0135 (a `comptime`
     expression or array length in a run-time body exempts nothing from ADR
     0120, the question M6.1 left). Its plan is `.claude/plans/M6.2.md`.
-  - M6.3: `!` as a type argument, such as `Result(T, !)` for generic code
-    (ADR 0045); ADR 0124 decides it is allowed, a variant whose payload is `!`
-    having no value; M6.3 settles `match` coverage, `?` and layout. How `?`
-    recognizes `core`'s `Option` and `Result`, and how their names stay
-    reserved and seen from every module once they are items of `core`.
+  - M6.3: settled by ADR 0138 (`!` as a payload type: variants without a value,
+    `match` coverage, `?`, layout and `is_copy(!)`), 0139 (`Option` and `Result`
+    made by functions of `core`, their names, how `?` recognizes them, and the
+    form their calls keep) and 0140 (paths through a call that gives a type, in
+    expressions and type positions; variants of made enums shown as `.V`). Its
+    plan is `.claude/plans/M6.3.md`.
   - M6.4: `compile_error` (ADR 0031), under `if comptime` (ADR 0124); which
     queries on types exist and what they answer.
   - M6.4: whether a finite chain of made types whose members force each
@@ -2063,5 +2064,5 @@ Documentation owed:
   calls on a type expression; ADR 0124), the third step of M6 (types as values
   and `comptime` parameters: generics in the Zig model, monomorphized, ADR
   0027). The steps of M6 and their model are under "M6 steps"; what each step
-  must settle is listed under "M6" in the pending decisions. Its ADRs and plan
-  are not written yet.
+  must settle is listed under "M6" in the pending decisions. Its ADRs, 0138 to
+  0140, are accepted, and its plan is `.claude/plans/M6.3.md`.

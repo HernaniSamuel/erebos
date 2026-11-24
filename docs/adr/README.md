@@ -63,25 +63,25 @@ Do not write one for local implementation details that the code already explains
 | 0031 | [Byte strings and slices](0031-byte-strings-and-slices.md) | Accepted, amended by 0053, 0108, 0116 |
 | 0032 | [Checks on values known at compile time](0032-checks-on-values-known-at-compile-time.md) | Accepted, amended by 0035, 0037, 0039, 0059, 0108 |
 | 0033 | [The compiler pipeline with compile-time evaluation](0033-compiler-pipeline-with-evaluation.md) | Accepted, amended by 0063, 0094 |
-| 0034 | [`!` is not a type of memory](0034-never-is-not-a-type-of-memory.md) | Accepted, amended by 0039 |
+| 0034 | [`!` is not a type of memory](0034-never-is-not-a-type-of-memory.md) | Accepted, amended by 0039, 0138 |
 | 0035 | [Enums with explicit discriminants](0035-enums-with-explicit-discriminants.md) | Accepted, amended by 0038, 0039, 0044, 0049, 0059 |
-| 0036 | [Enum values that are no variant](0036-enum-values-that-are-no-variant.md) | Accepted, amended by 0039, 0040, 0053, 0059 |
+| 0036 | [Enum values that are no variant](0036-enum-values-that-are-no-variant.md) | Accepted, amended by 0039, 0040, 0053, 0059, 0138 |
 | 0037 | [`match` and patterns](0037-match-and-patterns.md) | Accepted, amended by 0038, 0040, 0041, 0044 |
 | 0038 | [The enum values a `match` needs](0038-enum-values-a-match-needs.md) | Accepted, amended by 0040 |
-| 0039 | [Enum variants with payloads](0039-enum-variants-with-payloads.md) | Accepted, amended by 0044, 0104 |
-| 0040 | [Patterns in payloads](0040-patterns-in-payloads.md) | Accepted, amended by 0042, 0043, 0044 |
+| 0039 | [Enum variants with payloads](0039-enum-variants-with-payloads.md) | Accepted, amended by 0044, 0104, 0138 |
+| 0040 | [Patterns in payloads](0040-patterns-in-payloads.md) | Accepted, amended by 0042, 0043, 0044, 0138 |
 | 0041 | [Bindings in or-patterns](0041-bindings-in-or-patterns.md) | Accepted, amended by 0042 |
-| 0042 | [`match` code tested arm by arm](0042-match-code-tested-arm-by-arm.md) | Accepted, amended by 0098 |
+| 0042 | [`match` code tested arm by arm](0042-match-code-tested-arm-by-arm.md) | Accepted, amended by 0098, 0138 |
 | 0043 | [At most four witnesses searched](0043-at-most-four-witnesses.md) | Accepted |
-| 0044 | [Variants named by the expected type](0044-variants-named-by-the-expected-type.md) | Accepted |
-| 0045 | [`Option(T)` and `Result(T, E)`](0045-option-and-result.md) | Accepted, amended by 0047, 0124 |
-| 0046 | [The `?` operator](0046-the-question-mark-operator.md) | Accepted |
+| 0044 | [Variants named by the expected type](0044-variants-named-by-the-expected-type.md) | Accepted, amended by 0140 |
+| 0045 | [`Option(T)` and `Result(T, E)`](0045-option-and-result.md) | Accepted, amended by 0047, 0124, 0138, 0139, 0140 |
+| 0046 | [The `?` operator](0046-the-question-mark-operator.md) | Accepted, amended by 0138 |
 | 0047 | [Zero-sized payloads have an offset](0047-zero-sized-payloads-have-an-offset.md) | Accepted |
 | 0048 | [Types with a failed length or alignment are erroneous](0048-types-with-a-failed-length-or-alignment-are-erroneous.md) | Accepted, amended by 0055, 0058, 0059, 0064, 0131 |
 | 0049 | [Modules and paths](0049-modules-and-paths.md) | Accepted, amended by 0113, 0130, 0131 |
 | 0050 | [Visibility](0050-visibility.md) | Accepted, amended by 0054, 0059, 0113 |
 | 0051 | [Symbol names](0051-symbol-names.md) | Accepted, amended by 0113 |
-| 0052 | [The `core` module](0052-the-core-module.md) | Accepted, amended by 0056, 0080, 0083, 0084, 0086 |
+| 0052 | [The `core` module](0052-the-core-module.md) | Accepted, amended by 0056, 0080, 0083, 0084, 0086, 0139 |
 | 0053 | [Panic information](0053-panic-information.md) | Accepted, amended by 0059, 0085, 0116 |
 | 0054 | [Only `_` covers an enum that is not reachable](0054-only-wildcards-cover-unreachable-enums.md) | Accepted |
 | 0055 | [Repeat counts and dead arms under failed values](0055-repeat-counts-and-dead-arms-under-failed-values.md) | Accepted |
@@ -125,7 +125,7 @@ Do not write one for local implementation details that the code already explains
 | 0093 | [Shared statics checked](0093-shared-statics-checked.md) | Accepted, amended by 0110, 0112, 0115, 0123 |
 | 0094 | [Ownership: copies, moves and references](0094-ownership-moves-and-references.md) | Accepted, amended by 0110, 0115, 0118 |
 | 0095 | [MIR validation](0095-mir-validation.md) | Accepted, amended by 0098, 0103, 0104, 0107, 0109, 0112, 0116, 0118, 0125 |
-| 0096 | [Copy types and `#[copy]`](0096-copy-types.md) | Accepted, amended by 0124, 0125, 0131 |
+| 0096 | [Copy types and `#[copy]`](0096-copy-types.md) | Accepted, amended by 0124, 0125, 0131, 0139 |
 | 0097 | [Moves](0097-moves.md) | Accepted, amended by 0100, 0103, 0105 |
 | 0098 | [Moves in MIR](0098-moves-in-mir.md) | Accepted, amended by 0103, 0107 |
 | 0099 | [The analyses of one body](0099-analyses-of-one-body.md) | Accepted, amended by 0100, 0103, 0107 |
@@ -154,16 +154,19 @@ Do not write one for local implementation details that the code already explains
 | 0122 | [`#[stack(N)]`: stack the compiler cannot measure](0122-stack-attribute.md) | Accepted |
 | 0123 | [The stack bound](0123-the-stack-bound.md) | Accepted |
 | 0124 | [Generics in the Zig model: the plan for M6](0124-generics-in-the-zig-model.md) | Accepted |
-| 0125 | [Types as values](0125-types-as-values.md) | Accepted, amended by 0128 |
-| 0126 | [`comptime` parameters and instances](0126-comptime-parameters-and-instances.md) | Accepted, amended by 0129, 0130, 0136 |
+| 0125 | [Types as values](0125-types-as-values.md) | Accepted, amended by 0128, 0139, 0140 |
+| 0126 | [`comptime` parameters and instances](0126-comptime-parameters-and-instances.md) | Accepted, amended by 0129, 0130, 0136, 0139 |
 | 0127 | [`unsafe` in generic bodies](0127-unsafe-in-generic-bodies.md) | Accepted |
 | 0128 | [Depth of the types built at compile time](0128-depth-of-the-types-built-at-compile-time.md) | Accepted, amended by 0129, 0133 |
-| 0129 | [Types made by functions](0129-types-made-by-functions.md) | Accepted |
-| 0130 | [Functions of a made type, and paths through type values](0130-functions-of-a-made-type-and-paths-through-type-values.md) | Accepted, amended by 0137 |
-| 0131 | [Copy computed at compile time: `#[copy(cond)]` and `is_copy`](0131-copy-computed-at-compile-time.md) | Accepted |
+| 0129 | [Types made by functions](0129-types-made-by-functions.md) | Accepted, amended by 0139 |
+| 0130 | [Functions of a made type, and paths through type values](0130-functions-of-a-made-type-and-paths-through-type-values.md) | Accepted, amended by 0137, 0140 |
+| 0131 | [Copy computed at compile time: `#[copy(cond)]` and `is_copy`](0131-copy-computed-at-compile-time.md) | Accepted, amended by 0138 |
 | 0132 | [References as type arguments](0132-references-as-type-arguments.md) | Accepted, amended by 0136 |
 | 0133 | [Size of the types built at compile time](0133-size-of-the-types-built-at-compile-time.md) | Accepted |
 | 0134 | [Pointers to types that reach a failed value stay erroneous](0134-pointers-to-failed-types-stay-erroneous.md) | Accepted |
 | 0135 | [`comptime` expressions in run-time bodies exempt nothing from ADR 0120](0135-comptime-expressions-exempt-nothing-from-recursion.md) | Accepted |
 | 0136 | [Types of the parameters of a generic function](0136-types-of-the-parameters-of-a-generic-function.md) | Accepted |
 | 0137 | [Paths through type values need `type` written](0137-paths-through-type-values-need-type-written.md) | Accepted |
+| 0138 | [`!` as a payload type: variants without a value](0138-never-as-a-payload-type.md) | Accepted |
+| 0139 | [`Option` and `Result` defined in `core`](0139-option-and-result-in-core.md) | Accepted |
+| 0140 | [Paths through a call that gives a type](0140-paths-through-a-call-that-gives-a-type.md) | Accepted |

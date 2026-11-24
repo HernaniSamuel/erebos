@@ -1,6 +1,6 @@
 # 0130. Functions of a made type, and paths through type values
 
-- Status: Accepted; amended by 0137 (a path goes through a constant or parameter written `type`)
+- Status: Accepted; amended by 0137 (a path goes through a constant or parameter written `type`), 0140 (a call before `::`, and type positions)
 - Date: 2026-11-18
 - Amends: 0113 (a made type has functions, written inside its expression;
   `parser::impl-item` covers them), 0126 (the instance of a function of a made

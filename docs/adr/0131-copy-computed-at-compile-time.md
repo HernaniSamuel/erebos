@@ -1,6 +1,6 @@
 # 0131. Copy computed at compile time: `#[copy(cond)]` and `is_copy`
 
-- Status: Accepted
+- Status: Accepted; amended by 0138 (`is_copy(!)` is true)
 - Date: 2026-11-18
 - Amends: 0096 (`#[copy]` takes an optional `bool`; a struct or enum is copy
   when its condition is true), 0048 (a failed condition of `#[copy]` is a
