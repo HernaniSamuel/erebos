@@ -1825,8 +1825,20 @@ impl<'h> Queries<'h> {
         let mut conditions: Vec<(Composite, Span, String)> = Vec::new();
         for progress in &self.in_progress[at..] {
             if let (Item::Copy(composite), Some(span)) = (progress.item, progress.span) {
-                conditions.push((composite, span, progress.what.clone()));
+                // The condition of `Option` or `Result` is written in `core`:
+                // no label points there, and the note does not name it
+                // (ADR 0139). A cycle always holds one of the program, since
+                // type arguments alone are finite.
+                let of_core = matches!(composite, Composite::Enum(id)
+                    if self.builtin_enum(id).is_some());
+                if !of_core {
+                    conditions.push((composite, span, progress.what.clone()));
+                }
             }
+        }
+        if conditions.is_empty() {
+            debug_assert!(false, "a cycle of conditions holds one of the program");
+            return;
         }
         let symbol = |q: &Self, composite: Composite| {
             (q.made_of(composite).and_then(|made| q.made_instance(made)))
@@ -2513,6 +2525,57 @@ impl<'h> Queries<'h> {
         }
     }
 
+    /// The arguments of the `Option(T)` or `Result(T, E)` that is the enum
+    /// `id`, as the `comptime` arguments of `core`'s function that made it
+    /// (ADR 0139): the numbers of the types, which they are numbered with if
+    /// they are not yet. Empty for any other enum.
+    fn core_enum_args(&mut self, id: EnumId) -> Vec<InstanceArg> {
+        let args = self.core_type_args(id).unwrap_or_default();
+        args.into_iter()
+            .map(|ty| InstanceArg::Type(self.number_of(ty)))
+            .collect()
+    }
+
+    /// The normalized type arguments of the enum `id` if it is an `Option(T)`
+    /// or a `Result(T, E)`.
+    fn core_type_args(&self, id: EnumId) -> Option<Vec<hir::Ty>> {
+        let index = (id.0 as usize).checked_sub(self.hir.enums.len())?;
+        match &self.made_enums[self.instances[index].made].maker {
+            EnumMaker::Core(_, args) => Some(args.clone()),
+            EnumMaker::Instance(_) => None,
+        }
+    }
+
+    /// The number of the normalized type `ty`, which it gets, if it has none
+    /// yet, with the depth and size that `make_type` gives a type of its form
+    /// (ADR 0128, 0133): a type written out as `Option([u8; 4])` was never made
+    /// by one. A type that a function made is numbered when it is made.
+    fn number_of(&mut self, ty: hir::Ty) -> u64 {
+        if let Some(index) = self.type_values.iter().position(|&known| known == ty) {
+            return index as u64;
+        }
+        let parts: Vec<hir::Ty> = match ty {
+            hir::Ty::Ptr(ptr) => vec![*ptr.pointee],
+            hir::Ty::Ref(r) => vec![*r.referent],
+            hir::Ty::Array(elem, _) | hir::Ty::Slice(elem) => vec![*elem],
+            hir::Ty::Enum(e) => self.core_type_args(e.id).unwrap_or_default(),
+            _ => Vec::new(),
+        };
+        let numbers: Vec<u64> = parts.into_iter().map(|part| self.number_of(part)).collect();
+        if numbers.is_empty() {
+            return self.type_value(ty, 0, 1);
+        }
+        let depth = 1 + numbers
+            .iter()
+            .map(|&n| self.type_depths[n as usize])
+            .max()
+            .unwrap_or(0);
+        let size = numbers.iter().fold(1u32, |sum, &n| {
+            sum.saturating_add(self.type_sizes[n as usize])
+        });
+        self.type_value(ty, depth, size)
+    }
+
     /// Whether `ty` is a name that is no made type and holds no other: what
     /// a written type is, and the only types of depth 0 and size 1.
     fn is_leaf_type(&self, ty: hir::Ty) -> bool {
@@ -2658,7 +2721,13 @@ impl<'h> Queries<'h> {
             return hir::Ty::Error;
         };
         let definition = &hir.made_types[made.0 as usize];
-        let hir::MadeTypeKind::Enum { int, variants, .. } = &definition.kind else {
+        let hir::MadeTypeKind::Enum {
+            int,
+            variants,
+            copy,
+            ..
+        } = &definition.kind
+        else {
             debug_assert!(false, "`core::{}` makes an enum", builtin.name());
             return hir::Ty::Error;
         };
@@ -2696,9 +2765,9 @@ impl<'h> Queries<'h> {
             reachable: Vec::new(),
             ty,
             variants: members.into(),
-            // The copy of `Option` and `Result` is still read from their
-            // arguments (`copy_value`).
-            copy: None,
+            // The condition written in `core`, evaluated with the arguments
+            // when something asks (`copy_value`).
+            copy: *copy,
             fns: definition.fns.clone(),
         }));
         let index = self.made_enums.len();
@@ -2798,10 +2867,9 @@ impl<'h> Queries<'h> {
     /// value of its `#[copy]` condition and nothing else, computed once and
     /// kept; `false` without the attribute. `None` if the condition failed
     /// (reported, or its cause was) or cannot be computed: the type is then a
-    /// failed value (ADR 0048). An `Option(T)` or `Result(T, E)` is copy by its
-    /// payload types, each asked in turn and not kept: a type computed at
-    /// compile time among them may not be known yet, and counts as copy then
-    /// (`ty::is_copy`). It does not special-case an enum without payloads
+    /// failed value (ADR 0048). `Option(T)` and `Result(T, E)` are no special
+    /// case: their condition is the one written in `core`, evaluated with their
+    /// arguments (ADR 0139). It does not special-case an enum without payloads
     /// (copy whatever it says): `ty::is_copy` does, and does not ask.
     ///
     /// It takes `&mut self` for what the question needs: the members of a made
@@ -2809,22 +2877,6 @@ impl<'h> Queries<'h> {
     /// the condition is evaluated. A condition asked while it is being
     /// evaluated is `ty::cycle` (`start`).
     pub fn copy_value(&mut self, composite: Composite) -> Option<bool> {
-        if let Composite::Enum(id) = composite
-            && self.builtin_enum(id).is_some()
-        {
-            let payloads: Vec<hir::Ty> = (self.enum_def(id).variants.iter())
-                .flat_map(|variant| &variant.payload)
-                .map(|value| value.ty)
-                .collect();
-            let mut copy = Some(true);
-            for ty in payloads {
-                copy = match (copy, ty::copy_value(self, ty)) {
-                    (Some(all), Some(this)) => Some(all && this),
-                    _ => None,
-                };
-            }
-            return copy;
-        }
         if let Some(made) = self.made_of(composite)
             && matches!(self.made_members(made), State::NotStarted)
             && !self.try_compute_members(made)
@@ -2916,9 +2968,15 @@ impl<'h> Queries<'h> {
         }
         self.set_copy_state(composite, State::InProgress);
         let before = self.diags.len();
-        let args = match instance {
-            Some(instance) => self.instance_def(instance).args.clone(),
-            None => Vec::new(),
+        let args = match (instance, composite) {
+            (Some(instance), _) => self.instance_def(instance).args.clone(),
+            // `Option(T)` and `Result(T, E)`: no instance made them, and the
+            // arguments of the function are the types they were made of
+            // (ADR 0139).
+            (None, Composite::Enum(id)) if self.builtin_enum(id).is_some() => {
+                self.core_enum_args(id)
+            }
+            _ => Vec::new(),
         };
         let origin = Origin {
             what: "the condition of `#[copy]`".to_owned(),
@@ -4264,21 +4322,41 @@ impl<'h> Queries<'h> {
         body
     }
 
+    /// How many instances are of functions or bodies that are not `core`'s.
+    fn program_instances(&self) -> usize {
+        (self.fn_instances.iter())
+            .filter(|instance| !self.hir.in_core(self.hir.fn_(instance.fn_id).module))
+            .count()
+    }
+
     /// Lowers every instance that type checks to MIR, which checks the
     /// values known at compile time (ADR 0032), whatever errors other
     /// functions have.
     pub fn lower_all(&mut self) {
-        let instances = self.fn_instances.len();
+        let instances = self.program_instances();
         for id in self.canonical_order() {
             self.mir_instance(id);
         }
         // Instances are made by type checking alone, which has joined the
         // uses of the `unsafe` blocks of each generic function (ADR 0127).
+        // Those of `core`'s are no part of it: the first question about the
+        // copy of an `Option(T)` or a `Result(T, E)` may come with MIR
+        // building, which makes the instance of the body of their condition
+        // (ADR 0139), a body that holds no `unsafe` block.
         debug_assert_eq!(
             instances,
-            self.fn_instances.len(),
+            self.program_instances(),
             "lowering made an instance after type checking joined the `unsafe` blocks"
         );
+        // The MIR type of each `Option(T)` and `Result(T, E)` holds whether it
+        // is copy, which `into_mir` asks of those that no body used: the
+        // instances of their conditions (ADR 0139) must exist before
+        // `core_parts` numbers the bodies it leaves out.
+        for index in 0..self.made_enums.len() {
+            if matches!(self.made_enums[index].maker, EnumMaker::Core(..)) {
+                self.copy_value(Composite::Enum(self.made_enums[index].id));
+            }
+        }
         // The table's byte strings follow every other one, and must exist
         // before `core_parts`, whose mask covers the byte strings made so far.
         if !self.diags.has_errors() {
@@ -4435,9 +4513,11 @@ impl<'h> Queries<'h> {
                     .flat_map(|variant| &variant.payload)
                     .map(|value| value.ty)
                     .collect();
-                // As for a struct: a `#[copy]` that was rejected.
-                // `Option` and `Result` declare nothing: they are copy by
-                // their arguments, which are checked where they are written.
+                // As for a struct: a `#[copy]` that was rejected. The
+                // condition of `Option` and `Result` reports nothing and
+                // fails only when one of their arguments' failed, which the
+                // walk of the payloads below finds in that argument (ADR
+                // 0131, 0139); it is not evaluated for it.
                 let copy = if self.builtin_enum(e.id).is_some() {
                     false
                 } else {

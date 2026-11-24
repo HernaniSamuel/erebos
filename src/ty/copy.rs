@@ -50,6 +50,10 @@ pub fn copy_value(q: &mut Queries, ty: Ty) -> Option<bool> {
         Ty::Ref(r) => Some(!r.mutable),
         Ty::Array(elem, _) => copy_value(q, *elem),
         Ty::Struct(s) => q.copy_value(Composite::Struct(s.id)),
+        // `Option(T)` and `Result(T, E)` as written, not yet the enum they
+        // make: what their condition says of the arguments, which are read
+        // without computing anything (a type computed at compile time that is
+        // not known yet counts as copy, above).
         Ty::Applied(applied) => {
             let mut all = Some(true);
             for &arg in applied.args {
@@ -61,8 +65,8 @@ pub fn copy_value(q: &mut Queries, ty: Ty) -> Option<bool> {
             all
         }
         Ty::Enum(e) if !e.payloads => Some(true),
-        // `Option(T)` and `Result(T, E)` by their payload types, the others by
-        // their condition.
+        // By its `#[copy]` condition, that of `Option(T)` and `Result(T, E)`
+        // included: they are enums made by functions of `core` (ADR 0139).
         Ty::Enum(e) => q.copy_value(Composite::Enum(e.id)),
     }
 }
@@ -109,11 +113,13 @@ fn culprit(q: &mut Queries, ty: Ty) -> Option<Ty> {
 }
 
 /// Whether `ty` is a struct or an enum with payloads that has a `#[copy]`
-/// written, whatever its condition says (ADR 0131).
+/// written, whatever its condition says (ADR 0131). `Option` and `Result` have
+/// one, written in `core`, which the program cannot change: the help names
+/// what they hold instead (`culprit`).
 fn has_copy_attr(q: &Queries, ty: Ty) -> bool {
     match ty {
         Ty::Struct(s) => q.struct_def(s.id).copy.is_some(),
-        Ty::Enum(e) => q.enum_def(e.id).copy.is_some(),
+        Ty::Enum(e) => q.builtin_enum(e.id).is_none() && q.enum_def(e.id).copy.is_some(),
         _ => false,
     }
 }

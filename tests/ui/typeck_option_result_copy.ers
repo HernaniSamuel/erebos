@@ -1,0 +1,100 @@
+// emit: typeck
+// Whether `Option(T)` and `Result(T, E)` are copy is their `#[copy]` condition
+// in `core`, evaluated with their arguments (ADR 0139): `is_copy(T)`, and
+// `is_copy(T) && is_copy(E)`. It answers what the compiler answered before it
+// was written there, for each kind of argument: copy, not copy and linear
+// (`mir_option_result_copy_errors.ers` has the failed ones). `is_copy`, which
+// is built in, answers the same through the type as through the condition.
+struct Plain { a: u32 }
+
+#[copy]
+struct Dup { a: u32 }
+
+#[linear]
+struct Ticket { a: u32 }
+
+enum Mode: u8 { A = 0, B = 1 }
+
+// A made type whose condition follows its argument.
+fn Cell(comptime T: type) -> type {
+    #[copy(is_copy(T))]
+    struct { value: T }
+}
+
+// A generic function that asks about `Option(T)` and `Result(T, E)` in each of
+// its instances, and holds one in a parameter, a local and its result.
+fn copies(comptime T: type, comptime E: type) {
+    comptime {
+        assert(is_copy(Option(T)) == is_copy(T));
+        assert(is_copy(Result(T, E)) == (is_copy(T) && is_copy(E)));
+    }
+}
+
+fn keeps(comptime T: type, value: Option(T)) -> Option(T) {
+    let kept: Option(T) = value;
+    kept
+}
+
+fn Wrapped(comptime T: type) -> type {
+    #[copy(is_copy(Option(T)))]
+    struct { value: Option(T) }
+}
+
+comptime {
+    // `Option`: copy by its argument.
+    assert(is_copy(Option(u8)));
+    assert(is_copy(Option(bool)));
+    assert(is_copy(Option(Mode)));
+    assert(is_copy(Option(Dup)));
+    assert(is_copy(Option(*mut u8)));
+    assert(is_copy(Option(&u8)));
+    assert(is_copy(Option([u8; 4])));
+    assert(is_copy(Option(Cell(u8))));
+    assert(!is_copy(Option(Plain)));
+    assert(!is_copy(Option([Plain; 2])));
+    assert(!is_copy(Option(Cell(Plain))));
+    assert(!is_copy(Option(Ticket)));
+    // `Result`: copy when both arguments are.
+    assert(is_copy(Result(u8, bool)));
+    assert(is_copy(Result(Dup, Mode)));
+    assert(!is_copy(Result(Plain, u8)));
+    assert(!is_copy(Result(u8, Plain)));
+    assert(!is_copy(Result(Plain, Plain)));
+    assert(!is_copy(Result(u8, Ticket)));
+    // Nested, and in other types.
+    assert(is_copy(Option(Option(u8))));
+    assert(!is_copy(Option(Option(Plain))));
+    assert(is_copy(Option(Result(u8, Mode))));
+    assert(!is_copy(Result(Option(Plain), u8)));
+    assert(is_copy([Option(u8); 3]));
+    assert(!is_copy([Option(Plain); 3]));
+    assert(is_copy(Cell(Option(u8))));
+    assert(!is_copy(Cell(Option(Plain))));
+    // `!` is copy (ADR 0138), so an `Option` and a `Result` of it are.
+    assert(is_copy(Option(!)));
+    assert(is_copy(Result(u8, !)));
+    assert(is_copy(Result(!, !)));
+    assert(!is_copy(Result(Plain, !)));
+    // Through a generic function, in each instance, and through a made type.
+    assert(is_copy(Wrapped(u8)));
+    assert(!is_copy(Wrapped(Plain)));
+}
+
+fn instances() {
+    copies(u8, bool);
+    copies(Plain, u8);
+    copies(u8, Plain);
+    copies(Ticket, Dup);
+    copies(u8, !);
+}
+
+fn use_them(value: Option(Plain), other: Result(Dup, Mode)) -> Option(Plain) {
+    let again: Option(u8) = keeps(u8, .Some(1));
+    let twice: Option(u8) = again;
+    let copy: Result(Dup, Mode) = other;
+    let second: Result(Dup, Mode) = other;
+    keeps(Plain, value)
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

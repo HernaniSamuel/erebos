@@ -1,0 +1,85 @@
+// emit: mir
+// What a value of `Option(T)` or `Result(T, E)` that is not copy reports when it
+// is used after a move or duplicated, and what one that failed reports (ADR
+// 0096, 0097, 0131, 0139). The condition of `Option` and `Result` is written in
+// `core`: no label points there, and the help names the type of the program to
+// mark `#[copy]` (the one that makes them not copy), as it does for a struct
+// that holds it, or says that the type is linear.
+struct Plain { a: u32 }
+
+#[linear]
+struct Ticket { a: u32 }
+
+#[copy(size_of(u8) / 0 == 0)]
+struct Divides { a: u32 }
+
+fn consume_option(value: Option(Plain)) {}
+fn consume_result(value: Result(u8, Plain)) {}
+fn consume_ticket(value: Option(Ticket)) {}
+
+// Moved, then used.
+fn twice_option(value: Option(Plain)) {
+    consume_option(value);
+    consume_option(value);
+}
+
+fn twice_result(value: Result(u8, Plain)) {
+    consume_result(value);
+    consume_result(value);
+}
+
+// Nested, and in an array.
+fn twice_nested(value: Option(Option(Plain))) {
+    let first: Option(Option(Plain)) = value;
+    let second: Option(Option(Plain)) = value;
+}
+
+// A linear argument makes the type linear, which is never copy.
+fn twice_ticket(value: Option(Ticket)) {
+    consume_ticket(value);
+    consume_ticket(value);
+}
+
+// In an instance of a generic function, with its chain.
+fn twice_generic(comptime T: type, value: Option(T)) {
+    let first: Option(T) = value;
+    let second: Option(T) = value;
+}
+
+fn calls() {
+    twice_generic(Plain, .None);
+    twice_generic(u8, .None);
+}
+
+// A constant, a `comptime` expression and a repeat of such a type: the help
+// names `Plain` (inside `Option`, `Result` and both), or says that `Ticket` is
+// linear.
+const NONE: Option(Plain) = .None;
+const FAILED: Result(u8, Plain) = .Ok(1);
+const NESTED: Option(Result(Plain, u8)) = .None;
+const LINEAR: Option(Ticket) = .None;
+
+fn at_compile_time() {
+    let a: Option(Plain) = comptime .None;
+}
+
+fn repeats(value: Option(Plain)) -> [Option(Plain); 2] {
+    [value; 2]
+}
+
+fn repeats_result(value: Result(u8, Plain)) -> [Result(u8, Plain); 2] {
+    [value; 2]
+}
+
+// A failed argument: the condition of `Divides` reported its own error, and the
+// types that hold it are failed values that report nothing more.
+fn takes_failed(value: Option(Divides)) -> Option(Divides) { value }
+fn takes_failed_result(value: Result(Divides, u8)) -> Result(Divides, u8) { value }
+
+comptime {
+    assert(is_copy(Divides));
+    assert(is_copy(Option(Divides)));
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

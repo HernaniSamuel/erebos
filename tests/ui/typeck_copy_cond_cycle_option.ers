@@ -1,0 +1,36 @@
+// emit: typeck
+// Conditions of `#[copy]` that ask each other through `Option` and `Result`
+// are one `ty::cycle` (ADR 0131, 0139), as they are through a struct of the
+// program: its labels and its note name the conditions of the program only, in
+// the order of the source, and never the condition of `Option` or `Result`
+// (written in `core`), however the cycle was entered. The two functions of
+// `core` ask for the condition of their arguments, which is why the cycle is
+// found through them, and whatever asks about a type of the cycle gets a failed
+// value.
+#[copy(is_copy(Option(Second)))]
+struct First { a: u32 }
+
+#[copy(is_copy(Option(First)))]
+struct Second { a: u32 }
+
+// A cycle through `Result`, and through an `Option` inside a `Result`.
+#[copy(is_copy(Result(Option(Right), u8)))]
+struct Left { a: u32 }
+
+#[copy(is_copy(Result(u8, Left)))]
+struct Right { a: u32 }
+
+// A condition that asks for itself through one `Option`.
+#[copy(is_copy(Option(Own)))]
+struct Own { a: u32 }
+
+// Entered at the condition of `Option`: the question is asked of
+// `Option(Second)` first.
+const Probe: bool = is_copy(Option(Second));
+
+fn uses(first: First, second: Second, left: Left, right: Right, own: Own) -> u32 {
+    first.a + second.a + left.a + right.a + own.a
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

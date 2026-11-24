@@ -1,0 +1,55 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_copy_cond_cycle_option.ers
+---
+--- errors ---
+ty::cycle
+
+  × whether `First` is copy depends on its own value
+    ╭─[typeck_copy_cond_cycle_option.ers:10:8]
+  9 │ // value.
+ 10 │ #[copy(is_copy(Option(Second)))]
+    ·        ───────────┬───────────
+    ·                   ╰── needed while computing itself
+ 11 │ struct First { a: u32 }
+ 12 │ 
+ 13 │ #[copy(is_copy(Option(First)))]
+    ·        ───────────┬──────────
+    ·                   ╰── through whether `Second` is copy
+ 14 │ struct Second { a: u32 }
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+
+  the cycle is whether `First` is copy, then whether `Second` is copy, and again whether `First`
+  is copy
+ty::cycle
+
+  × whether `Left` is copy depends on its own value
+    ╭─[typeck_copy_cond_cycle_option.ers:17:8]
+ 16 │ // A cycle through `Result`, and through an `Option` inside a `Result`.
+ 17 │ #[copy(is_copy(Result(Option(Right), u8)))]
+    ·        ─────────────────┬────────────────
+    ·                         ╰── needed while computing itself
+ 18 │ struct Left { a: u32 }
+ 19 │ 
+ 20 │ #[copy(is_copy(Result(u8, Left)))]
+    ·        ────────────┬────────────
+    ·                    ╰── through whether `Right` is copy
+ 21 │ struct Right { a: u32 }
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+
+  the cycle is whether `Left` is copy, then whether `Right` is copy, and again whether `Left` is
+  copy
+ty::cycle
+
+  × whether `Own` is copy depends on its own value
+    ╭─[typeck_copy_cond_cycle_option.ers:24:8]
+ 23 │ // A condition that asks for itself through one `Option`.
+ 24 │ #[copy(is_copy(Option(Own)))]
+    ·        ──────────┬─────────
+    ·                  ╰── needed while computing itself
+ 25 │ struct Own { a: u32 }
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)

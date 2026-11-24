@@ -1,0 +1,185 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/mir_option_result_copy_errors.ers
+---
+--- errors ---
+ty::division-by-zero
+
+  × division by zero
+    ╭─[mir_option_result_copy_errors.ers:13:22]
+ 12 │ 
+ 13 │ #[copy(size_of(u8) / 0 == 0)]
+    ·                      ┬
+    ·                      ╰── this divisor is zero
+ 14 │ struct Divides { a: u32 }
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+analysis::linear-not-consumed
+
+  × linear value `value` (in `.Some`) of type `Ticket` is not consumed
+    ╭─[mir_option_result_copy_errors.ers:18:1]
+ 17 │ fn consume_result(value: Result(u8, Plain)) {}
+ 18 │ fn consume_ticket(value: Option(Ticket)) {}
+    · ─────────────────────┬─────────────────────
+    ·                      ╰── linear value comes in as the parameter `value`; `value` (in `.Some`) is still held when the function returns here
+ 19 │ 
+    ╰────
+  help: consume it: pass it to a function that does, return it, or end it with `end` where its
+        fields are visible (ADR 0102)
+analysis::use-after-move
+
+  × use of moved value `value`
+    ╭─[mir_option_result_copy_errors.ers:23:20]
+ 21 │ fn twice_option(value: Option(Plain)) {
+ 22 │     consume_option(value);
+    ·                    ──┬──
+    ·                      ╰── moved here
+ 23 │     consume_option(value);
+    ·                    ──┬──
+    ·                      ╰── used here, after it was moved
+ 24 │ }
+    ╰────
+  help: a place that was moved is valid again once it is assigned a new value (ADR 0097)
+analysis::use-after-move
+
+  × use of moved value `value`
+    ╭─[mir_option_result_copy_errors.ers:28:20]
+ 26 │ fn twice_result(value: Result(u8, Plain)) {
+ 27 │     consume_result(value);
+    ·                    ──┬──
+    ·                      ╰── moved here
+ 28 │     consume_result(value);
+    ·                    ──┬──
+    ·                      ╰── used here, after it was moved
+ 29 │ }
+    ╰────
+  help: a place that was moved is valid again once it is assigned a new value (ADR 0097)
+analysis::use-after-move
+
+  × use of moved value `value`
+    ╭─[mir_option_result_copy_errors.ers:34:41]
+ 32 │ fn twice_nested(value: Option(Option(Plain))) {
+ 33 │     let first: Option(Option(Plain)) = value;
+    ·                                        ──┬──
+    ·                                          ╰── moved here
+ 34 │     let second: Option(Option(Plain)) = value;
+    ·                                         ──┬──
+    ·                                           ╰── used here, after it was moved
+ 35 │ }
+    ╰────
+  help: a place that was moved is valid again once it is assigned a new value (ADR 0097)
+analysis::use-after-move
+
+  × use of moved value `value`
+    ╭─[mir_option_result_copy_errors.ers:40:20]
+ 38 │ fn twice_ticket(value: Option(Ticket)) {
+ 39 │     consume_ticket(value);
+    ·                    ──┬──
+    ·                      ╰── moved here
+ 40 │     consume_ticket(value);
+    ·                    ──┬──
+    ·                      ╰── used here, after it was moved
+ 41 │ }
+    ╰────
+  help: a place that was moved is valid again once it is assigned a new value (ADR 0097)
+analysis::use-after-move
+
+  × use of moved value `value`
+    ╭─[mir_option_result_copy_errors.ers:46:29]
+ 44 │ fn twice_generic(comptime T: type, value: Option(T)) {
+ 45 │     let first: Option(T) = value;
+    ·                            ──┬──
+    ·                              ╰── moved here
+ 46 │     let second: Option(T) = value;
+    ·                             ──┬──
+    ·                               ╰── used here, after it was moved
+ 47 │ }
+    ╰────
+  help: a place that was moved is valid again once it is assigned a new value (ADR 0097)
+
+  in `twice_generic(Plain)`, called at mir_option_result_copy_errors.ers:50:5
+ty::non-copy-constant
+
+  × the constant `NONE` is of the non-copy type `Option(Plain)`
+    ╭─[mir_option_result_copy_errors.ers:57:13]
+ 56 │ // linear.
+ 57 │ const NONE: Option(Plain) = .None;
+    ·             ──────┬──────
+    ·                   ╰── `Option(Plain)` is not copy
+ 58 │ const FAILED: Result(u8, Plain) = .Ok(1);
+    ╰────
+  help: mark `Plain` with `#[copy]` if its values may be duplicated, or declare a `static`, whose
+        initializer may be of any type (ADR 0096)
+ty::non-copy-constant
+
+  × the constant `FAILED` is of the non-copy type `Result(u8, Plain)`
+    ╭─[mir_option_result_copy_errors.ers:58:15]
+ 57 │ const NONE: Option(Plain) = .None;
+ 58 │ const FAILED: Result(u8, Plain) = .Ok(1);
+    ·               ────────┬────────
+    ·                       ╰── `Result(u8, Plain)` is not copy
+ 59 │ const NESTED: Option(Result(Plain, u8)) = .None;
+    ╰────
+  help: mark `Plain` with `#[copy]` if its values may be duplicated, or declare a `static`, whose
+        initializer may be of any type (ADR 0096)
+ty::non-copy-constant
+
+  × the constant `NESTED` is of the non-copy type `Option(Result(Plain, u8))`
+    ╭─[mir_option_result_copy_errors.ers:59:15]
+ 58 │ const FAILED: Result(u8, Plain) = .Ok(1);
+ 59 │ const NESTED: Option(Result(Plain, u8)) = .None;
+    ·               ────────────┬────────────
+    ·                           ╰── `Option(Result(Plain, u8))` is not copy
+ 60 │ const LINEAR: Option(Ticket) = .None;
+    ╰────
+  help: mark `Plain` with `#[copy]` if its values may be duplicated, or declare a `static`, whose
+        initializer may be of any type (ADR 0096)
+ty::non-copy-constant
+
+  × the constant `LINEAR` is of the non-copy type `Option(Ticket)`
+    ╭─[mir_option_result_copy_errors.ers:60:15]
+ 59 │ const NESTED: Option(Result(Plain, u8)) = .None;
+ 60 │ const LINEAR: Option(Ticket) = .None;
+    ·               ───────┬──────
+    ·                      ╰── `Option(Ticket)` is not copy
+ 61 │ 
+    ╰────
+  help: `Ticket` is linear, so it cannot be copy: declare a `static`, whose initializer may be of
+        any type (ADR 0096)
+ty::non-copy-constant
+
+  × a `comptime` expression cannot be of the non-copy type `Option(Plain)`
+    ╭─[mir_option_result_copy_errors.ers:63:28]
+ 62 │ fn at_compile_time() {
+ 63 │     let a: Option(Plain) = comptime .None;
+    ·                            ───────┬──────
+    ·                                   ╰── `Option(Plain)` is not copy
+ 64 │ }
+    ╰────
+  help: mark `Plain` with `#[copy]` if its values may be duplicated, or build the value at run
+        time (ADR 0096)
+ty::non-copy-repeat
+
+  × `[v; N]` would copy a value of the non-copy type `Option(Plain)`
+    ╭─[mir_option_result_copy_errors.ers:67:6]
+ 66 │ fn repeats(value: Option(Plain)) -> [Option(Plain); 2] {
+ 67 │     [value; 2]
+    ·      ──┬──
+    ·        ╰── `Option(Plain)` is not copy
+ 68 │ }
+    ╰────
+  help: mark `Plain` with `#[copy]` if its values may be duplicated, or list each element in an
+        array literal (ADR 0096)
+ty::non-copy-repeat
+
+  × `[v; N]` would copy a value of the non-copy type `Result(u8, Plain)`
+    ╭─[mir_option_result_copy_errors.ers:71:6]
+ 70 │ fn repeats_result(value: Result(u8, Plain)) -> [Result(u8, Plain); 2] {
+ 71 │     [value; 2]
+    ·      ──┬──
+    ·        ╰── `Result(u8, Plain)` is not copy
+ 72 │ }
+    ╰────
+  help: mark `Plain` with `#[copy]` if its values may be duplicated, or list each element in an
+        array literal (ADR 0096)
