@@ -1,0 +1,118 @@
+// emit: mir
+// The rules on where a type may be written apply to the type of a `comptime`
+// parameter as they do to any other (ADR 0136): when it is written out
+// (`w_`) and when a `comptime` parameter before it makes it (`t_`), with the
+// code of the rule and not `ty::comptime-parameter-type`. They are reported
+// when the first call needs the signature, once for it, with its chain. A
+// type that breaks no rule and is no type a `comptime` parameter may have, a
+// reference, `!` or `()` alone, is `ty::comptime-parameter-type` (`n_`).
+peripheral Dev {
+    read write data: u32 at 0,
+}
+
+struct Pair {
+    a: u8,
+    b: u8,
+}
+
+// Written out, as the first parameter and after another.
+fn w_slice(comptime x: [u8]) {}
+fn w_slice_later(comptime n: u8, comptime x: [u8]) {}
+fn w_slices(comptime x: [[u8]; 2]) {}
+fn w_type_array(comptime x: [type; 2]) {}
+fn w_type_pointer(comptime x: *const type) {}
+fn w_option_slice(comptime x: Option([u8])) {}
+fn w_option_slice_later(comptime n: u8, comptime x: Option([u8])) {}
+fn w_never_array(comptime x: [!; 2]) {}
+fn w_references(comptime x: [&u8; 2]) {}
+fn w_references_later(comptime n: u8, comptime x: [&u8; 2]) {}
+fn w_peripheral(comptime x: Dev) {}
+fn w_peripheral_later(comptime n: u8, comptime x: Dev) {}
+
+// Through `T`, which a `comptime` parameter before the type gives. A peripheral
+// type through `T` is no rule an instance applies either, so it is not here.
+fn t_slice(comptime T: type, comptime x: T) {}
+fn t_slices(comptime T: type, comptime x: [T; 2]) {}
+fn t_type_array(comptime T: type, comptime x: [T; 2]) {}
+fn t_type_pointer(comptime T: type, comptime x: *const T) {}
+fn t_type_option(comptime T: type, comptime x: Option(T)) {}
+fn t_option_slice(comptime T: type, comptime x: Option(T)) {}
+fn t_never_array(comptime T: type, comptime x: [T; 2]) {}
+fn t_references(comptime T: type, comptime x: [T; 2]) {}
+fn t_references_later(comptime n: u8, comptime T: type, comptime x: [T; 2]) {}
+
+// A type that breaks no rule and has no value to make an instance from.
+fn n_reference(comptime x: &u8) {}
+fn n_never(comptime x: !) {}
+fn n_unit(comptime x: ()) {}
+fn n_through(comptime T: type, comptime x: T) {}
+fn n_pointer(comptime T: type, comptime x: *const T) {}
+fn n_struct(comptime T: type, comptime x: Pair) {}
+
+// A function of a made type is judged by the signature of the function itself,
+// which the maker's arguments start.
+fn Holder(comptime k: u8) -> type {
+    struct {
+        value: u8,
+
+        pub fn bad(comptime x: [&u8; 2]) -> u8 { k }
+
+        pub fn bad_through(comptime T: type, comptime x: [T; 2]) -> u8 { k }
+    }
+}
+
+const HolderOne: type = Holder(1);
+const HolderTwo: type = Holder(2);
+
+fn calls() {
+    w_slice(0);
+    w_slice_later(0, 0);
+    w_slices(0);
+    w_type_array(0);
+    w_type_pointer(0);
+    w_option_slice(0);
+    w_option_slice_later(0, 0);
+    w_never_array(0);
+    // Two calls, one signature: told once.
+    w_references(0);
+    w_references(1);
+    w_references_later(0, 0);
+    w_peripheral(0);
+    w_peripheral_later(0, 0);
+
+    t_slice([u8], 0);
+    t_slices([u8], 0);
+    t_type_array(type, 0);
+    t_type_pointer(type, 0);
+    t_type_option(type, 0);
+    t_option_slice([u8], 0);
+    t_never_array(!, 0);
+    t_references(&u8, 0);
+    t_references_later(0, &u8, 0);
+
+    n_reference(0);
+    n_never(0);
+    n_unit(0);
+    n_through(&u8, 0);
+    n_through(!, 0);
+    n_pointer([u8], 0);
+    n_struct(Pair, 0);
+
+    HolderOne::bad(0);
+    HolderTwo::bad(0);
+    HolderOne::bad_through(&u8, 0);
+}
+
+// The same types, called by nothing: only name resolution looks at them.
+fn silent_slice(comptime x: [u8]) {}
+fn silent_references(comptime x: [&u8; 2]) {}
+fn silent_through(comptime T: type, comptime x: [T; 2]) {}
+fn silent_reference(comptime x: &u8) {}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

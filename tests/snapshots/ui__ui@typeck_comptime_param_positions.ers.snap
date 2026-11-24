@@ -1,0 +1,438 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_comptime_param_positions.ers
+---
+--- errors ---
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+    ╭─[typeck_comptime_param_positions.ers:19:24]
+ 18 │ // Written out, as the first parameter and after another.
+ 19 │ fn w_slice(comptime x: [u8]) {}
+    ·                        ──┬─
+    ·                          ╰── `[u8]` as the type of a parameter
+ 20 │ fn w_slice_later(comptime n: u8, comptime x: [u8]) {}
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+
+  in `w_slice`, called at typeck_comptime_param_positions.ers:68:5
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+    ╭─[typeck_comptime_param_positions.ers:20:46]
+ 19 │ fn w_slice(comptime x: [u8]) {}
+ 20 │ fn w_slice_later(comptime n: u8, comptime x: [u8]) {}
+    ·                                              ──┬─
+    ·                                                ╰── `[u8]` as the type of a parameter
+ 21 │ fn w_slices(comptime x: [[u8]; 2]) {}
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+
+  in `w_slice_later`, called at typeck_comptime_param_positions.ers:69:5
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+    ╭─[typeck_comptime_param_positions.ers:21:26]
+ 20 │ fn w_slice_later(comptime n: u8, comptime x: [u8]) {}
+ 21 │ fn w_slices(comptime x: [[u8]; 2]) {}
+    ·                          ──┬─
+    ·                            ╰── `[u8]` as an array element
+ 22 │ fn w_type_array(comptime x: [type; 2]) {}
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+
+  in `w_slices`, called at typeck_comptime_param_positions.ers:70:5
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_comptime_param_positions.ers:22:30]
+ 21 │ fn w_slices(comptime x: [[u8]; 2]) {}
+ 22 │ fn w_type_array(comptime x: [type; 2]) {}
+    ·                              ──┬─
+    ·                                ╰── `type` as an array element
+ 23 │ fn w_type_pointer(comptime x: *const type) {}
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+
+  in `w_type_array`, called at typeck_comptime_param_positions.ers:71:5
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_comptime_param_positions.ers:23:38]
+ 22 │ fn w_type_array(comptime x: [type; 2]) {}
+ 23 │ fn w_type_pointer(comptime x: *const type) {}
+    ·                                      ──┬─
+    ·                                        ╰── `type` as the pointee of a pointer
+ 24 │ fn w_option_slice(comptime x: Option([u8])) {}
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+
+  in `w_type_pointer`, called at typeck_comptime_param_positions.ers:72:5
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+    ╭─[typeck_comptime_param_positions.ers:24:38]
+ 23 │ fn w_type_pointer(comptime x: *const type) {}
+ 24 │ fn w_option_slice(comptime x: Option([u8])) {}
+    ·                                      ──┬─
+    ·                                        ╰── `[u8]` as a type argument
+ 25 │ fn w_option_slice_later(comptime n: u8, comptime x: Option([u8])) {}
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+
+  in `w_option_slice`, called at typeck_comptime_param_positions.ers:73:5
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+    ╭─[typeck_comptime_param_positions.ers:25:60]
+ 24 │ fn w_option_slice(comptime x: Option([u8])) {}
+ 25 │ fn w_option_slice_later(comptime n: u8, comptime x: Option([u8])) {}
+    ·                                                            ──┬─
+    ·                                                              ╰── `[u8]` as a type argument
+ 26 │ fn w_never_array(comptime x: [!; 2]) {}
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+
+  in `w_option_slice_later`, called at typeck_comptime_param_positions.ers:74:5
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_comptime_param_positions.ers:26:31]
+ 25 │ fn w_option_slice_later(comptime n: u8, comptime x: Option([u8])) {}
+ 26 │ fn w_never_array(comptime x: [!; 2]) {}
+    ·                               ┬
+    ·                               ╰── `!` as an array element
+ 27 │ fn w_references(comptime x: [&u8; 2]) {}
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+
+  in `w_never_array`, called at typeck_comptime_param_positions.ers:75:5
+ty::reference-position
+
+  × a reference cannot be an array element
+    ╭─[typeck_comptime_param_positions.ers:27:30]
+ 26 │ fn w_never_array(comptime x: [!; 2]) {}
+ 27 │ fn w_references(comptime x: [&u8; 2]) {}
+    ·                              ─┬─
+    ·                               ╰── `&u8` is a reference
+ 28 │ fn w_references_later(comptime n: u8, comptime x: [&u8; 2]) {}
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `w_references`, called at typeck_comptime_param_positions.ers:77:5
+ty::reference-position
+
+  × a reference cannot be an array element
+    ╭─[typeck_comptime_param_positions.ers:28:52]
+ 27 │ fn w_references(comptime x: [&u8; 2]) {}
+ 28 │ fn w_references_later(comptime n: u8, comptime x: [&u8; 2]) {}
+    ·                                                    ─┬─
+    ·                                                     ╰── `&u8` is a reference
+ 29 │ fn w_peripheral(comptime x: Dev) {}
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `w_references_later`, called at typeck_comptime_param_positions.ers:79:5
+ty::peripheral-by-value
+
+  × `Dev` is a peripheral type, which no value has
+    ╭─[typeck_comptime_param_positions.ers:29:29]
+ 28 │ fn w_references_later(comptime n: u8, comptime x: [&u8; 2]) {}
+ 29 │ fn w_peripheral(comptime x: Dev) {}
+    ·                             ─┬─
+    ·                              ╰── `Dev` as the type of a parameter
+ 30 │ fn w_peripheral_later(comptime n: u8, comptime x: Dev) {}
+    ╰────
+  help: a peripheral type describes a device's registers, reached one at a time from a peripheral
+        or through a pointer, such as `*mut Dev` (ADR 0058)
+
+  in `w_peripheral`, called at typeck_comptime_param_positions.ers:80:5
+ty::peripheral-by-value
+
+  × `Dev` is a peripheral type, which no value has
+    ╭─[typeck_comptime_param_positions.ers:30:51]
+ 29 │ fn w_peripheral(comptime x: Dev) {}
+ 30 │ fn w_peripheral_later(comptime n: u8, comptime x: Dev) {}
+    ·                                                   ─┬─
+    ·                                                    ╰── `Dev` as the type of a parameter
+ 31 │ 
+    ╰────
+  help: a peripheral type describes a device's registers, reached one at a time from a peripheral
+        or through a pointer, such as `*mut Dev` (ADR 0058)
+
+  in `w_peripheral_later`, called at typeck_comptime_param_positions.ers:81:5
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+    ╭─[typeck_comptime_param_positions.ers:34:42]
+ 33 │ // type through `T` is no rule an instance applies either, so it is not here.
+ 34 │ fn t_slice(comptime T: type, comptime x: T) {}
+    ·                                          ┬
+    ·                                          ╰── `[u8]` as the type of a parameter
+ 35 │ fn t_slices(comptime T: type, comptime x: [T; 2]) {}
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+
+  in `t_slice`, called at typeck_comptime_param_positions.ers:83:5
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+    ╭─[typeck_comptime_param_positions.ers:35:44]
+ 34 │ fn t_slice(comptime T: type, comptime x: T) {}
+ 35 │ fn t_slices(comptime T: type, comptime x: [T; 2]) {}
+    ·                                            ┬
+    ·                                            ╰── `[u8]` as an array element
+ 36 │ fn t_type_array(comptime T: type, comptime x: [T; 2]) {}
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+
+  in `t_slices`, called at typeck_comptime_param_positions.ers:84:5
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_comptime_param_positions.ers:36:48]
+ 35 │ fn t_slices(comptime T: type, comptime x: [T; 2]) {}
+ 36 │ fn t_type_array(comptime T: type, comptime x: [T; 2]) {}
+    ·                                                ┬
+    ·                                                ╰── `type` as an array element
+ 37 │ fn t_type_pointer(comptime T: type, comptime x: *const T) {}
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+
+  in `t_type_array`, called at typeck_comptime_param_positions.ers:85:5
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_comptime_param_positions.ers:37:56]
+ 36 │ fn t_type_array(comptime T: type, comptime x: [T; 2]) {}
+ 37 │ fn t_type_pointer(comptime T: type, comptime x: *const T) {}
+    ·                                                        ┬
+    ·                                                        ╰── `type` as the pointee of a pointer
+ 38 │ fn t_type_option(comptime T: type, comptime x: Option(T)) {}
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+
+  in `t_type_pointer`, called at typeck_comptime_param_positions.ers:86:5
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_comptime_param_positions.ers:38:55]
+ 37 │ fn t_type_pointer(comptime T: type, comptime x: *const T) {}
+ 38 │ fn t_type_option(comptime T: type, comptime x: Option(T)) {}
+    ·                                                       ┬
+    ·                                                       ╰── `type` as a type argument
+ 39 │ fn t_option_slice(comptime T: type, comptime x: Option(T)) {}
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+
+  in `t_type_option`, called at typeck_comptime_param_positions.ers:87:5
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+    ╭─[typeck_comptime_param_positions.ers:39:56]
+ 38 │ fn t_type_option(comptime T: type, comptime x: Option(T)) {}
+ 39 │ fn t_option_slice(comptime T: type, comptime x: Option(T)) {}
+    ·                                                        ┬
+    ·                                                        ╰── `[u8]` as a type argument
+ 40 │ fn t_never_array(comptime T: type, comptime x: [T; 2]) {}
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+
+  in `t_option_slice`, called at typeck_comptime_param_positions.ers:88:5
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_comptime_param_positions.ers:40:49]
+ 39 │ fn t_option_slice(comptime T: type, comptime x: Option(T)) {}
+ 40 │ fn t_never_array(comptime T: type, comptime x: [T; 2]) {}
+    ·                                                 ┬
+    ·                                                 ╰── `!` as an array element
+ 41 │ fn t_references(comptime T: type, comptime x: [T; 2]) {}
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+
+  in `t_never_array`, called at typeck_comptime_param_positions.ers:89:5
+ty::reference-position
+
+  × a reference cannot be an array element
+    ╭─[typeck_comptime_param_positions.ers:41:48]
+ 40 │ fn t_never_array(comptime T: type, comptime x: [T; 2]) {}
+ 41 │ fn t_references(comptime T: type, comptime x: [T; 2]) {}
+    ·                                                ┬
+    ·                                                ╰── `&u8` is a reference
+ 42 │ fn t_references_later(comptime n: u8, comptime T: type, comptime x: [T; 2]) {}
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `t_references`, called at typeck_comptime_param_positions.ers:90:5
+ty::reference-position
+
+  × a reference cannot be an array element
+    ╭─[typeck_comptime_param_positions.ers:42:70]
+ 41 │ fn t_references(comptime T: type, comptime x: [T; 2]) {}
+ 42 │ fn t_references_later(comptime n: u8, comptime T: type, comptime x: [T; 2]) {}
+    ·                                                                      ┬
+    ·                                                                      ╰── `&u8` is a reference
+ 43 │ 
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `t_references_later`, called at typeck_comptime_param_positions.ers:91:5
+ty::comptime-parameter-type
+
+  × a `comptime` parameter cannot have type `&u8`
+    ╭─[typeck_comptime_param_positions.ers:45:25]
+ 44 │ // A type that breaks no rule and has no value to make an instance from.
+ 45 │ fn n_reference(comptime x: &u8) {}
+    ·                         ┬
+    ·                         ╰── a `comptime` parameter of type `&u8`
+ 46 │ fn n_never(comptime x: !) {}
+    ╰────
+  help: a `comptime` parameter is a `type`, an integer, a `bool` or an enum without payloads,
+        whose values the compiler compares directly (ADR 0124, 0126)
+
+  in `n_reference`, called at typeck_comptime_param_positions.ers:93:5
+ty::comptime-parameter-type
+
+  × a `comptime` parameter cannot have type `!`
+    ╭─[typeck_comptime_param_positions.ers:46:21]
+ 45 │ fn n_reference(comptime x: &u8) {}
+ 46 │ fn n_never(comptime x: !) {}
+    ·                     ┬
+    ·                     ╰── a `comptime` parameter of type `!`
+ 47 │ fn n_unit(comptime x: ()) {}
+    ╰────
+  help: a `comptime` parameter is a `type`, an integer, a `bool` or an enum without payloads,
+        whose values the compiler compares directly (ADR 0124, 0126)
+
+  in `n_never`, called at typeck_comptime_param_positions.ers:94:5
+ty::comptime-parameter-type
+
+  × a `comptime` parameter cannot have type `()`
+    ╭─[typeck_comptime_param_positions.ers:47:20]
+ 46 │ fn n_never(comptime x: !) {}
+ 47 │ fn n_unit(comptime x: ()) {}
+    ·                    ┬
+    ·                    ╰── a `comptime` parameter of type `()`
+ 48 │ fn n_through(comptime T: type, comptime x: T) {}
+    ╰────
+  help: a `comptime` parameter is a `type`, an integer, a `bool` or an enum without payloads,
+        whose values the compiler compares directly (ADR 0124, 0126)
+
+  in `n_unit`, called at typeck_comptime_param_positions.ers:95:5
+ty::comptime-parameter-type
+
+  × a `comptime` parameter cannot have type `&u8`
+    ╭─[typeck_comptime_param_positions.ers:48:41]
+ 47 │ fn n_unit(comptime x: ()) {}
+ 48 │ fn n_through(comptime T: type, comptime x: T) {}
+    ·                                         ┬
+    ·                                         ╰── a `comptime` parameter of type `&u8`
+ 49 │ fn n_pointer(comptime T: type, comptime x: *const T) {}
+    ╰────
+  help: a `comptime` parameter is a `type`, an integer, a `bool` or an enum without payloads,
+        whose values the compiler compares directly (ADR 0124, 0126)
+
+  in `n_through`, called at typeck_comptime_param_positions.ers:96:5
+ty::comptime-parameter-type
+
+  × a `comptime` parameter cannot have type `!`
+    ╭─[typeck_comptime_param_positions.ers:48:41]
+ 47 │ fn n_unit(comptime x: ()) {}
+ 48 │ fn n_through(comptime T: type, comptime x: T) {}
+    ·                                         ┬
+    ·                                         ╰── a `comptime` parameter of type `!`
+ 49 │ fn n_pointer(comptime T: type, comptime x: *const T) {}
+    ╰────
+  help: a `comptime` parameter is a `type`, an integer, a `bool` or an enum without payloads,
+        whose values the compiler compares directly (ADR 0124, 0126)
+
+  in `n_through`, called at typeck_comptime_param_positions.ers:97:5
+ty::comptime-parameter-type
+
+  × a `comptime` parameter cannot have type `*const [u8]`
+    ╭─[typeck_comptime_param_positions.ers:49:41]
+ 48 │ fn n_through(comptime T: type, comptime x: T) {}
+ 49 │ fn n_pointer(comptime T: type, comptime x: *const T) {}
+    ·                                         ┬
+    ·                                         ╰── a `comptime` parameter of type `*const [u8]`
+ 50 │ fn n_struct(comptime T: type, comptime x: Pair) {}
+    ╰────
+  help: a `comptime` parameter is a `type`, an integer, a `bool` or an enum without payloads,
+        whose values the compiler compares directly (ADR 0124, 0126)
+
+  in `n_pointer`, called at typeck_comptime_param_positions.ers:98:5
+ty::comptime-parameter-type
+
+  × a `comptime` parameter cannot have type `Pair`
+    ╭─[typeck_comptime_param_positions.ers:50:40]
+ 49 │ fn n_pointer(comptime T: type, comptime x: *const T) {}
+ 50 │ fn n_struct(comptime T: type, comptime x: Pair) {}
+    ·                                        ┬
+    ·                                        ╰── a `comptime` parameter of type `Pair`
+ 51 │ 
+    ╰────
+  help: a `comptime` parameter is a `type`, an integer, a `bool` or an enum without payloads,
+        whose values the compiler compares directly (ADR 0124, 0126)
+
+  in `n_struct`, called at typeck_comptime_param_positions.ers:99:5
+ty::reference-position
+
+  × a reference cannot be an array element
+    ╭─[typeck_comptime_param_positions.ers:58:33]
+ 57 │ 
+ 58 │         pub fn bad(comptime x: [&u8; 2]) -> u8 { k }
+    ·                                 ─┬─
+    ·                                  ╰── `&u8` is a reference
+ 59 │ 
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `Holder::bad`, called at typeck_comptime_param_positions.ers:101:5
+ty::reference-position
+
+  × a reference cannot be an array element
+    ╭─[typeck_comptime_param_positions.ers:60:59]
+ 59 │ 
+ 60 │         pub fn bad_through(comptime T: type, comptime x: [T; 2]) -> u8 { k }
+    ·                                                           ┬
+    ·                                                           ╰── `&u8` is a reference
+ 61 │     }
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `Holder::bad_through`, called at typeck_comptime_param_positions.ers:103:5

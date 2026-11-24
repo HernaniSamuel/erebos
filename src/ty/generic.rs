@@ -125,22 +125,28 @@ impl Checker<'_, '_> {
             }
             // After a failure the types that need its value are `{error}`,
             // which keeps their arguments quiet.
-            let declared = if failed {
-                Ty::Error
-            } else if param.ty.is_normal() {
-                // Nothing is computed, so nothing is found in it.
-                param.ty
+            let (declared, reported) = if failed {
+                (Ty::Error, false)
             } else {
-                // The type is computed by the signature of the call, which
-                // this call is an edge to, whether it computes the type now
-                // or did for an earlier call (ADR 0136).
-                self.q
-                    .in_signature(self.instance, callee, values.clone(), expr.span, |q| {
-                        q.normalize(param.ty)
-                    })
+                // The type is judged by the signature of the call, which this
+                // call is an edge to, whether the signature computes the type
+                // now or did for an earlier call: what it computes reports,
+                // and so do the rules on where a type may be written, even
+                // for a type that needs no computing (ADR 0136).
+                self.q.in_signature(
+                    self.instance,
+                    callee,
+                    values.clone(),
+                    self.hir.comptime_param_types.get(&param.span).copied(),
+                    expr.span,
+                    |q| q.normalize(param.ty),
+                )
             };
             if declared != Ty::Error && !comptime_type_allowed(declared) {
-                self.comptime_parameter_type(expr, target, param.span, declared);
+                // A type that broke a rule of position has said so already.
+                if !reported {
+                    self.comptime_parameter_type(expr, target, param.span, declared);
+                }
                 failed = true;
             }
             if failed {

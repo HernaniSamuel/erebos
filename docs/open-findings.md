@@ -505,6 +505,17 @@ M3.1 to M3.3 on 2026-10-28; these remain.
 - `a_cycle_of_copy_conditions_is_named_from_the_first_whatever_asked_first` in
   `tests/ui.rs` joins lines in its `flip` closure with a string literal that
   holds a real line break; `"\n"` would read better. (M6.2, step 15)
+- A peripheral type reached through a type value is not
+  `ty::peripheral-by-value`, though ADR 0136 lists "a peripheral type by value"
+  among the rules that apply to a computed type as to a written one:
+  `report_computed_use` (`src/ty/types.rs`) has no case for it. With `T = Dev`,
+  a run-time `x: T` or `let y: [T; 2] = ..` in an instance gets `ty::too-large`
+  from the layout of the local, and `comptime x: T` stays
+  `ty::comptime-parameter-type` (a signature reports what an instance reports,
+  so it says no more). Written out, the type is `ty::peripheral-by-value` in
+  all of them. Fixing it means a rule for computed types, with the positions
+  that take a peripheral type (a pointee, a cluster's array), and what lowering
+  records for it. The user decided on 2026-11-23 to leave it. (M6.2-comptime-type-param)
 
 ## Tests
 

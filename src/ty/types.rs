@@ -68,6 +68,19 @@ pub fn report_instance_computed_uses(q: &mut Queries, generic: FnId) {
     }
 }
 
+/// [`report_instance_computed_uses`] for those of `generic` that `reach`
+/// takes: what a signature reports of the type of one of its parameters
+/// (ADR 0136), with the arguments before it bound.
+pub fn report_computed_uses_in(q: &mut Queries, generic: FnId, reach: ReportScope) {
+    let hir = q.hir;
+    let uses = q.generic_computed_uses(generic).to_vec();
+    for index in uses {
+        if q.reaches(hir.computed_uses[index].span, reach) {
+            report_computed_use(q, &hir.computed_uses[index]);
+        }
+    }
+}
+
 /// What lowering recorded over the types written in the members of the made
 /// type `made` (ADR 0129), reported when its instance computes them, with the
 /// `comptime` parameters bound: the reports of a function's written types

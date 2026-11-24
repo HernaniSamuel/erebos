@@ -148,6 +148,10 @@ pub struct Hir {
     /// (ADR 0105): the type checker reports them. Left out of the dump, like
     /// `array_types`.
     pub reference_types: Vec<ReferenceType>,
+    /// The span of the type written for each `comptime` parameter, by the span
+    /// of its name: what a signature reports the rules on positions over
+    /// (ADR 0136). Left out of the dump, like `array_types`.
+    pub comptime_param_types: std::collections::HashMap<Span, Span>,
     pub entry: FnId,
     pub panic: FnId,
     /// `core::arch::_start`, the reset entry, which the compiler places by
@@ -254,7 +258,8 @@ impl Hir {
     /// those about `core` (where it starts, the ids of `PanicInfo` and
     /// `PanicReason`, `Vector`, `chip_interrupts`), the table of files, which only turns the spans
     /// shown into lines and columns, `handlers`, which the `kind` of
-    /// each function says, `array_types` and `reference_types`.
+    /// each function says, `array_types`, `reference_types` and
+    /// `comptime_param_types`.
     pub fn dump(&self) -> String {
         struct Hir<'a> {
             modules: &'a [ModuleDef],

@@ -34,7 +34,8 @@ pub use reference::report_reference_types;
 use type_path::Through;
 pub use types::{
     MAX_TYPE_DEPTH, MAX_TYPE_SIZE, MadeTypeFailure, made_type_failure, report_computed_uses,
-    report_instance_computed_uses, report_member_types, report_types_in_memory,
+    report_computed_uses_in, report_instance_computed_uses, report_member_types,
+    report_types_in_memory,
 };
 pub use unsafety::UnsafeBlocks;
 
@@ -208,7 +209,23 @@ impl Tables {
 /// reports as for any function, made when an instance exists, since a generic
 /// function never instantiated gets name resolution only.
 pub fn report_instance_written_types(q: &mut Queries, generic: hir::FnId) {
-    let reach = ReportScope::Within(generic);
+    report_written_types(q, ReportScope::Within(generic));
+}
+
+/// Reports, in the signature being computed, what the rules on where a type
+/// may be written find in the type of the `comptime` parameter of `generic`
+/// written at `ty` (ADR 0136): the types computed from the arguments before
+/// it, and those written out. They are the reports an instance makes of every
+/// type it writes, and a parameter's type is judged by them before an
+/// instance exists, since one is never made of a parameter that breaks them.
+pub fn report_signature_types(q: &mut Queries, generic: hir::FnId, ty: Span) {
+    let reach = ReportScope::Parameter(ty);
+    report_computed_uses_in(q, generic, reach);
+    report_written_types(q, reach);
+}
+
+/// The reports that lowering records over written types, for `reach`.
+fn report_written_types(q: &mut Queries, reach: ReportScope) {
     report_never_in_memory(q, reach);
     report_types_in_memory(q, reach);
     report_unsized_types(q, reach);

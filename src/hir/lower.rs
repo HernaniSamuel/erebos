@@ -305,6 +305,7 @@ pub fn lower(
         applications: Vec::new(),
         array_types: Vec::new(),
         reference_types: Vec::new(),
+        comptime_param_types: HashMap::new(),
         reference_reported: 0,
         mut_binding: None,
         next_expr: 0,
@@ -451,6 +452,7 @@ pub fn lower(
     let mut made_types = lowerer.made_types;
     let array_types = lowerer.array_types;
     let reference_types = lowerer.reference_types;
+    let comptime_param_types = lowerer.comptime_param_types;
     let modules = lowerer.modules;
     let namespaces = lowerer.namespaces;
     let type_namespaces = lowerer.type_namespaces;
@@ -520,6 +522,7 @@ pub fn lower(
         applications,
         array_types,
         reference_types,
+        comptime_param_types,
         entry: entry?,
         panic: panic?,
         reset,
@@ -1961,6 +1964,9 @@ struct Lowerer<'a> {
     array_types: Vec<(Span, Ty)>,
     /// Each reference type written where none may be (ADR 0105).
     reference_types: Vec<ReferenceType>,
+    /// The span of the type of each `comptime` parameter, by its name's
+    /// (`Hir::comptime_param_types`).
+    comptime_param_types: HashMap<Span, Span>,
     /// How many references recorded in `reference_types` enclose the type
     /// being lowered: what is inside one is not recorded again.
     reference_reported: u32,

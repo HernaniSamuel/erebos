@@ -252,6 +252,10 @@ pub enum ReportScope {
     /// belongs to neither of the others: its instance reports it when it
     /// computes them.
     Members(hir::MadeTypeId),
+    /// What is written in the type of one `comptime` parameter of a generic
+    /// function, at this span, which its signature reports when it computes
+    /// the type (ADR 0136).
+    Parameter(Span),
 }
 
 /// The most instances of generic functions a program may make (ADR 0126).
@@ -396,6 +400,10 @@ pub struct Queries<'h> {
     signatures: Vec<Signature>,
     signature_ids: HashMap<Signature, SignatureId>,
     signature_provisional: Vec<u32>,
+    /// Whether the rules on the positions of a type reported something of the
+    /// type that each signature computes, so that its parameter is not also
+    /// `ty::comptime-parameter-type` (ADR 0136).
+    signature_reported: Vec<bool>,
     /// Every call of a checked body that names an instance of a generic
     /// function, or the signature of a `comptime` parameter, and every call
     /// that a signature's type holds.
@@ -574,6 +582,7 @@ impl<'h> Queries<'h> {
             signatures: Vec::new(),
             signature_ids: HashMap::new(),
             signature_provisional: Vec::new(),
+            signature_reported: Vec::new(),
             edges: Vec::new(),
             made: 0,
             made_of: HashMap::new(),
@@ -762,6 +771,10 @@ impl<'h> Queries<'h> {
     /// Whether a report that lowering recorded at `span` is made in the
     /// circumstances `reach` says (ADR 0126).
     pub fn reaches(&self, span: Span, reach: ReportScope) -> bool {
+        // A type written in a parameter's type belongs to that parameter alone.
+        if let ReportScope::Parameter(ty) = reach {
+            return contains(ty, span);
+        }
         // What a function of a made type writes in its attributes is outside
         // every instance, as for any function (ADR 0130).
         if self.in_made_fn_attributes(span) {
@@ -782,6 +795,7 @@ impl<'h> Queries<'h> {
             ReportScope::Outside => inside.is_none() && members.is_none(),
             ReportScope::Within(generic) => inside == Some(generic) && members.is_none(),
             ReportScope::Members(made) => members == Some(made),
+            ReportScope::Parameter(ty) => contains(ty, span),
         }
     }
 
@@ -1163,28 +1177,35 @@ impl<'h> Queries<'h> {
     /// found in the signature, as what an instance reports is found in it.
     /// Not limited as instances are: a signature is made by a call whose
     /// arguments were checked, and holds nothing that is compiled.
+    ///
+    /// `ty` is the span of the type as written. When the signature is new, the
+    /// rules on where a type may be written are applied to that type, after
+    /// `f` has computed it (ADR 0136). The result says whether they reported
+    /// something, now or when the signature was made.
     pub fn in_signature<T>(
         &mut self,
         caller: InstanceId,
         callee: FnId,
         args: Vec<InstanceArg>,
+        ty: Option<Span>,
         at: Span,
         f: impl FnOnce(&mut Self) -> T,
-    ) -> T {
+    ) -> (T, bool) {
         let from = self.chain_node(caller);
         let signature = Signature {
             fn_id: callee,
             args: args.clone(),
         };
-        let id = match self.signature_ids.get(&signature) {
-            Some(&id) => id,
+        let (id, new) = match self.signature_ids.get(&signature) {
+            Some(&id) => (id, false),
             None => {
                 let depth = from.map_or(0, |from| self.node_provisional(from)) + 1;
                 let id = SignatureId(self.signatures.len() as u32);
                 self.signatures.push(signature.clone());
                 self.signature_ids.insert(signature, id);
                 self.signature_provisional.push(depth);
-                id
+                self.signature_reported.push(false);
+                (id, true)
             }
         };
         self.edges.push(Edge {
@@ -1193,9 +1214,17 @@ impl<'h> Queries<'h> {
             at,
         });
         let before = self.diags.len();
-        let result = self.with_args(args, f);
+        let result = self.with_args(args, |q| {
+            let result = f(q);
+            if let (true, Some(ty)) = (new, ty) {
+                let found = q.diags.len();
+                ty::report_signature_types(q, callee, ty);
+                q.signature_reported[id.0 as usize] = q.diags.len() > found;
+            }
+            result
+        });
         self.annotate_node(before, Node::Signature(id), callee);
-        result
+        (result, self.signature_reported[id.0 as usize])
     }
 
     /// `ty::too-many-instances`, once: a program that makes more than
