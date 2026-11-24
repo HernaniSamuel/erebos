@@ -214,6 +214,15 @@ impl Diagnostics {
         self.list.truncate(len);
     }
 
+    /// Gives `help` to the diagnostics after the first `from`, in place of
+    /// the one they have: what a lookup reported, for a caller that knows
+    /// more about why than the lookup does.
+    pub fn set_help_from(&mut self, from: usize, help: &str) {
+        for diag in &mut self.list[from..] {
+            diag.help = Some(help.into());
+        }
+    }
+
     pub fn append(&mut self, other: Diagnostics) {
         self.list.extend(other.list);
         if other.chains.is_some() {

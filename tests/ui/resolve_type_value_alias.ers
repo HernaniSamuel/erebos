@@ -1,0 +1,71 @@
+// emit: hir
+// A path goes through a constant or a `comptime` parameter only if its declared
+// type is written `type` (ADR 0137). Through one whose declared type is
+// computed, even to `type`, a call, a variant and a struct literal are errors,
+// as through one of another type, with a help when the type needs computing;
+// `u32` is not computed, so it has none. The same constant and parameter are
+// types where a type is written, which type checking accepts (see
+// `typeck_type_value_alias.ers`).
+const A: type = type;
+const Byte: type = u8;
+const Len: usize = 2;
+
+struct Point {
+    x: i32,
+}
+
+impl Point {
+    fn new(x: i32) -> Point {
+        Point { x: x }
+    }
+}
+
+enum Mode: u8 {
+    Idle = 0,
+    Busy(u8) = 1,
+}
+
+const C: A = Point;
+const E: A = Mode;
+const Plain: u32 = 3;
+const Through: Byte = 1;
+const Arr: [u8; Len] = [0; 2];
+const Lit: [u8; 2] = [0; 2];
+
+fn through_constants() {
+    let a: Point = C::new(1);
+    let b: Mode = E::Idle;
+    let c: Point = C { x: 1 };
+    let d: Point = Plain::new(1);
+    let e: Mode = Plain::Idle;
+    let f: Point = Plain { x: 1 };
+    let g: Point = Through::new(1);
+    let h: Point = Arr::new(1);
+    let i: Point = Lit::new(1);
+}
+
+fn through_parameters(comptime T: A, comptime M: A, comptime U: u32, comptime V: Byte) {
+    let a: Point = T::new(1);
+    let b: Mode = M::Idle;
+    let c: Point = T { x: 1 };
+    let d: Point = U::new(1);
+    let e: Mode = U::Idle;
+    let f: Point = U { x: 1 };
+    let g: Point = V::new(1);
+}
+
+fn through_array(comptime N: [u8; Len], comptime L: [u8; 2]) {
+    let a: Point = N::new(1);
+    let b: Point = L::new(1);
+}
+
+fn in_a_pattern(comptime P: A, m: Mode) -> u8 {
+    match m {
+        C::Idle => 0,
+        P::Idle => 1,
+        _ => 2,
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

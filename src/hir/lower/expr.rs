@@ -64,6 +64,7 @@ impl Lowerer<'_> {
                         "resolve::unknown-type",
                         format!("unknown struct `{}`", written(path)),
                     );
+                    let help = self.computed_type_help(&path.segments);
                     let diag = match named {
                         Named::Missing(module) => self.missing(diag, path, module, "not a struct"),
                         Named::Item(def) => {
@@ -78,6 +79,10 @@ impl Lowerer<'_> {
                             return ExprKind::Unit;
                         }
                         _ => diag.label(path.span, "a variant, not a struct"),
+                    };
+                    let diag = match help {
+                        Some(help) => diag.help(help),
+                        None => diag,
                     };
                     self.diags.push(diag);
                     None
@@ -419,6 +424,93 @@ impl Lowerer<'_> {
         Some((ty, span, last.clone()))
     }
 
+    /// The help of ADR 0137 for `segments`, the names of what a path goes
+    /// through or a struct literal names, if they are a constant or a `comptime`
+    /// parameter whose declared type needs computing (ADR 0136): a path goes
+    /// through one only if its type is written `type`, and lowering does not
+    /// know what a computed type is. `None` for any other name.
+    pub(super) fn computed_type_help(&mut self, segments: &[ast::Ident]) -> Option<&'static str> {
+        const HELP: &str = "its type is computed, and a path goes through a constant or a `comptime` parameter only if its type is written `type` (ADR 0137)";
+        let (first, last) = (segments.first()?, segments.last()?);
+        if let [name] = segments
+            && let Some((local, depth)) = self.find_local_scope(&name.name)
+        {
+            let index = self.comptime_param(local, depth)?;
+            let ty = *self.generic.as_ref()?.types.get(index as usize)?;
+            return (!ty.is_normal()).then_some(HELP);
+        }
+        // Looked up as `type_value_named` does, without reporting.
+        let reported = self.diags.len();
+        let path = ast::Path {
+            segments: segments.to_vec(),
+            span: first.span.to(last.span),
+        };
+        let named = self.lookup_path(&path);
+        self.diags.truncate(reported);
+        let Named::Item(Def::Const(id)) = named else {
+            return None;
+        };
+        let (decl, module) = self.const_decls[id.0 as usize];
+        let outer = std::mem::replace(&mut self.module, module);
+        let computed = self.written_needs_computing(&decl.ty);
+        self.module = outer;
+        computed.then_some(HELP)
+    }
+
+    /// Whether the type `ty`, as written in the current module, needs
+    /// computing (ADR 0136): it holds a name of a constant, a call, or an
+    /// array length that is not an integer literal. The names of a
+    /// `comptime` parameter and `Self` of a made type are no case here: the
+    /// type of a constant has neither.
+    fn written_needs_computing(&mut self, ty: &ast::Ty) -> bool {
+        match &ty.kind {
+            ast::TyKind::Never | ast::TyKind::Unit | ast::TyKind::Type => false,
+            ast::TyKind::Applied(..) => true,
+            ast::TyKind::Ptr { pointee, .. } => self.written_needs_computing(pointee),
+            ast::TyKind::Ref { referent, .. } => self.written_needs_computing(referent),
+            ast::TyKind::Slice(elem) => self.written_needs_computing(elem),
+            ast::TyKind::Array { elem, len } => {
+                !matches!(len.kind, ast::ExprKind::Int(Some(value)) if value <= IntTy::Usize.max())
+                    || self.written_needs_computing(elem)
+            }
+            ast::TyKind::Named(path) => {
+                let builtin = plain_name(path).is_some_and(|name| {
+                    name.name == "bool"
+                        || IntTy::from_name(&name.name).is_some()
+                        || BuiltinEnum::from_name(&name.name).is_some()
+                });
+                if builtin {
+                    return false;
+                }
+                let reported = self.diags.len();
+                let named = self.lookup_path(path);
+                self.diags.truncate(reported);
+                matches!(named, Named::Item(Def::Const(_)))
+            }
+        }
+    }
+
+    /// [`Lowerer::computed_type_help`] for a path that goes through the name
+    /// before its last segment: `A::name`.
+    fn computed_type_help_through(&mut self, path: &ast::Path) -> Option<&'static str> {
+        let (_, init) = path.segments.split_last()?;
+        if init.is_empty() {
+            return None;
+        }
+        self.computed_type_help(init)
+    }
+
+    /// Gives the help of ADR 0137 to what looking up `path` reported after
+    /// the first `reported` diagnostics, if `path` goes through a constant or
+    /// a `comptime` parameter whose type needs computing.
+    fn computed_type_help_since(&mut self, path: &ast::Path, reported: usize) {
+        if self.diags.len() > reported
+            && let Some(help) = self.computed_type_help_through(path)
+        {
+            self.diags.set_help_from(reported, help);
+        }
+    }
+
     /// A path used as a value: a local, shadowing an item of the same name,
     /// a constant, a static, a peripheral (ADR 0058), or `Enum::Variant`
     /// (ADR 0035).
@@ -498,7 +590,9 @@ impl Lowerer<'_> {
                 args: None,
             });
         }
+        let reported = self.diags.len();
         let named = self.lookup_path(path);
+        self.computed_type_help_since(path, reported);
         let message = if path.segments.len() == 1 {
             format!("cannot find `{}` in this scope", written(path))
         } else {
@@ -624,7 +718,10 @@ impl Lowerer<'_> {
             "resolve::unknown-function",
             format!("cannot find function `{}`", written(path)),
         );
-        let diag = match self.lookup_path(path) {
+        let reported = self.diags.len();
+        let named = self.lookup_path(path);
+        self.computed_type_help_since(path, reported);
+        let diag = match named {
             Named::Item(Def::Fn(id)) => {
                 match &self.fn_decl_of(id).0.kind {
                     ast::FnKind::Entry => {

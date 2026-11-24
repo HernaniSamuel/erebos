@@ -1,0 +1,238 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/resolve_type_value_alias.ers
+---
+--- errors ---
+resolve::not-an-enum
+
+  × `C` is neither a module, an enum nor a type with functions
+    ╭─[resolve_type_value_alias.ers:36:20]
+ 35 │ fn through_constants() {
+ 36 │     let a: Point = C::new(1);
+    ·                    ┬
+    ·                    ╰── a constant
+ 37 │     let b: Mode = E::Idle;
+    ╰────
+  help: its type is computed, and a path goes through a constant or a `comptime` parameter only if
+        its type is written `type` (ADR 0137)
+resolve::not-an-enum
+
+  × `E` is neither a module, an enum nor a type with functions
+    ╭─[resolve_type_value_alias.ers:37:19]
+ 36 │     let a: Point = C::new(1);
+ 37 │     let b: Mode = E::Idle;
+    ·                   ┬
+    ·                   ╰── a constant
+ 38 │     let c: Point = C { x: 1 };
+    ╰────
+  help: its type is computed, and a path goes through a constant or a `comptime` parameter only if
+        its type is written `type` (ADR 0137)
+resolve::unknown-type
+
+  × unknown struct `C`
+    ╭─[resolve_type_value_alias.ers:38:20]
+ 37 │     let b: Mode = E::Idle;
+ 38 │     let c: Point = C { x: 1 };
+    ·                    ┬
+    ·                    ╰── a constant, not a struct
+ 39 │     let d: Point = Plain::new(1);
+    ╰────
+  help: its type is computed, and a path goes through a constant or a `comptime` parameter only if
+        its type is written `type` (ADR 0137)
+resolve::not-an-enum
+
+  × `Plain` is neither a module, an enum nor a type with functions
+    ╭─[resolve_type_value_alias.ers:39:20]
+ 38 │     let c: Point = C { x: 1 };
+ 39 │     let d: Point = Plain::new(1);
+    ·                    ──┬──
+    ·                      ╰── a constant
+ 40 │     let e: Mode = Plain::Idle;
+    ╰────
+  help: `::` follows a module, to name one of its items, an enum, to name one of its variants or
+        functions, or a struct, bit-field struct or peripheral type, to name one of its functions,
+        as in `Mode::Run` or `Ring::new()` (ADR 0035, 0049, 0113)
+resolve::not-an-enum
+
+  × `Plain` is neither a module, an enum nor a type with functions
+    ╭─[resolve_type_value_alias.ers:40:19]
+ 39 │     let d: Point = Plain::new(1);
+ 40 │     let e: Mode = Plain::Idle;
+    ·                   ──┬──
+    ·                     ╰── a constant
+ 41 │     let f: Point = Plain { x: 1 };
+    ╰────
+  help: `::` follows a module, to name one of its items, an enum, to name one of its variants or
+        functions, or a struct, bit-field struct or peripheral type, to name one of its functions,
+        as in `Mode::Run` or `Ring::new()` (ADR 0035, 0049, 0113)
+resolve::unknown-type
+
+  × unknown struct `Plain`
+    ╭─[resolve_type_value_alias.ers:41:20]
+ 40 │     let e: Mode = Plain::Idle;
+ 41 │     let f: Point = Plain { x: 1 };
+    ·                    ──┬──
+    ·                      ╰── a constant, not a struct
+ 42 │     let g: Point = Through::new(1);
+    ╰────
+resolve::not-an-enum
+
+  × `Through` is neither a module, an enum nor a type with functions
+    ╭─[resolve_type_value_alias.ers:42:20]
+ 41 │     let f: Point = Plain { x: 1 };
+ 42 │     let g: Point = Through::new(1);
+    ·                    ───┬───
+    ·                       ╰── a constant
+ 43 │     let h: Point = Arr::new(1);
+    ╰────
+  help: its type is computed, and a path goes through a constant or a `comptime` parameter only if
+        its type is written `type` (ADR 0137)
+resolve::not-an-enum
+
+  × `Arr` is neither a module, an enum nor a type with functions
+    ╭─[resolve_type_value_alias.ers:43:20]
+ 42 │     let g: Point = Through::new(1);
+ 43 │     let h: Point = Arr::new(1);
+    ·                    ─┬─
+    ·                     ╰── a constant
+ 44 │     let i: Point = Lit::new(1);
+    ╰────
+  help: its type is computed, and a path goes through a constant or a `comptime` parameter only if
+        its type is written `type` (ADR 0137)
+resolve::not-an-enum
+
+  × `Lit` is neither a module, an enum nor a type with functions
+    ╭─[resolve_type_value_alias.ers:44:20]
+ 43 │     let h: Point = Arr::new(1);
+ 44 │     let i: Point = Lit::new(1);
+    ·                    ─┬─
+    ·                     ╰── a constant
+ 45 │ }
+    ╰────
+  help: `::` follows a module, to name one of its items, an enum, to name one of its variants or
+        functions, or a struct, bit-field struct or peripheral type, to name one of its functions,
+        as in `Mode::Run` or `Ring::new()` (ADR 0035, 0049, 0113)
+resolve::unknown-path
+
+  × cannot find `T`
+    ╭─[resolve_type_value_alias.ers:48:20]
+ 47 │ fn through_parameters(comptime T: A, comptime M: A, comptime U: u32, comptime V: Byte) {
+ 48 │     let a: Point = T::new(1);
+    ·                    ┬
+    ·                    ╰── not found in the root module
+ 49 │     let b: Mode = M::Idle;
+    ╰────
+  help: its type is computed, and a path goes through a constant or a `comptime` parameter only if
+        its type is written `type` (ADR 0137)
+resolve::unknown-path
+
+  × cannot find `M`
+    ╭─[resolve_type_value_alias.ers:49:19]
+ 48 │     let a: Point = T::new(1);
+ 49 │     let b: Mode = M::Idle;
+    ·                   ┬
+    ·                   ╰── not found in the root module
+ 50 │     let c: Point = T { x: 1 };
+    ╰────
+  help: its type is computed, and a path goes through a constant or a `comptime` parameter only if
+        its type is written `type` (ADR 0137)
+resolve::unknown-type
+
+  × unknown struct `T`
+    ╭─[resolve_type_value_alias.ers:50:20]
+ 49 │     let b: Mode = M::Idle;
+ 50 │     let c: Point = T { x: 1 };
+    ·                    ┬
+    ·                    ╰── not a struct
+ 51 │     let d: Point = U::new(1);
+    ╰────
+  help: its type is computed, and a path goes through a constant or a `comptime` parameter only if
+        its type is written `type` (ADR 0137)
+resolve::unknown-path
+
+  × cannot find `U`
+    ╭─[resolve_type_value_alias.ers:51:20]
+ 50 │     let c: Point = T { x: 1 };
+ 51 │     let d: Point = U::new(1);
+    ·                    ┬
+    ·                    ╰── not found in the root module
+ 52 │     let e: Mode = U::Idle;
+    ╰────
+resolve::unknown-path
+
+  × cannot find `U`
+    ╭─[resolve_type_value_alias.ers:52:19]
+ 51 │     let d: Point = U::new(1);
+ 52 │     let e: Mode = U::Idle;
+    ·                   ┬
+    ·                   ╰── not found in the root module
+ 53 │     let f: Point = U { x: 1 };
+    ╰────
+resolve::unknown-type
+
+  × unknown struct `U`
+    ╭─[resolve_type_value_alias.ers:53:20]
+ 52 │     let e: Mode = U::Idle;
+ 53 │     let f: Point = U { x: 1 };
+    ·                    ┬
+    ·                    ╰── not a struct
+ 54 │     let g: Point = V::new(1);
+    ╰────
+resolve::unknown-path
+
+  × cannot find `V`
+    ╭─[resolve_type_value_alias.ers:54:20]
+ 53 │     let f: Point = U { x: 1 };
+ 54 │     let g: Point = V::new(1);
+    ·                    ┬
+    ·                    ╰── not found in the root module
+ 55 │ }
+    ╰────
+  help: its type is computed, and a path goes through a constant or a `comptime` parameter only if
+        its type is written `type` (ADR 0137)
+resolve::unknown-path
+
+  × cannot find `N`
+    ╭─[resolve_type_value_alias.ers:58:20]
+ 57 │ fn through_array(comptime N: [u8; Len], comptime L: [u8; 2]) {
+ 58 │     let a: Point = N::new(1);
+    ·                    ┬
+    ·                    ╰── not found in the root module
+ 59 │     let b: Point = L::new(1);
+    ╰────
+  help: its type is computed, and a path goes through a constant or a `comptime` parameter only if
+        its type is written `type` (ADR 0137)
+resolve::unknown-path
+
+  × cannot find `L`
+    ╭─[resolve_type_value_alias.ers:59:20]
+ 58 │     let a: Point = N::new(1);
+ 59 │     let b: Point = L::new(1);
+    ·                    ┬
+    ·                    ╰── not found in the root module
+ 60 │ }
+    ╰────
+resolve::not-an-enum
+
+  × `C` is neither a module, an enum nor a type with functions
+    ╭─[resolve_type_value_alias.ers:64:9]
+ 63 │     match m {
+ 64 │         C::Idle => 0,
+    ·         ┬
+    ·         ╰── a constant
+ 65 │         P::Idle => 1,
+    ╰────
+  help: `::` follows a module, to name one of its items, an enum, to name one of its variants or
+        functions, or a struct, bit-field struct or peripheral type, to name one of its functions,
+        as in `Mode::Run` or `Ring::new()` (ADR 0035, 0049, 0113)
+resolve::unknown-path
+
+  × cannot find `P`
+    ╭─[resolve_type_value_alias.ers:65:9]
+ 64 │         C::Idle => 0,
+ 65 │         P::Idle => 1,
+    ·         ┬
+    ·         ╰── not found in the root module
+ 66 │         _ => 2,
+    ╰────

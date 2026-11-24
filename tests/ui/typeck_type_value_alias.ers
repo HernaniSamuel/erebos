@@ -1,0 +1,38 @@
+// emit: typeck
+// A constant and a `comptime` parameter whose declared type is computed to be
+// `type` (`A` is `type`) are types where a type is written, and take and compare
+// types, as ones written `type` do (ADR 0137). Only a path through them is not
+// accepted (`resolve_type_value_alias.ers`).
+const A: type = type;
+const C: A = u8;
+const Mode: A = bool;
+
+struct Point {
+    x: i32,
+}
+
+const P: A = Point;
+
+fn id(comptime T: A, x: T) -> T { x }
+
+fn same(comptime T: A, comptime U: A) -> bool { comptime T == U }
+
+fn make(comptime T: A) -> type { T }
+
+entry fn main() -> ! {
+    let a: C = 1;
+    let b: [C; 2] = [a, 2];
+    let c: &C = &a;
+    let d: Mode = true;
+    let e: P = Point { x: 1 };
+    let f: u8 = id(u8, a);
+    let g: Point = id(Point, e);
+    let h: u8 = id(C, f);
+    let i: bool = comptime same(C, u8);
+    let j: bool = comptime C == u8;
+    let k: make(C) = f;
+    let l: make(P) = g;
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

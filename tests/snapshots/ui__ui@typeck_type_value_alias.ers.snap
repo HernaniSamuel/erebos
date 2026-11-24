@@ -1,0 +1,110 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_type_value_alias.ers
+---
+--- typeck ---
+struct Point { x: i32 at 0 } size 4, align 4
+fn id(Point)(x: Point) -> Point
+    expr 3 local x 450..451: Point
+fn id(u8)(x: u8) -> u8
+    expr 3 local x 450..451: u8
+fn same(u8, u8)() -> bool
+    expr 6 comptime 503..518: bool
+    expr 7 binary == 512..518: bool
+    expr 8 comptime param T 512..513: type
+    expr 9 comptime param U 517..518: type
+fn make(Point)() -> type
+    expr 11 comptime param T 555..556: type
+fn make(u8)() -> type
+    expr 11 comptime param T 555..556: type
+entry fn main() -> !
+    let a: u8
+    let b: [u8; 2]
+    let c: &u8
+    let d: bool
+    let e: Point
+    let f: u8
+    let g: Point
+    let h: u8
+    let i: bool
+    let j: bool
+    let k: u8
+    let l: Point
+    expr 12 int 1 598..599: u8
+    expr 14 array 621..627: [u8; 2]
+    expr 15 local a 622..623: u8
+    expr 16 int 2 625..626: u8
+    expr 18 & 645..647: &u8
+    expr 19 local a 646..647: u8
+    expr 21 bool true 667..671: bool
+    expr 23 struct Point 688..702: Point
+    expr 24 int 1 699..700: i32
+    expr 26 call 720..729: u8
+    expr 27 type u8 723..725: type
+    expr 28 local a 727..728: u8
+    expr 29 call 750..762: Point
+    expr 30 type Point 753..758: type
+    expr 31 local e 760..761: Point
+    expr 32 call 780..788: u8
+    expr 33 const C 783..784: type
+    expr 34 local f 786..787: u8
+    expr 35 comptime 808..828: bool
+    expr 36 call 817..828: bool
+    expr 37 const C 822..823: type
+    expr 38 type u8 825..827: type
+    expr 39 comptime 848..864: bool
+    expr 40 binary == 857..864: bool
+    expr 41 const C 857..858: type
+    expr 42 type u8 862..864: type
+    expr 43 local f 887..888: u8
+    expr 46 local g 911..912: Point
+    expr 49 loop 918..925: !
+panic fn on_panic() -> !
+    expr 50 loop 956..963: !
+comptime fn A() -> type
+    expr 51 type type 319..323: type
+comptime fn C() -> type
+    expr 53 type u8 338..340: type
+comptime fn Mode() -> type
+    expr 55 type bool 358..362: type
+comptime fn P() -> type
+    expr 57 type Point 408..413: type
+comptime fn type() -> type
+    expr 0 const A 434..435: type
+comptime fn type(Point)() -> type
+    expr 1 comptime param T 440..441: type
+comptime fn type(u8)() -> type
+    expr 1 comptime param T 440..441: type
+comptime fn type(Point)() -> type
+    expr 2 comptime param T 446..447: type
+comptime fn type(u8)() -> type
+    expr 2 comptime param T 446..447: type
+comptime fn type() -> type
+    expr 4 const A 475..476: type
+comptime fn type(u8)() -> type
+    expr 5 const A 490..491: type
+comptime fn type() -> type
+    expr 10 const A 542..543: type
+comptime fn type() -> type
+    expr 13 const C 594..595: type
+comptime fn type() -> type
+    expr 17 const C 613..614: type
+comptime fn type() -> type
+    expr 20 const C 641..642: type
+comptime fn type() -> type
+    expr 22 const Mode 660..664: type
+comptime fn type() -> type
+    expr 25 const P 684..685: type
+comptime fn type() -> type
+    expr 45 call 877..884: type
+    expr 44 const C 882..883: type
+comptime fn type() -> type
+    expr 48 call 901..908: type
+    expr 47 const P 906..907: type
+comptime fn type() -> type
+    expr 52 const A 334..335: type
+comptime fn type() -> type
+    expr 54 const A 354..355: type
+comptime fn type() -> type
+    expr 56 const A 404..405: type
