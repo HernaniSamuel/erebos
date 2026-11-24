@@ -4,6 +4,7 @@
 //! shuffled with a fixed seed. Whether a program is accepted depends on the
 //! height of its chain alone, never on the order of its items, and the
 //! verdict and the report are the same at `--emit=typeck` and at `--emit=mir`.
+//! A program that is accepted is also built to LLVM IR (`--emit=llvm-ir`).
 //!
 //! Signatures (ADR 0136) are not here: a chain of them is a chain of calls,
 //! which ADR 0126 stops at depth 64 when it is finite, so the ones past the
@@ -83,7 +84,16 @@ fn verdict(what: &str, items: &[String], accepted: bool) {
         let typeck = compile(&text, Stage::Typeck);
         let mir = compile(&text, Stage::Mir);
         match (accepted, typeck, mir) {
-            (true, Ok(_), Ok(_)) => {}
+            (true, Ok(_), Ok(_)) => {
+                // An accepted program is built too: code is generated for the
+                // chain, which is what the e2e program of ADR 0141 runs.
+                if let Err(error) = compile(&text, Stage::LlvmIr) {
+                    panic!(
+                        "{what}, {order:?}: accepted, but not built:
+{error}"
+                    );
+                }
+            }
             (false, Err(typeck), Err(mir)) => {
                 let reports = typeck.matches("×").count();
                 assert!(reports > 0, "{what}, {order:?}: no report");

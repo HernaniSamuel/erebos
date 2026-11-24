@@ -1,0 +1,900 @@
+// Compile-time evaluations nested within the limits (ADR 0141, 0142): chains
+// that need many evaluations to be nested inside each other, each within the
+// limit of 256, and each result compared with the same computation under
+// `comptime`. The program has
+// - a chain of 70 makers, `M1` to `M70`, longer than ADR 0129's 64: each has a
+//   field `x` whose length is the `size_of` of the next maker's type, and a
+//   field `a` of its own, so that `size_of(M1())` is 70; `Top` is `M1()`, a value
+//   of it is built and its bytes are summed;
+// - a chain of 100 functions, `f1` to `f100`, where each needs the next in one
+//   of four ways, in turn: through a `comptime` expression, through the length
+//   of an array, through the argument of a `comptime` parameter (`id`), and
+//   through a computed type (`Num(f..())`); each returns the next plus one;
+// - a chain of 200 constants, `K1` to `K200`, written first to last, each the
+//   next plus one, compared with a loop that counts at run time;
+// - made types that point to each other, `A`, `B`, `C` and `D` in a ring, whose
+//   statics point to each other by address and are followed by pointers, at run
+//   time and at compile time.
+// expect-output: 70 36 216
+// expect-output: 100 51 1
+// expect-output: 200 101 1
+// expect-output: 11 8
+// expect-output: ok
+// expect-exit: 0
+mod board;
+use board::{exit, print_u32, putc};
+
+// The chain of makers: the length is the size of the next one, and the last
+// one has the field of its own only.
+fn M1() -> type {
+    struct { x: [u8; size_of(M2())], a: u8 }
+}
+
+fn M2() -> type {
+    struct { x: [u8; size_of(M3())], a: u8 }
+}
+
+fn M3() -> type {
+    struct { x: [u8; size_of(M4())], a: u8 }
+}
+
+fn M4() -> type {
+    struct { x: [u8; size_of(M5())], a: u8 }
+}
+
+fn M5() -> type {
+    struct { x: [u8; size_of(M6())], a: u8 }
+}
+
+fn M6() -> type {
+    struct { x: [u8; size_of(M7())], a: u8 }
+}
+
+fn M7() -> type {
+    struct { x: [u8; size_of(M8())], a: u8 }
+}
+
+fn M8() -> type {
+    struct { x: [u8; size_of(M9())], a: u8 }
+}
+
+fn M9() -> type {
+    struct { x: [u8; size_of(M10())], a: u8 }
+}
+
+fn M10() -> type {
+    struct { x: [u8; size_of(M11())], a: u8 }
+}
+
+fn M11() -> type {
+    struct { x: [u8; size_of(M12())], a: u8 }
+}
+
+fn M12() -> type {
+    struct { x: [u8; size_of(M13())], a: u8 }
+}
+
+fn M13() -> type {
+    struct { x: [u8; size_of(M14())], a: u8 }
+}
+
+fn M14() -> type {
+    struct { x: [u8; size_of(M15())], a: u8 }
+}
+
+fn M15() -> type {
+    struct { x: [u8; size_of(M16())], a: u8 }
+}
+
+fn M16() -> type {
+    struct { x: [u8; size_of(M17())], a: u8 }
+}
+
+fn M17() -> type {
+    struct { x: [u8; size_of(M18())], a: u8 }
+}
+
+fn M18() -> type {
+    struct { x: [u8; size_of(M19())], a: u8 }
+}
+
+fn M19() -> type {
+    struct { x: [u8; size_of(M20())], a: u8 }
+}
+
+fn M20() -> type {
+    struct { x: [u8; size_of(M21())], a: u8 }
+}
+
+fn M21() -> type {
+    struct { x: [u8; size_of(M22())], a: u8 }
+}
+
+fn M22() -> type {
+    struct { x: [u8; size_of(M23())], a: u8 }
+}
+
+fn M23() -> type {
+    struct { x: [u8; size_of(M24())], a: u8 }
+}
+
+fn M24() -> type {
+    struct { x: [u8; size_of(M25())], a: u8 }
+}
+
+fn M25() -> type {
+    struct { x: [u8; size_of(M26())], a: u8 }
+}
+
+fn M26() -> type {
+    struct { x: [u8; size_of(M27())], a: u8 }
+}
+
+fn M27() -> type {
+    struct { x: [u8; size_of(M28())], a: u8 }
+}
+
+fn M28() -> type {
+    struct { x: [u8; size_of(M29())], a: u8 }
+}
+
+fn M29() -> type {
+    struct { x: [u8; size_of(M30())], a: u8 }
+}
+
+fn M30() -> type {
+    struct { x: [u8; size_of(M31())], a: u8 }
+}
+
+fn M31() -> type {
+    struct { x: [u8; size_of(M32())], a: u8 }
+}
+
+fn M32() -> type {
+    struct { x: [u8; size_of(M33())], a: u8 }
+}
+
+fn M33() -> type {
+    struct { x: [u8; size_of(M34())], a: u8 }
+}
+
+fn M34() -> type {
+    struct { x: [u8; size_of(M35())], a: u8 }
+}
+
+fn M35() -> type {
+    struct { x: [u8; size_of(M36())], a: u8 }
+}
+
+fn M36() -> type {
+    struct { x: [u8; size_of(M37())], a: u8 }
+}
+
+fn M37() -> type {
+    struct { x: [u8; size_of(M38())], a: u8 }
+}
+
+fn M38() -> type {
+    struct { x: [u8; size_of(M39())], a: u8 }
+}
+
+fn M39() -> type {
+    struct { x: [u8; size_of(M40())], a: u8 }
+}
+
+fn M40() -> type {
+    struct { x: [u8; size_of(M41())], a: u8 }
+}
+
+fn M41() -> type {
+    struct { x: [u8; size_of(M42())], a: u8 }
+}
+
+fn M42() -> type {
+    struct { x: [u8; size_of(M43())], a: u8 }
+}
+
+fn M43() -> type {
+    struct { x: [u8; size_of(M44())], a: u8 }
+}
+
+fn M44() -> type {
+    struct { x: [u8; size_of(M45())], a: u8 }
+}
+
+fn M45() -> type {
+    struct { x: [u8; size_of(M46())], a: u8 }
+}
+
+fn M46() -> type {
+    struct { x: [u8; size_of(M47())], a: u8 }
+}
+
+fn M47() -> type {
+    struct { x: [u8; size_of(M48())], a: u8 }
+}
+
+fn M48() -> type {
+    struct { x: [u8; size_of(M49())], a: u8 }
+}
+
+fn M49() -> type {
+    struct { x: [u8; size_of(M50())], a: u8 }
+}
+
+fn M50() -> type {
+    struct { x: [u8; size_of(M51())], a: u8 }
+}
+
+fn M51() -> type {
+    struct { x: [u8; size_of(M52())], a: u8 }
+}
+
+fn M52() -> type {
+    struct { x: [u8; size_of(M53())], a: u8 }
+}
+
+fn M53() -> type {
+    struct { x: [u8; size_of(M54())], a: u8 }
+}
+
+fn M54() -> type {
+    struct { x: [u8; size_of(M55())], a: u8 }
+}
+
+fn M55() -> type {
+    struct { x: [u8; size_of(M56())], a: u8 }
+}
+
+fn M56() -> type {
+    struct { x: [u8; size_of(M57())], a: u8 }
+}
+
+fn M57() -> type {
+    struct { x: [u8; size_of(M58())], a: u8 }
+}
+
+fn M58() -> type {
+    struct { x: [u8; size_of(M59())], a: u8 }
+}
+
+fn M59() -> type {
+    struct { x: [u8; size_of(M60())], a: u8 }
+}
+
+fn M60() -> type {
+    struct { x: [u8; size_of(M61())], a: u8 }
+}
+
+fn M61() -> type {
+    struct { x: [u8; size_of(M62())], a: u8 }
+}
+
+fn M62() -> type {
+    struct { x: [u8; size_of(M63())], a: u8 }
+}
+
+fn M63() -> type {
+    struct { x: [u8; size_of(M64())], a: u8 }
+}
+
+fn M64() -> type {
+    struct { x: [u8; size_of(M65())], a: u8 }
+}
+
+fn M65() -> type {
+    struct { x: [u8; size_of(M66())], a: u8 }
+}
+
+fn M66() -> type {
+    struct { x: [u8; size_of(M67())], a: u8 }
+}
+
+fn M67() -> type {
+    struct { x: [u8; size_of(M68())], a: u8 }
+}
+
+fn M68() -> type {
+    struct { x: [u8; size_of(M69())], a: u8 }
+}
+
+fn M69() -> type {
+    struct { x: [u8; size_of(M70())], a: u8 }
+}
+
+fn M70() -> type {
+    struct { a: u8 }
+}
+
+const Top: type = M1();
+
+// A value of `M1()`: the own field of the first is 9, the bytes of the
+// array are 3, and the sum is 69 * 3 + 9.
+fn maker_sum() -> u32 {
+    let t: Top = Top { x: [3; size_of(M2())], a: 9 };
+    let mut sum: u32 = t.a as u32;
+    let mut i: usize = 0;
+    while i < size_of(M2()) {
+        sum += t.x[i] as u32;
+        i += 1;
+    }
+    sum
+}
+
+fn maker_size_first() -> u32 {
+    size_of(M1()) as u32
+}
+
+fn maker_size_middle() -> u32 {
+    size_of(M35()) as u32
+}
+
+// The chain of functions. `id` takes its argument at compile time, `Num` makes
+// a type from one.
+fn id(comptime N: u32) -> u32 {
+    N
+}
+
+fn Num(comptime N: u32) -> type {
+    u32
+}
+
+fn f1() -> u32 {
+    size_of([u8; f2() as usize]) as u32 + 1
+}
+
+fn f2() -> u32 {
+    id(f3()) + 1
+}
+
+fn f3() -> u32 {
+    let x: Num(f4()) = f4();
+    x + 1
+}
+
+fn f4() -> u32 {
+    comptime f5() + 1
+}
+
+fn f5() -> u32 {
+    size_of([u8; f6() as usize]) as u32 + 1
+}
+
+fn f6() -> u32 {
+    id(f7()) + 1
+}
+
+fn f7() -> u32 {
+    let x: Num(f8()) = f8();
+    x + 1
+}
+
+fn f8() -> u32 {
+    comptime f9() + 1
+}
+
+fn f9() -> u32 {
+    size_of([u8; f10() as usize]) as u32 + 1
+}
+
+fn f10() -> u32 {
+    id(f11()) + 1
+}
+
+fn f11() -> u32 {
+    let x: Num(f12()) = f12();
+    x + 1
+}
+
+fn f12() -> u32 {
+    comptime f13() + 1
+}
+
+fn f13() -> u32 {
+    size_of([u8; f14() as usize]) as u32 + 1
+}
+
+fn f14() -> u32 {
+    id(f15()) + 1
+}
+
+fn f15() -> u32 {
+    let x: Num(f16()) = f16();
+    x + 1
+}
+
+fn f16() -> u32 {
+    comptime f17() + 1
+}
+
+fn f17() -> u32 {
+    size_of([u8; f18() as usize]) as u32 + 1
+}
+
+fn f18() -> u32 {
+    id(f19()) + 1
+}
+
+fn f19() -> u32 {
+    let x: Num(f20()) = f20();
+    x + 1
+}
+
+fn f20() -> u32 {
+    comptime f21() + 1
+}
+
+fn f21() -> u32 {
+    size_of([u8; f22() as usize]) as u32 + 1
+}
+
+fn f22() -> u32 {
+    id(f23()) + 1
+}
+
+fn f23() -> u32 {
+    let x: Num(f24()) = f24();
+    x + 1
+}
+
+fn f24() -> u32 {
+    comptime f25() + 1
+}
+
+fn f25() -> u32 {
+    size_of([u8; f26() as usize]) as u32 + 1
+}
+
+fn f26() -> u32 {
+    id(f27()) + 1
+}
+
+fn f27() -> u32 {
+    let x: Num(f28()) = f28();
+    x + 1
+}
+
+fn f28() -> u32 {
+    comptime f29() + 1
+}
+
+fn f29() -> u32 {
+    size_of([u8; f30() as usize]) as u32 + 1
+}
+
+fn f30() -> u32 {
+    id(f31()) + 1
+}
+
+fn f31() -> u32 {
+    let x: Num(f32()) = f32();
+    x + 1
+}
+
+fn f32() -> u32 {
+    comptime f33() + 1
+}
+
+fn f33() -> u32 {
+    size_of([u8; f34() as usize]) as u32 + 1
+}
+
+fn f34() -> u32 {
+    id(f35()) + 1
+}
+
+fn f35() -> u32 {
+    let x: Num(f36()) = f36();
+    x + 1
+}
+
+fn f36() -> u32 {
+    comptime f37() + 1
+}
+
+fn f37() -> u32 {
+    size_of([u8; f38() as usize]) as u32 + 1
+}
+
+fn f38() -> u32 {
+    id(f39()) + 1
+}
+
+fn f39() -> u32 {
+    let x: Num(f40()) = f40();
+    x + 1
+}
+
+fn f40() -> u32 {
+    comptime f41() + 1
+}
+
+fn f41() -> u32 {
+    size_of([u8; f42() as usize]) as u32 + 1
+}
+
+fn f42() -> u32 {
+    id(f43()) + 1
+}
+
+fn f43() -> u32 {
+    let x: Num(f44()) = f44();
+    x + 1
+}
+
+fn f44() -> u32 {
+    comptime f45() + 1
+}
+
+fn f45() -> u32 {
+    size_of([u8; f46() as usize]) as u32 + 1
+}
+
+fn f46() -> u32 {
+    id(f47()) + 1
+}
+
+fn f47() -> u32 {
+    let x: Num(f48()) = f48();
+    x + 1
+}
+
+fn f48() -> u32 {
+    comptime f49() + 1
+}
+
+fn f49() -> u32 {
+    size_of([u8; f50() as usize]) as u32 + 1
+}
+
+fn f50() -> u32 {
+    id(f51()) + 1
+}
+
+fn f51() -> u32 {
+    let x: Num(f52()) = f52();
+    x + 1
+}
+
+fn f52() -> u32 {
+    comptime f53() + 1
+}
+
+fn f53() -> u32 {
+    size_of([u8; f54() as usize]) as u32 + 1
+}
+
+fn f54() -> u32 {
+    id(f55()) + 1
+}
+
+fn f55() -> u32 {
+    let x: Num(f56()) = f56();
+    x + 1
+}
+
+fn f56() -> u32 {
+    comptime f57() + 1
+}
+
+fn f57() -> u32 {
+    size_of([u8; f58() as usize]) as u32 + 1
+}
+
+fn f58() -> u32 {
+    id(f59()) + 1
+}
+
+fn f59() -> u32 {
+    let x: Num(f60()) = f60();
+    x + 1
+}
+
+fn f60() -> u32 {
+    comptime f61() + 1
+}
+
+fn f61() -> u32 {
+    size_of([u8; f62() as usize]) as u32 + 1
+}
+
+fn f62() -> u32 {
+    id(f63()) + 1
+}
+
+fn f63() -> u32 {
+    let x: Num(f64()) = f64();
+    x + 1
+}
+
+fn f64() -> u32 {
+    comptime f65() + 1
+}
+
+fn f65() -> u32 {
+    size_of([u8; f66() as usize]) as u32 + 1
+}
+
+fn f66() -> u32 {
+    id(f67()) + 1
+}
+
+fn f67() -> u32 {
+    let x: Num(f68()) = f68();
+    x + 1
+}
+
+fn f68() -> u32 {
+    comptime f69() + 1
+}
+
+fn f69() -> u32 {
+    size_of([u8; f70() as usize]) as u32 + 1
+}
+
+fn f70() -> u32 {
+    id(f71()) + 1
+}
+
+fn f71() -> u32 {
+    let x: Num(f72()) = f72();
+    x + 1
+}
+
+fn f72() -> u32 {
+    comptime f73() + 1
+}
+
+fn f73() -> u32 {
+    size_of([u8; f74() as usize]) as u32 + 1
+}
+
+fn f74() -> u32 {
+    id(f75()) + 1
+}
+
+fn f75() -> u32 {
+    let x: Num(f76()) = f76();
+    x + 1
+}
+
+fn f76() -> u32 {
+    comptime f77() + 1
+}
+
+fn f77() -> u32 {
+    size_of([u8; f78() as usize]) as u32 + 1
+}
+
+fn f78() -> u32 {
+    id(f79()) + 1
+}
+
+fn f79() -> u32 {
+    let x: Num(f80()) = f80();
+    x + 1
+}
+
+fn f80() -> u32 {
+    comptime f81() + 1
+}
+
+fn f81() -> u32 {
+    size_of([u8; f82() as usize]) as u32 + 1
+}
+
+fn f82() -> u32 {
+    id(f83()) + 1
+}
+
+fn f83() -> u32 {
+    let x: Num(f84()) = f84();
+    x + 1
+}
+
+fn f84() -> u32 {
+    comptime f85() + 1
+}
+
+fn f85() -> u32 {
+    size_of([u8; f86() as usize]) as u32 + 1
+}
+
+fn f86() -> u32 {
+    id(f87()) + 1
+}
+
+fn f87() -> u32 {
+    let x: Num(f88()) = f88();
+    x + 1
+}
+
+fn f88() -> u32 {
+    comptime f89() + 1
+}
+
+fn f89() -> u32 {
+    size_of([u8; f90() as usize]) as u32 + 1
+}
+
+fn f90() -> u32 {
+    id(f91()) + 1
+}
+
+fn f91() -> u32 {
+    let x: Num(f92()) = f92();
+    x + 1
+}
+
+fn f92() -> u32 {
+    comptime f93() + 1
+}
+
+fn f93() -> u32 {
+    size_of([u8; f94() as usize]) as u32 + 1
+}
+
+fn f94() -> u32 {
+    id(f95()) + 1
+}
+
+fn f95() -> u32 {
+    let x: Num(f96()) = f96();
+    x + 1
+}
+
+fn f96() -> u32 {
+    comptime f97() + 1
+}
+
+fn f97() -> u32 {
+    size_of([u8; f98() as usize]) as u32 + 1
+}
+
+fn f98() -> u32 {
+    id(f99()) + 1
+}
+
+fn f99() -> u32 {
+    let x: Num(f100()) = f100();
+    x + 1
+}
+
+fn f100() -> u32 {
+    1
+}
+// The chain of constants, written first to last.
+const K1: u32 = K2 + 1;const K2: u32 = K3 + 1;const K3: u32 = K4 + 1;const K4: u32 = K5 + 1;const K5: u32 = K6 + 1;const K6: u32 = K7 + 1;const K7: u32 = K8 + 1;const K8: u32 = K9 + 1;const K9: u32 = K10 + 1;const K10: u32 = K11 + 1;const K11: u32 = K12 + 1;const K12: u32 = K13 + 1;const K13: u32 = K14 + 1;const K14: u32 = K15 + 1;const K15: u32 = K16 + 1;const K16: u32 = K17 + 1;const K17: u32 = K18 + 1;const K18: u32 = K19 + 1;const K19: u32 = K20 + 1;const K20: u32 = K21 + 1;const K21: u32 = K22 + 1;const K22: u32 = K23 + 1;const K23: u32 = K24 + 1;const K24: u32 = K25 + 1;const K25: u32 = K26 + 1;const K26: u32 = K27 + 1;const K27: u32 = K28 + 1;const K28: u32 = K29 + 1;const K29: u32 = K30 + 1;const K30: u32 = K31 + 1;const K31: u32 = K32 + 1;const K32: u32 = K33 + 1;const K33: u32 = K34 + 1;const K34: u32 = K35 + 1;const K35: u32 = K36 + 1;const K36: u32 = K37 + 1;const K37: u32 = K38 + 1;const K38: u32 = K39 + 1;const K39: u32 = K40 + 1;const K40: u32 = K41 + 1;const K41: u32 = K42 + 1;const K42: u32 = K43 + 1;const K43: u32 = K44 + 1;const K44: u32 = K45 + 1;const K45: u32 = K46 + 1;const K46: u32 = K47 + 1;const K47: u32 = K48 + 1;const K48: u32 = K49 + 1;const K49: u32 = K50 + 1;const K50: u32 = K51 + 1;const K51: u32 = K52 + 1;const K52: u32 = K53 + 1;const K53: u32 = K54 + 1;const K54: u32 = K55 + 1;const K55: u32 = K56 + 1;const K56: u32 = K57 + 1;const K57: u32 = K58 + 1;const K58: u32 = K59 + 1;const K59: u32 = K60 + 1;const K60: u32 = K61 + 1;const K61: u32 = K62 + 1;const K62: u32 = K63 + 1;const K63: u32 = K64 + 1;const K64: u32 = K65 + 1;const K65: u32 = K66 + 1;const K66: u32 = K67 + 1;const K67: u32 = K68 + 1;const K68: u32 = K69 + 1;const K69: u32 = K70 + 1;const K70: u32 = K71 + 1;const K71: u32 = K72 + 1;const K72: u32 = K73 + 1;const K73: u32 = K74 + 1;const K74: u32 = K75 + 1;const K75: u32 = K76 + 1;const K76: u32 = K77 + 1;const K77: u32 = K78 + 1;const K78: u32 = K79 + 1;const K79: u32 = K80 + 1;const K80: u32 = K81 + 1;const K81: u32 = K82 + 1;const K82: u32 = K83 + 1;const K83: u32 = K84 + 1;const K84: u32 = K85 + 1;const K85: u32 = K86 + 1;const K86: u32 = K87 + 1;const K87: u32 = K88 + 1;const K88: u32 = K89 + 1;const K89: u32 = K90 + 1;const K90: u32 = K91 + 1;const K91: u32 = K92 + 1;const K92: u32 = K93 + 1;const K93: u32 = K94 + 1;const K94: u32 = K95 + 1;const K95: u32 = K96 + 1;const K96: u32 = K97 + 1;const K97: u32 = K98 + 1;const K98: u32 = K99 + 1;const K99: u32 = K100 + 1;const K100: u32 = K101 + 1;const K101: u32 = K102 + 1;const K102: u32 = K103 + 1;const K103: u32 = K104 + 1;const K104: u32 = K105 + 1;const K105: u32 = K106 + 1;const K106: u32 = K107 + 1;const K107: u32 = K108 + 1;const K108: u32 = K109 + 1;const K109: u32 = K110 + 1;const K110: u32 = K111 + 1;const K111: u32 = K112 + 1;const K112: u32 = K113 + 1;const K113: u32 = K114 + 1;const K114: u32 = K115 + 1;const K115: u32 = K116 + 1;const K116: u32 = K117 + 1;const K117: u32 = K118 + 1;const K118: u32 = K119 + 1;const K119: u32 = K120 + 1;const K120: u32 = K121 + 1;const K121: u32 = K122 + 1;const K122: u32 = K123 + 1;const K123: u32 = K124 + 1;const K124: u32 = K125 + 1;const K125: u32 = K126 + 1;const K126: u32 = K127 + 1;const K127: u32 = K128 + 1;const K128: u32 = K129 + 1;const K129: u32 = K130 + 1;const K130: u32 = K131 + 1;const K131: u32 = K132 + 1;const K132: u32 = K133 + 1;const K133: u32 = K134 + 1;const K134: u32 = K135 + 1;const K135: u32 = K136 + 1;const K136: u32 = K137 + 1;const K137: u32 = K138 + 1;const K138: u32 = K139 + 1;const K139: u32 = K140 + 1;const K140: u32 = K141 + 1;const K141: u32 = K142 + 1;const K142: u32 = K143 + 1;const K143: u32 = K144 + 1;const K144: u32 = K145 + 1;const K145: u32 = K146 + 1;const K146: u32 = K147 + 1;const K147: u32 = K148 + 1;const K148: u32 = K149 + 1;const K149: u32 = K150 + 1;const K150: u32 = K151 + 1;const K151: u32 = K152 + 1;const K152: u32 = K153 + 1;const K153: u32 = K154 + 1;const K154: u32 = K155 + 1;const K155: u32 = K156 + 1;const K156: u32 = K157 + 1;const K157: u32 = K158 + 1;const K158: u32 = K159 + 1;const K159: u32 = K160 + 1;const K160: u32 = K161 + 1;const K161: u32 = K162 + 1;const K162: u32 = K163 + 1;const K163: u32 = K164 + 1;const K164: u32 = K165 + 1;const K165: u32 = K166 + 1;const K166: u32 = K167 + 1;const K167: u32 = K168 + 1;const K168: u32 = K169 + 1;const K169: u32 = K170 + 1;const K170: u32 = K171 + 1;const K171: u32 = K172 + 1;const K172: u32 = K173 + 1;const K173: u32 = K174 + 1;const K174: u32 = K175 + 1;const K175: u32 = K176 + 1;const K176: u32 = K177 + 1;const K177: u32 = K178 + 1;const K178: u32 = K179 + 1;const K179: u32 = K180 + 1;const K180: u32 = K181 + 1;const K181: u32 = K182 + 1;const K182: u32 = K183 + 1;const K183: u32 = K184 + 1;const K184: u32 = K185 + 1;const K185: u32 = K186 + 1;const K186: u32 = K187 + 1;const K187: u32 = K188 + 1;const K188: u32 = K189 + 1;const K189: u32 = K190 + 1;const K190: u32 = K191 + 1;const K191: u32 = K192 + 1;const K192: u32 = K193 + 1;const K193: u32 = K194 + 1;const K194: u32 = K195 + 1;const K195: u32 = K196 + 1;const K196: u32 = K197 + 1;const K197: u32 = K198 + 1;const K198: u32 = K199 + 1;const K199: u32 = K200 + 1;const K200: u32 = 1;
+// The same count, at run time.
+fn count_up(n: u32) -> u32 {
+    let mut total: u32 = 0;
+    let mut i: u32 = 0;
+    while i < n {
+        total += 1;
+        i += 1;
+    }
+    total
+}
+
+// Made types that point to each other: each one points to the next, and the
+// last to the first.
+fn A() -> type {
+    struct { next: *const B(), value: u32 }
+}
+
+fn B() -> type {
+    struct { next: *const C(), value: u32 }
+}
+
+fn C() -> type {
+    struct { next: *const D(), value: u32 }
+}
+
+fn D() -> type {
+    struct { next: *const A(), value: u32 }
+}
+
+const RingA: type = A();
+const RingB: type = B();
+const RingC: type = C();
+const RingD: type = D();
+
+static RING_A: RingA = RingA { next: &raw const RING_B, value: 1 };
+static RING_B: RingB = RingB { next: &raw const RING_C, value: 2 };
+static RING_C: RingC = RingC { next: &raw const RING_D, value: 3 };
+static RING_D: RingD = RingD { next: &raw const RING_A, value: 4 };
+
+// The values of five steps from `RING_A`: 1 + 2 + 3 + 4 + 1.
+fn walk() -> u32 {
+    let a: *const A() = &raw const RING_A;
+    unsafe {
+        let b: *const B() = (*a).next;
+        let c: *const C() = (*b).next;
+        let d: *const D() = (*c).next;
+        let back: *const A() = (*d).next;
+        (*a).value + (*b).value + (*c).value + (*d).value + (*back).value
+    }
+}
+
+fn ring_size() -> u32 {
+    (size_of(A()) + size_of(B()) + size_of(C()) + size_of(D())) as u32 / 4
+}
+
+// A comparison with the same computation evaluated at compile time failed.
+fn check(same: bool) {
+    if !same {
+        putc(b'X');
+        putc(b'\n');
+        exit(1);
+    }
+}
+
+fn space() {
+    putc(b' ');
+}
+
+fn line() {
+    putc(b'\n');
+}
+
+entry fn main() -> ! {
+    let first: u32 = maker_size_first();
+    let middle: u32 = maker_size_middle();
+    let sum: u32 = maker_sum();
+    print_u32(first);
+    space();
+    print_u32(middle);
+    space();
+    print_u32(sum);
+    line();
+    check(first == (comptime maker_size_first()));
+    check(middle == (comptime maker_size_middle()));
+    check(sum == (comptime maker_sum()));
+    check(first == (comptime size_of(Top)) as u32);
+
+    let a: u32 = f1();
+    let b: u32 = f50();
+    let c: u32 = f100();
+    print_u32(a);
+    space();
+    print_u32(b);
+    space();
+    print_u32(c);
+    line();
+    check(a == (comptime f1()));
+    check(b == (comptime f50()));
+    check(c == (comptime f100()));
+
+    let k1: u32 = K1;
+    let k100: u32 = K100;
+    let k200: u32 = K200;
+    print_u32(k1);
+    space();
+    print_u32(k100);
+    space();
+    print_u32(k200);
+    line();
+    check(k1 == count_up(200));
+    check(k100 == count_up(101));
+    check(k200 == count_up(1));
+    check(k1 == (comptime K1));
+
+    let steps: u32 = walk();
+    let size: u32 = ring_size();
+    print_u32(steps);
+    space();
+    print_u32(size);
+    line();
+    check(steps == (comptime walk()));
+    check(size == (comptime ring_size()));
+
+    putc(b'o');
+    putc(b'k');
+    line();
+    exit(0)
+}
+
+panic fn on_panic() -> ! {
+    putc(b'p');
+    exit(1)
+}
