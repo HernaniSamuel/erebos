@@ -1150,7 +1150,9 @@ if m == .Off { ... }
   shown as `.V`, which parses in a pattern where `Slot(u8)::V` does not (ADR
   0140). Where a message identifies a variant (`ty::wrong-payload-count`, the
   name of an instance, the notes of a chain, symbols and dumps), a made enum's
-  is `Slot(u8)::V` and those of `Option` and `Result` stay `.V` (ADR 0044).
+  is `Slot(u8)::V` and those of `Option` and `Result` stay `.V` (ADR 0044); the
+  help of `ty::wrong-payload-count` for a pattern still shows `.V(_)` or `.V`,
+  which can be pasted into one.
 - `Mode` alone is not an expression; like a struct's name alone, it is
   `resolve::unknown-name`.
 

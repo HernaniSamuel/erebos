@@ -4354,10 +4354,14 @@ impl<'h> Queries<'h> {
         // is copy, which `into_mir` asks of those that no body used: the
         // instances of their conditions (ADR 0139) must exist before
         // `core_parts` numbers the bodies it leaves out.
-        for index in 0..self.made_enums.len() {
+        // The length is read each time: the condition of one may make another
+        // `Option` or `Result`, which is asked too.
+        let mut index = 0;
+        while index < self.made_enums.len() {
             if matches!(self.made_enums[index].maker, EnumMaker::Core(..)) {
                 self.copy_value(Composite::Enum(self.made_enums[index].id));
             }
+            index += 1;
         }
         // The table's byte strings follow every other one, and must exist
         // before `core_parts`, whose mask covers the byte strings made so far.

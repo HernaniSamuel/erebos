@@ -225,8 +225,8 @@ ty::wrong-payload-count
      ·           ╰── matched without its values
  135 │         .Free(_) => {},
      ╰────
-  help: a variant with a payload is matched with a pattern for each value, as in
-        `Slot(u8)::Used(_)` (ADR 0040)
+  help: a variant with a payload is matched with a pattern for each value, as in `.Used(_)` (ADR
+        0040)
 ty::wrong-payload-count
 
   × `Slot(u8)::Free` carries no values, but 1 was given
@@ -244,4 +244,4 @@ ty::wrong-payload-count
      ·             ╰── in this pattern
  136 │         _ => {},
      ╰────
-  help: a variant without payload is matched without parentheses: `Slot(u8)::Free` (ADR 0040)
+  help: a variant without payload is matched without parentheses: `.Free` (ADR 0040)

@@ -119,7 +119,11 @@ Where a diagnostic or a dump **identifies** a variant, nothing changes:
 `Slot(u8)::Used` in a message or a label about it (`ty::wrong-payload-count`,
 what a failed value is of), in the name of an instance, in the notes of a chain,
 in symbols and in `--emit` dumps. Variants of declared enums stay `E::V`
-everywhere, and those of `Option` and `Result` `.V`.
+everywhere, and those of `Option` and `Result` `.V`. The help of
+`ty::wrong-payload-count` for a *pattern* is the one place where an identifying
+diagnostic also shows what to write: its message and labels keep `Slot(u8)::V`,
+and its examples are `.V(_)` and `.V`, which the user can paste. The help for
+an expression keeps `Slot(u8)::V(...)`, which parses (step 7).
 
 ### In the compiler
 
@@ -165,7 +169,8 @@ members of a made type.
   function's return type naming itself (`ty::cycle`).
 - **ui (typeck):** the witnesses and the help of a `match` on a made enum, with
   `.V`, and nested; a message about a variant and a chain with an instance whose
-  argument is one, as before.
+  argument is one, as before; `ty::wrong-payload-count` for a pattern, with
+  `Slot(u8)::V` in the message and `.V` in the help.
 - **ui (mir):** a call through such a path gives the MIR of the same call
   through a constant.
 - **e2e:** the program of the step calls `Sensor(..)::new(..)` and

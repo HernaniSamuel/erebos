@@ -1719,6 +1719,14 @@ fn payload_count(
         ("in this variant", "ADR 0039")
     };
     let wildcards = vec!["_"; carried].join(", ");
+    // The help of a pattern shows what can be pasted into one: no path names a
+    // made enum's variant there, so `.V` (ADR 0140). The message and the
+    // labels keep `name`, which identifies.
+    let to_write = if pattern {
+        def.variant_to_write(index as usize)
+    } else {
+        name.clone()
+    };
     let diag = match given {
         // There are no function values (ADR 0039).
         None if !pattern => {
@@ -1738,7 +1746,7 @@ fn payload_count(
         )
         .label(span, "matched without its values")
         .help(format!(
-            "a variant with a payload is matched with a pattern for each value, as in `{name}({wildcards})` (ADR 0040)"
+            "a variant with a payload is matched with a pattern for each value, as in `{to_write}({wildcards})` (ADR 0040)"
         )),
         Some(given) if carried == 0 => {
             let message = if given == 0 {
@@ -1750,7 +1758,7 @@ fn payload_count(
             Diagnostic::error("ty::wrong-payload-count", message)
                 .label(span, label)
                 .help(format!(
-                    "a variant without payload is {named} without parentheses: `{name}` ({adr})"
+                    "a variant without payload is {named} without parentheses: `{to_write}` ({adr})"
                 ))
         }
         Some(given) => {
@@ -1761,7 +1769,7 @@ fn payload_count(
             .label(span, label);
             if pattern {
                 diag.help(format!(
-                    "a pattern is written for each value, `_` for one not tested, as in `{name}({wildcards})`; there is no `..` (ADR 0040)"
+                    "a pattern is written for each value, `_` for one not tested, as in `{to_write}({wildcards})`; there is no `..` (ADR 0040)"
                 ))
             } else {
                 diag
