@@ -1,0 +1,21 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_comptime_param_order_a.ers
+---
+--- errors ---
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_comptime_param_order_a.ers:9:46]
+  8 │ 
+  9 │ fn g(comptime m: usize, comptime n: Pick(4 / m)) {}
+    ·                                              ┬
+    ·                                              ╰── this divisor is zero
+ 10 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `g`, called at typeck_comptime_param_order_a.ers:12:5
+  in `first(0)`, called at typeck_comptime_param_order_a.ers:20:5

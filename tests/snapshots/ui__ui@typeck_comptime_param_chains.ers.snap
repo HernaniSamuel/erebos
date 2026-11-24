@@ -1,0 +1,180 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_comptime_param_chains.ers
+---
+--- errors ---
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_comptime_param_chains.ers:17:24]
+ 16 │ fn small_plain(comptime k: usize) -> type {
+ 17 │     let a: usize = 4 / k;
+    ·                        ┬
+    ·                        ╰── this divisor is zero
+ 18 │     u8
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `small_plain(0)`, called at typeck_comptime_param_chains.ers:49:43
+  in `f_plain`, called at typeck_comptime_param_chains.ers:83:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_comptime_param_chains.ers:22:24]
+ 21 │ fn small_generic(comptime k: usize) -> type {
+ 22 │     let a: usize = 4 / k;
+    ·                        ┬
+    ·                        ╰── this divisor is zero
+ 23 │     u8
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `small_generic(0)`, called at typeck_comptime_param_chains.ers:50:45
+  in `f_generic`, called at typeck_comptime_param_chains.ers:58:5
+  in `from_generic(0)`, called at typeck_comptime_param_chains.ers:84:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_comptime_param_chains.ers:27:24]
+ 26 │ fn small_made(comptime k: usize) -> type {
+ 27 │     let a: usize = 4 / k;
+    ·                        ┬
+    ·                        ╰── this divisor is zero
+ 28 │     u8
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `small_made(0)`, called at typeck_comptime_param_chains.ers:51:42
+  in `f_made`, called at typeck_comptime_param_chains.ers:67:13
+  in `Maker(u8)::run`, called at typeck_comptime_param_chains.ers:85:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_comptime_param_chains.ers:32:24]
+ 31 │ fn small_param(comptime k: usize) -> type {
+ 32 │     let a: usize = 4 / k;
+    ·                        ┬
+    ·                        ╰── this divisor is zero
+ 33 │     u8
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `small_param(0)`, called at typeck_comptime_param_chains.ers:52:43
+  in `f_param`, called at typeck_comptime_param_chains.ers:78:23
+  in `host_f`, called at typeck_comptime_param_chains.ers:88:5
+ty::not-a-type
+
+  × `Wide` is not a type
+    ╭─[typeck_comptime_param_chains.ers:37:24]
+ 36 │ // A failure in the type itself.
+ 37 │ fn t_plain(comptime n: Wide) {}
+    ·                        ──┬─
+    ·                          ╰── a constant of type `u32`, not `type`
+ 38 │ fn t_generic(comptime n: Wide) {}
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+
+  in `t_plain`, called at typeck_comptime_param_chains.ers:81:5
+ty::not-a-type
+
+  × `Wide` is not a type
+    ╭─[typeck_comptime_param_chains.ers:38:26]
+ 37 │ fn t_plain(comptime n: Wide) {}
+ 38 │ fn t_generic(comptime n: Wide) {}
+    ·                          ──┬─
+    ·                            ╰── a constant of type `u32`, not `type`
+ 39 │ fn t_made(comptime n: Wide) {}
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+
+  in `t_generic`, called at typeck_comptime_param_chains.ers:56:5
+  in `from_generic(0)`, called at typeck_comptime_param_chains.ers:84:5
+ty::not-a-type
+
+  × `Wide` is not a type
+    ╭─[typeck_comptime_param_chains.ers:39:23]
+ 38 │ fn t_generic(comptime n: Wide) {}
+ 39 │ fn t_made(comptime n: Wide) {}
+    ·                       ──┬─
+    ·                         ╰── a constant of type `u32`, not `type`
+ 40 │ fn t_param(comptime n: Wide) -> type { u8 }
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+
+  in `t_made`, called at typeck_comptime_param_chains.ers:65:13
+  in `Maker(u8)::run`, called at typeck_comptime_param_chains.ers:85:5
+ty::not-a-type
+
+  × `Wide` is not a type
+    ╭─[typeck_comptime_param_chains.ers:40:24]
+ 39 │ fn t_made(comptime n: Wide) {}
+ 40 │ fn t_param(comptime n: Wide) -> type { u8 }
+    ·                        ──┬─
+    ·                          ╰── a constant of type `u32`, not `type`
+ 41 │ 
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+
+  in `t_param`, called at typeck_comptime_param_chains.ers:76:23
+  in `host_t`, called at typeck_comptime_param_chains.ers:86:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_comptime_param_chains.ers:43:52]
+ 42 │ // A failure in a length inside the type.
+ 43 │ fn l_plain(comptime m: usize, comptime n: Pick(4 / m)) {}
+    ·                                                    ┬
+    ·                                                    ╰── this divisor is zero
+ 44 │ fn l_generic(comptime m: usize, comptime n: Pick(4 / m)) {}
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `l_plain`, called at typeck_comptime_param_chains.ers:82:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_comptime_param_chains.ers:44:54]
+ 43 │ fn l_plain(comptime m: usize, comptime n: Pick(4 / m)) {}
+ 44 │ fn l_generic(comptime m: usize, comptime n: Pick(4 / m)) {}
+    ·                                                      ┬
+    ·                                                      ╰── this divisor is zero
+ 45 │ fn l_made(comptime m: usize, comptime n: Pick(4 / m)) {}
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `l_generic`, called at typeck_comptime_param_chains.ers:57:5
+  in `from_generic(0)`, called at typeck_comptime_param_chains.ers:84:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_comptime_param_chains.ers:45:51]
+ 44 │ fn l_generic(comptime m: usize, comptime n: Pick(4 / m)) {}
+ 45 │ fn l_made(comptime m: usize, comptime n: Pick(4 / m)) {}
+    ·                                                   ┬
+    ·                                                   ╰── this divisor is zero
+ 46 │ fn l_param(comptime m: usize, comptime n: Pick(4 / m)) -> type { u8 }
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `l_made`, called at typeck_comptime_param_chains.ers:66:13
+  in `Maker(u8)::run`, called at typeck_comptime_param_chains.ers:85:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_comptime_param_chains.ers:46:52]
+ 45 │ fn l_made(comptime m: usize, comptime n: Pick(4 / m)) {}
+ 46 │ fn l_param(comptime m: usize, comptime n: Pick(4 / m)) -> type { u8 }
+    ·                                                    ┬
+    ·                                                    ╰── this divisor is zero
+ 47 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `l_param`, called at typeck_comptime_param_chains.ers:77:23
+  in `host_l`, called at typeck_comptime_param_chains.ers:87:5

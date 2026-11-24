@@ -1,0 +1,153 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_comptime_param_types_errors.ers
+---
+--- errors ---
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_comptime_param_types_errors.ers:25:46]
+ 24 │ 
+ 25 │ fn Len(comptime n: usize) -> type { [u8; 4 / n] }
+    ·                                              ┬
+    ·                                              ╰── this divisor is zero
+ 26 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `Len(0)`, called at typeck_comptime_param_types_errors.ers:45:49
+  in `fails_in_call`, called at typeck_comptime_param_types_errors.ers:58:5
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_comptime_param_types_errors.ers:30:5]
+ 29 │ fn Boom() -> type {
+ 30 │     assert(false);
+    ·     ──────┬──────
+    ·           ╰── assertion failed
+ 31 │     u8
+ 32 │ }
+ 33 │ 
+ 34 │ // A constant and a call that are not of type `type`.
+ 35 │ fn not_type_constant(comptime n: Wide) {}
+ 36 │ fn not_type_call(comptime n: Count()) {}
+ 37 │ 
+ 38 │ // A type with no value to make an instance from.
+ 39 │ fn array_type(comptime n: [u8; K]) {}
+ 40 │ fn struct_type(comptime n: Both()) {}
+ 41 │ 
+ 42 │ // A type that fails to evaluate: in a length it holds, in a length of a
+ 43 │ // generic function it calls, and in a function it calls that is no instance.
+ 44 │ fn fails_in_length(comptime n: Id([u8; 4 / Zero])) {}
+ 45 │ fn fails_in_call(comptime m: usize, comptime n: Len(m)) {}
+ 46 │ fn fails_in_function(comptime n: Boom()) {}
+    ·                                  ───┬──┬
+    ·                                     │  ╰── while evaluating this type
+    ·                                     ╰── called here
+ 47 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+ty::not-a-type
+
+  × `Wide` is not a type
+    ╭─[typeck_comptime_param_types_errors.ers:35:34]
+ 34 │ // A constant and a call that are not of type `type`.
+ 35 │ fn not_type_constant(comptime n: Wide) {}
+    ·                                  ──┬─
+    ·                                    ╰── a constant of type `u32`, not `type`
+ 36 │ fn not_type_call(comptime n: Count()) {}
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+
+  in `not_type_constant`, called at typeck_comptime_param_types_errors.ers:53:5
+ty::not-a-type
+
+  × `Count(..)` is not a type
+    ╭─[typeck_comptime_param_types_errors.ers:36:30]
+ 35 │ fn not_type_constant(comptime n: Wide) {}
+ 36 │ fn not_type_call(comptime n: Count()) {}
+    ·                              ───┬───
+    ·                                 ╰── returns `u32`, not `type`
+ 37 │ 
+    ╰────
+  help: a type position takes a type, a constant of type `type`, or a call of a function that
+        returns `type` (ADR 0125)
+
+  in `not_type_call`, called at typeck_comptime_param_types_errors.ers:54:5
+ty::comptime-parameter-type
+
+  × a `comptime` parameter cannot have type `[u8; 3]`
+    ╭─[typeck_comptime_param_types_errors.ers:39:24]
+ 38 │ // A type with no value to make an instance from.
+ 39 │ fn array_type(comptime n: [u8; K]) {}
+    ·                        ┬
+    ·                        ╰── a `comptime` parameter of type `[u8; 3]`
+ 40 │ fn struct_type(comptime n: Both()) {}
+    ╰────
+  help: a `comptime` parameter is a `type`, an integer, a `bool` or an enum without payloads,
+        whose values the compiler compares directly (ADR 0124, 0126)
+
+  in `array_type`, called at typeck_comptime_param_types_errors.ers:55:5
+ty::comptime-parameter-type
+
+  × a `comptime` parameter cannot have type `Pair`
+    ╭─[typeck_comptime_param_types_errors.ers:40:25]
+ 39 │ fn array_type(comptime n: [u8; K]) {}
+ 40 │ fn struct_type(comptime n: Both()) {}
+    ·                         ┬
+    ·                         ╰── a `comptime` parameter of type `Pair`
+ 41 │ 
+    ╰────
+  help: a `comptime` parameter is a `type`, an integer, a `bool` or an enum without payloads,
+        whose values the compiler compares directly (ADR 0124, 0126)
+
+  in `struct_type`, called at typeck_comptime_param_types_errors.ers:56:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_comptime_param_types_errors.ers:44:44]
+ 43 │ // generic function it calls, and in a function it calls that is no instance.
+ 44 │ fn fails_in_length(comptime n: Id([u8; 4 / Zero])) {}
+    ·                                            ──┬─
+    ·                                              ╰── this divisor is zero
+ 45 │ fn fails_in_call(comptime m: usize, comptime n: Len(m)) {}
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `fails_in_length`, called at typeck_comptime_param_types_errors.ers:57:5
+ty::cycle
+
+  × this type depends on its own value
+    ╭─[typeck_comptime_param_types_errors.ers:49:20]
+ 48 │ // A type that needs itself: directly, and through a constant.
+ 49 │ fn Rec(comptime n: Rec(0)) -> type { u8 }
+    ·                    ───┬──
+    ·                       ╰── needed while computing itself
+ 50 │ fn Through(comptime n: Loop) -> type { u8 }
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+
+  in `Rec`, called at typeck_comptime_param_types_errors.ers:60:5
+ty::cycle
+
+  × this type depends on its own value
+    ╭─[typeck_comptime_param_types_errors.ers:9:7]
+  8 │ const K: usize = 3;
+  9 │ const Loop: type = Through(0);
+    ·       ──┬─
+    ·         ╰── through the constant `Loop`
+ 10 │ 
+    ╰────
+    ╭─[typeck_comptime_param_types_errors.ers:50:24]
+ 49 │ fn Rec(comptime n: Rec(0)) -> type { u8 }
+ 50 │ fn Through(comptime n: Loop) -> type { u8 }
+    ·                        ──┬─
+    ·                          ╰── needed while computing itself
+ 51 │ 
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+
+  in `Through`, called at typeck_comptime_param_types_errors.ers:9:20

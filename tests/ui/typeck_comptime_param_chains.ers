@@ -1,0 +1,97 @@
+// emit: typeck
+// A failure while a `comptime` parameter's type is computed has the chain of
+// the call that needed the type (ADR 0136): the signature of the generic
+// function with the arguments before the parameter is a level of it, named as
+// the function without arguments. It is told once, with the chain of the first
+// call, whatever the callers. Each function below is called from one kind of
+// code: a non-generic function (`_plain`), a generic one (`_generic`), a
+// function of a made type (`_made`) and the type of another `comptime`
+// parameter (`_param`), so that no two share a signature. The failures are
+// in the type itself (`t_`), in a length it holds (`l_`) and inside a generic
+// function it calls (`f_`), whose instance is a level of the chain too.
+const Wide: u32 = 4;
+
+fn Pick(comptime k: usize) -> type { u8 }
+
+fn small_plain(comptime k: usize) -> type {
+    let a: usize = 4 / k;
+    u8
+}
+
+fn small_generic(comptime k: usize) -> type {
+    let a: usize = 4 / k;
+    u8
+}
+
+fn small_made(comptime k: usize) -> type {
+    let a: usize = 4 / k;
+    u8
+}
+
+fn small_param(comptime k: usize) -> type {
+    let a: usize = 4 / k;
+    u8
+}
+
+// A failure in the type itself.
+fn t_plain(comptime n: Wide) {}
+fn t_generic(comptime n: Wide) {}
+fn t_made(comptime n: Wide) {}
+fn t_param(comptime n: Wide) -> type { u8 }
+
+// A failure in a length inside the type.
+fn l_plain(comptime m: usize, comptime n: Pick(4 / m)) {}
+fn l_generic(comptime m: usize, comptime n: Pick(4 / m)) {}
+fn l_made(comptime m: usize, comptime n: Pick(4 / m)) {}
+fn l_param(comptime m: usize, comptime n: Pick(4 / m)) -> type { u8 }
+
+// A failure inside a function the type calls.
+fn f_plain(comptime m: usize, comptime n: small_plain(m)) {}
+fn f_generic(comptime m: usize, comptime n: small_generic(m)) {}
+fn f_made(comptime m: usize, comptime n: small_made(m)) {}
+fn f_param(comptime m: usize, comptime n: small_param(m)) -> type { u8 }
+
+// From a generic function: the chain has the instance in it.
+fn from_generic(comptime p: usize) {
+    t_generic(1);
+    l_generic(p, 1);
+    f_generic(p, 1);
+}
+
+// From a function of a made type.
+fn Maker(comptime T: type) -> type {
+    struct {
+        pub fn run() {
+            t_made(1);
+            l_made(0, 1);
+            f_made(0, 1);
+        }
+    }
+}
+
+const Made: type = Maker(u8);
+
+// From the type of another `comptime` parameter: the call written there is
+// an edge from the signature of `host_*`.
+fn host_t(comptime n: t_param(1)) {}
+fn host_l(comptime n: l_param(0, 1)) {}
+fn host_f(comptime n: f_param(0, 1)) {}
+
+fn calls() {
+    t_plain(1);
+    l_plain(0, 1);
+    f_plain(0, 1);
+    from_generic(0);
+    Made::run();
+    host_t(1);
+    host_l(1);
+    host_f(1);
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

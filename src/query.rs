@@ -257,23 +257,75 @@ pub enum ReportScope {
 /// The most instances of generic functions a program may make (ADR 0126).
 const MAX_INSTANCES: usize = 10_000;
 
+/// What computes the type of a `comptime` parameter of a generic function
+/// from the arguments of the `comptime` parameters before it (ADR 0136, "The
+/// signature as a level of a chain"): the function and those arguments. It
+/// is a node of the graph of calls besides the instances, and no instance:
+/// it is never held, counted, compiled or dumped, so it is kept in a table
+/// of its own.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct Signature {
+    fn_id: FnId,
+    args: Vec<InstanceArg>,
+}
+
+/// A [`Signature`], interned.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+struct SignatureId(u32);
+
+/// A node of the graph of calls (ADR 0126, 0136): an instance of a generic
+/// function or a signature.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Node {
+    Instance(InstanceId),
+    Signature(SignatureId),
+}
+
+/// A value kept for each node, by instances and by signatures.
+struct PerNode<T> {
+    instances: Vec<T>,
+    signatures: Vec<T>,
+}
+
+impl<T> std::ops::Index<Node> for PerNode<T> {
+    type Output = T;
+
+    fn index(&self, node: Node) -> &T {
+        match node {
+            Node::Instance(id) => &self.instances[id.0 as usize],
+            Node::Signature(id) => &self.signatures[id.0 as usize],
+        }
+    }
+}
+
+impl<T> std::ops::IndexMut<Node> for PerNode<T> {
+    fn index_mut(&mut self, node: Node) -> &mut T {
+        match node {
+            Node::Instance(id) => &mut self.instances[id.0 as usize],
+            Node::Signature(id) => &mut self.signatures[id.0 as usize],
+        }
+    }
+}
+
 /// A call edge (ADR 0126, "Depth, and the chain of an instance"): a call in a
-/// checked body that names an instance.
+/// checked body that names an instance, or the signature of a `comptime`
+/// parameter whose argument it checks (ADR 0136), or a call in a type that a
+/// signature computes.
 #[derive(Clone, Copy, Debug)]
 struct Edge {
-    /// The instance of a generic function whose code holds the call, or
-    /// `None` for a non-generic item's code.
-    from: Option<InstanceId>,
-    /// The instance the call names.
-    to: InstanceId,
+    /// The instance or signature whose code holds the call, or `None` for a
+    /// non-generic item's code.
+    from: Option<Node>,
+    /// The node the call names.
+    to: Node,
     /// The call.
     at: Span,
 }
 
-/// The shortest path to an instance from a non-generic item: its last edge,
-/// and the call sites of the whole path, outermost first.
+/// The shortest path to a node from a non-generic item: its last edge, and
+/// the call sites of the whole path, outermost first.
 struct Path {
-    from: Option<InstanceId>,
+    from: Option<Node>,
     at: Span,
     sites: Vec<Span>,
 }
@@ -339,8 +391,14 @@ pub struct Queries<'h> {
     /// limit, so its body is not checked until the depths computed from all
     /// the edges release it (ADR 0126).
     held: PerInstance<bool>,
+    /// The signatures made so far, by id, and the id of each (ADR 0136), and
+    /// the provisional depth of each, as for an instance.
+    signatures: Vec<Signature>,
+    signature_ids: HashMap<Signature, SignatureId>,
+    signature_provisional: Vec<u32>,
     /// Every call of a checked body that names an instance of a generic
-    /// function.
+    /// function, or the signature of a `comptime` parameter, and every call
+    /// that a signature's type holds.
     edges: Vec<Edge>,
     /// The instances of generic functions made so far, in total and by
     /// function.
@@ -513,6 +571,9 @@ impl<'h> Queries<'h> {
             own_instances: Vec::new(),
             provisional: PerInstance(Vec::new()),
             held: PerInstance(Vec::new()),
+            signatures: Vec::new(),
+            signature_ids: HashMap::new(),
+            signature_provisional: Vec::new(),
             edges: Vec::new(),
             made: 0,
             made_of: HashMap::new(),
@@ -973,18 +1034,69 @@ impl<'h> Queries<'h> {
         }
     }
 
-    /// The instance of a generic function whose code instance `id` is, or is
-    /// part of; `None` for the code of a non-generic item.
-    fn chain_node(&self, id: InstanceId) -> Option<InstanceId> {
+    /// The node of the graph of calls whose code instance `id` is, or is part
+    /// of: the instance of a generic function, or the signature that a body
+    /// computing the type of a `comptime` parameter belongs to (ADR 0136);
+    /// `None` for the code of a non-generic item, and for a signature that
+    /// no call made, which nothing asks for.
+    fn chain_node(&self, id: InstanceId) -> Option<Node> {
+        let instance = self.instance_def(id);
+        let function = self.hir.fn_(instance.fn_id);
+        if function.signature_args.is_some() {
+            let signature = Signature {
+                fn_id: function.generic_of?,
+                args: instance.args.clone(),
+            };
+            return (self.signature_ids.get(&signature)).map(|&id| Node::Signature(id));
+        }
         self.generic_instance(id)
             .filter(|&whole| self.is_generic_instance(whole))
+            .map(Node::Instance)
     }
 
-    /// The symbol of the instance of a generic function whose code instance
-    /// `id` is, or is part of: what a diagnostic found there is tagged with
-    /// (ADR 0126). `None` for the code of a non-generic item.
+    /// The symbol of the node of a chain, which is what diagnostics found
+    /// there are tagged with and chains are found by (ADR 0126). That of a
+    /// signature is its function's with its arguments and a suffix that no
+    /// instance has.
+    fn node_symbol(&self, node: Node) -> String {
+        match node {
+            Node::Instance(id) => self.instance_symbol(id),
+            Node::Signature(id) => {
+                let signature = &self.signatures[id.0 as usize];
+                format!(
+                    "{}#signature",
+                    self.symbol_of(signature.fn_id, &signature.args)
+                )
+            }
+        }
+    }
+
+    /// How the note of a level of a chain names the node: an instance as it
+    /// is shown, a signature as its function, without arguments (ADR 0136).
+    fn node_name(&self, node: Node) -> String {
+        match node {
+            Node::Instance(id) => self.instance_name(id),
+            Node::Signature(id) => self
+                .hir
+                .fn_(self.signatures[id.0 as usize].fn_id)
+                .path
+                .clone(),
+        }
+    }
+
+    /// The provisional depth of a node (`Queries::provisional`).
+    fn node_provisional(&self, node: Node) -> u32 {
+        match node {
+            Node::Instance(id) => self.provisional[id],
+            Node::Signature(id) => self.signature_provisional[id.0 as usize],
+        }
+    }
+
+    /// The symbol of the node of the chain whose code instance `id` is, or
+    /// is part of: what a diagnostic found there is tagged with (ADR 0126,
+    /// 0136). `None` for the code of a non-generic item.
     pub fn generic_symbol(&self, id: InstanceId) -> Option<String> {
-        self.chain_node(id).map(|node| self.instance_symbol(node))
+        self.chain_node(id).map(|node| self.node_symbol(node))
     }
 
     /// `symbol` if it is the symbol of an instance of a generic function: a
@@ -1026,7 +1138,7 @@ impl<'h> Queries<'h> {
                     self.report_too_many_instances();
                     return None;
                 }
-                let depth = from.map_or(0, |from| self.provisional[from]) + 1;
+                let depth = from.map_or(0, |from| self.node_provisional(from)) + 1;
                 let id = self.intern_instance(instance);
                 self.provisional[id] = depth;
                 self.held[id] = depth > MAX_INSTANCE_DEPTH;
@@ -1035,8 +1147,55 @@ impl<'h> Queries<'h> {
                 id
             }
         };
-        self.edges.push(Edge { from, to: id, at });
+        self.edges.push(Edge {
+            from,
+            to: Node::Instance(id),
+            at,
+        });
         Some(id)
+    }
+
+    /// Runs `f`, which computes the type of the `comptime` parameter of
+    /// `callee` that follows the arguments `args`, as the signature of
+    /// `callee` with them (ADR 0136), for a call at `at` in the code of
+    /// instance `caller`: the signature is made if it is new, the call is an
+    /// edge to it, `args` are the context of `f`, and what `f` reports is
+    /// found in the signature, as what an instance reports is found in it.
+    /// Not limited as instances are: a signature is made by a call whose
+    /// arguments were checked, and holds nothing that is compiled.
+    pub fn in_signature<T>(
+        &mut self,
+        caller: InstanceId,
+        callee: FnId,
+        args: Vec<InstanceArg>,
+        at: Span,
+        f: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let from = self.chain_node(caller);
+        let signature = Signature {
+            fn_id: callee,
+            args: args.clone(),
+        };
+        let id = match self.signature_ids.get(&signature) {
+            Some(&id) => id,
+            None => {
+                let depth = from.map_or(0, |from| self.node_provisional(from)) + 1;
+                let id = SignatureId(self.signatures.len() as u32);
+                self.signatures.push(signature.clone());
+                self.signature_ids.insert(signature, id);
+                self.signature_provisional.push(depth);
+                id
+            }
+        };
+        self.edges.push(Edge {
+            from,
+            to: Node::Signature(id),
+            at,
+        });
+        let before = self.diags.len();
+        let result = self.with_args(args, f);
+        self.annotate_node(before, Node::Signature(id), callee);
+        result
     }
 
     /// `ty::too-many-instances`, once: a program that makes more than
@@ -1066,21 +1225,27 @@ impl<'h> Queries<'h> {
     /// the path takes the one whose call site comes first, then the one whose
     /// source has the path that comes first, so that no tie depends on the
     /// order the edges were met in. `None` for an instance no edge reaches.
-    fn shortest_paths(&self) -> Vec<Option<Path>> {
-        let mut paths: Vec<Option<Path>> = self.fn_instances.iter().map(|_| None).collect();
-        let mut leaving: Vec<Vec<usize>> = vec![Vec::new(); self.fn_instances.len()];
+    fn shortest_paths(&self) -> PerNode<Option<Path>> {
+        let mut paths = PerNode {
+            instances: self.fn_instances.iter().map(|_| None).collect::<Vec<_>>(),
+            signatures: self.signatures.iter().map(|_| None).collect::<Vec<_>>(),
+        };
+        let mut leaving = PerNode {
+            instances: vec![Vec::new(); self.fn_instances.len()],
+            signatures: vec![Vec::new(); self.signatures.len()],
+        };
         let mut level: Vec<usize> = Vec::new();
         for (index, edge) in self.edges.iter().enumerate() {
             match edge.from {
-                Some(from) => leaving[from.0 as usize].push(index),
+                Some(from) => leaving[from].push(index),
                 None => level.push(index),
             }
         }
         while !level.is_empty() {
-            let mut best: HashMap<InstanceId, usize> = HashMap::new();
+            let mut best: HashMap<Node, usize> = HashMap::new();
             for &index in &level {
                 let to = self.edges[index].to;
-                if paths[to.0 as usize].is_some() {
+                if paths[to].is_some() {
                     continue;
                 }
                 let better = best
@@ -1095,10 +1260,10 @@ impl<'h> Queries<'h> {
                 let edge = self.edges[index];
                 let mut sites = edge
                     .from
-                    .and_then(|from| paths[from.0 as usize].as_ref())
+                    .and_then(|from| paths[from].as_ref())
                     .map_or_else(Vec::new, |path| path.sites.clone());
                 sites.push(edge.at);
-                paths[to.0 as usize] = Some(Path {
+                paths[to] = Some(Path {
                     from: edge.from,
                     at: edge.at,
                     sites,
@@ -1106,19 +1271,19 @@ impl<'h> Queries<'h> {
                 reached.push(to);
             }
             level = (reached.iter())
-                .flat_map(|to| leaving[to.0 as usize].iter().copied())
+                .flat_map(|&to| leaving[to].iter().copied())
                 .collect();
         }
         paths
     }
 
     /// Whether edge `a` is a better last edge of a shortest path than `b`,
-    /// both into the same instance from the same level.
-    fn edge_precedes(&self, paths: &[Option<Path>], a: usize, b: usize) -> bool {
+    /// both into the same node from the same level.
+    fn edge_precedes(&self, paths: &PerNode<Option<Path>>, a: usize, b: usize) -> bool {
         let (a, b) = (self.edges[a], self.edges[b]);
         let sites = |edge: Edge| -> &[Span] {
             (edge.from)
-                .and_then(|from| paths[from.0 as usize].as_ref())
+                .and_then(|from| paths[from].as_ref())
                 .map_or(&[], |path| path.sites.as_slice())
         };
         (a.at.file, a.at.lo)
@@ -1133,7 +1298,7 @@ impl<'h> Queries<'h> {
     fn release_held(&mut self) -> Vec<InstanceId> {
         let paths = self.shortest_paths();
         let mut released = Vec::new();
-        for (index, path) in paths.iter().enumerate() {
+        for (index, path) in paths.instances.iter().enumerate() {
             let id = InstanceId(index as u32);
             let Some(path) = path else { continue };
             if self.held[id] && path.sites.len() as u32 <= MAX_INSTANCE_DEPTH {
@@ -1148,11 +1313,11 @@ impl<'h> Queries<'h> {
     /// What is left to do when nothing is left to check (ADR 0126): the
     /// instances still held are `ty::instantiation-depth`; those never
     /// checked, held or cut off by the limit, count as having failed; and the
-    /// chains of the instances are given to the diagnostics, whose final pass
-    /// adds them and orders the diagnostics of instances.
+    /// chains of the instances and signatures are given to the diagnostics,
+    /// whose final pass adds them and orders the diagnostics of instances.
     fn conclude_instances(&mut self) {
         let paths = self.shortest_paths();
-        for (index, path) in paths.iter().enumerate() {
+        for (index, path) in paths.instances.iter().enumerate() {
             let id = InstanceId(index as u32);
             let Some(path) = path else { continue };
             if !self.held[id] {
@@ -1166,7 +1331,7 @@ impl<'h> Queries<'h> {
             .label(path.at, format!("this call makes `{name}`"))
             .help("instances may call others only to a fixed depth, which catches a function that instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }` does (ADR 0028, 0126)");
             if let Some(from) = path.from {
-                diag = diag.in_instance(self.instance_symbol(from));
+                diag = diag.in_instance(self.node_symbol(from));
             }
             self.diags.push(diag);
         }
@@ -1180,28 +1345,38 @@ impl<'h> Queries<'h> {
                 self.bodies[id] = State::Done(None);
             }
         }
-        // One note for each instance of a chain, made once.
-        let levels: Vec<Option<Arc<str>>> = (paths.iter().enumerate())
-            .map(|(index, path)| {
-                let path = path.as_ref()?;
-                let name = self.instance_name(InstanceId(index as u32));
-                Some(Arc::from(self.call_note(&name, path.at)))
-            })
-            .collect();
+        // One note for each node of a chain, made once.
+        let note = |node: Node, path: &Option<Path>| -> Option<Arc<str>> {
+            let path = path.as_ref()?;
+            Some(Arc::from(self.call_note(&self.node_name(node), path.at)))
+        };
+        let levels = PerNode {
+            instances: (paths.instances.iter().enumerate())
+                .map(|(index, path)| note(Node::Instance(InstanceId(index as u32)), path))
+                .collect::<Vec<_>>(),
+            signatures: (paths.signatures.iter().enumerate())
+                .map(|(index, path)| note(Node::Signature(SignatureId(index as u32)), path))
+                .collect::<Vec<_>>(),
+        };
+        let nodes = (0..self.fn_instances.len())
+            .map(|index| Node::Instance(InstanceId(index as u32)))
+            .chain(
+                (0..self.signatures.len()).map(|index| Node::Signature(SignatureId(index as u32))),
+            );
         let mut chains = Chains::default();
-        for (index, path) in paths.iter().enumerate() {
-            let Some(path) = path else { continue };
+        for node in nodes {
+            let Some(path) = &paths[node] else { continue };
             let mut notes = Vec::new();
-            let mut at = Some(InstanceId(index as u32));
+            let mut at = Some(node);
             while let Some(level) = at {
-                let Some(own) = &paths[level.0 as usize] else {
+                let Some(own) = &paths[level] else {
                     break;
                 };
-                notes.extend(levels[level.0 as usize].clone());
+                notes.extend(levels[level].clone());
                 at = own.from;
             }
             chains.insert(
-                self.instance_symbol(InstanceId(index as u32)),
+                self.node_symbol(node),
                 Chain::new(notes, path.sites.clone()),
             );
         }
@@ -1220,14 +1395,26 @@ impl<'h> Queries<'h> {
     /// the code of the generic function instance `id` is, or is part of, were
     /// found in that instance (ADR 0126). A diagnostic of another instance,
     /// already tagged, is left alone.
+    ///
+    /// Code that computes the type of a `comptime` parameter is part of its
+    /// signature, which is found in it instead (ADR 0136).
     pub fn annotate(&mut self, before: usize, id: InstanceId) {
         if self.diags.len() == before {
             return;
         }
-        let Some(symbol) = self.generic_symbol(id) else {
+        let Some(node) = self.chain_node(id) else {
             return;
         };
-        let span = self.hir.fn_(self.generic_function(id)).span;
+        self.annotate_node(before, node, self.generic_function(id));
+    }
+
+    /// [`Queries::annotate`] for `node`, a node of the function `generic`.
+    fn annotate_node(&mut self, before: usize, node: Node, generic: FnId) {
+        if self.diags.len() == before {
+            return;
+        }
+        let symbol = self.node_symbol(node);
+        let span = self.hir.fn_(generic).span;
         self.diags.tag(before, span, &symbol);
     }
 

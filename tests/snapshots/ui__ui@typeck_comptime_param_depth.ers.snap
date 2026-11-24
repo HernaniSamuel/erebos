@@ -1,0 +1,320 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_comptime_param_depth.ers
+---
+--- errors ---
+ty::instantiation-depth
+
+  × `exact_mark(63)` is more than 64 instances deep
+    ╭─[typeck_comptime_param_depth.ers:27:48]
+ 26 │ 
+ 27 │ fn exact_ring(comptime N: usize, comptime tag: exact_mark(N)) {
+    ·                                                ──────┬──────
+    ·                                                      ╰── this call makes `exact_mark(63)`
+ 28 │     exact_ring((N + 1) % 64, 0);
+    ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `exact_ring`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(62, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(61, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(60, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(59, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(58, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(57, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(56, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(55, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(54, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(53, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(52, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(51, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(50, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(49, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(48, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(47, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(46, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(45, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(44, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(43, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(42, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(41, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(40, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(39, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(38, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(37, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(36, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(35, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(34, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(33, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(32, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(31, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(30, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(29, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(28, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(27, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(26, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(25, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(24, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(23, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(22, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(21, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(20, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(19, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(18, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(17, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(16, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(15, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(14, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(13, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(12, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(11, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(10, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(9, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(8, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(7, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(6, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(5, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(4, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(3, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(2, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(1, 0)`, called at typeck_comptime_param_depth.ers:28:5
+  in `exact_ring(0, 0)`, called at typeck_comptime_param_depth.ers:39:5
+ty::instantiation-depth
+
+  × `long_mark(63)` is more than 64 instances deep
+    ╭─[typeck_comptime_param_depth.ers:33:47]
+ 32 │ 
+ 33 │ fn long_ring(comptime N: usize, comptime tag: long_mark(N)) {
+    ·                                               ──────┬─────
+    ·                                                     ╰── this call makes `long_mark(63)`
+ 34 │     long_ring((N + 1) % 65, 0);
+    ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `long_ring`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(62, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(61, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(60, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(59, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(58, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(57, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(56, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(55, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(54, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(53, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(52, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(51, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(50, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(49, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(48, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(47, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(46, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(45, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(44, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(43, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(42, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(41, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(40, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(39, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(38, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(37, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(36, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(35, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(34, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(33, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(32, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(31, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(30, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(29, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(28, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(27, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(26, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(25, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(24, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(23, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(22, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(21, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(20, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(19, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(18, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(17, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(16, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(15, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(14, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(13, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(12, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(11, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(10, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(9, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(8, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(7, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(6, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(5, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(4, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(3, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(2, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(1, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(0, 0)`, called at typeck_comptime_param_depth.ers:40:5
+ty::instantiation-depth
+
+  × `long_mark(64)` is more than 64 instances deep
+    ╭─[typeck_comptime_param_depth.ers:33:47]
+ 32 │ 
+ 33 │ fn long_ring(comptime N: usize, comptime tag: long_mark(N)) {
+    ·                                               ──────┬─────
+    ·                                                     ╰── this call makes `long_mark(64)`
+ 34 │     long_ring((N + 1) % 65, 0);
+    ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `long_ring`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(63, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(62, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(61, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(60, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(59, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(58, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(57, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(56, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(55, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(54, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(53, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(52, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(51, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(50, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(49, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(48, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(47, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(46, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(45, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(44, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(43, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(42, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(41, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(40, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(39, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(38, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(37, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(36, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(35, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(34, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(33, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(32, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(31, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(30, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(29, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(28, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(27, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(26, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(25, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(24, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(23, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(22, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(21, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(20, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(19, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(18, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(17, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(16, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(15, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(14, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(13, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(12, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(11, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(10, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(9, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(8, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(7, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(6, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(5, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(4, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(3, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(2, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(1, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(0, 0)`, called at typeck_comptime_param_depth.ers:40:5
+ty::instantiation-depth
+
+  × `long_ring(64, 0)` is more than 64 instances deep
+    ╭─[typeck_comptime_param_depth.ers:34:5]
+ 33 │ fn long_ring(comptime N: usize, comptime tag: long_mark(N)) {
+ 34 │     long_ring((N + 1) % 65, 0);
+    ·     ─────────────┬────────────
+    ·                  ╰── this call makes `long_ring(64, 0)`
+ 35 │ }
+    ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `long_ring(63, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(62, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(61, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(60, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(59, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(58, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(57, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(56, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(55, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(54, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(53, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(52, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(51, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(50, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(49, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(48, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(47, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(46, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(45, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(44, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(43, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(42, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(41, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(40, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(39, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(38, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(37, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(36, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(35, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(34, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(33, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(32, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(31, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(30, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(29, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(28, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(27, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(26, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(25, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(24, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(23, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(22, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(21, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(20, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(19, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(18, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(17, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(16, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(15, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(14, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(13, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(12, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(11, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(10, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(9, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(8, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(7, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(6, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(5, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(4, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(3, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(2, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(1, 0)`, called at typeck_comptime_param_depth.ers:34:5
+  in `long_ring(0, 0)`, called at typeck_comptime_param_depth.ers:40:5

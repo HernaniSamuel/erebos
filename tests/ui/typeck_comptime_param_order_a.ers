@@ -1,0 +1,25 @@
+// emit: typeck
+// The signature of `g` with `m = 0` computes the type of `n`, which fails,
+// and is reached from two generic functions at one depth. The failure is told
+// once, with the chain of the call that comes first in the source, whichever of
+// the two calls is checked first: `typeck_comptime_param_order_b.ers` is this
+// program with the calls in `run` swapped (`tests/ui.rs` compares the two).
+fn Pick(comptime k: usize) -> type { u8 }
+
+fn g(comptime m: usize, comptime n: Pick(4 / m)) {}
+
+fn first(comptime p: usize) {
+    g(p, 1);
+}
+
+fn second(comptime p: usize) {
+    g(p, 1);
+}
+
+fn run() {
+    first(0);
+    second(0);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

@@ -1,0 +1,80 @@
+// emit: typeck
+// What goes wrong in the type of a `comptime` parameter is reported when a
+// call needs the type, once for the signature, with the chain of the first
+// call (ADR 0136). The functions called by nothing, in the second half, have
+// the same types and report nothing: only name resolution looks at them.
+const Zero: usize = 0;
+const Wide: u32 = 4;
+const K: usize = 3;
+const Loop: type = Through(0);
+
+enum Mode: u8 {
+    Slow = 0,
+    Fast = 1,
+}
+
+struct Pair {
+    a: u8,
+    b: u8,
+}
+
+fn Count() -> u32 { 3 }
+
+fn Id(comptime T: type) -> type { T }
+
+fn Len(comptime n: usize) -> type { [u8; 4 / n] }
+
+fn Both() -> type { Pair }
+
+fn Boom() -> type {
+    assert(false);
+    u8
+}
+
+// A constant and a call that are not of type `type`.
+fn not_type_constant(comptime n: Wide) {}
+fn not_type_call(comptime n: Count()) {}
+
+// A type with no value to make an instance from.
+fn array_type(comptime n: [u8; K]) {}
+fn struct_type(comptime n: Both()) {}
+
+// A type that fails to evaluate: in a length it holds, in a length of a
+// generic function it calls, and in a function it calls that is no instance.
+fn fails_in_length(comptime n: Id([u8; 4 / Zero])) {}
+fn fails_in_call(comptime m: usize, comptime n: Len(m)) {}
+fn fails_in_function(comptime n: Boom()) {}
+
+// A type that needs itself: directly, and through a constant.
+fn Rec(comptime n: Rec(0)) -> type { u8 }
+fn Through(comptime n: Loop) -> type { u8 }
+
+fn calls() {
+    not_type_constant(1);
+    not_type_call(1);
+    array_type([1, 2, 3]);
+    struct_type(Pair { a: 1, b: 2 });
+    fails_in_length(1);
+    fails_in_call(0, 1);
+    fails_in_function(1);
+    Rec(0);
+    Through(0);
+}
+
+// The same functions, called by nothing.
+fn silent_not_type_constant(comptime n: Wide) {}
+fn silent_not_type_call(comptime n: Count()) {}
+fn silent_array_type(comptime n: [u8; K]) {}
+fn silent_struct_type(comptime n: Both()) {}
+fn silent_fails_in_length(comptime n: Id([u8; 4 / Zero])) {}
+fn silent_fails_in_call(comptime m: usize, comptime n: Len(m)) {}
+fn silent_fails_in_function(comptime n: Boom()) {}
+fn SilentRec(comptime n: SilentRec(0)) -> type { u8 }
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

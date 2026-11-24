@@ -1762,9 +1762,11 @@ struct Block {
     /// It is the body of a naked function, which is one `asm` expression and
     /// nothing else (ADR 0079): a statement added to it is its own error.
     naked: bool,
-    /// It is the body of a function with `comptime` parameters, which is
-    /// checked in the instances a program makes and not otherwise (ADR 0126): a
-    /// statement added to one that nothing instantiates is never checked.
+    /// It is the body of a function with `comptime` parameters, or of one
+    /// written inside another function's body, in a made type (ADR 0130),
+    /// which is checked in the instances a program makes and not otherwise
+    /// (ADR 0126): a statement added to one that nothing instantiates is never
+    /// checked.
     generic: bool,
 }
 
@@ -1872,7 +1874,9 @@ fn statement_boundaries(text: &str) -> Vec<usize> {
                     maybe_unchecked: !function && names_a_constant(&header),
                     dead: false,
                     naked: function && header.contains("#[naked]"),
-                    generic: function && header_words(&header).any(|w| w == "comptime"),
+                    generic: function
+                        && (header_words(&header).any(|w| w == "comptime")
+                            || stack.iter().any(|b| b.function)),
                 });
                 code.push(c);
                 header.clear();

@@ -127,8 +127,17 @@ impl Checker<'_, '_> {
             // which keeps their arguments quiet.
             let declared = if failed {
                 Ty::Error
+            } else if param.ty.is_normal() {
+                // Nothing is computed, so nothing is found in it.
+                param.ty
             } else {
-                self.q.with_args(values.clone(), |q| q.normalize(param.ty))
+                // The type is computed by the signature of the call, which
+                // this call is an edge to, whether it computes the type now
+                // or did for an earlier call (ADR 0136).
+                self.q
+                    .in_signature(self.instance, callee, values.clone(), expr.span, |q| {
+                        q.normalize(param.ty)
+                    })
             };
             if declared != Ty::Error && !comptime_type_allowed(declared) {
                 self.comptime_parameter_type(expr, target, param.span, declared);

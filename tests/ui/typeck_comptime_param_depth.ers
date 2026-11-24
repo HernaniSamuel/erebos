@@ -1,0 +1,44 @@
+// emit: typeck
+// A call in the type of a `comptime` parameter makes instances as deep as the
+// same call in the instance's body: the signature that computes the type is a
+// level of the chain, at the depth of the instance its call makes (ADR 0126,
+// 0136). Each ring below has instances `ring(0)`, `ring(1)`, ... that call the
+// next, at depths 1, 2, ..., and the type of the parameter `tag` names a
+// generic function, `mark(N)`, whose instance is one level deeper than the
+// signature of `ring(N)`, which is at the depth of `ring(N)`.
+//
+// - `short_ring` has 63 instances, the deepest at depth 63: its last `mark` is
+//   at depth 64, within the limit.
+// - `exact_ring` has 64: its last instance is at depth 64, within the limit,
+//   and its last `mark` is at depth 65, `ty::instantiation-depth`.
+// - `long_ring` has 65: its last instance is at depth 65,
+//   `ty::instantiation-depth`,
+//   and so are its last two `mark`s, at depths 65 and 66; the signature of the
+//   last instance, at depth 65, is past the limit too, and is never reported
+//   itself.
+fn short_mark(comptime N: usize) -> type { u8 }
+
+fn short_ring(comptime N: usize, comptime tag: short_mark(N)) {
+    short_ring((N + 1) % 63, 0);
+}
+
+fn exact_mark(comptime N: usize) -> type { u8 }
+
+fn exact_ring(comptime N: usize, comptime tag: exact_mark(N)) {
+    exact_ring((N + 1) % 64, 0);
+}
+
+fn long_mark(comptime N: usize) -> type { u8 }
+
+fn long_ring(comptime N: usize, comptime tag: long_mark(N)) {
+    long_ring((N + 1) % 65, 0);
+}
+
+fn start() {
+    short_ring(0, 0);
+    exact_ring(0, 0);
+    long_ring(0, 0);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

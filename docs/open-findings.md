@@ -419,7 +419,10 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   `g(f(N + 1))` with `fn g(comptime N: usize) -> usize { N }`; `fn F(comptime N:
   usize) -> type { let x: F(N + 1) = 0; u8 }`; and `fn F(comptime N: usize,
   comptime x: F(N + 1, 0)) -> type { u8 }`. The members of made types have a
-  limit of their own (ADR 0129). A decision of M6.4 (roadmap, pending decisions).
+  limit of their own (ADR 0129). The last one calls its own function with a new
+  argument in a `comptime` parameter's type, which makes signatures and no
+  instance, so neither the depth limit nor the limit on instances (ADR 0126,
+  0136) stops it. A decision of M6.4 (roadmap, pending decisions).
   (Found while planning M6.2-comptime-type-param)
 - `Queries::generic_symbol_named` scans every instance on each evaluation
   failure, so it costs O(instances), up to 10,000 of them. (M6.1, step 5)
@@ -793,6 +796,12 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   the low compare word to 0xFFFF_FFFF first), or make the divisor not depend on
   exactly one tick. The other `stack_measured_*` programs were not checked for
   the same race. (M6.2 step 18)
+- `tests/rejected.rs` (`statement_boundaries`) no longer injects into any
+  function written in a made type, since an error injected into one that no
+  instance makes is never checked. The injection could reach the instantiated
+  ones: the base program says which are called, and a statement injected there is
+  checked. Coverage of `injected_errors_are_rejected` is lower until it does.
+  (M6.2-comptime-type-param)
 
 ## Docs
 

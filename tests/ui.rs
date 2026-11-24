@@ -97,6 +97,38 @@ fn the_order_of_items_changes_no_diagnostic_of_an_instance() {
     assert_eq!(a, b);
 }
 
+/// What a signature reports is the same whichever call reaches it first
+/// (ADR 0136): `typeck_comptime_param_order_a.ers` and `_b.ers` call two
+/// generic functions that both call `g`, in the two orders. The failure in the
+/// type of `g`'s `comptime` parameter is told once, with the chain through the
+/// call that comes first in the source, `first(0)`; the output is the same but
+/// for the file name and the lines and columns of the calls in the notes.
+#[test]
+fn the_order_of_callers_changes_no_diagnostic_of_a_signature() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ui");
+    let read = |name: &str| {
+        let output = compile(&dir.join(format!("typeck_comptime_param_order_{name}.ers")));
+        output
+            .replace(
+                &format!("typeck_comptime_param_order_{name}"),
+                "typeck_comptime_param_order",
+            )
+            .lines()
+            .map(|line| line.find("called at ").map_or(line, |at| &line[..at]))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let (a, b) = (read("a"), read("b"));
+    assert!(a.contains("--- errors ---"), "{a}");
+    assert_eq!(a.matches("× division by zero").count(), 1, "{a}");
+    assert_eq!(a.matches("in `g`").count(), 1, "{a}");
+    assert!(
+        a.contains("in `first(0)`") && !a.contains("in `second(0)`"),
+        "{a}"
+    );
+    assert_eq!(a, b);
+}
+
 /// Conditions of `#[copy]` that ask each other are one `ty::cycle`, named at the
 /// condition written first, whichever was asked first (ADR 0131):
 /// `typeck_copy_cond_cycle_a.ers` and `_b.ers` hold the same items with two
