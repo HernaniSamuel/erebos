@@ -945,28 +945,17 @@ ADRs:
     expressions and type positions; variants of made enums shown as `.V`). Its
     plan is `.claude/plans/M6.3.md`.
   - M6.4b: `compile_error` (ADR 0031), under `if comptime` (ADR 0124); which
-    queries on types exist and what they answer.
-  - M6.4a: whether a finite chain of made types whose members force each
-    other's (`[u8; size_of(Ring(T, N + 1))]` stopped by `if comptime`) may be
-    accepted or rejected by the 64-deep nesting limit of ADR 0129 depending on
-    which type is asked first. In M6.2 a chain through one maker is endless,
-    and the only order-dependent case is a finite chain through more than 64
-    makers, which ADR 0129 accepts as a known exception (deferred from the M6.2
-    plan review).
-  - M6.4a: a limit on compile-time evaluations nested inside each other. Nothing
-    stops an evaluation that forces another one that forces another, each with
-    new arguments: `fn f(comptime N: usize) -> usize { comptime f(N + 1) }`, a
-    length `[u8; f(N + 1)]`, an argument `g(f(N + 1))`, a `let x: F(N + 1)` in a
-    type function and a parameter of type `F(N + 1, 0)` (ADR 0136) overflow the
-    compiler's stack (an entry of `docs/open-findings.md`). ADR 0126's depth
-    stops none of them, since a held instance that an evaluation calls is
-    forced; ADR 0129's 64 nested computations of members are the precedent, and
-    the question above about order is the same one.
-  - M6.4a: a type refused because its instance is held stays failed if the
-    instance is released later (an entry of `docs/open-findings.md`). Finite
-    chains through one maker, which show these cases in ordinary programs, come
-    with `if comptime` in M6.4b. M6.4 was split in two on 2026-11-23, M6.2 having
-    grown too large; ADRs and findings written before say M6.4.
+    queries on types exist and what they answer. Also whether signatures (ADR
+    0136) need a limit on their number: ADR 0141 limits a chain of them, not a
+    finite tree stopped by `if comptime`.
+  - M6.4a: settled by ADR 0141 (nesting of compile-time evaluations: a limit of
+    256 on the height of an evaluation in the graph of what needs what, the same
+    whatever the order of the items, in place of ADR 0129's 64 nested members;
+    `eval::nesting-depth`) and 0142 (holding an instance only delays, so no type
+    stays failed for it; only the first instance past the depth is reported).
+    Finite chains through one maker come with `if comptime` in M6.4b. M6.4 was
+    split in two on 2026-11-23, M6.2 having grown too large; ADRs and findings
+    written before say M6.4. Its plan is `.claude/plans/M6.4a.md`.
   - M6.5: requirements on type arguments (ADR 0027). The direction discussed,
     which ADR 0124 keeps: a requirement is a `comptime` function returning
     `bool`, named in the signature (as `where is_bus(B)`) and checked at each

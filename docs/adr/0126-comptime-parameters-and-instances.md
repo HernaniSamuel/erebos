@@ -1,6 +1,6 @@
 # 0126. `comptime` parameters and instances
 
-- Status: Accepted; amended by 0129 (a symbol spelling for made types), 0130 (instances of functions of a made type), 0136 (types of the parameters, order of a call, the signature as a level of a chain), 0139 (instances of `Option` and `Result` are no level of a chain, nor counted)
+- Status: Accepted; amended by 0129 (a symbol spelling for made types), 0130 (instances of functions of a made type), 0136 (types of the parameters, order of a call, the signature as a level of a chain), 0139 (instances of `Option` and `Result` are no level of a chain, nor counted), 0141 (the evaluations that force a held instance are bounded by the height), 0142 (which instances past the depth are reported)
 - Date: 2026-11-17
 - Revised: 2026-11-18, while building step 5 of the M6.1 plan: a held instance
   that a compile-time evaluation forces is checked and keeps its diagnostics

@@ -1,6 +1,6 @@
 # 0136. Types of the parameters of a generic function
 
-- Status: Accepted
+- Status: Accepted; amended by 0141 (the question its Consequences leave open)
 - Date: 2026-11-23
 - Amends: 0126 (when the type of each parameter is computed; the order in which
   a call checks its arguments; the signature as a level of a chain; what the

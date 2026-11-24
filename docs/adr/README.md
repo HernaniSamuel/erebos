@@ -57,7 +57,7 @@ Do not write one for local implementation details that the code already explains
 | 0025 | [Aggregates across calls on riscv32](0025-aggregates-across-calls.md) | Accepted, amended by 0031, 0039, 0059 |
 | 0026 | [External functions](0026-external-functions.md) | Accepted, amended by 0051, 0119, 0122 |
 | 0027 | [Compile-time execution (comptime)](0027-compile-time-execution.md) | Accepted, amended by 0030, 0124 |
-| 0028 | [On-demand type checking and evaluation](0028-on-demand-compilation.md) | Accepted, amended by 0033, 0123, 0126 |
+| 0028 | [On-demand type checking and evaluation](0028-on-demand-compilation.md) | Accepted, amended by 0033, 0123, 0126, 0141 |
 | 0029 | [Constants and comptime expressions](0029-constants-and-comptime-syntax.md) | Accepted, amended by 0030, 0031, 0034, 0049, 0131 |
 | 0030 | [Statics and startup initialization](0030-statics-and-startup-initialization.md) | Accepted, amended by 0034, 0051, 0057, 0074, 0083, 0085, 0086 |
 | 0031 | [Byte strings and slices](0031-byte-strings-and-slices.md) | Accepted, amended by 0053, 0108, 0116 |
@@ -155,18 +155,20 @@ Do not write one for local implementation details that the code already explains
 | 0123 | [The stack bound](0123-the-stack-bound.md) | Accepted |
 | 0124 | [Generics in the Zig model: the plan for M6](0124-generics-in-the-zig-model.md) | Accepted |
 | 0125 | [Types as values](0125-types-as-values.md) | Accepted, amended by 0128, 0139, 0140 |
-| 0126 | [`comptime` parameters and instances](0126-comptime-parameters-and-instances.md) | Accepted, amended by 0129, 0130, 0136, 0139 |
+| 0126 | [`comptime` parameters and instances](0126-comptime-parameters-and-instances.md) | Accepted, amended by 0129, 0130, 0136, 0139, 0141, 0142 |
 | 0127 | [`unsafe` in generic bodies](0127-unsafe-in-generic-bodies.md) | Accepted |
 | 0128 | [Depth of the types built at compile time](0128-depth-of-the-types-built-at-compile-time.md) | Accepted, amended by 0129, 0133 |
-| 0129 | [Types made by functions](0129-types-made-by-functions.md) | Accepted, amended by 0139 |
+| 0129 | [Types made by functions](0129-types-made-by-functions.md) | Accepted, amended by 0139, 0141, 0142 |
 | 0130 | [Functions of a made type, and paths through type values](0130-functions-of-a-made-type-and-paths-through-type-values.md) | Accepted, amended by 0137, 0140 |
 | 0131 | [Copy computed at compile time: `#[copy(cond)]` and `is_copy`](0131-copy-computed-at-compile-time.md) | Accepted, amended by 0138 |
 | 0132 | [References as type arguments](0132-references-as-type-arguments.md) | Accepted, amended by 0136 |
 | 0133 | [Size of the types built at compile time](0133-size-of-the-types-built-at-compile-time.md) | Accepted |
 | 0134 | [Pointers to types that reach a failed value stay erroneous](0134-pointers-to-failed-types-stay-erroneous.md) | Accepted |
 | 0135 | [`comptime` expressions in run-time bodies exempt nothing from ADR 0120](0135-comptime-expressions-exempt-nothing-from-recursion.md) | Accepted |
-| 0136 | [Types of the parameters of a generic function](0136-types-of-the-parameters-of-a-generic-function.md) | Accepted |
+| 0136 | [Types of the parameters of a generic function](0136-types-of-the-parameters-of-a-generic-function.md) | Accepted, amended by 0141 |
 | 0137 | [Paths through type values need `type` written](0137-paths-through-type-values-need-type-written.md) | Accepted |
 | 0138 | [`!` as a payload type: variants without a value](0138-never-as-a-payload-type.md) | Accepted |
 | 0139 | [`Option` and `Result` defined in `core`](0139-option-and-result-in-core.md) | Accepted |
 | 0140 | [Paths through a call that gives a type](0140-paths-through-a-call-that-gives-a-type.md) | Accepted |
+| 0141 | [Nesting of compile-time evaluations](0141-nesting-of-compile-time-evaluations.md) | Accepted |
+| 0142 | [Instances past the depth, and the members of their types](0142-instances-past-the-depth.md) | Accepted |
