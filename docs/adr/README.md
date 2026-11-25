@@ -57,7 +57,7 @@ Do not write one for local implementation details that the code already explains
 | 0025 | [Aggregates across calls on riscv32](0025-aggregates-across-calls.md) | Accepted, amended by 0031, 0039, 0059 |
 | 0026 | [External functions](0026-external-functions.md) | Accepted, amended by 0051, 0119, 0122 |
 | 0027 | [Compile-time execution (comptime)](0027-compile-time-execution.md) | Accepted, amended by 0030, 0124 |
-| 0028 | [On-demand type checking and evaluation](0028-on-demand-compilation.md) | Accepted, amended by 0033, 0123, 0126, 0141 |
+| 0028 | [On-demand type checking and evaluation](0028-on-demand-compilation.md) | Accepted, amended by 0033, 0123, 0126, 0141, 0143 |
 | 0029 | [Constants and comptime expressions](0029-constants-and-comptime-syntax.md) | Accepted, amended by 0030, 0031, 0034, 0049, 0131 |
 | 0030 | [Statics and startup initialization](0030-statics-and-startup-initialization.md) | Accepted, amended by 0034, 0051, 0057, 0074, 0083, 0085, 0086 |
 | 0031 | [Byte strings and slices](0031-byte-strings-and-slices.md) | Accepted, amended by 0053, 0108, 0116 |
@@ -78,7 +78,7 @@ Do not write one for local implementation details that the code already explains
 | 0046 | [The `?` operator](0046-the-question-mark-operator.md) | Accepted, amended by 0138 |
 | 0047 | [Zero-sized payloads have an offset](0047-zero-sized-payloads-have-an-offset.md) | Accepted |
 | 0048 | [Types with a failed length or alignment are erroneous](0048-types-with-a-failed-length-or-alignment-are-erroneous.md) | Accepted, amended by 0055, 0058, 0059, 0064, 0131 |
-| 0049 | [Modules and paths](0049-modules-and-paths.md) | Accepted, amended by 0113, 0130, 0131 |
+| 0049 | [Modules and paths](0049-modules-and-paths.md) | Accepted, amended by 0113, 0130, 0131, 0144, 0145 |
 | 0050 | [Visibility](0050-visibility.md) | Accepted, amended by 0054, 0059, 0113 |
 | 0051 | [Symbol names](0051-symbol-names.md) | Accepted, amended by 0113 |
 | 0052 | [The `core` module](0052-the-core-module.md) | Accepted, amended by 0056, 0080, 0083, 0084, 0086, 0139 |
@@ -155,8 +155,8 @@ Do not write one for local implementation details that the code already explains
 | 0123 | [The stack bound](0123-the-stack-bound.md) | Accepted |
 | 0124 | [Generics in the Zig model: the plan for M6](0124-generics-in-the-zig-model.md) | Accepted |
 | 0125 | [Types as values](0125-types-as-values.md) | Accepted, amended by 0128, 0139, 0140 |
-| 0126 | [`comptime` parameters and instances](0126-comptime-parameters-and-instances.md) | Accepted, amended by 0129, 0130, 0136, 0139, 0141, 0142 |
-| 0127 | [`unsafe` in generic bodies](0127-unsafe-in-generic-bodies.md) | Accepted |
+| 0126 | [`comptime` parameters and instances](0126-comptime-parameters-and-instances.md) | Accepted, amended by 0129, 0130, 0136, 0139, 0141, 0142, 0143, 0146 |
+| 0127 | [`unsafe` in generic bodies](0127-unsafe-in-generic-bodies.md) | Accepted, amended by 0143 |
 | 0128 | [Depth of the types built at compile time](0128-depth-of-the-types-built-at-compile-time.md) | Accepted, amended by 0129, 0133 |
 | 0129 | [Types made by functions](0129-types-made-by-functions.md) | Accepted, amended by 0139, 0141, 0142 |
 | 0130 | [Functions of a made type, and paths through type values](0130-functions-of-a-made-type-and-paths-through-type-values.md) | Accepted, amended by 0137, 0140 |
@@ -165,10 +165,14 @@ Do not write one for local implementation details that the code already explains
 | 0133 | [Size of the types built at compile time](0133-size-of-the-types-built-at-compile-time.md) | Accepted |
 | 0134 | [Pointers to types that reach a failed value stay erroneous](0134-pointers-to-failed-types-stay-erroneous.md) | Accepted |
 | 0135 | [`comptime` expressions in run-time bodies exempt nothing from ADR 0120](0135-comptime-expressions-exempt-nothing-from-recursion.md) | Accepted |
-| 0136 | [Types of the parameters of a generic function](0136-types-of-the-parameters-of-a-generic-function.md) | Accepted, amended by 0141 |
+| 0136 | [Types of the parameters of a generic function](0136-types-of-the-parameters-of-a-generic-function.md) | Accepted, amended by 0141, 0146 |
 | 0137 | [Paths through type values need `type` written](0137-paths-through-type-values-need-type-written.md) | Accepted |
 | 0138 | [`!` as a payload type: variants without a value](0138-never-as-a-payload-type.md) | Accepted |
 | 0139 | [`Option` and `Result` defined in `core`](0139-option-and-result-in-core.md) | Accepted |
 | 0140 | [Paths through a call that gives a type](0140-paths-through-a-call-that-gives-a-type.md) | Accepted |
 | 0141 | [Nesting of compile-time evaluations](0141-nesting-of-compile-time-evaluations.md) | Accepted |
 | 0142 | [Instances past the depth, and the members of their types](0142-instances-past-the-depth.md) | Accepted |
+| 0143 | [Branches at compile time: `if comptime`](0143-branches-at-compile-time.md) | Accepted |
+| 0144 | [`compile_error`](0144-compile-error.md) | Accepted |
+| 0145 | [Queries on types](0145-queries-on-types.md) | Accepted |
+| 0146 | [Number of signatures](0146-number-of-signatures.md) | Accepted |

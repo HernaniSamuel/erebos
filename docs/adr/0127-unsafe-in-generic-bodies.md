@@ -1,6 +1,6 @@
 # 0127. `unsafe` in generic bodies
 
-- Status: Accepted
+- Status: Accepted; amended by 0143 (a block with code that no instance checks is not unused)
 - Date: 2026-11-17
 - Amends: 0119 (an `unsafe` block of a generic function is used when one of
   its instances uses it)

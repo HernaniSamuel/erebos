@@ -944,10 +944,11 @@ ADRs:
     form their calls keep) and 0140 (paths through a call that gives a type, in
     expressions and type positions; variants of made enums shown as `.V`). Its
     plan is `.claude/plans/M6.3.md`.
-  - M6.4b: `compile_error` (ADR 0031), under `if comptime` (ADR 0124); which
-    queries on types exist and what they answer. Also whether signatures (ADR
-    0136) need a limit on their number: ADR 0141 limits a chain of them, not a
-    finite tree stopped by `if comptime`.
+  - M6.4b: settled by ADR 0143 (`if comptime`: only the branch taken is checked
+    and compiled, in every function), 0144 (`compile_error(&b"..")`, one
+    diagnostic for each instance), 0145 (eight built-in queries on types, as
+    `is_copy`) and 0146 (at most 100,000 signatures, `ty::too-many-instances`).
+    Its plan is `.claude/plans/M6.4b.md`.
   - M6.4a: settled by ADR 0141 (nesting of compile-time evaluations: a limit of
     256 on the height of an evaluation in the graph of what needs what, the same
     whatever the order of the items, in place of ADR 0129's 64 nested members;

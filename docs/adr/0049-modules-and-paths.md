@@ -1,6 +1,6 @@
 # 0049. Modules and paths
 
-- Status: Accepted; amended by 0113 (a type before `::` names one of its functions; `use` of one rejected; `self`, `Self` and `impl` keywords), 0130 (a path may go through a constant or `comptime` parameter of type `type`), 0131 (`is_copy` is a built-in name)
+- Status: Accepted; amended by 0113 (a type before `::` names one of its functions; `use` of one rejected; `self`, `Self` and `impl` keywords), 0130 (a path may go through a constant or `comptime` parameter of type `type`), 0131 (`is_copy` is a built-in name), 0144 (`compile_error` is a built-in name), 0145 (the queries on types are built-in names)
 - Date: 2026-10-20
 - Amends: 0029 (the one namespace of items becomes one namespace per
   module), 0035 (the code for an unknown name before `::`)
