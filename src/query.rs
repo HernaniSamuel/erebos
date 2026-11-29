@@ -447,6 +447,9 @@ pub struct Queries<'h> {
     /// The limit on instances was reached: nothing more is made, checked or
     /// released.
     stopped: bool,
+    /// Whether a call of a generic function in a checked body made no
+    /// instance, which has an error reported once `check_all` has ended.
+    pub no_instance: bool,
     /// The `comptime` arguments of the code being checked or built, which
     /// give the types and lengths computed at compile time that are part of
     /// a generic function their values (ADR 0126). Empty outside an instance.
@@ -622,6 +625,7 @@ impl<'h> Queries<'h> {
             made: 0,
             made_of: HashMap::new(),
             stopped: false,
+            no_instance: false,
             context: Vec::new(),
             generic_uses: HashMap::new(),
             generic_spans: Vec::new(),

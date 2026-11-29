@@ -1,6 +1,6 @@
 //! Typed HIR -> MIR, one function at a time (ADR 0028).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::eval::ConstValue;
 use crate::hir;
@@ -34,7 +34,7 @@ pub fn build_body(q: &mut Queries, instance: InstanceId) -> Option<Body> {
 /// instance of `f` or of the function `f` is part of.
 fn build_instance_body(q: &mut Queries, instance: InstanceId, f: &hir::Fn) -> Option<Body> {
     let ret = q.mir_ty(f.ret);
-    let mut builder = Builder::new(q, instance, ret);
+    let mut builder = Builder::new(q, instance, ret, None);
     if let Some(body) = &f.body {
         let start = builder.new_block();
         builder.current = Some(start);
@@ -85,7 +85,10 @@ fn build_expr_in_instance(q: &mut Queries, instance: InstanceId, expr: &hir::Exp
         .coercion(expr.id)
         .unwrap_or_else(|| tables.expr_ty(expr.id));
     let ret = q.mir_ty(ty);
-    let mut builder = Builder::new(q, instance, ret);
+    // It can name no variable of the code around it, and has none (ADR
+    // 0143).
+    let declared = expr.declared_locals();
+    let mut builder = Builder::new(q, instance, ret, Some(&declared));
     builder.span = expr.span;
     builder.located = false;
     let start = builder.new_block();
@@ -136,8 +139,8 @@ struct Builder<'a, 'h> {
     /// The local bound to each piece of constant data used.
     const_locals: HashMap<DataId, Local>,
     locals: Vec<LocalDecl>,
-    /// MIR local of each HIR local.
-    hir_locals: Vec<Local>,
+    /// MIR local of each HIR local that has one.
+    hir_locals: HashMap<hir::LocalId, Local>,
     blocks: Vec<PartialBlock>,
     /// The block code is currently appended to; `None` after control flow
     /// has diverged, so following code is unreachable and not emitted.
@@ -207,7 +210,14 @@ struct LoopScope {
 }
 
 impl<'a, 'h> Builder<'a, 'h> {
-    fn new(q: &'a mut Queries<'h>, instance: InstanceId, ret: Ty) -> Builder<'a, 'h> {
+    /// A builder of a body of `instance` that returns `ret`, with a local
+    /// for each variable of its function, or only for those in `only`.
+    fn new(
+        q: &'a mut Queries<'h>,
+        instance: InstanceId,
+        ret: Ty,
+        only: Option<&HashSet<hir::LocalId>>,
+    ) -> Builder<'a, 'h> {
         let hir = q.hir;
         let fn_id = q.instance_fn(instance);
         let f = hir.fn_(fn_id);
@@ -230,7 +240,7 @@ impl<'a, 'h> Builder<'a, 'h> {
                 name: None,
                 constant: None,
             }],
-            hir_locals: Vec::new(),
+            hir_locals: HashMap::new(),
             blocks: Vec::new(),
             current: None,
             loops: Vec::new(),
@@ -239,15 +249,15 @@ impl<'a, 'h> Builder<'a, 'h> {
         };
         // HIR locals become MIR locals `_1..`, in declaration order. A
         // `comptime` parameter is a constant of the instance, not a local
-        // (ADR 0126): nothing reads the place it would have.
+        // (ADR 0126): nothing reads it, so it has none.
         for (index, local) in f.locals.iter().enumerate() {
-            if f.comptime_params.contains(&hir::LocalId(index as u32)) {
-                builder.hir_locals.push(Local::RETURN);
+            let id = hir::LocalId(index as u32);
+            if f.comptime_params.contains(&id) || only.is_some_and(|only| !only.contains(&id)) {
                 continue;
             }
             let ty = builder.q.mir_ty(local.ty);
             let mir_local = builder.new_local(ty, Some(local.name.clone()));
-            builder.hir_locals.push(mir_local);
+            builder.hir_locals.insert(id, mir_local);
         }
         builder
     }
@@ -591,7 +601,7 @@ impl Builder<'_, '_> {
             match stmt {
                 hir::Stmt::Let { local, init } => {
                     let value = self.expr(init);
-                    let local = self.hir_locals[local.0 as usize];
+                    let local = self.hir_locals[local];
                     // The write is at the initializer, not at the block: a
                     // read of a variable has no statement of its own, and the
                     // analyses that name the access point at this one.
@@ -1502,7 +1512,7 @@ impl Builder<'_, '_> {
             // The chains copied what their alternatives bind on their way
             // (ADR 0042).
             if !chains && let hir::PatternKind::Binding { local, .. } = arm.pattern.kind {
-                let local = self.hir_locals[local.0 as usize];
+                let local = self.hir_locals[&local];
                 self.assign(Place::local(local), Rvalue::Use(discr));
             }
             let can_run = block.is_some() && taken.is_none_or(|taken| taken == Some(i));
@@ -1746,7 +1756,7 @@ impl Builder<'_, '_> {
             hir::PatternKind::Binding { local, .. } => {
                 let block = self.new_block();
                 self.current = Some(block);
-                let local = self.hir_locals[local.0 as usize];
+                let local = self.hir_locals[&local];
                 // A non-copy scrutinee moves whole into the variable where the
                 // arm is entered (ADR 0098).
                 let value = self.read_at(scrutinee, alternative.span);
@@ -1874,7 +1884,7 @@ impl Builder<'_, '_> {
         match &pattern.kind {
             hir::PatternKind::Wildcard => {}
             hir::PatternKind::Binding { local, .. } => {
-                let local = self.hir_locals[local.0 as usize];
+                let local = self.hir_locals[local];
                 let place = position_place(scrutinee, position);
                 if self.place_ty(place).is_copy() {
                     self.assign(Place::local(local), Rvalue::Use(Operand::Copy(place)));
@@ -2725,7 +2735,7 @@ impl Builder<'_, '_> {
     }
 
     fn local(&self, local: hir::LocalId) -> Place {
-        Place::local(self.hir_locals[local.0 as usize])
+        Place::local(self.hir_locals[&local])
     }
 
     fn operand_ty(&self, operand: Operand) -> Ty {

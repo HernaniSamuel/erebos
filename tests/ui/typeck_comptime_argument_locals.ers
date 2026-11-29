@@ -1,0 +1,48 @@
+// emit: typeck
+// The argument of a `comptime` parameter does not fail because the type of a
+// variable of the function around it failed (ADR 0143): the one report is of
+// the type, in all of what follows. An argument that needs the type itself, in
+// a variable it declares or in an expression of it, is not built, and adds no
+// report.
+struct Failed { bytes: [u8; 1 / 0] }
+
+fn make() -> Failed { loop {} }
+
+fn show(comptime n: usize) -> usize { n }
+
+// The argument has nothing to do with the variable, and nor has the
+// `comptime` operand in it, whose body has no variable of the function.
+fn unrelated() {
+    let lost: Failed = make();
+    show(1);
+    show({ comptime { let own: usize = 2; own } });
+}
+
+// The argument declares a variable of the type.
+fn declared_inside() {
+    show({ let own: Failed = make(); 3 });
+}
+
+// An expression of the argument has the type, beside a variable of the
+// function that has it too, and with none.
+fn called_beside_a_variable() {
+    let lost: Failed = make();
+    show({ make(); 4 });
+}
+
+fn called_alone() {
+    show({ make(); 5 });
+}
+
+// So does a pointer to it, and a query of its layout.
+fn pointed_to() {
+    show({ (0 as usize) as *const Failed; 6 });
+}
+
+fn queried() {
+    show({ size_of(Failed) });
+}
+
+entry fn main() -> ! { loop {} }
+
+panic fn on_panic() -> ! { loop {} }

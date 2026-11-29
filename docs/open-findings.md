@@ -22,11 +22,13 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   entries, so a user-written `[T; 0x7FFF_FFFF]` stalls the compiler for
   minutes; the ADR accepts it, but `docs/reference.md` does not say so.
   (M3.4a)
-- `src/query/check.rs` (`check_instance`) and `src/ty/pattern.rs` (lines
-  65-67 and 325) use `diags.len()` before and after a call to decide `ok`
-  and to count diagnostics reported elsewhere. `len` counts warnings too,
-  so the first warning a compiler layer emits would mark a function as
-  failed; count errors only when adding it. (M3.4b)
+- `src/query/check.rs` (`check_instance`), `src/ty/generic.rs`
+  (`comptime_argument`) and `src/ty/pattern.rs` (lines 65-67 and 325) use
+  `diags.len()` before and after a call to decide `ok`, to decide whether
+  the check of an argument failed, and to count diagnostics reported
+  elsewhere. `len` counts warnings too, so the first warning a compiler
+  layer emits would mark a function or an argument as failed; count errors
+  only when adding it. (M3.4b)
 - The SVD reader looks siblings up linearly (`lookup` builds a vector of
   every peripheral id for each `derivedFrom`), so many derived peripherals
   cost quadratic time (20 000 take 11 s in a debug build); a map from name
@@ -539,7 +541,7 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   `expr_ty_written`. `N::Element()` with `comptime N: usize`, and `y::Element()`
   with a variable, say "not found in the root module" (wording that misleads,
   as noted for M6.2). (M6.3)
-- `no_instance_is_reported` in `src/ty/generic.rs` has a `debug_assert!` that a
+- `no_instance_is_reported` in `src/query/check.rs` has a `debug_assert!` that a
   call that makes no instance has an error reported. Step 3 made it accept
   `Queries::nesting_refused()` too, for a refused `comptime` argument, which
   makes no instance and is reported only when nothing is left to check. After
@@ -558,6 +560,55 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   `K256`. ADR 0141 allows it ("the set of the chains that are reported may depend
   on the order"), but the first label points at code that is not wrong.
   (M6.4a, final review)
+- A variable of type `type` declared in a `comptime` operand or in the
+  argument of a `comptime` parameter, in a function built for the target,
+  panics the compiler, and the program is valid: MIR validation reports Y1
+  ("the local `_1` has type `type`, in a body not marked `comptime`").
+  `Builder::new` in `src/mir/build.rs` gives the body of the function a local
+  for every one of its variables, those declared in code that runs at compile
+  time included (`--emit=mir` shows them, unused). With `--emit=mir`
+  (`--emit=typeck` accepts it):
+
+  ```
+  fn show(comptime n: usize) -> usize { n }
+  fn f() { show({ let t: type = u8; 2 }); }
+  entry fn main() -> ! { loop {} }
+  panic fn on_panic() -> ! { loop {} }
+  ```
+
+  `fn f() -> usize { comptime { let t: type = u8; 2 } }` panics the same way.
+  (M6.4b)
+- An array of references or of linear values written as a type value is not
+  reported (`ty::reference-position`, `ty::linear-array`; ADR 0101, 0105,
+  0132). Where nothing needs its layout the program is accepted, as with
+  `const T: type = [&u8; 2];`, or `fn id(comptime T: type) {}` called as
+  `id([&u8; 2])`. Where a body needs it, the body is left out with no report
+  and the compiler panics. With `--emit=mir` (`--emit=typeck` accepts it),
+  this panics in `src/query/program.rs` ("every body of a well-typed program
+  is built"), and so it does with `of([L; 2])` for a
+  `#[linear] struct L { a: u8 }`:
+
+  ```
+  fn of(comptime T: type) -> usize { size_of(T) }
+  fn f() { of([&u8; 2]); }
+  entry fn main() -> ! { loop {} }
+  panic fn on_panic() -> ! { loop {} }
+  ```
+
+  Where what needs the layout is in the argument of a `comptime` parameter,
+  the debug build panics sooner, with `--emit=typeck` too, in
+  `no_instance_is_reported` ("a call that makes no instance has an error
+  reported"):
+
+  ```
+  fn show(comptime n: usize) -> usize { n }
+  fn of(comptime T: type) { show({ size_of(T) }); }
+  fn f() { of([&u8; 2]); }
+  entry fn main() -> ! { loop {} }
+  panic fn on_panic() -> ! { loop {} }
+  ```
+
+  (M6.4b)
 
 ## Tests
 

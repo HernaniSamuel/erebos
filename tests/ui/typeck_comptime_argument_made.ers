@@ -1,0 +1,33 @@
+// emit: typeck
+// An argument that makes an array or a reference where none may be (ADR 0101,
+// 0105) cannot be built, and is not evaluated. These are reported once the
+// whole body of the function has been checked, after the argument has been
+// given up, so the first function here has no report before its call gets no
+// instance.
+#[linear]
+struct Token { id: u8 }
+
+fn show(comptime n: usize) -> usize { n }
+
+fn token() -> Token { Token { id: 1 } }
+
+fn array_of_references() {
+    show({ let k: u8 = 1; let n: usize = len(&[&k]); assert(false); n });
+}
+
+fn array_of_linear_values() {
+    show({ let n: usize = len(&[token(), token()]); assert(false); n });
+}
+
+fn reference_to_a_reference() {
+    show({ let k: u8 = 1; let n: u8 = **&&k; assert(false); n as usize });
+}
+
+// Given up inside another argument, which is given up with it.
+fn inside_another_argument() {
+    show({ show({ let k: u8 = 1; len(&[&k]) }); assert(false); 2 });
+}
+
+entry fn main() -> ! { loop {} }
+
+panic fn on_panic() -> ! { loop {} }

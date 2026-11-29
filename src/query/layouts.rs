@@ -3,7 +3,7 @@
 //! layouts of structs and enums themselves are in `composite`.
 
 use crate::diag::Diagnostic;
-use crate::hir::{self, ExprKind};
+use crate::hir::{self, Expr, ExprKind};
 use crate::layout::{self, Composite, Layout};
 use crate::ty;
 
@@ -110,27 +110,62 @@ impl Queries<'_> {
     /// type check, it is then left out without a new diagnostic.
     pub(super) fn needs_missing_layout(&mut self, id: InstanceId) -> bool {
         let f = self.hir.fn_(self.instance_fn(id));
-        let mut types = vec![f.ret];
-        types.extend(f.locals.iter().map(|local| local.ty));
-        // A reference held by a constant or a static, bound `mut` or asked
-        // the layout of was reported at its type (ADR 0105): MIR holds none
-        // (rules R1, R5). The type of a function's result is not one at its
-        // top (ADR 0118); below it, `lacks_layout` finds it.
-        let mut references = (f.comptime.is_some() && matches!(f.ret, hir::Ty::Ref(_)))
-            || (f.locals.iter()).any(|local| local.mutable && matches!(local.ty, hir::Ty::Ref(_)));
-        let mut peripherals = Vec::new();
+        // A reference held by a constant or a static is reported at its type
+        // (ADR 0105). The type of a function's result is not one at its top
+        // (ADR 0118); below it, `lacks_layout` finds it.
+        let held = f.comptime.is_some() && matches!(f.ret, hir::Ty::Ref(_));
+        let locals: Vec<&hir::Local> = f.locals.iter().collect();
+        let mut exprs = Vec::new();
         if let Some(body) = &f.body {
-            body.walk(&mut |e| {
-                types.push(self.tables[id].expr_ty(e.id));
-                match &e.kind {
-                    ExprKind::SizeOf(ty) | ExprKind::AlignOf(ty) | ExprKind::OffsetOf(ty, _, _) => {
-                        references |= matches!(ty, hir::Ty::Ref(_));
-                        types.push(*ty);
-                    }
-                    ExprKind::Peripheral(id) => peripherals.push(*id),
-                    _ => {}
+            body.walk(&mut |e| exprs.push(e));
+        }
+        self.code_needs_missing_layout(id, vec![f.ret], held, &locals, &exprs)
+    }
+
+    /// `needs_missing_layout` for `expr`, a part of instance `id` that is
+    /// built and evaluated alone: of the variables, it looks at those that
+    /// `expr` declares, and at no other (ADR 0143).
+    pub(super) fn expr_needs_missing_layout(&mut self, id: InstanceId, expr: &Expr) -> bool {
+        let f = self.hir.fn_(self.instance_fn(id));
+        let declared = expr.declared_locals();
+        let locals: Vec<&hir::Local> = (f.locals.iter().enumerate())
+            .filter(|&(index, _)| declared.contains(&hir::LocalId(index as u32)))
+            .map(|(_, local)| local)
+            .collect();
+        let mut exprs = Vec::new();
+        expr.walk(&mut |e| exprs.push(e));
+        self.code_needs_missing_layout(id, Vec::new(), false, &locals, &exprs)
+    }
+
+    /// Whether lowering code of instance `id`, which has the variables
+    /// `locals` and the expressions `exprs`, and needs the types `types`
+    /// besides theirs, needs what `needs_missing_layout` lists;
+    /// `references` says that it has a reference where none may be already.
+    fn code_needs_missing_layout(
+        &mut self,
+        id: InstanceId,
+        mut types: Vec<hir::Ty>,
+        mut references: bool,
+        locals: &[&hir::Local],
+        exprs: &[&Expr],
+    ) -> bool {
+        // A reference bound `mut` or asked the layout of is reported at its
+        // type (ADR 0105): MIR holds none (rules R1, R5).
+        for local in locals {
+            references |= local.mutable && matches!(local.ty, hir::Ty::Ref(_));
+            types.push(local.ty);
+        }
+        let mut peripherals = Vec::new();
+        for e in exprs {
+            types.push(self.tables[id].expr_ty(e.id));
+            match &e.kind {
+                ExprKind::SizeOf(ty) | ExprKind::AlignOf(ty) | ExprKind::OffsetOf(ty, _, _) => {
+                    references |= matches!(ty, hir::Ty::Ref(_));
+                    types.push(*ty);
                 }
-            });
+                ExprKind::Peripheral(id) => peripherals.push(*id),
+                _ => {}
+            }
         }
         let mut seen = Vec::new();
         references

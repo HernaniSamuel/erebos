@@ -1,0 +1,159 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_comptime_argument_locals_mir.ers
+---
+--- mir ---
+enum Pick: u8 { 0 Nothing = 0, 1 One(0 usize at 4) = 1, 2 Two(0 usize at 4, 1 usize at 8) = 2 } // size 12, align 4
+
+fn four() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 4_usize;
+        return;
+    }
+}
+
+fn show(256)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 256_usize;
+        return;
+    }
+}
+
+fn show(8191)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 8191_usize;
+        return;
+    }
+}
+
+fn argument(_1: usize) -> usize {
+    let _0: usize;
+    let _1: usize; // before
+    let _2: usize; // between
+    let _3: usize; // sum
+    let _4: usize; // in_block
+    let _5: usize; // in_unsafe
+    let _6: usize; // in_critical
+    let _7: usize; // in_then
+    let _8: usize; // in_else
+    let _9: bool; // again
+    let _10: usize; // in_while
+    let _11: usize; // in_loop
+    let _12: usize; // in_argument
+    let _13: usize; // in_operand
+    let _14: usize; // whole
+    let _15: usize; // single
+    let _16: usize; // left
+    let _17: usize; // right
+    let _18: usize; // either
+    let _19: usize; // shown
+    let _20: usize; // after
+    let _21: usize;
+    let _22: usize;
+
+    bb0: {
+        _2 = copy _1;
+        _21 = call show(8191)();
+        _19 = copy _21;
+        _20 = copy _2;
+        _22 = Add(copy _19, copy _20);
+        _0 = copy _22;
+        return;
+    }
+}
+
+fn operand(_1: usize) -> usize {
+    let _0: usize;
+    let _1: usize; // before
+    let _2: usize; // between
+    let _3: usize; // sum
+    let _4: usize; // in_block
+    let _5: usize; // in_unsafe
+    let _6: usize; // in_critical
+    let _7: usize; // in_then
+    let _8: usize; // in_else
+    let _9: bool; // again
+    let _10: usize; // in_while
+    let _11: usize; // in_loop
+    let _12: usize; // in_argument
+    let _13: usize; // in_operand
+    let _14: usize; // whole
+    let _15: usize; // single
+    let _16: usize; // left
+    let _17: usize; // right
+    let _18: usize; // either
+    let _19: usize; // shown
+    let _20: usize; // after
+    let _21: usize;
+
+    bb0: {
+        _2 = copy _1;
+        _19 = const 8191_usize;
+        _20 = copy _2;
+        _21 = Add(copy _19, copy _20);
+        _0 = copy _21;
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+    let _1: usize;
+    let _2: usize;
+
+    bb0: {
+        _1 = call argument(const 1_usize);
+        _2 = call operand(const 2_usize);
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+comptime fn Pick::Nothing() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+comptime fn Pick::One() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 1_u8;
+        return;
+    }
+}
+
+comptime fn Pick::Two() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 2_u8;
+        return;
+    }
+}

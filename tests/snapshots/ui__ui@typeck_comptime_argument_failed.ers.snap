@@ -1,0 +1,145 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_comptime_argument_failed.ers
+---
+--- errors ---
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_comptime_argument_failed.ers:15:24]
+ 14 │ fn let_of_another_type() {
+ 15 │     show({ let k: u8 = true; assert(false); 2 });
+    ·                        ──┬─
+    ·                          ╰── expected `u8`, found `bool`
+ 16 │ }
+    ╰────
+ty::literal-out-of-range
+
+  × literal out of range for `u8`
+    ╭─[typeck_comptime_argument_failed.ers:19:24]
+ 18 │ fn literal_out_of_range() {
+ 19 │     show({ let k: u8 = 300; assert(false); 2 });
+    ·                        ─┬─
+    ·                         ╰── `300` does not fit in `u8`
+ 20 │ }
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_comptime_argument_failed.ers:23:45]
+ 22 │ fn operands_of_two_types() {
+ 23 │     show({ let k: u8 = 1; let sum: u8 = k + true; assert(false); 2 });
+    ·                                             ──┬─
+    ·                                               ╰── expected `u8`, found `bool`
+ 24 │ }
+    ╰────
+ty::invalid-operand
+
+  × `==` needs integers, pointers, `bool` or enums, found `Pair`
+    ╭─[typeck_comptime_argument_failed.ers:29:26]
+ 28 │         let p: Pair = Pair { a: 1, b: 2 };
+ 29 │         let same: bool = p == p;
+    ·                          ───┬──
+    ·                             ╰── has type `Pair`
+ 30 │         assert(false);
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_comptime_argument_failed.ers:36:29]
+ 35 │ fn array_of_another_length() {
+ 36 │     show({ let a: [u8; 2] = [1, 2, 3]; assert(false); 2 });
+    ·                             ────┬────
+    ·                                 ╰── expected `[u8; 2]`, found `[u8; 3]`
+ 37 │ }
+    ╰────
+ty::end-type
+
+  × `end` takes a value of a `#[linear]` struct, found `u8`
+    ╭─[typeck_comptime_argument_failed.ers:40:31]
+ 39 │ fn end_of_a_value_that_is_not_linear() {
+ 40 │     show({ let k: u8 = 1; end(k); assert(false); 2 });
+    ·                               ┬
+    ·                               ╰── `u8` is not a `#[linear]` struct
+ 41 │ }
+    ╰────
+  help: `end(e)` ends a value of a `#[linear]` struct, the only values that must be consumed (ADR
+        0101, 0102)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_comptime_argument_failed.ers:44:37]
+ 43 │ fn break_of_another_type() {
+ 44 │     show({ let k: u8 = loop { break true; }; assert(false); 2 });
+    ·                                     ──┬─
+    ·                                       ╰── expected `u8`, found `bool`
+ 45 │ }
+    ╰────
+ty::non-exhaustive-match
+
+  × non-exhaustive `match`: not every `u8` is covered
+    ╭─[typeck_comptime_argument_failed.ers:49:33]
+ 48 │ fn match_that_is_not_exhaustive() {
+ 49 │     show({ let k: u8 = 1; match k { 0 => 2 } });
+    ·                                 ┬
+    ·                                 ╰── missing: a `_` or `let` arm
+ 50 │ }
+    ╰────
+  help: a `match` on an integer needs an arm for every value, such as `_ => ...` or `let n: u8
+        => ...` (ADR 0037)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_comptime_argument_failed.ers:55:31]
+ 54 │ fn inside_another_argument() {
+ 55 │     show({ show({ let k: u8 = true; 2 }); assert(false); 2 });
+    ·                               ──┬─
+    ·                                 ╰── expected `u8`, found `bool`
+ 56 │ }
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_comptime_argument_failed.ers:60:24]
+ 59 │ fn in_a_generic_function(comptime T: type) {
+ 60 │     show({ let k: u8 = true; assert(false); size_of(T) });
+    ·                        ──┬─
+    ·                          ╰── expected `u8`, found `bool`
+ 61 │ }
+    ╰────
+
+  in `in_a_generic_function(u32)`, called at typeck_comptime_argument_failed.ers:64:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_comptime_argument_failed.ers:70:24]
+ 69 │ fn beside_a_variable_that_failed() {
+ 70 │     let lost: [u8; 1 / 0] = [];
+    ·                        ┬
+    ·                        ╰── this divisor is zero
+ 71 │     show({ let k: u8 = true; assert(false); 2 });
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_comptime_argument_failed.ers:71:24]
+ 70 │     let lost: [u8; 1 / 0] = [];
+ 71 │     show({ let k: u8 = true; assert(false); 2 });
+    ·                        ──┬─
+    ·                          ╰── expected `u8`, found `bool`
+ 72 │ }
+    ╰────
+ty::reference-position
+
+  × a reference cannot be the type of a `mut` variable
+    ╭─[typeck_comptime_argument_failed.ers:77:38]
+ 76 │ fn reference_bound_mut() {
+ 77 │     show({ let k: u8 = 1; let mut r: &u8 = &k; assert(false); *r as usize });
+    ·                                      ─┬─
+    ·                                       ╰── `&u8` is a reference
+ 78 │ }
+    ╰────
+  help: a reference is bound once (ADR 0094, 0105); declare a new `let` or parameter without `mut`
+        instead of changing this one

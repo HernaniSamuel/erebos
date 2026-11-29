@@ -14,8 +14,7 @@ use std::rc::Rc;
 
 use super::needs::Need;
 use super::{
-    EnumMaker, InstanceArg, InstanceId, Item, PeripheralFailures, Queries, State, TYPE_BYTES,
-    describe, variant_name,
+    EnumMaker, InstanceArg, InstanceId, Item, Queries, State, TYPE_BYTES, describe, variant_name,
 };
 
 impl Queries<'_> {
@@ -378,25 +377,20 @@ impl Queries<'_> {
     /// `declared` in instance `instance` (ADR 0126), evaluated where the call
     /// is written; `None` if it failed, which was reported, if it was refused
     /// for the nesting of evaluations (ADR 0141), reported when nothing is left
-    /// to check, so that no instance is made, or if the type it gave could not
+    /// to check, so that no instance is made, if the type it gave could not
     /// have its members, which only the nesting of evaluations refuses
-    /// (`force_members_in`).
+    /// (`force_members_in`), or if what building it needs is missing, whose
+    /// error is reported by the end of `check_all` if it was not yet.
     pub fn comptime_argument(
         &mut self,
         instance: InstanceId,
         expr: &hir::Expr,
         declared: hir::Ty,
     ) -> Option<InstanceArg> {
-        // The body of the argument maps every local of the code around it,
-        // which a type that failed (reported) cannot be.
-        let locals: Vec<hir::Ty> = (self.hir.fn_(self.instance_fn(instance)).locals.iter())
-            .map(|local| local.ty)
-            .collect();
-        let mut seen = Vec::new();
-        let failed = self.in_instance(instance, |q| {
-            (locals.into_iter()).any(|ty| q.lacks_layout(ty, &mut seen, PeripheralFailures::All))
-        });
-        if failed {
+        // The code around the argument is still being checked, so nothing
+        // has asked what building the argument needs: a type that failed, or
+        // that a rule on a type as written rejects, cannot be built.
+        if self.in_instance(instance, |q| q.expr_needs_missing_layout(instance, expr)) {
             return None;
         }
         let value = self.comptime_value(instance, expr)?;

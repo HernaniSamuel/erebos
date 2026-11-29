@@ -1,0 +1,14 @@
+// emit: typeck
+// What building the argument of a `comptime` parameter needs is asked for
+// before it is built, the types of its expressions included. Here that is the
+// layout of the struct whose length the argument is part of, through a pointer:
+// a cycle (ADR 0028), as in a length written without the call.
+fn show(comptime n: usize) -> usize { n }
+
+struct InArgument { data: [u8; show({ (0 as usize) as *const InArgument; 4 })] }
+
+struct InLength { data: [u8; { (0 as usize) as *const InLength; 4 }] }
+
+entry fn main() -> ! { loop {} }
+
+panic fn on_panic() -> ! { loop {} }

@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 
 use crate::diag::Diagnostic;
-use crate::hir::{Expr, ExprId, ExprKind, Fn, FnId, LocalId, Pattern, PatternKind, Stmt, Ty};
+use crate::hir::{Expr, ExprId, ExprKind, Fn, FnId, LocalId, Ty};
 use crate::query::InstanceArg;
 use crate::span::Span;
 
@@ -187,26 +187,14 @@ impl Checker<'_, '_> {
             self.check(f, arg, Some(declared));
         }
         let Some(instance) = instance else {
-            self.no_instance_is_reported();
+            // `check_all` asks, at its end, that an error was reported.
+            self.q.no_instance = true;
             return Ty::Error;
         };
         self.q.tables[self.instance]
             .call_instances
             .insert(expr.id, instance);
         self.q.in_instance(instance, |q| q.normalize(target.ret))
-    }
-
-    /// A call that makes no instance has an error reported, by now: an
-    /// argument, a parameter's type, or the limit on instances (ADR 0136); or
-    /// an evaluation was refused for the nesting of evaluations, which is
-    /// reported when nothing is left to check (ADR 0141).
-    /// A silent failure would come out as an internal error in the MIR
-    /// builder, which this catches earlier.
-    fn no_instance_is_reported(&self) {
-        debug_assert!(
-            self.q.diags.has_errors() || self.q.nesting_refused(),
-            "a call that makes no instance has an error reported"
-        );
     }
 
     /// `ty::comptime-parameter-type`: the `comptime` parameter at `param` of
@@ -228,17 +216,25 @@ impl Checker<'_, '_> {
     }
 
     /// The value of the argument `arg` of a `comptime` parameter of type
-    /// `declared` (ADR 0126): checked, required at compile time and
-    /// evaluated. `None` when it failed, which was reported.
+    /// `declared` (ADR 0126): checked, required at compile time and, if its
+    /// check passed, evaluated, as a `comptime` expression is only once its
+    /// body checked. `None` when it failed, which was reported, or when what
+    /// building it needs is missing, whose error may be reported later, by the
+    /// end of `check_all` (`no_instance_is_reported`).
     fn comptime_argument(&mut self, f: &Fn, arg: &Expr, declared: Ty) -> Option<InstanceArg> {
         self.q.tables[self.instance].comptime_args.insert(arg.id);
+        let (reports, elsewhere) = (self.q.diags.len(), self.elsewhere);
         self.comptime_depth += 1;
         let ty = self.check(f, arg, Some(declared));
         self.comptime_depth -= 1;
+        // As for a body (`check_instance`): what its check reports fails it,
+        // but for the errors of the constants of its patterns. The MIR of code
+        // with an error may be invalid, with every type known.
+        let failed = self.q.diags.len() - reports > self.elsewhere - elsewhere;
         let runtime = self.require_comptime(f, arg);
         // With no type to give it a value, as after an error, it is only
         // checked.
-        if runtime || declared == Ty::Error || ty == Ty::Error || !coerces(ty, declared) {
+        if failed || runtime || declared == Ty::Error || ty == Ty::Error || !coerces(ty, declared) {
             return None;
         }
         let value = self.q.comptime_argument(self.instance, arg, declared);
@@ -256,27 +252,12 @@ impl Checker<'_, '_> {
     /// in `comptime` (ADR 0029, 0126). A variable declared inside `arg` is its
     /// own. Returns whether something was reported.
     fn require_comptime(&mut self, f: &Fn, arg: &Expr) -> bool {
-        let mut own: HashSet<LocalId> = HashSet::new();
+        let own = arg.declared_locals();
         let mut loops: HashSet<ExprId> = HashSet::new();
-        arg.walk(&mut |e| match &e.kind {
-            ExprKind::Block(block) | ExprKind::Critical(block) | ExprKind::Unsafe(block) => {
-                declared_in(&block.stmts, &mut own);
-            }
-            ExprKind::Loop(block) => {
+        arg.walk(&mut |e| {
+            if matches!(e.kind, ExprKind::Loop(_) | ExprKind::While { .. }) {
                 loops.insert(e.id);
-                declared_in(&block.stmts, &mut own);
             }
-            ExprKind::While { body, .. } => {
-                loops.insert(e.id);
-                declared_in(&body.stmts, &mut own);
-            }
-            ExprKind::If { then, .. } => declared_in(&then.stmts, &mut own),
-            ExprKind::Match { arms, .. } => {
-                for arm in arms {
-                    bound_in(&arm.pattern, &mut own);
-                }
-            }
-            _ => {}
         });
         let mut found: Vec<(Span, String, &str)> = Vec::new();
         arg.walk(&mut |e| match &e.kind {
@@ -315,35 +296,5 @@ impl Checker<'_, '_> {
             );
         }
         reported
-    }
-}
-
-/// The variables that `stmts` declare.
-fn declared_in(stmts: &[Stmt], own: &mut HashSet<LocalId>) {
-    for stmt in stmts {
-        if let Stmt::Let { local, .. } = stmt {
-            own.insert(*local);
-        }
-    }
-}
-
-/// The variables that `pattern` binds.
-fn bound_in(pattern: &Pattern, own: &mut HashSet<LocalId>) {
-    match &pattern.kind {
-        PatternKind::Binding { local, .. } => {
-            own.insert(*local);
-        }
-        PatternKind::Or(alternatives) => {
-            for alternative in alternatives {
-                bound_in(alternative, own);
-            }
-        }
-        PatternKind::Variant(_, _, Some(subs))
-        | PatternKind::ContextVariant(_, _, _, Some(subs)) => {
-            for sub in subs {
-                bound_in(sub, own);
-            }
-        }
-        _ => {}
     }
 }

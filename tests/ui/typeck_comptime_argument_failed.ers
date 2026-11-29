@@ -1,0 +1,82 @@
+// emit: typeck
+// The argument of a `comptime` parameter whose check failed is not evaluated
+// (ADR 0126): each error below is reported by itself. Every type of these
+// arguments is known, so only the report of its check says that an argument
+// cannot be built. The `assert(false)` that ends many would be a second report
+// if one were evaluated.
+struct Pair { a: u8, b: u8 }
+
+#[linear]
+struct Token { id: u8 }
+
+fn show(comptime n: usize) -> usize { n }
+
+fn let_of_another_type() {
+    show({ let k: u8 = true; assert(false); 2 });
+}
+
+fn literal_out_of_range() {
+    show({ let k: u8 = 300; assert(false); 2 });
+}
+
+fn operands_of_two_types() {
+    show({ let k: u8 = 1; let sum: u8 = k + true; assert(false); 2 });
+}
+
+fn structs_compared() {
+    show({
+        let p: Pair = Pair { a: 1, b: 2 };
+        let same: bool = p == p;
+        assert(false);
+        2
+    });
+}
+
+fn array_of_another_length() {
+    show({ let a: [u8; 2] = [1, 2, 3]; assert(false); 2 });
+}
+
+fn end_of_a_value_that_is_not_linear() {
+    show({ let k: u8 = 1; end(k); assert(false); 2 });
+}
+
+fn break_of_another_type() {
+    show({ let k: u8 = loop { break true; }; assert(false); 2 });
+}
+
+// Evaluated, it would reach the end of the `match`.
+fn match_that_is_not_exhaustive() {
+    show({ let k: u8 = 1; match k { 0 => 2 } });
+}
+
+// The argument of a call inside an argument: the outer call has no value
+// either.
+fn inside_another_argument() {
+    show({ show({ let k: u8 = true; 2 }); assert(false); 2 });
+}
+
+// A failed argument of a function that has an instance for each type.
+fn in_a_generic_function(comptime T: type) {
+    show({ let k: u8 = true; assert(false); size_of(T) });
+}
+
+fn generic_caller() {
+    in_a_generic_function(u32);
+}
+
+// A variable of the function has a type that failed, which the argument does
+// not name: both errors are reported.
+fn beside_a_variable_that_failed() {
+    let lost: [u8; 1 / 0] = [];
+    show({ let k: u8 = true; assert(false); 2 });
+}
+
+// A reference bound `mut`: reported at the type as written, and not during
+// the check of the argument.
+fn reference_bound_mut() {
+    show({ let k: u8 = 1; let mut r: &u8 = &k; assert(false); *r as usize });
+}
+
+entry fn main() -> ! { loop {} }
+
+panic fn on_panic() -> ! { loop {} }

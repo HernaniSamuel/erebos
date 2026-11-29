@@ -1,0 +1,58 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_comptime_argument_computed_type.ers
+---
+--- errors ---
+ty::copy-field-not-copy
+
+  × `Bad` is `#[copy]`, but the field `n` is not copy
+    ╭─[typeck_comptime_argument_computed_type.ers:9:1]
+  8 │ 
+  9 │ #[copy]
+    · ───┬───
+    ·    ╰── declared copy here
+ 10 │ struct Bad { n: NotCopy }
+    ·              ┬
+    ·              ╰── `NotCopy` is not copy
+ 11 │ 
+    ╰────
+  help: mark `NotCopy` with `#[copy]` if its values may be duplicated, or remove `#[copy]` from
+        `Bad` (ADR 0096)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_comptime_argument_computed_type.ers:12:31]
+ 11 │ 
+ 12 │ struct Holder { never: *const ! }
+    ·                               ┬
+    ·                               ╰── `!` as the pointee of a pointer
+ 13 │ 
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::reference-position
+
+  × a reference cannot be the pointee of a pointer
+    ╭─[typeck_comptime_argument_computed_type.ers:37:65]
+ 36 │ fn pointer_to_a_reference() -> type {
+ 37 │     let n: usize = show({ assert(false); (0 as usize) as *const &u8; 2 });
+    ·                                                                 ─┬─
+    ·                                                                  ╰── `&u8` is a reference
+ 38 │     u8
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+    ╭─[typeck_comptime_argument_computed_type.ers:48:49]
+ 47 │ fn unsized_variable() -> type {
+ 48 │     let n: usize = show({ assert(false); let s: [u8] = loop {}; 2 });
+    ·                                                 ──┬─
+    ·                                                   ╰── `[u8]` as the type of a variable
+ 49 │     u8
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)

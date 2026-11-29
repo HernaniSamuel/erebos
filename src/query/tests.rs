@@ -225,6 +225,112 @@ const Start: type = M1();"
         assert_eq!(mir::bodies_checked() - before, validated + mir.bodies.len());
     }
 
+    /// A body that computes one expression has a local for each variable
+    /// that the expression declares, and for no other of its function (ADR
+    /// 0143).
+    #[test]
+    fn an_expressions_body_has_the_variables_it_declares() {
+        let source = "fn f(parameter: u32) -> u32 {
+    let before: u32 = parameter;
+    let first: u32 = comptime {
+        let a: u32 = 1;
+        match a { let b: u32 => b }
+    };
+    let second: u32 = comptime 2;
+    before + first + second
+}";
+        queried(source, false, |q| {
+            let hir = q.hir;
+            let (id, f) = hir
+                .fns()
+                .find(|(_, f)| f.path == "f")
+                .expect("the function `f`");
+            let mut operands = Vec::new();
+            f.body.as_ref().expect("`f` has a body").walk(&mut |e| {
+                if let hir::ExprKind::Comptime(operand) = &e.kind {
+                    operands.push(&**operand);
+                }
+            });
+            let instance = q.own_instance(id);
+            let names: Vec<Vec<String>> = (operands.into_iter())
+                .map(|operand| {
+                    let body = mir::build_expr_body(q, instance, operand).expect("it is built");
+                    (body.locals())
+                        .filter_map(|(_, local)| local.name.clone())
+                        .collect()
+                })
+                .collect();
+            assert_eq!(names, [vec!["a", "b"], vec![]]);
+        });
+    }
+
+    /// An argument of a `comptime` parameter is evaluated, and its instance
+    /// made, in a function where the type of a variable that the argument does
+    /// not declare failed: the one report is the type's (ADR 0143).
+    #[test]
+    fn an_argument_is_evaluated_beside_a_variable_that_failed() {
+        let source = Box::leak(
+            format!(
+                "fn show(comptime n: usize) -> usize {{ n }}
+fn f() {{
+    let lost: [u8; 1 / 0] = [];
+    show(40 + 2);
+}}
+{ENTRY}"
+            )
+            .into_boxed_str(),
+        );
+        let hir = crate::driver::hir_of(source).expect("the program is well formed");
+        let mut queries = Queries::new(&hir, DEFAULT);
+        queries.check_all();
+        let shown: Vec<String> = (0..queries.fn_instances.len() as u32)
+            .map(|index| queries.instance_name(InstanceId(index)))
+            .filter(|name| name.starts_with("show"))
+            .collect();
+        assert_eq!(shown, ["show(42)"]);
+        let diags = std::mem::take(&mut queries.diags).into_vec();
+        let codes: Vec<&str> = diags.iter().map(|d| d.code).collect();
+        assert_eq!(codes, ["ty::division-by-zero"]);
+    }
+
+    /// The errors of the constants that the patterns of an argument name are
+    /// not errors of its check, as for a body (ADR 0032, 0037), so whether it
+    /// is evaluated does not depend on whether its check is the first to ask
+    /// for them. Here the `match` is not built, being after a `loop` that does
+    /// not end, so the argument has its value.
+    #[test]
+    fn an_argument_is_evaluated_beside_the_errors_of_its_patterns() {
+        let source = Box::leak(
+            format!(
+                "const Failed: u8 = 1 / 0;
+fn show(comptime n: usize) -> usize {{ n }}
+fn f() {{
+    show({{
+        let k: u8 = 0;
+        if k == 1 {{
+            loop {{}}
+            match k {{ Failed => {{}}, _ => {{}} }}
+        }}
+        3
+    }});
+}}
+{ENTRY}"
+            )
+            .into_boxed_str(),
+        );
+        let hir = crate::driver::hir_of(source).expect("the program is well formed");
+        let mut queries = Queries::new(&hir, DEFAULT);
+        queries.check_all();
+        let shown: Vec<String> = (0..queries.fn_instances.len() as u32)
+            .map(|index| queries.instance_name(InstanceId(index)))
+            .filter(|name| name.starts_with("show"))
+            .collect();
+        assert_eq!(shown, ["show(3)"]);
+        let diags = std::mem::take(&mut queries.diags).into_vec();
+        let codes: Vec<&str> = diags.iter().map(|d| d.code).collect();
+        assert_eq!(codes, ["ty::division-by-zero"]);
+    }
+
     // The rows of the table of ADR 0141, "Height": a chain of items that each
     // need the next, the last one needing no evaluation, is as high as the
     // number of evaluations an item counts says. Each test is one row.

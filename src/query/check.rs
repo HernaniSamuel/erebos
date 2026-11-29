@@ -175,6 +175,25 @@ impl Queries<'_> {
         }
         self.report_unused_unsafe();
         self.conclude_instances();
+        self.no_instance_is_reported();
+    }
+
+    /// A call that makes no instance has an error reported: of an argument, of
+    /// a parameter's type, or of the limit on instances (ADR 0136); or an
+    /// evaluation was refused for the nesting of evaluations (ADR 0141). It is
+    /// asked when nothing is left to check, which is when every error exists.
+    /// The call may be left with no instance before its error is reported: a
+    /// body checked while `check_all` computes the types, before the rules on
+    /// a type as written, may give up an argument over what one of those
+    /// reports, as a copy struct with a field that is not; and so may any body
+    /// over a reference or an array that may not be made, reported after the
+    /// body is walked. A silent failure would come out as an internal error in
+    /// the MIR builder, which this catches earlier.
+    fn no_instance_is_reported(&self) {
+        debug_assert!(
+            !self.no_instance || self.diags.has_errors() || self.nesting_refused(),
+            "a call that makes no instance has an error reported"
+        );
     }
 
     /// Whether `id` is a part of a held instance: the body of a length, a

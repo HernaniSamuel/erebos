@@ -1,0 +1,30 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_comptime_argument_cycle.ers
+---
+--- errors ---
+ty::cycle
+
+  × the layout of `InArgument` depends on its own value
+   ╭─[typeck_comptime_argument_cycle.ers:8:8]
+ 7 │ 
+ 8 │ struct InArgument { data: [u8; show({ (0 as usize) as *const InArgument; 4 })] }
+   ·        ─────┬────              ───────────────────────┬──────────────────────
+   ·             │                                         ╰── through this value
+   ·             ╰── needed while computing itself
+ 9 │ 
+   ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+ty::cycle
+
+  × the layout of `InLength` depends on its own value
+    ╭─[typeck_comptime_argument_cycle.ers:10:8]
+  9 │ 
+ 10 │ struct InLength { data: [u8; { (0 as usize) as *const InLength; 4 }] }
+    ·        ────┬───              ───────────────────┬──────────────────
+    ·            │                                    ╰── through this value
+    ·            ╰── needed while computing itself
+ 11 │ 
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)

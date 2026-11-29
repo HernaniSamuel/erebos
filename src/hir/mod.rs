@@ -7,6 +7,7 @@ mod lower;
 
 pub use lower::lower;
 
+use std::collections::HashSet;
 use std::fmt;
 
 pub use crate::int::IntTy;
@@ -2293,6 +2294,49 @@ impl Expr {
             }
         }
     }
+
+    /// The variables declared in this expression: by the `let`s of the
+    /// blocks in it and by the patterns of its `match`es. Code evaluated at
+    /// compile time alone, a `comptime` operand or the argument of a
+    /// `comptime` parameter, can name no other (ADR 0029, 0126, 0143).
+    pub fn declared_locals(&self) -> HashSet<LocalId> {
+        let mut declared = HashSet::new();
+        self.walk(&mut |e| match &e.kind {
+            ExprKind::Block(block)
+            | ExprKind::Critical(block)
+            | ExprKind::Unsafe(block)
+            | ExprKind::Loop(block)
+            | ExprKind::While { body: block, .. }
+            // An `else` block is an expression of its own.
+            | ExprKind::If { then: block, .. } => block.declare_into(&mut declared),
+            ExprKind::Match { arms, .. } => {
+                for arm in arms {
+                    arm.pattern.bind_into(&mut declared);
+                }
+            }
+            _ => {}
+        });
+        declared
+    }
+}
+
+impl Pattern {
+    /// Adds the variables that the pattern binds to `bound`.
+    fn bind_into(&self, bound: &mut HashSet<LocalId>) {
+        match &self.kind {
+            PatternKind::Binding { local, .. } => {
+                bound.insert(*local);
+            }
+            PatternKind::Or(patterns)
+            | PatternKind::Variant(_, _, Some(patterns))
+            | PatternKind::ContextVariant(_, _, _, Some(patterns)) => {
+                for pattern in patterns {
+                    pattern.bind_into(bound);
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
 impl AsmOperand {
@@ -2317,6 +2361,16 @@ impl AsmOperand {
 }
 
 impl Block {
+    /// Adds the variables that the block's own `let`s declare to
+    /// `declared`.
+    fn declare_into(&self, declared: &mut HashSet<LocalId>) {
+        for stmt in &self.stmts {
+            if let Stmt::Let { local, .. } = stmt {
+                declared.insert(*local);
+            }
+        }
+    }
+
     pub fn walk<'a>(&'a self, f: &mut impl FnMut(&'a Expr)) {
         for stmt in &self.stmts {
             match stmt {

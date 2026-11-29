@@ -1,0 +1,76 @@
+// emit: typeck
+// The types computed at compile time are computed before the rules on a type
+// as written report anything, so a function that makes a type is checked
+// first, and an argument in it that needs what one of those rules rejects is
+// given up while no error exists yet. The error comes afterwards, and no call
+// here adds one: each `assert(false)` would, if its argument were evaluated.
+struct NotCopy { a: u8 }
+
+#[copy]
+struct Bad { n: NotCopy }
+
+struct Holder { never: *const ! }
+
+fn make_bad() -> Bad { loop {} }
+
+fn show(comptime n: usize) -> usize { n }
+
+// The layout of a copy struct with a field that is not, asked for, in an
+// expression, in a variable and behind a call.
+fn layout_asked() -> type {
+    let n: usize = show({ assert(false); size_of(Bad) });
+    u8
+}
+
+fn variable_inside() -> type {
+    let n: usize = show({ assert(false); let p: *const Bad = (0 as usize) as *const Bad; 2 });
+    u8
+}
+
+fn result_of_a_call() -> type {
+    let n: usize = show({ assert(false); make_bad(); 2 });
+    u8
+}
+
+// A pointer to a reference, and to a struct that holds a pointer to `!`.
+fn pointer_to_a_reference() -> type {
+    let n: usize = show({ assert(false); (0 as usize) as *const &u8; 2 });
+    u8
+}
+
+fn pointer_to_a_struct() -> type {
+    let n: usize = show({ assert(false); (0 as usize) as *const Holder; 2 });
+    u8
+}
+
+// A variable of an unsized type.
+fn unsized_variable() -> type {
+    let n: usize = show({ assert(false); let s: [u8] = loop {}; 2 });
+    u8
+}
+
+// The call inside a `comptime` operand.
+fn in_an_operand() -> type {
+    let n: usize = comptime { show({ assert(false); size_of(Bad) }) };
+    u8
+}
+
+// A function that makes a type from a parameter, and a function that one that
+// makes a type calls.
+fn generic_maker(comptime T: type) -> type {
+    let n: usize = show({ assert(false); size_of(Bad) });
+    T
+}
+
+fn length() -> usize { show({ assert(false); size_of(Bad) }) }
+
+fn with_a_length() -> type { [u8; length()] }
+
+// Where such types are used.
+struct Fields { a: layout_asked(), b: generic_maker(u16), c: with_a_length() }
+
+fn parameters(a: variable_inside(), b: pointer_to_a_struct(), c: in_an_operand()) {}
+
+entry fn main() -> ! { loop {} }
+
+panic fn on_panic() -> ! { loop {} }

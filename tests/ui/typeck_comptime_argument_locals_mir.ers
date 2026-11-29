@@ -1,0 +1,87 @@
+// emit: mir
+// Code evaluated alone, the argument of a `comptime` parameter or a `comptime`
+// operand, has the variables that it declares, whatever form declares them,
+// and no other (ADR 0143). The function around has variables of its own,
+// before and after them, so what the code declares is no run of the
+// function's variables. Each `let` of the sums adds a bit of its own, so the
+// value, in the name of the instance and in the constant, tells which were
+// read: 1023 from the blocks, then 7168 from the patterns, 8191 in all.
+enum Pick: u8 {
+    Nothing = 0,
+    One(usize) = 1,
+    Two(usize, usize) = 2,
+}
+
+unsafe fn four() -> usize { 4 }
+
+fn show(comptime n: usize) -> usize { n }
+
+fn argument(before: usize) -> usize {
+    let between: usize = before;
+    let shown: usize = show({
+        let mut sum: usize = 1;
+        { let in_block: usize = 2; sum += in_block; }
+        sum += unsafe { let in_unsafe: usize = four(); in_unsafe };
+        critical { let in_critical: usize = 8; sum += in_critical; }
+        if sum > 0 { let in_then: usize = 16; sum += in_then; }
+        if sum == 0 {} else { let in_else: usize = 32; sum += in_else; }
+        let mut again: bool = true;
+        while again { let in_while: usize = 64; sum += in_while; again = false; }
+        loop { let in_loop: usize = 128; sum += in_loop; break; }
+        // An argument and a `comptime` operand inside the argument.
+        sum += show({ let in_argument: usize = 256; in_argument });
+        sum += comptime { let in_operand: usize = 512; in_operand };
+        // A binding of a whole value, in a payload, and under an or-pattern.
+        sum += match sum { let whole: usize => whole - whole + 1024 };
+        sum += match Pick::Two(2000, 48) {
+            .Nothing => 0,
+            Pick::One(let single: usize) => single,
+            Pick::Two(let left: usize, let right: usize) => left + right,
+        };
+        sum += match Pick::One(4096) {
+            .One(let either: usize) | .Two(let either: usize, _) => either,
+            .Nothing => 0,
+        };
+        sum
+    });
+    let after: usize = between;
+    shown + after
+}
+
+fn operand(before: usize) -> usize {
+    let between: usize = before;
+    let shown: usize = comptime {
+        let mut sum: usize = 1;
+        { let in_block: usize = 2; sum += in_block; }
+        sum += unsafe { let in_unsafe: usize = four(); in_unsafe };
+        critical { let in_critical: usize = 8; sum += in_critical; }
+        if sum > 0 { let in_then: usize = 16; sum += in_then; }
+        if sum == 0 {} else { let in_else: usize = 32; sum += in_else; }
+        let mut again: bool = true;
+        while again { let in_while: usize = 64; sum += in_while; again = false; }
+        loop { let in_loop: usize = 128; sum += in_loop; break; }
+        sum += show({ let in_argument: usize = 256; in_argument });
+        sum += comptime { let in_operand: usize = 512; in_operand };
+        sum += match sum { let whole: usize => whole - whole + 1024 };
+        sum += match Pick::Two(2000, 48) {
+            .Nothing => 0,
+            Pick::One(let single: usize) => single,
+            Pick::Two(let left: usize, let right: usize) => left + right,
+        };
+        sum += match Pick::One(4096) {
+            .One(let either: usize) | .Two(let either: usize, _) => either,
+            .Nothing => 0,
+        };
+        sum
+    };
+    let after: usize = between;
+    shown + after
+}
+
+entry fn main() -> ! {
+    argument(1);
+    operand(2);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }
