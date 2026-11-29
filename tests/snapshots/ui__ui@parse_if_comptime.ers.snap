@@ -1,0 +1,736 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/parse_if_comptime.ers
+---
+--- ast ---
+File {
+    items: [
+        Const(
+            ConstDecl {
+                attrs: [],
+                vis: Private,
+                name: Ident {
+                    name: "A",
+                    span: 202..203,
+                },
+                ty: Ty {
+                    kind: Named(
+                        Path {
+                            segments: [
+                                Ident {
+                                    name: "bool",
+                                    span: 205..209,
+                                },
+                            ],
+                            span: 205..209,
+                        },
+                    ),
+                    span: 205..209,
+                },
+                value: Expr {
+                    kind: Bool(
+                        true,
+                    ),
+                    span: 212..216,
+                },
+                span: 196..217,
+            },
+        ),
+        Const(
+            ConstDecl {
+                attrs: [],
+                vis: Private,
+                name: Ident {
+                    name: "B",
+                    span: 224..225,
+                },
+                ty: Ty {
+                    kind: Named(
+                        Path {
+                            segments: [
+                                Ident {
+                                    name: "bool",
+                                    span: 227..231,
+                                },
+                            ],
+                            span: 227..231,
+                        },
+                    ),
+                    span: 227..231,
+                },
+                value: Expr {
+                    kind: Bool(
+                        false,
+                    ),
+                    span: 234..239,
+                },
+                span: 218..240,
+            },
+        ),
+        Fn(
+            FnDecl {
+                attrs: [],
+                vis: Private,
+                kind: Plain,
+                name: Ident {
+                    name: "marked",
+                    span: 245..251,
+                },
+                receiver: None,
+                params: [],
+                ret: None,
+                body: Some(
+                    Block {
+                        stmts: [
+                            Expr {
+                                expr: Expr {
+                                    kind: If {
+                                        comptime: true,
+                                        cond: Expr {
+                                            kind: Comptime(
+                                                Expr {
+                                                    kind: Name(
+                                                        Path {
+                                                            segments: [
+                                                                Ident {
+                                                                    name: "A",
+                                                                    span: 298..299,
+                                                                },
+                                                            ],
+                                                            span: 298..299,
+                                                        },
+                                                    ),
+                                                    span: 298..299,
+                                                },
+                                            ),
+                                            span: 289..299,
+                                        },
+                                        then: Block {
+                                            stmts: [],
+                                            tail: None,
+                                            span: 300..302,
+                                        },
+                                        else_: None,
+                                    },
+                                    span: 286..302,
+                                },
+                                semi: None,
+                            },
+                            Expr {
+                                expr: Expr {
+                                    kind: If {
+                                        comptime: true,
+                                        cond: Expr {
+                                            kind: Comptime(
+                                                Expr {
+                                                    kind: Name(
+                                                        Path {
+                                                            segments: [
+                                                                Ident {
+                                                                    name: "A",
+                                                                    span: 346..347,
+                                                                },
+                                                            ],
+                                                            span: 346..347,
+                                                        },
+                                                    ),
+                                                    span: 346..347,
+                                                },
+                                            ),
+                                            span: 337..347,
+                                        },
+                                        then: Block {
+                                            stmts: [],
+                                            tail: None,
+                                            span: 348..350,
+                                        },
+                                        else_: Some(
+                                            Expr {
+                                                kind: If {
+                                                    comptime: true,
+                                                    cond: Expr {
+                                                        kind: Comptime(
+                                                            Expr {
+                                                                kind: Name(
+                                                                    Path {
+                                                                        segments: [
+                                                                            Ident {
+                                                                                name: "B",
+                                                                                span: 368..369,
+                                                                            },
+                                                                        ],
+                                                                        span: 368..369,
+                                                                    },
+                                                                ),
+                                                                span: 368..369,
+                                                            },
+                                                        ),
+                                                        span: 359..369,
+                                                    },
+                                                    then: Block {
+                                                        stmts: [],
+                                                        tail: None,
+                                                        span: 370..372,
+                                                    },
+                                                    else_: Some(
+                                                        Expr {
+                                                            kind: Block(
+                                                                Block {
+                                                                    stmts: [],
+                                                                    tail: None,
+                                                                    span: 378..380,
+                                                                },
+                                                            ),
+                                                            span: 378..380,
+                                                        },
+                                                    ),
+                                                },
+                                                span: 356..380,
+                                            },
+                                        ),
+                                    },
+                                    span: 334..380,
+                                },
+                                semi: None,
+                            },
+                            Expr {
+                                expr: Expr {
+                                    kind: If {
+                                        comptime: true,
+                                        cond: Expr {
+                                            kind: Comptime(
+                                                Expr {
+                                                    kind: Logical(
+                                                        And,
+                                                        Expr {
+                                                            kind: Name(
+                                                                Path {
+                                                                    segments: [
+                                                                        Ident {
+                                                                            name: "A",
+                                                                            span: 512..513,
+                                                                        },
+                                                                    ],
+                                                                    span: 512..513,
+                                                                },
+                                                            ),
+                                                            span: 512..513,
+                                                        },
+                                                        Expr {
+                                                            kind: Name(
+                                                                Path {
+                                                                    segments: [
+                                                                        Ident {
+                                                                            name: "B",
+                                                                            span: 517..518,
+                                                                        },
+                                                                    ],
+                                                                    span: 517..518,
+                                                                },
+                                                            ),
+                                                            span: 517..518,
+                                                        },
+                                                    ),
+                                                    span: 512..518,
+                                                },
+                                            ),
+                                            span: 503..518,
+                                        },
+                                        then: Block {
+                                            stmts: [],
+                                            tail: None,
+                                            span: 519..521,
+                                        },
+                                        else_: None,
+                                    },
+                                    span: 500..521,
+                                },
+                                semi: None,
+                            },
+                        ],
+                        tail: Some(
+                            Expr {
+                                kind: If {
+                                    comptime: true,
+                                    cond: Expr {
+                                        kind: Comptime(
+                                            Expr {
+                                                kind: Block(
+                                                    Block {
+                                                        stmts: [],
+                                                        tail: Some(
+                                                            Expr {
+                                                                kind: Bool(
+                                                                    true,
+                                                                ),
+                                                                span: 571..575,
+                                                            },
+                                                        ),
+                                                        span: 569..577,
+                                                    },
+                                                ),
+                                                span: 569..577,
+                                            },
+                                        ),
+                                        span: 560..577,
+                                    },
+                                    then: Block {
+                                        stmts: [],
+                                        tail: None,
+                                        span: 578..580,
+                                    },
+                                    else_: None,
+                                },
+                                span: 557..580,
+                            },
+                        ),
+                        span: 254..582,
+                    },
+                ),
+                is_unsafe: false,
+                span: 242..582,
+            },
+        ),
+        Fn(
+            FnDecl {
+                attrs: [],
+                vis: Private,
+                kind: Plain,
+                name: Ident {
+                    name: "mixed",
+                    span: 587..592,
+                },
+                receiver: None,
+                params: [
+                    Param {
+                        comptime: None,
+                        mutable: false,
+                        name: Ident {
+                            name: "x",
+                            span: 593..594,
+                        },
+                        ty: Ty {
+                            kind: Named(
+                                Path {
+                                    segments: [
+                                        Ident {
+                                            name: "bool",
+                                            span: 596..600,
+                                        },
+                                    ],
+                                    span: 596..600,
+                                },
+                            ),
+                            span: 596..600,
+                        },
+                    },
+                ],
+                ret: None,
+                body: Some(
+                    Block {
+                        stmts: [
+                            Expr {
+                                expr: Expr {
+                                    kind: If {
+                                        comptime: false,
+                                        cond: Expr {
+                                            kind: Name(
+                                                Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "x",
+                                                            span: 670..671,
+                                                        },
+                                                    ],
+                                                    span: 670..671,
+                                                },
+                                            ),
+                                            span: 670..671,
+                                        },
+                                        then: Block {
+                                            stmts: [],
+                                            tail: None,
+                                            span: 672..674,
+                                        },
+                                        else_: Some(
+                                            Expr {
+                                                kind: If {
+                                                    comptime: true,
+                                                    cond: Expr {
+                                                        kind: Comptime(
+                                                            Expr {
+                                                                kind: Name(
+                                                                    Path {
+                                                                        segments: [
+                                                                            Ident {
+                                                                                name: "A",
+                                                                                span: 692..693,
+                                                                            },
+                                                                        ],
+                                                                        span: 692..693,
+                                                                    },
+                                                                ),
+                                                                span: 692..693,
+                                                            },
+                                                        ),
+                                                        span: 683..693,
+                                                    },
+                                                    then: Block {
+                                                        stmts: [],
+                                                        tail: None,
+                                                        span: 694..696,
+                                                    },
+                                                    else_: Some(
+                                                        Expr {
+                                                            kind: Block(
+                                                                Block {
+                                                                    stmts: [],
+                                                                    tail: None,
+                                                                    span: 702..704,
+                                                                },
+                                                            ),
+                                                            span: 702..704,
+                                                        },
+                                                    ),
+                                                },
+                                                span: 680..704,
+                                            },
+                                        ),
+                                    },
+                                    span: 667..704,
+                                },
+                                semi: None,
+                            },
+                        ],
+                        tail: Some(
+                            Expr {
+                                kind: If {
+                                    comptime: true,
+                                    cond: Expr {
+                                        kind: Comptime(
+                                            Expr {
+                                                kind: Name(
+                                                    Path {
+                                                        segments: [
+                                                            Ident {
+                                                                name: "B",
+                                                                span: 774..775,
+                                                            },
+                                                        ],
+                                                        span: 774..775,
+                                                    },
+                                                ),
+                                                span: 774..775,
+                                            },
+                                        ),
+                                        span: 765..775,
+                                    },
+                                    then: Block {
+                                        stmts: [],
+                                        tail: None,
+                                        span: 776..778,
+                                    },
+                                    else_: Some(
+                                        Expr {
+                                            kind: If {
+                                                comptime: false,
+                                                cond: Expr {
+                                                    kind: Name(
+                                                        Path {
+                                                            segments: [
+                                                                Ident {
+                                                                    name: "x",
+                                                                    span: 787..788,
+                                                                },
+                                                            ],
+                                                            span: 787..788,
+                                                        },
+                                                    ),
+                                                    span: 787..788,
+                                                },
+                                                then: Block {
+                                                    stmts: [],
+                                                    tail: None,
+                                                    span: 789..791,
+                                                },
+                                                else_: Some(
+                                                    Expr {
+                                                        kind: Block(
+                                                            Block {
+                                                                stmts: [],
+                                                                tail: None,
+                                                                span: 797..799,
+                                                            },
+                                                        ),
+                                                        span: 797..799,
+                                                    },
+                                                ),
+                                            },
+                                            span: 784..799,
+                                        },
+                                    ),
+                                },
+                                span: 762..799,
+                            },
+                        ),
+                        span: 602..801,
+                    },
+                ),
+                is_unsafe: false,
+                span: 584..801,
+            },
+        ),
+        Fn(
+            FnDecl {
+                attrs: [],
+                vis: Private,
+                kind: Plain,
+                name: Ident {
+                    name: "ordinary",
+                    span: 806..814,
+                },
+                receiver: None,
+                params: [
+                    Param {
+                        comptime: None,
+                        mutable: false,
+                        name: Ident {
+                            name: "x",
+                            span: 815..816,
+                        },
+                        ty: Ty {
+                            kind: Named(
+                                Path {
+                                    segments: [
+                                        Ident {
+                                            name: "bool",
+                                            span: 818..822,
+                                        },
+                                    ],
+                                    span: 818..822,
+                                },
+                            ),
+                            span: 818..822,
+                        },
+                    },
+                ],
+                ret: None,
+                body: Some(
+                    Block {
+                        stmts: [
+                            Expr {
+                                expr: Expr {
+                                    kind: If {
+                                        comptime: false,
+                                        cond: Expr {
+                                            kind: Comptime(
+                                                Expr {
+                                                    kind: Name(
+                                                        Path {
+                                                            segments: [
+                                                                Ident {
+                                                                    name: "A",
+                                                                    span: 911..912,
+                                                                },
+                                                            ],
+                                                            span: 911..912,
+                                                        },
+                                                    ),
+                                                    span: 911..912,
+                                                },
+                                            ),
+                                            span: 901..913,
+                                        },
+                                        then: Block {
+                                            stmts: [],
+                                            tail: None,
+                                            span: 914..916,
+                                        },
+                                        else_: None,
+                                    },
+                                    span: 898..916,
+                                },
+                                semi: None,
+                            },
+                            Expr {
+                                expr: Expr {
+                                    kind: If {
+                                        comptime: false,
+                                        cond: Expr {
+                                            kind: Unary(
+                                                Not,
+                                                Expr {
+                                                    kind: Comptime(
+                                                        Expr {
+                                                            kind: Name(
+                                                                Path {
+                                                                    segments: [
+                                                                        Ident {
+                                                                            name: "A",
+                                                                            span: 934..935,
+                                                                        },
+                                                                    ],
+                                                                    span: 934..935,
+                                                                },
+                                                            ),
+                                                            span: 934..935,
+                                                        },
+                                                    ),
+                                                    span: 925..935,
+                                                },
+                                            ),
+                                            span: 924..935,
+                                        },
+                                        then: Block {
+                                            stmts: [],
+                                            tail: None,
+                                            span: 936..938,
+                                        },
+                                        else_: None,
+                                    },
+                                    span: 921..938,
+                                },
+                                semi: None,
+                            },
+                        ],
+                        tail: Some(
+                            Expr {
+                                kind: If {
+                                    comptime: false,
+                                    cond: Expr {
+                                        kind: Logical(
+                                            And,
+                                            Expr {
+                                                kind: Name(
+                                                    Path {
+                                                        segments: [
+                                                            Ident {
+                                                                name: "x",
+                                                                span: 946..947,
+                                                            },
+                                                        ],
+                                                        span: 946..947,
+                                                    },
+                                                ),
+                                                span: 946..947,
+                                            },
+                                            Expr {
+                                                kind: Comptime(
+                                                    Expr {
+                                                        kind: Name(
+                                                            Path {
+                                                                segments: [
+                                                                    Ident {
+                                                                        name: "A",
+                                                                        span: 960..961,
+                                                                    },
+                                                                ],
+                                                                span: 960..961,
+                                                            },
+                                                        ),
+                                                        span: 960..961,
+                                                    },
+                                                ),
+                                                span: 951..961,
+                                            },
+                                        ),
+                                        span: 946..961,
+                                    },
+                                    then: Block {
+                                        stmts: [],
+                                        tail: None,
+                                        span: 962..964,
+                                    },
+                                    else_: None,
+                                },
+                                span: 943..964,
+                            },
+                        ),
+                        span: 824..966,
+                    },
+                ),
+                is_unsafe: false,
+                span: 803..966,
+            },
+        ),
+        Fn(
+            FnDecl {
+                attrs: [],
+                vis: Private,
+                kind: Entry,
+                name: Ident {
+                    name: "main",
+                    span: 977..981,
+                },
+                receiver: None,
+                params: [],
+                ret: Some(
+                    Ty {
+                        kind: Never,
+                        span: 987..988,
+                    },
+                ),
+                body: Some(
+                    Block {
+                        stmts: [],
+                        tail: Some(
+                            Expr {
+                                kind: Loop(
+                                    Block {
+                                        stmts: [],
+                                        tail: None,
+                                        span: 1000..1002,
+                                    },
+                                ),
+                                span: 995..1002,
+                            },
+                        ),
+                        span: 989..1004,
+                    },
+                ),
+                is_unsafe: false,
+                span: 968..1004,
+            },
+        ),
+        Fn(
+            FnDecl {
+                attrs: [],
+                vis: Private,
+                kind: Panic,
+                name: Ident {
+                    name: "on_panic",
+                    span: 1015..1023,
+                },
+                receiver: None,
+                params: [],
+                ret: Some(
+                    Ty {
+                        kind: Never,
+                        span: 1029..1030,
+                    },
+                ),
+                body: Some(
+                    Block {
+                        stmts: [],
+                        tail: Some(
+                            Expr {
+                                kind: Loop(
+                                    Block {
+                                        stmts: [],
+                                        tail: None,
+                                        span: 1042..1044,
+                                    },
+                                ),
+                                span: 1037..1044,
+                            },
+                        ),
+                        span: 1031..1046,
+                    },
+                ),
+                is_unsafe: false,
+                span: 1006..1046,
+            },
+        ),
+    ],
+}

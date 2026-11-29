@@ -503,7 +503,9 @@ fn operands_of<'a>(expr: &'a Expr, operands: &mut Vec<&'a Expr>, blocks: &mut Ve
                 operand.walk(&mut |e| operands.push(e));
             }
         }
-        ExprKind::If { cond, then, else_ } => {
+        ExprKind::If {
+            cond, then, else_, ..
+        } => {
             operands.push(cond);
             blocks.push(then);
             operands.extend(else_.as_deref());

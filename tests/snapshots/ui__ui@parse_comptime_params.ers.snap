@@ -98,6 +98,7 @@ File {
                         tail: Some(
                             Expr {
                                 kind: If {
+                                    comptime: false,
                                     cond: Expr {
                                         kind: Binary(
                                             Gt,

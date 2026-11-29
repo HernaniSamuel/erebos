@@ -1,0 +1,907 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/hir_if_comptime.ers
+---
+--- hir ---
+Hir {
+    modules: [
+        ModuleDef {
+            name: "",
+            path: "",
+            name_span: None,
+            parent: None,
+            vis: Pub,
+        },
+    ],
+    structs: [],
+    bit_structs: [],
+    enums: [],
+    fns: [
+        Fn {
+            name: "marked",
+            path: "marked",
+            symbol: Some(
+                "marked",
+            ),
+            name_span: 256..262,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Unit,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [
+                        Expr {
+                            expr: Expr {
+                                id: ExprId(
+                                    0,
+                                ),
+                                kind: If {
+                                    comptime: true,
+                                    cond: Expr {
+                                        id: ExprId(
+                                            1,
+                                        ),
+                                        kind: Comptime(
+                                            Expr {
+                                                id: ExprId(
+                                                    2,
+                                                ),
+                                                kind: Const(
+                                                    ConstId(
+                                                        0,
+                                                    ),
+                                                ),
+                                                span: 309..310,
+                                            },
+                                        ),
+                                        span: 300..310,
+                                    },
+                                    then: Block {
+                                        stmts: [],
+                                        tail: None,
+                                        span: 311..313,
+                                    },
+                                    else_: None,
+                                },
+                                span: 297..313,
+                            },
+                            semi: None,
+                        },
+                        Expr {
+                            expr: Expr {
+                                id: ExprId(
+                                    3,
+                                ),
+                                kind: If {
+                                    comptime: true,
+                                    cond: Expr {
+                                        id: ExprId(
+                                            4,
+                                        ),
+                                        kind: Comptime(
+                                            Expr {
+                                                id: ExprId(
+                                                    5,
+                                                ),
+                                                kind: Const(
+                                                    ConstId(
+                                                        0,
+                                                    ),
+                                                ),
+                                                span: 357..358,
+                                            },
+                                        ),
+                                        span: 348..358,
+                                    },
+                                    then: Block {
+                                        stmts: [],
+                                        tail: None,
+                                        span: 359..361,
+                                    },
+                                    else_: Some(
+                                        Expr {
+                                            id: ExprId(
+                                                6,
+                                            ),
+                                            kind: If {
+                                                comptime: true,
+                                                cond: Expr {
+                                                    id: ExprId(
+                                                        7,
+                                                    ),
+                                                    kind: Comptime(
+                                                        Expr {
+                                                            id: ExprId(
+                                                                8,
+                                                            ),
+                                                            kind: Const(
+                                                                ConstId(
+                                                                    1,
+                                                                ),
+                                                            ),
+                                                            span: 379..380,
+                                                        },
+                                                    ),
+                                                    span: 370..380,
+                                                },
+                                                then: Block {
+                                                    stmts: [],
+                                                    tail: None,
+                                                    span: 381..383,
+                                                },
+                                                else_: Some(
+                                                    Expr {
+                                                        id: ExprId(
+                                                            9,
+                                                        ),
+                                                        kind: Block(
+                                                            Block {
+                                                                stmts: [],
+                                                                tail: None,
+                                                                span: 389..391,
+                                                            },
+                                                        ),
+                                                        span: 389..391,
+                                                    },
+                                                ),
+                                            },
+                                            span: 367..391,
+                                        },
+                                    ),
+                                },
+                                span: 345..391,
+                            },
+                            semi: None,
+                        },
+                        Expr {
+                            expr: Expr {
+                                id: ExprId(
+                                    10,
+                                ),
+                                kind: If {
+                                    comptime: true,
+                                    cond: Expr {
+                                        id: ExprId(
+                                            11,
+                                        ),
+                                        kind: Comptime(
+                                            Expr {
+                                                id: ExprId(
+                                                    12,
+                                                ),
+                                                kind: Logical(
+                                                    And,
+                                                    Expr {
+                                                        id: ExprId(
+                                                            13,
+                                                        ),
+                                                        kind: Const(
+                                                            ConstId(
+                                                                0,
+                                                            ),
+                                                        ),
+                                                        span: 472..473,
+                                                    },
+                                                    Expr {
+                                                        id: ExprId(
+                                                            14,
+                                                        ),
+                                                        kind: Const(
+                                                            ConstId(
+                                                                1,
+                                                            ),
+                                                        ),
+                                                        span: 477..478,
+                                                    },
+                                                ),
+                                                span: 472..478,
+                                            },
+                                        ),
+                                        span: 463..478,
+                                    },
+                                    then: Block {
+                                        stmts: [],
+                                        tail: None,
+                                        span: 479..481,
+                                    },
+                                    else_: None,
+                                },
+                                span: 460..481,
+                            },
+                            semi: None,
+                        },
+                    ],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                15,
+                            ),
+                            kind: If {
+                                comptime: true,
+                                cond: Expr {
+                                    id: ExprId(
+                                        16,
+                                    ),
+                                    kind: Comptime(
+                                        Expr {
+                                            id: ExprId(
+                                                17,
+                                            ),
+                                            kind: Block(
+                                                Block {
+                                                    stmts: [],
+                                                    tail: Some(
+                                                        Expr {
+                                                            id: ExprId(
+                                                                18,
+                                                            ),
+                                                            kind: Bool(
+                                                                true,
+                                                            ),
+                                                            span: 531..535,
+                                                        },
+                                                    ),
+                                                    span: 529..537,
+                                                },
+                                            ),
+                                            span: 529..537,
+                                        },
+                                    ),
+                                    span: 520..537,
+                                },
+                                then: Block {
+                                    stmts: [],
+                                    tail: None,
+                                    span: 538..540,
+                                },
+                                else_: None,
+                            },
+                            span: 517..540,
+                        },
+                    ),
+                    span: 265..542,
+                },
+            ),
+            span: 253..542,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "mixed",
+            path: "mixed",
+            symbol: Some(
+                "mixed",
+            ),
+            name_span: 547..552,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Unit,
+            ret_span: None,
+            param_count: 1,
+            locals: [
+                Local {
+                    name: "x",
+                    ty: Bool,
+                    mutable: false,
+                    span: 553..554,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [
+                        Expr {
+                            expr: Expr {
+                                id: ExprId(
+                                    19,
+                                ),
+                                kind: If {
+                                    comptime: false,
+                                    cond: Expr {
+                                        id: ExprId(
+                                            20,
+                                        ),
+                                        kind: Local(
+                                            LocalId(
+                                                0,
+                                            ),
+                                        ),
+                                        span: 630..631,
+                                    },
+                                    then: Block {
+                                        stmts: [],
+                                        tail: None,
+                                        span: 632..634,
+                                    },
+                                    else_: Some(
+                                        Expr {
+                                            id: ExprId(
+                                                21,
+                                            ),
+                                            kind: If {
+                                                comptime: true,
+                                                cond: Expr {
+                                                    id: ExprId(
+                                                        22,
+                                                    ),
+                                                    kind: Comptime(
+                                                        Expr {
+                                                            id: ExprId(
+                                                                23,
+                                                            ),
+                                                            kind: Const(
+                                                                ConstId(
+                                                                    0,
+                                                                ),
+                                                            ),
+                                                            span: 652..653,
+                                                        },
+                                                    ),
+                                                    span: 643..653,
+                                                },
+                                                then: Block {
+                                                    stmts: [],
+                                                    tail: None,
+                                                    span: 654..656,
+                                                },
+                                                else_: Some(
+                                                    Expr {
+                                                        id: ExprId(
+                                                            24,
+                                                        ),
+                                                        kind: Block(
+                                                            Block {
+                                                                stmts: [],
+                                                                tail: None,
+                                                                span: 662..664,
+                                                            },
+                                                        ),
+                                                        span: 662..664,
+                                                    },
+                                                ),
+                                            },
+                                            span: 640..664,
+                                        },
+                                    ),
+                                },
+                                span: 627..664,
+                            },
+                            semi: None,
+                        },
+                    ],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                25,
+                            ),
+                            kind: If {
+                                comptime: true,
+                                cond: Expr {
+                                    id: ExprId(
+                                        26,
+                                    ),
+                                    kind: Comptime(
+                                        Expr {
+                                            id: ExprId(
+                                                27,
+                                            ),
+                                            kind: Const(
+                                                ConstId(
+                                                    1,
+                                                ),
+                                            ),
+                                            span: 734..735,
+                                        },
+                                    ),
+                                    span: 725..735,
+                                },
+                                then: Block {
+                                    stmts: [],
+                                    tail: None,
+                                    span: 736..738,
+                                },
+                                else_: Some(
+                                    Expr {
+                                        id: ExprId(
+                                            28,
+                                        ),
+                                        kind: If {
+                                            comptime: false,
+                                            cond: Expr {
+                                                id: ExprId(
+                                                    29,
+                                                ),
+                                                kind: Local(
+                                                    LocalId(
+                                                        0,
+                                                    ),
+                                                ),
+                                                span: 747..748,
+                                            },
+                                            then: Block {
+                                                stmts: [],
+                                                tail: None,
+                                                span: 749..751,
+                                            },
+                                            else_: Some(
+                                                Expr {
+                                                    id: ExprId(
+                                                        30,
+                                                    ),
+                                                    kind: Block(
+                                                        Block {
+                                                            stmts: [],
+                                                            tail: None,
+                                                            span: 757..759,
+                                                        },
+                                                    ),
+                                                    span: 757..759,
+                                                },
+                                            ),
+                                        },
+                                        span: 744..759,
+                                    },
+                                ),
+                            },
+                            span: 722..759,
+                        },
+                    ),
+                    span: 562..761,
+                },
+            ),
+            span: 544..761,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "ordinary",
+            path: "ordinary",
+            symbol: Some(
+                "ordinary",
+            ),
+            name_span: 766..774,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Unit,
+            ret_span: None,
+            param_count: 1,
+            locals: [
+                Local {
+                    name: "x",
+                    ty: Bool,
+                    mutable: false,
+                    span: 775..776,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [
+                        Expr {
+                            expr: Expr {
+                                id: ExprId(
+                                    31,
+                                ),
+                                kind: If {
+                                    comptime: false,
+                                    cond: Expr {
+                                        id: ExprId(
+                                            32,
+                                        ),
+                                        kind: Comptime(
+                                            Expr {
+                                                id: ExprId(
+                                                    33,
+                                                ),
+                                                kind: Const(
+                                                    ConstId(
+                                                        0,
+                                                    ),
+                                                ),
+                                                span: 871..872,
+                                            },
+                                        ),
+                                        span: 861..873,
+                                    },
+                                    then: Block {
+                                        stmts: [],
+                                        tail: None,
+                                        span: 874..876,
+                                    },
+                                    else_: None,
+                                },
+                                span: 858..876,
+                            },
+                            semi: None,
+                        },
+                        Expr {
+                            expr: Expr {
+                                id: ExprId(
+                                    34,
+                                ),
+                                kind: If {
+                                    comptime: false,
+                                    cond: Expr {
+                                        id: ExprId(
+                                            35,
+                                        ),
+                                        kind: Unary(
+                                            Not,
+                                            Expr {
+                                                id: ExprId(
+                                                    36,
+                                                ),
+                                                kind: Comptime(
+                                                    Expr {
+                                                        id: ExprId(
+                                                            37,
+                                                        ),
+                                                        kind: Const(
+                                                            ConstId(
+                                                                0,
+                                                            ),
+                                                        ),
+                                                        span: 894..895,
+                                                    },
+                                                ),
+                                                span: 885..895,
+                                            },
+                                        ),
+                                        span: 884..895,
+                                    },
+                                    then: Block {
+                                        stmts: [],
+                                        tail: None,
+                                        span: 896..898,
+                                    },
+                                    else_: None,
+                                },
+                                span: 881..898,
+                            },
+                            semi: None,
+                        },
+                    ],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                38,
+                            ),
+                            kind: If {
+                                comptime: false,
+                                cond: Expr {
+                                    id: ExprId(
+                                        39,
+                                    ),
+                                    kind: Logical(
+                                        And,
+                                        Expr {
+                                            id: ExprId(
+                                                40,
+                                            ),
+                                            kind: Local(
+                                                LocalId(
+                                                    0,
+                                                ),
+                                            ),
+                                            span: 906..907,
+                                        },
+                                        Expr {
+                                            id: ExprId(
+                                                41,
+                                            ),
+                                            kind: Comptime(
+                                                Expr {
+                                                    id: ExprId(
+                                                        42,
+                                                    ),
+                                                    kind: Const(
+                                                        ConstId(
+                                                            0,
+                                                        ),
+                                                    ),
+                                                    span: 920..921,
+                                                },
+                                            ),
+                                            span: 911..921,
+                                        },
+                                    ),
+                                    span: 906..921,
+                                },
+                                then: Block {
+                                    stmts: [],
+                                    tail: None,
+                                    span: 922..924,
+                                },
+                                else_: None,
+                            },
+                            span: 903..924,
+                        },
+                    ),
+                    span: 784..926,
+                },
+            ),
+            span: 763..926,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "main",
+            path: "main",
+            symbol: Some(
+                "main",
+            ),
+            name_span: 937..941,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Entry,
+            is_unsafe: false,
+            ret: Never,
+            ret_span: Some(
+                947..948,
+            ),
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                43,
+                            ),
+                            kind: Loop(
+                                Block {
+                                    stmts: [],
+                                    tail: None,
+                                    span: 960..962,
+                                },
+                            ),
+                            span: 955..962,
+                        },
+                    ),
+                    span: 949..964,
+                },
+            ),
+            span: 928..964,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "on_panic",
+            path: "on_panic",
+            symbol: Some(
+                "on_panic",
+            ),
+            name_span: 975..983,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Panic,
+            is_unsafe: false,
+            ret: Never,
+            ret_span: Some(
+                989..990,
+            ),
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                44,
+                            ),
+                            kind: Loop(
+                                Block {
+                                    stmts: [],
+                                    tail: None,
+                                    span: 1002..1004,
+                                },
+                            ),
+                            span: 997..1004,
+                        },
+                    ),
+                    span: 991..1006,
+                },
+            ),
+            span: 966..1006,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "A",
+            path: "A",
+            symbol: None,
+            name_span: 213..214,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Bool,
+            ret_span: Some(
+                216..220,
+            ),
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                45,
+                            ),
+                            kind: Bool(
+                                true,
+                            ),
+                            span: 223..227,
+                        },
+                    ),
+                    span: 223..227,
+                },
+            ),
+            span: 207..228,
+            runtime: false,
+            comptime: Some(
+                Const(
+                    ConstId(
+                        0,
+                    ),
+                ),
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "B",
+            path: "B",
+            symbol: None,
+            name_span: 235..236,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            ret: Bool,
+            ret_span: Some(
+                238..242,
+            ),
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                46,
+                            ),
+                            kind: Bool(
+                                false,
+                            ),
+                            span: 245..250,
+                        },
+                    ),
+                    span: 245..250,
+                },
+            ),
+            span: 229..251,
+            runtime: false,
+            comptime: Some(
+                Const(
+                    ConstId(
+                        1,
+                    ),
+                ),
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            generic_of: None,
+            signature_args: None,
+        },
+    ],
+    consts: [
+        ConstDef {
+            name: "A",
+            path: "A",
+            name_span: 213..214,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            ty: Bool,
+            init: FnId(
+                5,
+            ),
+        },
+        ConstDef {
+            name: "B",
+            path: "B",
+            name_span: 235..236,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            ty: Bool,
+            init: FnId(
+                6,
+            ),
+        },
+    ],
+    statics: [],
+    comptime_blocks: [],
+    memory: None,
+    peripheral_types: [],
+    peripherals: [],
+    never_in_memory: [],
+    types_in_memory: [],
+    computed_uses: [],
+    unsized_types: [],
+    peripherals_by_value: [],
+    volatile_peripherals: [],
+    applications: [],
+    entry: FnId(
+        3,
+    ),
+    panic: FnId(
+        4,
+    ),
+    expr_count: 47,
+}

@@ -1956,6 +1956,9 @@ pub enum ExprKind {
     /// (ADR 0119). Typed, evaluated and built as `Block` is.
     Unsafe(Block),
     If {
+        /// Whether it is an `if comptime`, as the parser marked it
+        /// (ADR 0143): no later layer looks at the form of `cond`.
+        comptime: bool,
         cond: Box<Expr>,
         then: Block,
         else_: Option<Box<Expr>>,
@@ -2267,7 +2270,9 @@ impl Expr {
                     operand.walk(f);
                 }
             }
-            ExprKind::If { cond, then, else_ } => {
+            ExprKind::If {
+                cond, then, else_, ..
+            } => {
                 cond.walk(f);
                 then.walk(f);
                 if let Some(else_) = else_ {

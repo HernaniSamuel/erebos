@@ -1281,7 +1281,9 @@ impl Builder<'_, '_> {
             // (ADR 0086).
             hir::ExprKind::Critical(block) => self.critical(block, false),
             hir::ExprKind::Logical(op, lhs, rhs) => self.logical(*op, lhs, rhs),
-            hir::ExprKind::If { cond, then, else_ } => {
+            hir::ExprKind::If {
+                cond, then, else_, ..
+            } => {
                 let cond_expr = cond;
                 let cond = self.expr(cond_expr);
                 let known = self.known_condition(cond_expr);

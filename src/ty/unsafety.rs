@@ -708,7 +708,9 @@ fn children_of<'a>(expr: &'a Expr, out: &mut Vec<&'a Expr>) {
                 }
             }
         }
-        ExprKind::If { cond, then, else_ } => {
+        ExprKind::If {
+            cond, then, else_, ..
+        } => {
             out.push(cond);
             block(then, out);
             out.extend(else_.as_deref());

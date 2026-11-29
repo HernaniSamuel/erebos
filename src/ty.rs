@@ -1520,7 +1520,9 @@ impl Checker<'_, '_> {
             ExprKind::Block(block) | ExprKind::Critical(block) | ExprKind::Unsafe(block) => {
                 self.block(f, block, expected)
             }
-            ExprKind::If { cond, then, else_ } => {
+            ExprKind::If {
+                cond, then, else_, ..
+            } => {
                 self.check(f, cond, Some(Ty::Bool));
                 let Some(else_) = else_ else {
                     // Without `else`, the missing branch has type `()`.

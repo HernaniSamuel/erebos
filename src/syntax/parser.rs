@@ -2923,6 +2923,9 @@ impl Parser<'_> {
 
     fn if_expr(&mut self) -> PResult<Expr> {
         let start = self.bump().span;
+        // Decided by this token and not by the tree: parentheses leave no
+        // trace there, and `if (comptime c)` is an ordinary `if` (ADR 0143).
+        let comptime = self.at(TokenKind::Comptime);
         let cond = Box::new(self.condition()?);
         let then = self.block()?;
         let mut span = start.to(then.span);
@@ -2942,7 +2945,12 @@ impl Parser<'_> {
             None
         };
         Ok(Expr {
-            kind: ExprKind::If { cond, then, else_ },
+            kind: ExprKind::If {
+                comptime,
+                cond,
+                then,
+                else_,
+            },
             span,
         })
     }

@@ -1,0 +1,39 @@
+// emit: hir
+// `if comptime` in HIR (ADR 0143): the mark of the parser is kept, both
+// branches are lowered, and the condition stays a `comptime` expression. The
+// forms are those of `parse_if_comptime`.
+const A: bool = true;
+const B: bool = false;
+
+fn marked() {
+    // Without an `else`.
+    if comptime A {}
+    // `else if comptime`.
+    if comptime A {} else if comptime B {} else {}
+    // The whole condition is the operand: `comptime (A && B)`.
+    if comptime A && B {}
+    // A block as the operand.
+    if comptime { true } {}
+}
+
+fn mixed(x: bool) {
+    // An ordinary `if` and an `if comptime` in one chain.
+    if x {} else if comptime A {} else {}
+    // An ordinary `else if` after an `if comptime`.
+    if comptime B {} else if x {} else {}
+}
+
+fn ordinary(x: bool) {
+    // The token after `if` is not `comptime`, whatever follows it.
+    if (comptime A) {}
+    if !comptime A {}
+    if x && comptime A {}
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

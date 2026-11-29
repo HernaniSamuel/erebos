@@ -163,6 +163,7 @@ Hir {
                                 5,
                             ),
                             kind: If {
+                                comptime: false,
                                 cond: Expr {
                                     id: ExprId(
                                         6,

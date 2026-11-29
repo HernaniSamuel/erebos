@@ -295,6 +295,7 @@ File {
                             Expr {
                                 expr: Expr {
                                     kind: If {
+                                        comptime: false,
                                         cond: Expr {
                                             kind: Binary(
                                                 Eq,

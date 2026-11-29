@@ -732,6 +732,10 @@ pub enum ExprKind {
     Unsafe(Block),
     /// `if cond { .. } else ..`; the `else` part is a block or another `if`.
     If {
+        /// Whether it is an `if comptime` (ADR 0143): the token right after
+        /// `if` is `comptime`, so `cond` is a `Comptime`. Each `if` of a chain
+        /// is one or not by itself.
+        comptime: bool,
         cond: Box<Expr>,
         then: Block,
         else_: Option<Box<Expr>>,
