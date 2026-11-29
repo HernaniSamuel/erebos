@@ -1,0 +1,309 @@
+//! Type checking of the whole program and of each instance of a function.
+
+use std::collections::HashSet;
+
+use crate::hir::{
+    self, ArrayLen, Comptime, ConstId, EnumId, ExprKind, FnId, StaticId, StructId, VariantValue,
+};
+use crate::ty;
+
+use super::needs::Need;
+use super::{InstanceId, Item, Queries, ReportScope, State, describe};
+
+impl Queries<'_> {
+    /// Checks every item, in source order, whether or not something else
+    /// needed it.
+    pub fn check_all(&mut self) {
+        let hir = self.hir;
+        // Every type computed at compile time first, so that what looks at a
+        // type without computing anything finds each one computed
+        // (`computed_type_if_known`; ADR 0125).
+        for (id, f) in hir.fns() {
+            if f.comptime == Some(Comptime::Type) && f.generic_of.is_none() {
+                self.computed_type(id);
+            }
+        }
+        ty::report_never_in_memory(self, ReportScope::Outside);
+        ty::report_types_in_memory(self, ReportScope::Outside);
+        ty::report_computed_uses(self);
+        ty::report_unsized_types(self, ReportScope::Outside);
+        ty::report_peripherals_by_value(self, ReportScope::Outside);
+        ty::report_volatile_peripherals(self, ReportScope::Outside);
+        ty::report_copy_fields(self);
+        ty::report_linear_arrays(self, ReportScope::Outside);
+        ty::report_reference_types(self, ReportScope::Outside);
+        ty::report_linear_statics(self);
+        for id in 0..self.struct_count() {
+            self.struct_layout(StructId(id as u32));
+        }
+        for (id, def) in hir.enums.iter().enumerate() {
+            if def.ty.payloads {
+                self.enum_layout(EnumId(id as u32));
+            }
+        }
+        self.report_too_large_applications(ReportScope::Outside);
+        // A generic function is checked in its instances only (ADR 0028, 0126).
+        for (id, f) in hir.fns() {
+            if !f.has_instances() {
+                self.typeck_fn(id);
+            }
+        }
+        // Every constant and check is evaluated, used or not (ADR 0029).
+        for id in 0..hir.consts.len() {
+            self.const_value(ConstId(id as u32));
+        }
+        // So is every variant's value (ADR 0035).
+        for id in 0..hir.enums.len() {
+            self.enum_ok(EnumId(id as u32));
+        }
+        // So is every static (ADR 0030).
+        for id in 0..hir.statics.len() {
+            self.static_align(StaticId(id as u32));
+            self.static_value(StaticId(id as u32));
+        }
+        // And every `#[align(N)]` of a function (ADR 0087).
+        for id in 0..hir.fns.len() {
+            self.fn_align(FnId(id as u32));
+        }
+        // And every `#[stack(N)]` (ADR 0122).
+        for id in 0..hir.fns.len() {
+            self.fn_stack(FnId(id as u32));
+        }
+        for &block in &hir.comptime_blocks {
+            self.comptime_block(block);
+        }
+        // The value of a variant of a made enum, and the argument of the
+        // `#[align(N)]` of a made struct, are computed with the type, when a
+        // function makes it, whatever their type (ADR 0129).
+        let mut made_values: HashSet<FnId> = HashSet::new();
+        for made in &hir.made_types {
+            match &made.kind {
+                hir::MadeTypeKind::Enum { variants, .. } => {
+                    for variant in variants {
+                        if let VariantValue::Comptime(body) = variant.value {
+                            made_values.insert(body);
+                        }
+                    }
+                }
+                hir::MadeTypeKind::Struct { align, .. } => {
+                    if let Some((ArrayLen::Comptime(body), _)) = align {
+                        made_values.insert(*body);
+                    }
+                }
+            }
+        }
+        for (id, f) in hir.fns() {
+            // A `usize`, the type of what is asked for: a length, a count.
+            if f.comptime == Some(Comptime::Value)
+                && f.generic_of.is_none()
+                && f.ret == hir::Ty::Int(hir::IntTy::Usize)
+                && !made_values.contains(&id)
+            {
+                self.array_len(ArrayLen::Comptime(id));
+            }
+        }
+        self.check_memory_map();
+        self.check_chip_interrupts();
+        self.check_peripherals();
+        self.check_bit_structs();
+        for (id, f) in hir.fns() {
+            if !f.has_instances() {
+                self.check_comptime_exprs(self.own_instance(id));
+            }
+        }
+        // Every instance made, and those that checking them makes in turn,
+        // is checked and compiled as a function is, used or not (ADR 0126).
+        // An instance whose provisional depth is over the limit is held. When
+        // nothing is left to check, the depths computed from all the edges
+        // release the held instances that are within the limit, which are
+        // checked in turn; the rounds repeat until none is released. The types
+        // that instances made have their members computed as well, those of
+        // the instances not held (ADR 0129); computing them makes instances.
+        // Holding only delays (ADR 0142): what asks for a type's members or
+        // its copy condition gets them whether its instance is held or not.
+        let mut next = 0;
+        let mut next_made = 0;
+        let mut released: Vec<InstanceId> = Vec::new();
+        // The parts of a held instance (the bodies of its lengths, types and
+        // `comptime` expressions) are not checked while it is held: they would
+        // ask for the members of the types it makes, and so start the chains
+        // that holding it stops again (ADR 0142). They are checked once, when
+        // it is released.
+        let mut parts_of_held: Vec<InstanceId> = Vec::new();
+        loop {
+            while !self.stopped {
+                let id = match released.pop() {
+                    Some(id) => id,
+                    None if next < self.fn_instances.len() => {
+                        next += 1;
+                        InstanceId(next as u32 - 1)
+                    }
+                    None => {
+                        if self.compute_pending_members(&mut next_made) {
+                            continue;
+                        }
+                        break;
+                    }
+                };
+                if !self.is_generic_instance(id) || self.held[id] {
+                    continue;
+                }
+                if self.is_part_of_held(id) {
+                    parts_of_held.push(id);
+                } else {
+                    #[cfg(test)]
+                    self.loop_checks.push(id);
+                    self.check_comptime_exprs(id);
+                }
+            }
+            if self.stopped {
+                break;
+            }
+            released = self.release_held();
+            if released.is_empty() {
+                break;
+            }
+            let (ready, waiting): (Vec<InstanceId>, Vec<InstanceId>) = parts_of_held
+                .into_iter()
+                .partition(|&part| !self.is_part_of_held(part));
+            parts_of_held = waiting;
+            // They are popped after the instances released with them.
+            released.splice(0..0, ready);
+            // A type whose instance was held when the cursor passed it is
+            // met again.
+            next_made = 0;
+        }
+        self.report_unused_unsafe();
+        self.conclude_instances();
+    }
+
+    /// Whether `id` is a part of a held instance: the body of a length, a
+    /// type or a `comptime` expression written in the code of a generic
+    /// function, whose instance is held (ADR 0142). A part of a signature is
+    /// never held back, and nor is any other instance.
+    fn is_part_of_held(&self, id: InstanceId) -> bool {
+        self.hir.fn_(self.instance_fn(id)).generic_of.is_some()
+            && self
+                .generic_instance(id)
+                .is_some_and(|whole| whole != id && self.held[whole])
+    }
+
+    /// Computes the members of the first made type from number `*from` on
+    /// that has none and whose instance is not held, and moves `*from` past
+    /// it; `false` if there is none (ADR 0129: the loop over instances
+    /// computes the members of every type its instances made, used or not).
+    fn compute_pending_members(&mut self, from: &mut usize) -> bool {
+        while *from < self.made_order.len() {
+            let made = self.made_order[*from];
+            *from += 1;
+            if matches!(self.made_members(made), State::NotStarted)
+                && !self
+                    .made_instance(made)
+                    .is_some_and(|instance| self.held[instance])
+            {
+                self.compute_members(made);
+                return true;
+            }
+        }
+        false
+    }
+
+    /// `ty::unused-unsafe` for the blocks of generic functions that no
+    /// instance uses, now that every instance has been checked (ADR 0127). An
+    /// instance that was never checked has unknown uses, and a block it would
+    /// use would be reported on a guess: an instance held for good is
+    /// reported as `ty::instantiation-depth`, and the blocks of its function
+    /// are left out. When the limit was reached (`ty::too-many-instances`),
+    /// instances were not made either, so no function's uses are known and
+    /// nothing is said of any block.
+    fn report_unused_unsafe(&mut self) {
+        if self.stopped {
+            return;
+        }
+        let unknown: HashSet<FnId> = (0..self.fn_instances.len())
+            .map(|index| InstanceId(index as u32))
+            .filter(|&id| {
+                self.is_generic_instance(id) && matches!(self.checked[id], State::NotStarted)
+            })
+            .map(|id| self.generic_function(id))
+            .collect();
+        for diag in self.unsafe_blocks.unused(&unknown) {
+            self.diags.push(diag);
+        }
+    }
+
+    /// Checks instance `id` and evaluates the `comptime` expressions in it,
+    /// whether or not something else needed them (ADR 0029).
+    fn check_comptime_exprs(&mut self, id: InstanceId) {
+        let hir = self.hir;
+        let f = hir.fn_(self.instance_fn(id));
+        let Some(body) = &f.body else {
+            return;
+        };
+        if !self.typeck_instance(id) || self.in_instance(id, |q| q.needs_missing_layout(id)) {
+            return;
+        }
+        let mut inner = Vec::new();
+        body.walk(&mut |e| {
+            if let ExprKind::Comptime(value) = &e.kind {
+                inner.push(&**value);
+            }
+        });
+        for value in inner {
+            self.comptime_value(id, value);
+        }
+    }
+
+    /// Type checks a function's own instance (`typeck_instance`).
+    pub fn typeck_fn(&mut self, id: FnId) -> bool {
+        self.typeck_instance(self.own_instance(id))
+    }
+
+    /// Type checks an instance, once; returns whether it had no errors.
+    pub fn typeck_instance(&mut self, id: InstanceId) -> bool {
+        self.needs.need(Need::Item(Item::Check(id)));
+        if let State::Done(ok) = self.checked[id] {
+            return ok;
+        }
+        self.in_instance(id, |q| q.check_instance(id))
+    }
+
+    /// `typeck_instance`, in the context of the instance's arguments.
+    fn check_instance(&mut self, id: InstanceId) -> bool {
+        let hir = self.hir;
+        let f = hir.fn_(self.instance_fn(id));
+        let what = self.describe_instance(id);
+        if !self.start(Item::Check(id), f.name_span, what) {
+            return false;
+        }
+        self.checked[id] = State::InProgress;
+        let before = self.diags.len();
+        let elsewhere = ty::check_fn(self, id, f);
+        // An error found elsewhere, such as a length that failed to
+        // evaluate, leaves `{error}` types here without a new diagnostic.
+        let mut poisoned = [f.ret]
+            .into_iter()
+            .chain(f.locals.iter().map(|local| local.ty))
+            .any(|ty| self.normalize(ty) == hir::Ty::Error);
+        if let Some(body) = &f.body {
+            body.walk(&mut |e| poisoned |= self.tables[id].expr_ty(e.id) == hir::Ty::Error);
+        }
+        let ok = self.diags.len() - before == elsewhere && !poisoned;
+        self.annotate(before, id);
+        self.finish(Item::Check(id));
+        self.checked[id] = State::Done(ok);
+        ok
+    }
+
+    /// How diagnostics name the body of instance `id`: `describe`, with the
+    /// arguments of an instance of a generic function (ADR 0126).
+    pub(super) fn describe_instance(&self, id: InstanceId) -> String {
+        let f = self.hir.fn_(self.instance_fn(id));
+        match f.comptime {
+            None if self.is_generic_instance(id) => {
+                format!("the function `{}`", self.instance_name(id))
+            }
+            _ => describe(self, f),
+        }
+    }
+}

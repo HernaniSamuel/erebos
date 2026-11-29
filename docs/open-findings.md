@@ -22,7 +22,7 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   entries, so a user-written `[T; 0x7FFF_FFFF]` stalls the compiler for
   minutes; the ADR accepts it, but `docs/reference.md` does not say so.
   (M3.4a)
-- `src/query.rs` (around lines 374-385) and `src/ty/pattern.rs` (lines
+- `src/query/check.rs` (`check_instance`) and `src/ty/pattern.rs` (lines
   65-67 and 325) use `diags.len()` before and after a call to decide `ok`
   and to count diagnostics reported elsewhere. `len` counts warnings too,
   so the first warning a compiler layer emits would mark a function as
@@ -152,8 +152,9 @@ M3.1 to M3.3 on 2026-10-28; these remain.
 - A type error in a file without `entry` and `panic fn` shows
   `resolve::missing-entry` and `resolve::missing-panic` instead of the type
   error; nobody looked into why. (M5.2)
-- The enum arm of `lacks_layout` in `src/query.rs` clones the payload `Vec`
-  only to call `copy_declaration_fails`, which could take a slice. (M5.2)
+- The enum arm of `lacks_layout` in `src/query/layouts.rs` clones the payload
+  `Vec` only to call `copy_declaration_fails`, which could take a slice.
+  (M5.2)
 
 - A value of one origin with several linear paths (`let p: Pair = pair();
   let mut x = p.a; x = p.b;`) written over by another of its paths is
@@ -480,9 +481,10 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   `resolve::unknown-name` or `resolve::unknown-function`, not the help that says
   a made type does not see the function's variables. Still an error; the
   resolve snapshot has no nested case. (M6.2, step 11)
-- `Queries::instances_with_args` (`src/query.rs`) now means "instances of
-  generic functions", which may have no arguments (`Point3().sum`); a name such
-  as `generic_instances_of` would say so. (M6.2, step 12)
+- `Queries::instances_with_args` (`src/query/instances.rs`) now means
+  "instances of generic functions", which may have no arguments
+  (`Point3().sum`); a name such as `generic_instances_of` would say so. (M6.2,
+  step 12)
 - The field help of `ty::unknown-method` through a type value reads "read it as
   `x.x`" when the field is named `x`; correct, but odd. (M6.2, step 13)
 - `a_cycle_of_copy_conditions_is_named_from_the_first_whatever_asked_first` in
@@ -499,14 +501,15 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   all of them. Fixing it means a rule for computed types, with the positions
   that take a peripheral type (a pointee, a cluster's array), and what lowering
   records for it. The user decided on 2026-11-23 to leave it. (M6.2-comptime-type-param)
-- `src/query.rs`: `reaches` answers `ReportScope::Parameter` in an early return
-  and again in a match arm that nothing reaches (a comment or an
-  `unreachable!` would say so); `PerNode<T>` is a small generic with two
-  `Index` impls where plain data would do, and `chain_node` has redundant
-  parentheses in its `return`; `known_body_key` now reaches the `debug_assert!`
-  on the length of the context through `body_args`, a change that only debug
-  builds see. `src/hir/mod.rs`: `comptime_param_types` is written with the full
-  path `std::collections::HashMap`. (M6.2-comptime-type-param)
+- `src/query/instances.rs`: `reaches` answers `ReportScope::Parameter` in an
+  early return and again in a match arm that nothing reaches (a comment or an
+  `unreachable!` would say so); `PerNode<T>` (`src/query.rs`) is a small
+  generic with two `Index` impls where plain data would do, and `chain_node`
+  has redundant parentheses in its `return`; `known_body_key` now reaches the
+  `debug_assert!` on the length of the context through `body_args`, a change
+  that only debug builds see. `src/hir/mod.rs`: `comptime_param_types` is
+  written with the full path `std::collections::HashMap`.
+  (M6.2-comptime-type-param)
 - `written_needs_computing` (`src/hir/lower/expr.rs`) takes `Int(None)`, a
   literal the lexer rejected, as needing computing, while `comptime_int` lowers
   it as a known length of 0: `const Z: [u8; 99999999999999999999]` gets the help
@@ -555,22 +558,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   `K256`. ADR 0141 allows it ("the set of the chains that are reported may depend
   on the order"), but the first label points at code that is not wrong.
   (M6.4a, final review)
-- `src/query.rs` is 5 793 lines: one `impl Queries` of about 4 800 lines and
-  197 methods (lines 398 to 5219), then about 570 lines of tests. Agents that
-  work on it read it in large chunks (up to 1 000 lines, some two thirds of
-  the file in one run), which costs more than the lines they need. It could
-  be split by the groups the methods already form, as `bit_struct`,
-  `composite`, `hardware` and `needs` already are: instances and symbols
-  (about 600 to 1270), nesting and its reports (1270 to 1670), `check_all`
-  and the type checks (1673 to 1966), compile-time values, discriminants and
-  alignment (1968 to 2710), computed types and `make_type` (2711 to 3170),
-  copy (3171 to 3325), made types and their members (3324 to 4110), the
-  lowering to MIR (4172 to 5219), and the tests. A move with no change of
-  behaviour: the quality gate and the number of moved lines are the review,
-  not a line-by-line read of the diff. Some fields need `pub(super)`, and
-  `tests/architecture.rs` must still accept the new modules (`query/needs.rs`
-  already exists; not checked for the others). Best done before M6.4b, which
-  works in this file. (M6.4a, usage review)
 
 ## Tests
 
@@ -909,7 +896,7 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   one report, not which signatures each root made, so the header claims more than
   the snapshot pins. (M6.4a, step 3, review)
 - The unit test `a_released_instance_has_its_parts_checked_once` in
-  `src/query.rs` passes whatever `is_part_of_held` answers; only
+  `src/query/tests.rs` passes whatever `is_part_of_held` answers; only
   `the_parts_of_an_instance_that_stays_held_are_not_checked` pins the rule. Step 4's
   Decisions say both fail when `is_part_of_held` always answers false; the
   review did not run that again. (M6.4a, step 4, review)

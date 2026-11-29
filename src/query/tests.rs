@@ -1,0 +1,577 @@
+//! The unit tests of `query`. The module inside is how
+//! `tests/architecture.rs` knows them for tests (ADR 0063): it cannot tell
+//! that a module declared as `#[cfg(test)] mod name;` is one.
+
+#[cfg(test)]
+mod cases {
+    use super::super::needs::Need;
+    use super::super::*;
+    use crate::hir::VariantValue;
+    use crate::target::DEFAULT;
+
+    /// What every program of these tests ends with.
+    const ENTRY: &str = "entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }
+";
+
+    /// Type checks `source`, and lowers it to MIR if `lower`, and runs `f` on
+    /// the queries. The program has no errors.
+    fn queried<R>(source: &str, lower: bool, f: impl FnOnce(&mut Queries<'_>) -> R) -> R {
+        let source: &'static str = Box::leak(
+            format!(
+                "{source}
+{ENTRY}"
+            )
+            .into_boxed_str(),
+        );
+        let hir = crate::driver::hir_of(source).expect("the program is well formed");
+        let mut queries = Queries::new(&hir, DEFAULT);
+        queries.check_all();
+        if lower {
+            queries.lower_all();
+        }
+        let diags = std::mem::take(&mut queries.diags).into_vec();
+        let codes: Vec<_> = diags.iter().map(|d| (d.code, d.message.as_str())).collect();
+        assert!(codes.is_empty(), "the program has errors: {codes:?}");
+        f(&mut queries)
+    }
+
+    /// The height of the greatest result that `which` picks.
+    fn highest(queries: &Queries<'_>, which: impl Fn(Need) -> bool) -> u32 {
+        let heights = queries.needs.heights();
+        (queries.needs.nodes().iter().zip(heights))
+            .filter(|&(&need, _)| which(need))
+            .map(|(_, height)| height)
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// The height of `need`, which the program asked for.
+    fn height(queries: &Queries<'_>, need: Need) -> u32 {
+        let found = queries.needs.nodes().iter().position(|&node| node == need);
+        queries.needs.heights()[found.expect("the result was asked for")]
+    }
+
+    fn members(need: Need) -> bool {
+        matches!(need, Need::Item(Item::Members(_)))
+    }
+
+    fn values(need: Need) -> bool {
+        matches!(need, Need::Item(Item::Value(_)))
+    }
+
+    /// `count` items numbered from 1, the last one told so, one after the
+    /// other.
+    fn chain(count: u32, item: impl Fn(u32, bool) -> String) -> String {
+        let items: Vec<String> = (1..=count).map(|n| item(n, n == count)).collect();
+        items.join(
+            "
+",
+        )
+    }
+
+    /// The program of a chain of `count` makers, each made by `maker` from the
+    /// number of the next, and a constant that makes the first.
+    fn makers(count: u32, maker: impl Fn(u32, bool) -> String) -> String {
+        let makers = chain(count, maker);
+        format!(
+            "{makers}
+const Start: type = M1();"
+        )
+    }
+
+    /// Two requests for the same instance give one id, so one check and one
+    /// body (ADR 0126): the instance of a function without arguments is the
+    /// function's own, made once, and another function's is another.
+    #[test]
+    fn interning_the_same_instance_twice_gives_one_id() {
+        let hir = crate::driver::hir_of(
+            "fn one() -> u32 { 1 }\n\
+             fn two() -> u32 { 2 }\n\
+             entry fn main() -> ! { loop {} }\n\
+             panic fn on_panic() -> ! { loop {} }\n",
+        )
+        .expect("the program is well formed");
+        let mut queries = Queries::new(&hir, DEFAULT);
+        let made = queries.fn_instances.len();
+        let (one, two) = (FnId(0), FnId(1));
+        let first = queries.intern_instance(Instance {
+            fn_id: one,
+            args: Vec::new(),
+        });
+        let again = queries.intern_instance(Instance {
+            fn_id: one,
+            args: Vec::new(),
+        });
+        let other = queries.intern_instance(Instance {
+            fn_id: two,
+            args: Vec::new(),
+        });
+        assert_eq!(first, again);
+        assert_eq!(first, queries.own_instance(one));
+        assert_ne!(first, other);
+        assert_eq!(other, queries.own_instance(two));
+        assert_eq!(queries.instance_fn(other), two);
+        assert_eq!(queries.fn_instances.len(), made);
+        // The tables, the check and the body of each are kept apart.
+        assert_eq!(queries.tables.0.len(), made);
+        assert_eq!(queries.checked.0.len(), made);
+        assert_eq!(queries.bodies.0.len(), made);
+    }
+
+    /// `Option(T)` and `Result(T, E)` are made from the definitions in `core`
+    /// (ADR 0139): the variants, their values and the tag type are those
+    /// written there, the payload types are the arguments they name, equal
+    /// arguments give one type, and no instance of the function is interned,
+    /// so the type is no level of a chain and is not counted.
+    #[test]
+    fn option_and_result_are_made_from_the_definitions_in_core() {
+        let hir = crate::driver::hir_of(
+            "entry fn main() -> ! { loop {} }
+             panic fn on_panic() -> ! { loop {} }
+",
+        )
+        .expect("the program is well formed");
+        let mut queries = Queries::new(&hir, DEFAULT);
+        let instances = queries.fn_instances.len();
+        let applied = |builtin, args: Vec<hir::Ty>| hir::Ty::applied(builtin, args);
+        let (u8_ty, u32_ty) = (hir::Ty::Int(hir::IntTy::U8), hir::Ty::Int(hir::IntTy::U32));
+        let option = queries.normalize(applied(BuiltinEnum::Option, vec![u8_ty]));
+        let again = queries.normalize(applied(BuiltinEnum::Option, vec![u8_ty]));
+        let other = queries.normalize(applied(BuiltinEnum::Option, vec![u32_ty]));
+        let result = queries.normalize(applied(BuiltinEnum::Result, vec![u8_ty, u32_ty]));
+        assert_eq!(option, again);
+        assert_ne!(option, other);
+        let (hir::Ty::Enum(option), hir::Ty::Enum(result)) = (option, result) else {
+            panic!("they are enums");
+        };
+        let shown = |def: &EnumDef| -> Vec<(String, u64, Vec<hir::Ty>)> {
+            def.variants
+                .iter()
+                .map(|variant| {
+                    let VariantValue::Known(value) = variant.value else {
+                        panic!("the values are known");
+                    };
+                    let payload = variant.payload.iter().map(|value| value.ty).collect();
+                    (variant.name.clone(), value, payload)
+                })
+                .collect()
+        };
+        let def = queries.enum_def(option.id);
+        assert_eq!(def.name, "Option(u8)");
+        assert!(def.of_core() && def.ty.payloads);
+        assert_eq!(def.ty.int, hir::IntTy::U8);
+        assert_eq!(
+            shown(def),
+            [
+                ("None".to_owned(), 0, vec![]),
+                ("Some".to_owned(), 1, vec![u8_ty])
+            ]
+        );
+        let def = queries.enum_def(result.id);
+        assert_eq!(def.name, "Result(u8, u32)");
+        assert_eq!(
+            shown(def),
+            [
+                ("Ok".to_owned(), 0, vec![u8_ty]),
+                ("Err".to_owned(), 1, vec![u32_ty])
+            ]
+        );
+        assert_eq!(queries.builtin_enum(option.id), Some(BuiltinEnum::Option));
+        assert_eq!(queries.builtin_enum(result.id), Some(BuiltinEnum::Result));
+        assert_eq!(
+            queries.try_variants(result.id),
+            Some((BuiltinEnum::Result, 0, 1))
+        );
+        assert_eq!(
+            queries.try_variants(option.id),
+            Some((BuiltinEnum::Option, 1, 0))
+        );
+        // No instance of `core::Option` or `core::Result` is interned, and no
+        // enum of the program is taken for one.
+        assert_eq!(queries.fn_instances.len(), instances);
+        assert!(queries.made_enum_index(option.id).is_none());
+        assert_eq!(queries.instances_by_name().len(), 3);
+    }
+
+    /// The validator runs on every body as it is built, `comptime` ones
+    /// included, through the queries and not by being called (ADR 0095,
+    /// point 1), and the program once `into_mir` assembles it (point 2):
+    /// valid MIR passes silently, so only the counts tell.
+    #[test]
+    fn every_body_built_is_validated() {
+        let hir = crate::driver::hir_of(
+            "const K: u32 = 21;\n\
+             fn twice(x: u32) -> u32 { x * 2 }\n\
+             entry fn main() -> ! { let a: u32 = comptime twice(K); loop {} }\n\
+             panic fn on_panic() -> ! { loop {} }\n",
+        )
+        .expect("the program is well formed");
+        let before = mir::bodies_checked();
+        let programs = mir::programs_checked();
+        let mut queries = Queries::new(&hir, DEFAULT);
+        queries.check_all();
+        queries.lower_all();
+        assert!(!queries.diags.has_errors());
+        let validated = mir::bodies_checked() - before;
+        // The bodies of the program, `core` and the constants, then the
+        // body of the one `comptime` expression, which is run and dropped.
+        assert_eq!(mir::programs_checked(), programs);
+        let mir = queries.into_mir();
+        assert_eq!(validated, mir.bodies.len() + 1);
+        // `into_mir` validates the program it assembles (point 2), which
+        // checks each of its bodies again.
+        assert_eq!(mir::programs_checked(), programs + 1);
+        assert_eq!(mir::bodies_checked() - before, validated + mir.bodies.len());
+    }
+
+    // The rows of the table of ADR 0141, "Height": a chain of items that each
+    // need the next, the last one needing no evaluation, is as high as the
+    // number of evaluations an item counts says. Each test is one row.
+
+    const ITEMS: u32 = 6;
+
+    fn constants(need: Need) -> bool {
+        matches!(need, Need::Item(Item::Const(_)))
+    }
+
+    fn statics(need: Need) -> bool {
+        matches!(need, Need::Item(Item::Static(_)))
+    }
+
+    fn comptimes(need: Need) -> bool {
+        matches!(need, Need::Item(Item::Comptime(..)))
+    }
+
+    /// A constant that names the next, directly and through a function; a
+    /// static that reads a constant (and one that reads a static) has the
+    /// height of the chain it names, plus its own.
+    #[test]
+    fn constants_and_statics_count_one_each() {
+        let direct = chain(ITEMS, |n, last| match last {
+            true => format!("const A{n}: usize = 1;"),
+            false => format!("const A{n}: usize = A{} + 0;", n + 1),
+        });
+        queried(&format!("{direct}\nstatic S: usize = A1;"), false, |q| {
+            assert_eq!(highest(q, constants), ITEMS);
+            assert_eq!(highest(q, statics), ITEMS + 1);
+        });
+        let through = chain(ITEMS, |n, last| match last {
+            true => format!("const A{n}: usize = 1;"),
+            false => format!(
+                "const A{n}: usize = g{n}();\nfn g{n}() -> usize {{ A{} }}",
+                n + 1
+            ),
+        });
+        queried(&through, false, |q| {
+            assert_eq!(highest(q, constants), ITEMS)
+        });
+        let chained = chain(ITEMS, |n, last| match last {
+            true => format!("static S{n}: usize = 1;"),
+            false => format!("static S{n}: usize = S{};", n + 1),
+        });
+        queried(&chained, false, |q| assert_eq!(highest(q, statics), ITEMS));
+    }
+
+    /// A `comptime` expression in a function that the one before calls.
+    #[test]
+    fn a_comptime_expression_counts_one() {
+        let source = chain(ITEMS, |n, last| match last {
+            true => format!("fn f{n}() -> usize {{ comptime 1 }}"),
+            false => format!("fn f{n}() -> usize {{ comptime f{}() }}", n + 1),
+        });
+        queried(&source, false, |q| assert_eq!(highest(q, comptimes), ITEMS));
+    }
+
+    /// An argument of a `comptime` parameter.
+    #[test]
+    fn an_argument_counts_one() {
+        let source = chain(ITEMS, |n, last| match last {
+            true => format!("fn f{n}() -> usize {{ id(1) }}"),
+            false => format!("fn f{n}() -> usize {{ id(f{}()) }}", n + 1),
+        });
+        let source = format!("fn id(comptime N: usize) -> usize {{ N }}\n{source}");
+        queried(&source, false, |q| assert_eq!(highest(q, comptimes), ITEMS));
+    }
+
+    /// An array length that calls the function the next length is in.
+    #[test]
+    fn a_length_counts_one() {
+        let source = chain(ITEMS, |n, last| match last {
+            true => format!("fn f{n}() -> usize {{ let a: [u8; 1 + 0] = [0; 1 + 0]; 0 }}"),
+            false => format!(
+                "fn f{n}() -> usize {{ let a: [u8; f{0}()] = [0; f{0}()]; 0 }}",
+                n + 1
+            ),
+        });
+        queried(
+            &format!("{source}\nconst Start: usize = f1();"),
+            false,
+            |q| {
+                assert_eq!(highest(q, values), ITEMS);
+            },
+        );
+    }
+
+    /// A type computed in a type function, which the one before calls.
+    #[test]
+    fn a_type_counts_one() {
+        let source = chain(ITEMS, |n, last| match last {
+            true => format!("fn f{n}() -> type {{ let x: Leaf() = 0; u8 }}"),
+            false => format!("fn f{n}() -> type {{ let x: f{}() = 0; u8 }}", n + 1),
+        });
+        let source = format!("fn Leaf() -> type {{ u8 }}\n{source}\nconst Start: type = f1();");
+        queried(&source, false, |q| assert_eq!(highest(q, values), ITEMS));
+    }
+
+    /// The signature of a function whose parameter's type calls the next.
+    #[test]
+    fn a_signature_counts_one() {
+        let source = chain(ITEMS, |n, last| match (n, last) {
+            (_, true) => format!("fn S{n}(comptime n: usize, comptime x: Leaf()) -> type {{ u8 }}"),
+            (1, _) => format!(
+                "fn S{n}(comptime n: usize, comptime x: S{}(n, 0)) {{}}",
+                n + 1
+            ),
+            _ => format!(
+                "fn S{n}(comptime n: usize, comptime x: S{}(n, 0)) -> type {{ u8 }}",
+                n + 1
+            ),
+        });
+        let source = format!("fn Leaf() -> type {{ u8 }}\n{source}\nfn root() {{ S1(1, 0); }}");
+        queried(&source, false, |q| {
+            let signatures = highest(q, |need| matches!(need, Need::Signature(_)));
+            assert_eq!(signatures, ITEMS);
+            assert_eq!(highest(q, values), ITEMS);
+        });
+    }
+
+    /// A maker with a field that holds the next type, by value or behind a
+    /// pointer.
+    #[test]
+    fn a_field_counts_one() {
+        for held in ["M@()", "*const M@()"] {
+            let source = makers(ITEMS, |n, last| match last {
+                true => format!("fn M{n}() -> type {{ struct {{ x: u8 }} }}"),
+                false => {
+                    let field = held.replace('@', &(n + 1).to_string());
+                    format!("fn M{n}() -> type {{ struct {{ x: {field} }} }}")
+                }
+            });
+            queried(&source, false, |q| {
+                assert_eq!(highest(q, members), ITEMS, "{held}")
+            });
+        }
+    }
+
+    /// A maker with a length, an `#[align(N)]`, a variant's value or a
+    /// condition of `#[copy]` that needs the next type's members: 2 an item,
+    /// and the last, a struct that computes nothing, 1. The last item cannot
+    /// be an enum: the value of each of its variants is evaluated, a literal
+    /// included.
+    #[test]
+    fn what_needs_the_next_members_counts_two() {
+        let makers_with = |attr: &str, body: &str| {
+            makers(ITEMS, |n, last| match last {
+                true => format!("fn M{n}() -> type {{ struct {{ x: u8 }} }}"),
+                false => {
+                    let next = (n + 1).to_string();
+                    let (attr, body) = (attr.replace('@', &next), body.replace('@', &next));
+                    format!("fn M{n}() -> type {{ {attr} {body} }}")
+                }
+            })
+        };
+        let cases = [
+            (
+                "a length",
+                makers_with("", "struct { x: [u8; size_of(M@())] }"),
+            ),
+            (
+                "an alignment",
+                makers_with("#[align(size_of(M@()))]", "struct { x: u8 }"),
+            ),
+            (
+                "a copy condition",
+                makers_with("#[copy(size_of(M@()) == 1)]", "struct { x: u8 }"),
+            ),
+            (
+                "a variant",
+                makers_with("", "enum: u8 { A = size_of(M@()) as u8 }"),
+            ),
+        ];
+        for (what, source) in cases {
+            queried(&source, false, |q| {
+                assert_eq!(highest(q, members), 2 * ITEMS - 1, "{what}");
+            });
+        }
+    }
+
+    /// Made types that point to each other count one a type, whatever their
+    /// fields: a ring of N has a height of N + 1, the field types being
+    /// evaluations that need nothing.
+    #[test]
+    fn a_ring_of_made_types_counts_one_a_type() {
+        for fields in 1..=2 {
+            let source = makers(ITEMS, |n, _| {
+                let next = n % ITEMS + 1;
+                let fields: Vec<String> = (0..fields)
+                    .map(|field| format!("f{field}: *const M{next}()"))
+                    .collect();
+                format!("fn M{n}() -> type {{ struct {{ {} }} }}", fields.join(", "))
+            });
+            queried(&source, false, |q| {
+                assert_eq!(highest(q, members), ITEMS + 1, "{fields} fields");
+            });
+        }
+    }
+
+    /// A ring of statics that point to each other by address needs no value:
+    /// each is an evaluation of its own, of height 1.
+    #[test]
+    fn statics_that_point_to_each_other_need_no_value() {
+        let source = chain(ITEMS, |n, _| {
+            let next = n % ITEMS + 1;
+            format!("static S{n}: Node = Node {{ next: &raw const S{next}, value: {n} }};")
+        });
+        let source = format!("struct Node {{ next: *const Node, value: u32 }}\n{source}");
+        queried(&source, true, |q| {
+            let found = q.needs.nodes().iter().filter(|&&need| statics(need));
+            assert_eq!(found.count(), ITEMS as usize);
+            assert_eq!(highest(q, statics), 1);
+        });
+    }
+
+    /// What a result needs is recorded when it is found as when it is
+    /// computed: the second of two bodies that use a constant needs what the
+    /// constant needs, which it did not compute.
+    #[test]
+    fn a_need_found_in_a_cache_is_recorded() {
+        let constants = chain(ITEMS, |n, last| match last {
+            true => format!("const A{n}: usize = 1;"),
+            false => format!("const A{n}: usize = A{} + 0;", n + 1),
+        });
+        let source =
+            format!("{constants}\nfn first() -> usize {{ A1 }}\nfn second() -> usize {{ A1 }}");
+        queried(&source, true, |q| {
+            let body = |q: &Queries<'_>, name: &str| {
+                let (id, _) = (q.hir.fns())
+                    .find(|(_, f)| f.path == name)
+                    .expect("a function");
+                Need::Item(Item::Body(q.own_instance(id)))
+            };
+            let (first, second) = (body(q, "first"), body(q, "second"));
+            assert_eq!(height(q, first), ITEMS);
+            assert_eq!(height(q, second), ITEMS);
+        });
+    }
+
+    /// A chain of 70 generic makers, each with a length that is the size of
+    /// the next, and a constant that makes the first, which puts the last
+    /// past depth 64 (ADR 0126); with `mid`, one that makes the 35th, whose
+    /// path to the last is shorter.
+    fn generic_makers(mid: bool) -> String {
+        let makers = chain(70, |n, last| match last {
+            true => format!("fn M{n}(comptime T: type) -> type {{ struct {{ v: T }} }}"),
+            false => format!(
+                "fn M{n}(comptime T: type) -> type {{ struct {{ b: [u8; size_of(M{}(T))] }} }}",
+                n + 1
+            ),
+        });
+        let mid = if mid {
+            "
+const Mid: usize = size_of(M35(u8));"
+        } else {
+            ""
+        };
+        format!(
+            "{makers}
+const Far: usize = size_of(M1(u8));{mid}"
+        )
+    }
+
+    /// How many times the loop checked an instance, and whether the instance
+    /// it is, or is part of, is held at the end.
+    type Checks = (usize, bool);
+
+    /// How many times the loop of `check_all` checked each generic instance
+    /// that is a whole (a function's) and each that is a part of one (the
+    /// body of a length or a type written in it), and whether the whole is
+    /// held at the end.
+    fn loop_checks(q: &Queries<'_>) -> (Vec<Checks>, Vec<Checks>) {
+        let (mut wholes, mut parts) = (Vec::new(), Vec::new());
+        for index in 0..q.fn_instances.len() {
+            let id = InstanceId(index as u32);
+            if !q.is_generic_instance(id) {
+                continue;
+            }
+            let count = q
+                .loop_checks
+                .iter()
+                .filter(|&&checked| checked == id)
+                .count();
+            match q.generic_instance(id) {
+                Some(whole) if whole != id => parts.push((count, q.held[whole])),
+                _ => wholes.push((count, q.held[id])),
+            }
+        }
+        (wholes, parts)
+    }
+
+    /// An instance that is released, and the parts of it that the loop passed
+    /// while it was held, are each checked once by the loop (ADR 0142).
+    #[test]
+    fn a_released_instance_has_its_parts_checked_once() {
+        queried(&generic_makers(true), false, |q| {
+            let (wholes, parts) = loop_checks(q);
+            assert_eq!(wholes.len(), 70);
+            assert!(parts.len() >= 69, "a length for each maker but the last");
+            assert!(wholes.iter().all(|&(count, held)| count == 1 && !held));
+            assert!(parts.iter().all(|&(count, held)| count == 1 && !held));
+            // A part is checked after the instance it is part of, released
+            // or not.
+            let at = |id: InstanceId| q.loop_checks.iter().position(|&c| c == id);
+            for index in 0..q.fn_instances.len() {
+                let id = InstanceId(index as u32);
+                let whole = q.generic_instance(id).filter(|&whole| whole != id);
+                if let (Some(whole), true) = (whole, q.is_generic_instance(id)) {
+                    assert!(
+                        at(whole) < at(id),
+                        "{} before its part",
+                        q.instance_name(whole)
+                    );
+                }
+            }
+        });
+    }
+
+    /// While an instance is held, neither it nor its parts are checked by the
+    /// loop, and a chain whose instances stay held is checked up to the depth.
+    #[test]
+    fn the_parts_of_an_instance_that_stays_held_are_not_checked() {
+        let source = Box::leak(
+            format!(
+                "{}
+{ENTRY}",
+                generic_makers(false)
+            )
+            .into_boxed_str(),
+        );
+        let hir = crate::driver::hir_of(source).expect("the program is well formed");
+        let mut queries = Queries::new(&hir, DEFAULT);
+        queries.check_all();
+        let (wholes, parts) = loop_checks(&queries);
+        let held = wholes.iter().filter(|&&(_, held)| held).count();
+        assert_eq!(held, 70 - 64, "M65 to M70");
+        assert!(
+            wholes
+                .iter()
+                .all(|&(count, held)| count == usize::from(!held))
+        );
+        assert!(
+            parts
+                .iter()
+                .all(|&(count, held)| count == usize::from(!held))
+        );
+        assert!(parts.iter().any(|&(_, held)| held));
+    }
+}
