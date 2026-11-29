@@ -7,7 +7,7 @@ mod lower;
 
 pub use lower::lower;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 pub use crate::int::IntTy;
@@ -1541,6 +1541,23 @@ impl Fn {
     pub fn params(&self) -> &[Local] {
         &self.locals[..self.param_count]
     }
+
+    /// The variables of the function that are in the code that was checked
+    /// (ADR 0143), in the order of `locals`: all of them, but those declared
+    /// in the branches that `taken` leaves out.
+    pub fn checked_locals<'a>(&'a self, taken: &TakenBranches) -> Vec<(LocalId, &'a Local)> {
+        let mut left_out = HashSet::new();
+        if let Some(body) = &self.body {
+            left_out = body.checked_declared_locals(&TakenBranches::default());
+            for id in body.checked_declared_locals(taken) {
+                left_out.remove(&id);
+            }
+        }
+        (self.locals.iter().enumerate())
+            .map(|(index, local)| (LocalId(index as u32), local))
+            .filter(|(id, _)| !left_out.contains(id))
+            .collect()
+    }
 }
 
 #[derive(Debug)]
@@ -2184,10 +2201,59 @@ impl Pattern {
     }
 }
 
+/// The branch that each `if comptime` of one instance takes, by the id of
+/// the `if` (ADR 0143), as type checking records it. The code that was
+/// checked is all of a body but the branches not taken, and the walks of it
+/// are given this. An `if` with nothing recorded, as every ordinary `if` is,
+/// has both its branches in that code, so with nothing recorded the walk is
+/// of the whole body.
+#[derive(Default)]
+pub struct TakenBranches {
+    /// The value of the condition of each, which selects the branch, or
+    /// `None` for a condition that failed, which selects none.
+    conditions: HashMap<ExprId, Option<bool>>,
+}
+
+impl TakenBranches {
+    /// Records that the condition of the `if comptime` `id` has the value
+    /// `condition`, or, with `None`, that it failed.
+    pub fn record(&mut self, id: ExprId, condition: Option<bool>) {
+        self.conditions.insert(id, condition);
+    }
+
+    /// What is recorded of the condition of the `if` `id`, if anything is.
+    pub fn condition(&self, id: ExprId) -> Option<Option<bool>> {
+        self.conditions.get(&id).copied()
+    }
+
+    /// Of `then` and `else_`, the branches of the `if` `id`, those that are
+    /// in the code that was checked.
+    pub fn branches<'a>(
+        &self,
+        id: ExprId,
+        then: &'a Block,
+        else_: Option<&'a Expr>,
+    ) -> (Option<&'a Block>, Option<&'a Expr>) {
+        match self.condition(id) {
+            None => (Some(then), else_),
+            Some(Some(true)) => (Some(then), None),
+            Some(Some(false)) => (None, else_),
+            Some(None) => (None, None),
+        }
+    }
+}
+
 impl Expr {
     /// Calls `f` on this expression and every expression inside it, in
-    /// source order.
+    /// source order. A pass with the tables of an instance wants
+    /// `walk_checked`.
     pub fn walk<'a>(&'a self, f: &mut impl FnMut(&'a Expr)) {
+        self.walk_checked(&TakenBranches::default(), f);
+    }
+
+    /// `walk`, of the code that was checked: without what is in the branches
+    /// that `taken` leaves out (ADR 0143).
+    pub fn walk_checked<'a>(&'a self, taken: &TakenBranches, f: &mut impl FnMut(&'a Expr)) {
         f(self);
         match &self.kind {
             ExprKind::Int(_)
@@ -2213,11 +2279,13 @@ impl Expr {
             | ExprKind::Continue { .. }
             | ExprKind::Break { value: None, .. }
             | ExprKind::Return(None) => {}
-            ExprKind::Break { value: Some(e), .. } | ExprKind::Return(Some(e)) => e.walk(f),
+            ExprKind::Break { value: Some(e), .. } | ExprKind::Return(Some(e)) => {
+                e.walk_checked(taken, f);
+            }
             ExprKind::MethodCall { receiver, args, .. } => {
-                receiver.walk(f);
+                receiver.walk_checked(taken, f);
                 for arg in args {
-                    arg.walk(f);
+                    arg.walk_checked(taken, f);
                 }
             }
             ExprKind::Call { args, .. }
@@ -2230,12 +2298,12 @@ impl Expr {
             }
             | ExprKind::ContextVariant(_, _, Some(args)) => {
                 for arg in args {
-                    arg.walk(f);
+                    arg.walk_checked(taken, f);
                 }
             }
             ExprKind::TypeLit { fields, .. } => {
                 for (_, _, value) in fields {
-                    value.walk(f);
+                    value.walk_checked(taken, f);
                 }
             }
             ExprKind::Repeat(e, _)
@@ -2246,28 +2314,28 @@ impl Expr {
             | ExprKind::IsCopy(e)
             | ExprKind::Comptime(e)
             | ExprKind::PtrTy { pointee: e, .. }
-            | ExprKind::Try(e, _) => e.walk(f),
+            | ExprKind::Try(e, _) => e.walk_checked(taken, f),
             ExprKind::Subslice { base, from, to, .. } => {
-                base.walk(f);
+                base.walk_checked(taken, f);
                 for bound in [from, to].into_iter().flatten() {
-                    bound.walk(f);
+                    bound.walk_checked(taken, f);
                 }
             }
             ExprKind::StructLit(_, fields) | ExprKind::MadeStructLit(_, fields) => {
                 for (_, value) in fields {
-                    value.walk(f);
+                    value.walk_checked(taken, f);
                 }
             }
             ExprKind::BitStructLit(_, fields, _) => {
                 for (_, _, value) in fields {
-                    value.walk(f);
+                    value.walk_checked(taken, f);
                 }
             }
             ExprKind::Unary(_, e)
             | ExprKind::Deref(e)
             | ExprKind::Cast(e, _, _)
             | ExprKind::AddrOf { place: e, .. }
-            | ExprKind::Ref { place: e, .. } => e.walk(f),
+            | ExprKind::Ref { place: e, .. } => e.walk_checked(taken, f),
             ExprKind::Binary(_, a, b, _)
             | ExprKind::Index(a, b, _)
             | ExprKind::Slice(a, b)
@@ -2275,39 +2343,42 @@ impl Expr {
             | ExprKind::Logical(_, a, b)
             | ExprKind::Assign(a, b)
             | ExprKind::CompoundAssign(_, a, b, _) => {
-                a.walk(f);
-                b.walk(f);
+                a.walk_checked(taken, f);
+                b.walk_checked(taken, f);
             }
             ExprKind::Block(block)
             | ExprKind::Critical(block)
             | ExprKind::Unsafe(block)
             | ExprKind::Loop(block) => {
-                block.walk(f);
+                block.walk_checked(taken, f);
             }
             ExprKind::Asm(asm) => {
                 for operand in &asm.operands {
-                    operand.walk(f);
+                    operand.walk_checked(taken, f);
                 }
             }
             ExprKind::If {
                 cond, then, else_, ..
             } => {
-                cond.walk(f);
-                then.walk(f);
+                cond.walk_checked(taken, f);
+                let (then, else_) = taken.branches(self.id, then, else_.as_deref());
+                if let Some(then) = then {
+                    then.walk_checked(taken, f);
+                }
                 if let Some(else_) = else_ {
-                    else_.walk(f);
+                    else_.walk_checked(taken, f);
                 }
             }
             ExprKind::While { cond, body } => {
-                cond.walk(f);
-                body.walk(f);
+                cond.walk_checked(taken, f);
+                body.walk_checked(taken, f);
             }
             ExprKind::Match {
                 scrutinee, arms, ..
             } => {
-                scrutinee.walk(f);
+                scrutinee.walk_checked(taken, f);
                 for arm in arms {
-                    arm.body.walk(f);
+                    arm.body.walk_checked(taken, f);
                 }
             }
         }
@@ -2318,23 +2389,39 @@ impl Expr {
     /// compile time alone, a `comptime` operand or the argument of a
     /// `comptime` parameter, can name no other (ADR 0029, 0126, 0143).
     pub fn declared_locals(&self) -> HashSet<LocalId> {
+        self.checked_declared_locals(&TakenBranches::default())
+    }
+
+    /// `declared_locals`, in the code that was checked (ADR 0143).
+    pub fn checked_declared_locals(&self, taken: &TakenBranches) -> HashSet<LocalId> {
         let mut declared = HashSet::new();
-        self.walk(&mut |e| match &e.kind {
+        self.walk_checked(taken, &mut |e| e.declare_own(taken, &mut declared));
+        declared
+    }
+
+    /// Adds to `declared` the variables that this expression declares itself,
+    /// and not through an expression inside it: by the `let`s of its blocks,
+    /// those that `taken` leaves out apart, and by its patterns.
+    fn declare_own(&self, taken: &TakenBranches, declared: &mut HashSet<LocalId>) {
+        match &self.kind {
             ExprKind::Block(block)
             | ExprKind::Critical(block)
             | ExprKind::Unsafe(block)
             | ExprKind::Loop(block)
-            | ExprKind::While { body: block, .. }
+            | ExprKind::While { body: block, .. } => block.declare_into(declared),
             // An `else` block is an expression of its own.
-            | ExprKind::If { then: block, .. } => block.declare_into(&mut declared),
+            ExprKind::If { then, else_, .. } => {
+                if let (Some(then), _) = taken.branches(self.id, then, else_.as_deref()) {
+                    then.declare_into(declared);
+                }
+            }
             ExprKind::Match { arms, .. } => {
                 for arm in arms {
-                    arm.pattern.bind_into(&mut declared);
+                    arm.pattern.bind_into(declared);
                 }
             }
             _ => {}
-        });
-        declared
+        }
     }
 }
 
@@ -2358,19 +2445,22 @@ impl Pattern {
 }
 
 impl AsmOperand {
-    /// Calls `f` on every expression inside the operand, in source order.
-    pub fn walk<'a>(&'a self, f: &mut impl FnMut(&'a Expr)) {
+    /// Calls `f` on every expression inside the operand that is in the code
+    /// that was checked (`Expr::walk_checked`), in source order.
+    pub fn walk_checked<'a>(&'a self, taken: &TakenBranches, f: &mut impl FnMut(&'a Expr)) {
         match &self.kind {
-            AsmOperandKind::In { expr, .. } | AsmOperandKind::Const(expr) => expr.walk(f),
+            AsmOperandKind::In { expr, .. } | AsmOperandKind::Const(expr) => {
+                expr.walk_checked(taken, f);
+            }
             AsmOperandKind::Out { place, .. } => {
                 if let Some(place) = place {
-                    place.walk(f);
+                    place.walk_checked(taken, f);
                 }
             }
             AsmOperandKind::InOut { expr, out, .. } => {
-                expr.walk(f);
+                expr.walk_checked(taken, f);
                 if let Some(Some(place)) = out {
-                    place.walk(f);
+                    place.walk_checked(taken, f);
                 }
             }
             AsmOperandKind::Sym(_) | AsmOperandKind::ClobberAbi(_) => {}
@@ -2389,16 +2479,31 @@ impl Block {
         }
     }
 
+    /// `Expr::walk` of the expressions of the block.
     pub fn walk<'a>(&'a self, f: &mut impl FnMut(&'a Expr)) {
+        self.walk_checked(&TakenBranches::default(), f);
+    }
+
+    /// `Expr::walk_checked` of the expressions of the block.
+    pub fn walk_checked<'a>(&'a self, taken: &TakenBranches, f: &mut impl FnMut(&'a Expr)) {
         for stmt in &self.stmts {
             match stmt {
-                Stmt::Let { init, .. } => init.walk(f),
-                Stmt::Expr { expr, .. } => expr.walk(f),
+                Stmt::Let { init, .. } => init.walk_checked(taken, f),
+                Stmt::Expr { expr, .. } => expr.walk_checked(taken, f),
             }
         }
         if let Some(tail) = &self.tail {
-            tail.walk(f);
+            tail.walk_checked(taken, f);
         }
+    }
+
+    /// The variables declared in the block, by its own `let`s and in its
+    /// expressions, in the code that was checked.
+    fn checked_declared_locals(&self, taken: &TakenBranches) -> HashSet<LocalId> {
+        let mut declared = HashSet::new();
+        self.declare_into(&mut declared);
+        self.walk_checked(taken, &mut |e| e.declare_own(taken, &mut declared));
+        declared
     }
 }
 
@@ -2470,5 +2575,138 @@ panic fn on_panic() -> ! { loop {} }
             );
         }
         assert_ne!(hir.option_fn, hir.result_fn);
+    }
+
+    /// With a branch recorded, the walk of the checked code is the whole
+    /// walk without what is in the branch not taken, in the same order, and
+    /// so are the variables: of the function, and of an expression (ADR
+    /// 0143).
+    #[test]
+    fn the_walk_of_the_checked_code_leaves_out_the_branches_not_taken() {
+        let hir = crate::driver::hir_of(
+            "const C: bool = true;
+fn f(p: u32) -> u32 {
+    let before: u32 = p;
+    if comptime C {
+        let in_then: u32 = before;
+        match in_then { let in_arm: u32 => in_arm }
+    } else if comptime C {
+        let in_chain: u32 = { let nested: u32 = 1; nested };
+        in_chain
+    } else {
+        let in_else: u32 = 2;
+        in_else
+    }
+}
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }
+",
+        )
+        .expect("the program is well formed");
+        let (_, f) = hir
+            .fns()
+            .find(|(_, f)| f.path == "f")
+            .expect("the function `f`");
+        let body = f.body.as_ref().expect("`f` has a body");
+        let ids = |expr: &Expr| {
+            let mut ids = Vec::new();
+            expr.walk(&mut |e| ids.push(e.id));
+            ids
+        };
+        let mut ifs = Vec::new();
+        body.walk(&mut |e| {
+            if matches!(e.kind, ExprKind::If { comptime: true, .. }) {
+                ifs.push(e);
+            }
+        });
+        let [outer, chain] = ifs[..] else {
+            panic!("`f` has two `if comptime`s");
+        };
+        let mut whole = Vec::new();
+        body.walk(&mut |e| whole.push(e.id));
+        let names = |locals: &HashSet<LocalId>| {
+            let mut ids: Vec<u32> = locals.iter().map(|id| id.0).collect();
+            ids.sort_unstable();
+            (ids.into_iter())
+                .map(|id| f.local(LocalId(id)).name.as_str())
+                .collect::<Vec<_>>()
+        };
+        let checked_names = |taken: &TakenBranches| {
+            names(&(f.checked_locals(taken).into_iter().map(|(id, _)| id)).collect())
+        };
+        let all = [
+            "p", "before", "in_then", "in_arm", "nested", "in_chain", "in_else",
+        ];
+        assert_eq!(checked_names(&TakenBranches::default()), all);
+
+        // The `if` recorded, its condition, the branches left out and the
+        // variables left, those of the function and, after the parameter and
+        // `before`, those of the outer `if`.
+        type Case<'a> = (&'a Expr, Option<bool>, &'a [bool], &'a [&'a str]);
+        let cases: [Case; 6] = [
+            (
+                outer,
+                Some(true),
+                &[false, true],
+                &["p", "before", "in_then", "in_arm"],
+            ),
+            (
+                outer,
+                Some(false),
+                &[true, false],
+                &["p", "before", "nested", "in_chain", "in_else"],
+            ),
+            (outer, None, &[true, true], &["p", "before"]),
+            (
+                chain,
+                Some(true),
+                &[false, true],
+                &["p", "before", "in_then", "in_arm", "nested", "in_chain"],
+            ),
+            (
+                chain,
+                Some(false),
+                &[true, false],
+                &["p", "before", "in_then", "in_arm", "in_else"],
+            ),
+            (
+                chain,
+                None,
+                &[true, true],
+                &["p", "before", "in_then", "in_arm"],
+            ),
+        ];
+        for (at, condition, left_out, variables) in cases {
+            let ExprKind::If { then, else_, .. } = &at.kind else {
+                panic!("an `if`");
+            };
+            let mut not_taken = HashSet::new();
+            if left_out[0] {
+                then.walk(&mut |e| {
+                    not_taken.insert(e.id);
+                });
+            }
+            if left_out[1] {
+                let else_ = else_.as_deref().expect("each has an `else`");
+                not_taken.extend(ids(else_));
+            }
+            let mut taken = TakenBranches::default();
+            taken.record(at.id, condition);
+
+            let mut checked = Vec::new();
+            body.walk_checked(&taken, &mut |e| checked.push(e.id));
+            let expected: Vec<ExprId> = (whole.iter().copied())
+                .filter(|id| !not_taken.contains(id))
+                .collect();
+            assert!(!not_taken.is_empty());
+            assert_eq!(checked, expected, "{condition:?} at {:?}", at.span);
+
+            assert_eq!(checked_names(&taken), variables);
+            let of_the_if: Vec<&str> = (variables.iter().copied())
+                .filter(|name| !["p", "before"].contains(name))
+                .collect();
+            assert_eq!(names(&outer.checked_declared_locals(&taken)), of_the_if);
+        }
+        assert_eq!(names(&outer.declared_locals()), all[2..]);
     }
 }

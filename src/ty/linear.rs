@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use crate::diag::Diagnostic;
-use crate::hir::{self, Block, EnumId, Expr, ExprKind, Fn, Stmt, StructId, Ty};
+use crate::hir::{self, Block, EnumId, Expr, ExprKind, Fn, Stmt, StructId, TakenBranches, Ty};
 use crate::query::{Queries, ReportScope};
 
 use super::Checker;
@@ -452,7 +452,8 @@ impl Checker<'_, '_> {
     fn made(&mut self, expr: &Expr) {
         let mut operands: Vec<&Expr> = Vec::new();
         let mut blocks: Vec<&Block> = Vec::new();
-        operands_of(expr, &mut operands, &mut blocks);
+        let taken = self.q.tables[self.instance].taken();
+        operands_of(expr, taken, &mut operands, &mut blocks);
         for operand in operands {
             self.made(operand);
         }
@@ -483,8 +484,14 @@ impl Checker<'_, '_> {
     }
 }
 
-/// The expressions directly inside `expr`, and its blocks, in source order.
-fn operands_of<'a>(expr: &'a Expr, operands: &mut Vec<&'a Expr>, blocks: &mut Vec<&'a Block>) {
+/// The expressions directly inside `expr`, and its blocks, in source order:
+/// of an `if comptime`, those of the code that was checked, as `taken` says.
+fn operands_of<'a>(
+    expr: &'a Expr,
+    taken: &TakenBranches,
+    operands: &mut Vec<&'a Expr>,
+    blocks: &mut Vec<&'a Block>,
+) {
     match &expr.kind {
         ExprKind::Int(_)
         | ExprKind::Byte(_)
@@ -569,15 +576,16 @@ fn operands_of<'a>(expr: &'a Expr, operands: &mut Vec<&'a Expr>, blocks: &mut Ve
         // `asm` have no types of their own to look at.
         ExprKind::Asm(asm) => {
             for operand in &asm.operands {
-                operand.walk(&mut |e| operands.push(e));
+                operand.walk_checked(taken, &mut |e| operands.push(e));
             }
         }
         ExprKind::If {
             cond, then, else_, ..
         } => {
             operands.push(cond);
-            blocks.push(then);
-            operands.extend(else_.as_deref());
+            let (then, else_) = taken.branches(expr.id, then, else_.as_deref());
+            blocks.extend(then);
+            operands.extend(else_);
         }
         ExprKind::While { cond, body } => {
             operands.push(cond);

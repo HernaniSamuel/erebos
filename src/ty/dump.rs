@@ -320,7 +320,10 @@ fn dump_fn(q: &mut Queries, out: &mut String, instance: InstanceId, f: &Fn) {
             q.normalize(f.ret)
         )
         .unwrap();
-        for local in &f.locals[f.param_count..] {
+        // The variables and the expressions of the code that was checked
+        // (ADR 0143).
+        let checked = f.checked_locals(q.tables[instance].taken());
+        for (_, local) in (checked.into_iter()).filter(|(id, _)| id.0 as usize >= f.param_count) {
             let mutable = if local.mutable { "mut " } else { "" };
             let ty = q.normalize(local.ty);
             writeln!(out, "    let {mutable}{}: {ty}", local.name).unwrap();
@@ -328,7 +331,7 @@ fn dump_fn(q: &mut Queries, out: &mut String, instance: InstanceId, f: &Fn) {
         let Some(body) = &f.body else {
             return;
         };
-        body.walk(&mut |e| {
+        body.walk_checked(q.tables[instance].taken(), &mut |e| {
             let ty = q.tables[instance].expr_ty(e.id);
             let mut converted = match q.tables[instance].coercion(e.id) {
                 Some(to) => format!(" as {to}"),

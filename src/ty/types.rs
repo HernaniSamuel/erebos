@@ -497,7 +497,7 @@ impl Checker<'_, '_> {
         let mut found: Vec<(Span, &str)> = Vec::new();
         let mut skip: HashSet<ExprId> = HashSet::new();
         let lets = &self.type_lets;
-        body.walk(&mut |e| {
+        body.walk_checked(tables.taken(), &mut |e| {
             if skip.contains(&e.id) {
                 return;
             }
@@ -527,7 +527,7 @@ impl Checker<'_, '_> {
             if !what.is_empty() {
                 found.push((e.span, what));
             }
-            e.walk(&mut |inner| {
+            e.walk_checked(tables.taken(), &mut |inner| {
                 skip.insert(inner.id);
             });
         });

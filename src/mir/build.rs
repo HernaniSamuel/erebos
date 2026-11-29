@@ -34,7 +34,12 @@ pub fn build_body(q: &mut Queries, instance: InstanceId) -> Option<Body> {
 /// instance of `f` or of the function `f` is part of.
 fn build_instance_body(q: &mut Queries, instance: InstanceId, f: &hir::Fn) -> Option<Body> {
     let ret = q.mir_ty(f.ret);
-    let mut builder = Builder::new(q, instance, ret, None);
+    // A variable that is not in the code built has no local (ADR 0143).
+    let variables: HashSet<hir::LocalId> = (f.checked_locals(q.tables[instance].taken()))
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
+    let mut builder = Builder::new(q, instance, ret, &variables);
     if let Some(body) = &f.body {
         let start = builder.new_block();
         builder.current = Some(start);
@@ -87,8 +92,8 @@ fn build_expr_in_instance(q: &mut Queries, instance: InstanceId, expr: &hir::Exp
     let ret = q.mir_ty(ty);
     // It can name no variable of the code around it, and has none (ADR
     // 0143).
-    let declared = expr.declared_locals();
-    let mut builder = Builder::new(q, instance, ret, Some(&declared));
+    let declared = expr.checked_declared_locals(q.tables[instance].taken());
+    let mut builder = Builder::new(q, instance, ret, &declared);
     builder.span = expr.span;
     builder.located = false;
     let start = builder.new_block();
@@ -211,12 +216,13 @@ struct LoopScope {
 
 impl<'a, 'h> Builder<'a, 'h> {
     /// A builder of a body of `instance` that returns `ret`, with a local
-    /// for each variable of its function, or only for those in `only`.
+    /// for each of `variables`, variables of its function: those in the code
+    /// that the body is built from.
     fn new(
         q: &'a mut Queries<'h>,
         instance: InstanceId,
         ret: Ty,
-        only: Option<&HashSet<hir::LocalId>>,
+        variables: &HashSet<hir::LocalId>,
     ) -> Builder<'a, 'h> {
         let hir = q.hir;
         let fn_id = q.instance_fn(instance);
@@ -252,7 +258,7 @@ impl<'a, 'h> Builder<'a, 'h> {
         // (ADR 0126): nothing reads it, so it has none.
         for (index, local) in f.locals.iter().enumerate() {
             let id = hir::LocalId(index as u32);
-            if f.comptime_params.contains(&id) || only.is_some_and(|only| !only.contains(&id)) {
+            if f.comptime_params.contains(&id) || !variables.contains(&id) {
                 continue;
             }
             let ty = builder.q.mir_ty(local.ty);
@@ -1294,32 +1300,12 @@ impl Builder<'_, '_> {
             hir::ExprKind::If {
                 cond, then, else_, ..
             } => {
-                let cond_expr = cond;
-                let cond = self.expr(cond_expr);
-                let known = self.known_condition(cond_expr);
-                let result = self.result_place(ty);
-                let then_bb = self.new_block();
-                let else_bb = self.new_block();
-                self.terminate(Terminator::If {
-                    cond,
-                    then: then_bb,
-                    else_: else_bb,
-                });
-
-                self.current = Some(then_bb);
-                let value = self.checked_if(known != Some(false), |this| this.block(then));
-                self.store_result(result, value);
-                let then_end = self.current.take();
-
-                self.current = Some(else_bb);
-                if let Some(else_) = else_ {
-                    let value = self.checked_if(known != Some(true), |this| this.expr(else_));
-                    self.store_result(result, value);
+                // An `if` whose branch type checking chose has no condition
+                // and no branch here (ADR 0143).
+                match self.q.tables[self.instance].taken().condition(expr.id) {
+                    Some(condition) => self.taken_branch(ty, condition, then, else_.as_deref()),
+                    None => self.if_(ty, cond, then, else_.as_deref()),
                 }
-                let else_end = self.current.take();
-
-                self.join(&[then_end, else_end]);
-                self.read_result(result)
             }
             hir::ExprKind::While { cond, body } => {
                 let head = self.new_block();
@@ -2467,6 +2453,70 @@ impl Builder<'_, '_> {
                 Operand::Const(Const::Unit)
             }
         }
+    }
+
+    /// An `if` of type `ty` that runs one of its branches by the value of
+    /// `cond`.
+    fn if_(
+        &mut self,
+        ty: Ty,
+        cond_expr: &hir::Expr,
+        then: &hir::Block,
+        else_: Option<&hir::Expr>,
+    ) -> Operand {
+        let cond = self.expr(cond_expr);
+        let known = self.known_condition(cond_expr);
+        let result = self.result_place(ty);
+        let then_bb = self.new_block();
+        let else_bb = self.new_block();
+        self.terminate(Terminator::If {
+            cond,
+            then: then_bb,
+            else_: else_bb,
+        });
+
+        self.current = Some(then_bb);
+        let value = self.checked_if(known != Some(false), |this| this.block(then));
+        self.store_result(result, value);
+        let then_end = self.current.take();
+
+        self.current = Some(else_bb);
+        if let Some(else_) = else_ {
+            let value = self.checked_if(known != Some(true), |this| this.expr(else_));
+            self.store_result(result, value);
+        }
+        let else_end = self.current.take();
+
+        self.join(&[then_end, else_end]);
+        self.read_result(result)
+    }
+
+    /// An `if comptime` of type `ty` whose condition has the value
+    /// `condition` (ADR 0143): the code of the branch taken, where the `if`
+    /// is. Its value goes to the result of the `if`, as that of a branch of
+    /// any `if` does, so a variable that ends the branch is moved, as type
+    /// checking has it.
+    fn taken_branch(
+        &mut self,
+        ty: Ty,
+        condition: Option<bool>,
+        then: &hir::Block,
+        else_: Option<&hir::Expr>,
+    ) -> Operand {
+        let result = self.result_place(ty);
+        let value = match condition {
+            Some(true) => self.block(then),
+            // Without an `else`, there is nothing to run.
+            Some(false) => else_.map_or(Operand::Const(Const::Unit), |else_| self.expr(else_)),
+            // The condition failed, which was reported where it did: the
+            // body did not check, and is not used.
+            None => {
+                self.failed = true;
+                Operand::Const(Const::Unit)
+            }
+        };
+        self.store_result(result, value);
+        self.read_result(result)
     }
 
     /// `a && b` is `if a { b } else { false }`; `a || b` is

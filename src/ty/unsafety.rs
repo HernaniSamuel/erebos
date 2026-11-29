@@ -10,7 +10,8 @@ use std::collections::{HashMap, HashSet};
 
 use crate::diag::Diagnostic;
 use crate::hir::{
-    Asm, AsmOperandKind, Block, Expr, ExprKind, Fn, FnId, FnKind, ReceiverKind, StaticId, Stmt, Ty,
+    Asm, AsmOperandKind, Block, Expr, ExprKind, Fn, FnId, FnKind, ReceiverKind, StaticId, Stmt,
+    TakenBranches, Ty,
 };
 use crate::query::{InstanceId, Queries};
 use crate::span::Span;
@@ -450,7 +451,7 @@ impl Unsafety<'_, '_> {
     /// The expressions directly inside `expr`.
     fn children(&mut self, expr: &Expr) {
         let mut children = Vec::new();
-        children_of(expr, &mut children);
+        children_of(expr, self.q.tables[self.instance].taken(), &mut children);
         for child in children {
             self.expr(child);
         }
@@ -514,7 +515,7 @@ impl Unsafety<'_, '_> {
             }
             ExprKind::Asm(_) => {
                 let mut operands = Vec::new();
-                children_of(expr, &mut operands);
+                children_of(expr, tables.taken(), &mut operands);
                 (
                     Operation::Asm,
                     expr.span,
@@ -609,8 +610,9 @@ fn block_exprs<'a>(block: &'a Block, out: &mut Vec<&'a Expr>) {
 }
 
 /// The expressions directly inside `expr`, in source order; the statements
-/// of its blocks are among them.
-fn children_of<'a>(expr: &'a Expr, out: &mut Vec<&'a Expr>) {
+/// of its blocks are among them. Of an `if comptime`, those of the code that
+/// was checked, as `taken` says.
+fn children_of<'a>(expr: &'a Expr, taken: &TakenBranches, out: &mut Vec<&'a Expr>) {
     let block = block_exprs;
     match &expr.kind {
         ExprKind::Int(_)
@@ -712,8 +714,11 @@ fn children_of<'a>(expr: &'a Expr, out: &mut Vec<&'a Expr>) {
             cond, then, else_, ..
         } => {
             out.push(cond);
-            block(then, out);
-            out.extend(else_.as_deref());
+            let (then, else_) = taken.branches(expr.id, then, else_.as_deref());
+            if let Some(then) = then {
+                block(then, out);
+            }
+            out.extend(else_);
         }
         ExprKind::While { cond, body } => {
             out.push(cond);

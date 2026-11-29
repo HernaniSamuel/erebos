@@ -114,10 +114,14 @@ impl Queries<'_> {
         // (ADR 0105). The type of a function's result is not one at its top
         // (ADR 0118); below it, `lacks_layout` finds it.
         let held = f.comptime.is_some() && matches!(f.ret, hir::Ty::Ref(_));
-        let locals: Vec<&hir::Local> = f.locals.iter().collect();
+        // Of the code that was checked, the one that is lowered (ADR 0143).
+        let taken = self.tables[id].taken();
+        let locals: Vec<&hir::Local> = (f.checked_locals(taken).into_iter())
+            .map(|(_, local)| local)
+            .collect();
         let mut exprs = Vec::new();
         if let Some(body) = &f.body {
-            body.walk(&mut |e| exprs.push(e));
+            body.walk_checked(taken, &mut |e| exprs.push(e));
         }
         self.code_needs_missing_layout(id, vec![f.ret], held, &locals, &exprs)
     }
@@ -127,13 +131,14 @@ impl Queries<'_> {
     /// `expr` declares, and at no other (ADR 0143).
     pub(super) fn expr_needs_missing_layout(&mut self, id: InstanceId, expr: &Expr) -> bool {
         let f = self.hir.fn_(self.instance_fn(id));
-        let declared = expr.declared_locals();
+        let taken = self.tables[id].taken();
+        let declared = expr.checked_declared_locals(taken);
         let locals: Vec<&hir::Local> = (f.locals.iter().enumerate())
             .filter(|&(index, _)| declared.contains(&hir::LocalId(index as u32)))
             .map(|(_, local)| local)
             .collect();
         let mut exprs = Vec::new();
-        expr.walk(&mut |e| exprs.push(e));
+        expr.walk_checked(taken, &mut |e| exprs.push(e));
         self.code_needs_missing_layout(id, Vec::new(), false, &locals, &exprs)
     }
 

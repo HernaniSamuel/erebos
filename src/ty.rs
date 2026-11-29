@@ -15,7 +15,7 @@ use crate::diag::Diagnostic;
 use crate::hir::{
     self, AccessMode, BinOp, BitStructId, BitStructTy, Block, EnumId, EnumTy, Expr, ExprId,
     ExprKind, Fn, FnId, FnKind, HandlerVector, Hir, IntTy, LocalId, ModuleId, NeverPosition,
-    PatternId, PeripheralTypeId, Ptr, Ref, StaticId, Stmt, Ty, UnsizedPosition,
+    PatternId, PeripheralTypeId, Ptr, Ref, StaticId, Stmt, TakenBranches, Ty, UnsizedPosition,
 };
 use crate::layout;
 use crate::query::{InstanceId, Queries, ReportScope};
@@ -104,9 +104,25 @@ pub struct Tables {
     /// The arguments of `comptime` parameters: values required at compile
     /// time, evaluated where the call is written (ADR 0126).
     comptime_args: HashSet<ExprId>,
+    /// The branch each `if comptime` takes in this instance (ADR 0143). Every
+    /// pass over its body with these tables, MIR building among them, walks
+    /// the code that was checked, which these give.
+    taken: TakenBranches,
 }
 
 impl Tables {
+    /// The branches the instance takes, for the walks of the code that was
+    /// checked.
+    pub fn taken(&self) -> &TakenBranches {
+        &self.taken
+    }
+
+    /// Records the value of the condition of the `if comptime` `id`, `None`
+    /// for one that failed (`TakenBranches::record`).
+    pub fn record_branch(&mut self, id: ExprId, condition: Option<bool>) {
+        self.taken.record(id, condition);
+    }
+
     /// The instance that the call `id` calls, if the function is generic.
     pub fn call_instance(&self, id: ExprId) -> Option<InstanceId> {
         self.call_instances.get(&id).copied()
@@ -814,18 +830,21 @@ impl Checker<'_, '_> {
         } else {
             f.ret_span
         };
-        for local in &f.locals {
-            if self.q.layout_of(local.ty).is_none() {
-                self.too_large(local.ty, local.span, "does not fit in the address space");
-            }
-        }
-
         if let Some(body) = &f.body {
             if types::is_type_body(f) {
                 self.type_body(f, body);
             } else {
                 self.checked_block(f, body, self.ret, because);
             }
+        }
+        // After the body, whose check records which of the variables are in
+        // the code it checks (ADR 0143).
+        for (_, local) in f.checked_locals(self.q.tables[self.instance].taken()) {
+            if self.q.layout_of(local.ty).is_none() {
+                self.too_large(local.ty, local.span, "does not fit in the address space");
+            }
+        }
+        if let Some(body) = &f.body {
             self.types_at_run_time(f, body);
             self.report_made_arrays(body);
             self.report_made_references(body);

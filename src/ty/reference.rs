@@ -10,7 +10,9 @@
 use std::collections::HashSet;
 
 use crate::diag::Diagnostic;
-use crate::hir::{Block, ExprId, ExprKind, Fn, NeverPosition, ReferencePosition, Ty};
+use crate::hir::{
+    Block, ExprId, ExprKind, Fn, NeverPosition, ReferencePosition, TakenBranches, Ty,
+};
 use crate::query::{Queries, ReportScope};
 use crate::span::Span;
 
@@ -86,10 +88,10 @@ pub(super) fn is_reference(ty: Ty) -> bool {
 /// and when that loop is outside the block, the `break` crosses the block's
 /// end. A `break` that leaves a `critical` block nested in `block` too leaves
 /// the innermost one first, and is found for each block it leaves.
-fn breaks_out_of(block: &Block) -> Vec<ExprId> {
+fn breaks_out_of(block: &Block, taken: &TakenBranches) -> Vec<ExprId> {
     let mut loops: HashSet<ExprId> = HashSet::new();
     let mut breaks: Vec<(ExprId, ExprId)> = Vec::new();
-    block.walk(&mut |expr| match &expr.kind {
+    block.walk_checked(taken, &mut |expr| match &expr.kind {
         ExprKind::Loop(_) | ExprKind::While { .. } => {
             loops.insert(expr.id);
         }
@@ -194,10 +196,10 @@ impl Checker<'_, '_> {
         // many (ADR 0118).
         let mut returning: HashSet<ExprId> = HashSet::new();
         let tables = &self.q.tables[self.instance];
-        body.walk(&mut |expr| {
+        body.walk_checked(tables.taken(), &mut |expr| {
             if let ExprKind::Critical(block) = &expr.kind {
-                leaving.extend(breaks_out_of(block));
-                block.walk(&mut |inner| {
+                leaving.extend(breaks_out_of(block, tables.taken()));
+                block.walk_checked(tables.taken(), &mut |inner| {
                     if matches!(inner.kind, ExprKind::Return(Some(_))) {
                         returning.insert(inner.id);
                     }

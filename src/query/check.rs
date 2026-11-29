@@ -273,7 +273,7 @@ impl Queries<'_> {
             return;
         }
         let mut inner = Vec::new();
-        body.walk(&mut |e| {
+        body.walk_checked(self.tables[id].taken(), &mut |e| {
             if let ExprKind::Comptime(value) = &e.kind {
                 inner.push(&**value);
             }
@@ -310,12 +310,16 @@ impl Queries<'_> {
         let elsewhere = ty::check_fn(self, id, f);
         // An error found elsewhere, such as a length that failed to
         // evaluate, leaves `{error}` types here without a new diagnostic.
+        // Only the code that was checked has types (ADR 0143).
+        let locals = f.checked_locals(self.tables[id].taken());
         let mut poisoned = [f.ret]
             .into_iter()
-            .chain(f.locals.iter().map(|local| local.ty))
+            .chain(locals.into_iter().map(|(_, local)| local.ty))
             .any(|ty| self.normalize(ty) == hir::Ty::Error);
         if let Some(body) = &f.body {
-            body.walk(&mut |e| poisoned |= self.tables[id].expr_ty(e.id) == hir::Ty::Error);
+            body.walk_checked(self.tables[id].taken(), &mut |e| {
+                poisoned |= self.tables[id].expr_ty(e.id) == hir::Ty::Error;
+            });
         }
         let ok = self.diags.len() - before == elsewhere && !poisoned;
         self.annotate(before, id);

@@ -264,6 +264,207 @@ const Start: type = M1();"
         });
     }
 
+    /// Queries over `source` and the number of its function `f`'s own
+    /// instance, with `condition`, if it is given, recorded as the value of
+    /// the condition of every `if comptime` of `f`, before anything is
+    /// checked.
+    fn with_branches(source: &str, condition: Option<bool>) -> (Queries<'static>, InstanceId) {
+        let source: &'static str = Box::leak(format!("{source}\n{ENTRY}").into_boxed_str());
+        let hir = Box::leak(Box::new(
+            crate::driver::hir_of(source).expect("the program is well formed"),
+        ));
+        let mut queries = Queries::new(hir, DEFAULT);
+        let (id, f) = hir
+            .fns()
+            .find(|(_, f)| f.path == "f")
+            .expect("the function `f`");
+        let instance = queries.own_instance(id);
+        if let Some(condition) = condition {
+            f.body.as_ref().expect("`f` has a body").walk(&mut |e| {
+                if matches!(e.kind, hir::ExprKind::If { comptime: true, .. }) {
+                    queries.tables[instance].record_branch(e.id, Some(condition));
+                }
+            });
+        }
+        (queries, instance)
+    }
+
+    /// Each pass over a body with an instance's tables looks at the code that
+    /// was checked: with a branch recorded as not taken, none reports what is
+    /// in it, `--emit=typeck` shows none of it, and MIR has no `if`, no code
+    /// and no local of it, in a function's body and in that of an expression
+    /// (ADR 0143). The branches are recorded by hand, since type checking
+    /// records none and still types both.
+    #[test]
+    fn the_passes_over_a_body_look_at_the_checked_code() {
+        let source = "#[linear]
+struct Token { n: u32 }
+unsafe fn danger() {}
+fn f() -> u32 {
+    let k: u32 = comptime {
+        if comptime false {
+            let operand_hidden: u32 = 1;
+            operand_hidden
+        } else {
+            let operand_shown: u32 = 2;
+            operand_shown
+        }
+    };
+    if comptime false {
+        let hidden: u32 = 1;
+        let huge: [u32; 0x4000_0000] = loop {};
+        let asked: bool = is_copy(u8);
+        [&hidden, &hidden];
+        [Token { n: 0 }, Token { n: 1 }];
+        unsafe {}
+        danger();
+        comptime { assert(false); };
+    } else {
+        let shown: u32 = k;
+        return shown;
+    }
+    k
+}";
+        let (mut queries, _) = with_branches(source, None);
+        queries.check_all();
+        let diags = std::mem::take(&mut queries.diags).into_vec();
+        let mut codes: Vec<&str> = diags.iter().map(|d| d.code).collect();
+        codes.sort_unstable();
+        codes.dedup();
+        assert_eq!(
+            codes,
+            [
+                "ty::linear-array",
+                "ty::reference-position",
+                "ty::too-large",
+                "ty::type-at-run-time",
+                "ty::unsafe-required",
+                "ty::unused-unsafe",
+            ],
+            "with nothing recorded, the passes see both branches"
+        );
+
+        let (mut queries, instance) = with_branches(source, Some(false));
+        queries.check_all();
+        queries.lower_all();
+        let diags = std::mem::take(&mut queries.diags).into_vec();
+        let found: Vec<_> = diags.iter().map(|d| (d.code, d.message.as_str())).collect();
+        assert!(found.is_empty(), "the program has errors: {found:?}");
+
+        let dump = crate::ty::dump(&mut queries);
+        for shown in ["let operand_shown", "let shown", "local shown"] {
+            assert!(dump.contains(shown), "{shown}: {dump}");
+        }
+        for hidden in ["hidden", "huge", "asked", "is_copy", "struct Token {"] {
+            let listed = dump
+                .lines()
+                .filter(|line| line.starts_with("    "))
+                .any(|line| line.contains(hidden));
+            assert!(!listed, "{hidden}: {dump}");
+        }
+
+        let body = mir::build_body(&mut queries, instance).expect("it is built");
+        let mut locals: Vec<String> = (body.locals())
+            .filter_map(|(_, local)| local.name.clone())
+            .collect();
+        locals.sort_unstable();
+        assert_eq!(locals, ["k", "operand_shown", "shown"]);
+        assert!(
+            !(body.blocks.iter())
+                .any(|block| matches!(block.terminator, mir::Terminator::If { .. })),
+            "{body:?}"
+        );
+
+        let hir = queries.hir;
+        let f = hir.fn_(queries.instance_fn(instance));
+        let mut operands = Vec::new();
+        f.body.as_ref().expect("`f` has a body").walk(&mut |e| {
+            if let hir::ExprKind::Comptime(operand) = &e.kind
+                && matches!(operand.kind, hir::ExprKind::Block(_))
+            {
+                operands.push(&**operand);
+            }
+        });
+        let operand = operands.first().expect("the operand of `k`");
+        let body = mir::build_expr_body(&mut queries, instance, operand).expect("it is built");
+        let locals: Vec<String> = (body.locals())
+            .filter_map(|(_, local)| local.name.clone())
+            .collect();
+        assert_eq!(locals, ["operand_shown"]);
+    }
+
+    /// The value of the branch taken is written to a result of the `if`, as
+    /// that of a branch of an ordinary `if` is: in a statement too, where the
+    /// variable that ends the branch is moved, since type checking discards no
+    /// place through an `if` (ADR 0097, 0143).
+    #[test]
+    fn the_branch_taken_moves_the_variable_that_ends_it() {
+        let source = "struct S { n: u32 }
+fn f(x: S) {
+    if comptime true { x } else { S { n: 0 } };
+}";
+        let (mut queries, instance) = with_branches(source, Some(true));
+        queries.check_all();
+        let body = mir::build_body(&mut queries, instance).expect("it is built");
+        assert!(!queries.diags.has_errors());
+        let statements: Vec<&mir::Statement> = (body.blocks.iter())
+            .flat_map(|block| &block.statements)
+            .collect();
+        // `_1` is `x`, the parameter; the other branch would build an `S`.
+        assert!(
+            matches!(
+                statements[..],
+                [mir::Statement::Assign(_, mir::Rvalue::Use(mir::Operand::Move(from, _)))]
+                    if from.local == mir::Local(1)
+            ),
+            "{statements:?}"
+        );
+    }
+
+    /// A body, and an expression of it, needs no layout for what is in a
+    /// branch that was not taken (ADR 0143): not that of a variable declared
+    /// there, whose type failed.
+    #[test]
+    fn what_is_in_a_branch_not_taken_needs_no_layout() {
+        let source = "fn f() -> u32 {
+    comptime {
+        if comptime false {
+            let lost: [u8; 1 / 0] = [];
+            1
+        } else {
+            2
+        }
+    }
+}";
+        let (mut queries, instance) = with_branches(source, None);
+        queries.check_all();
+        let hir = queries.hir;
+        let mut operands = Vec::new();
+        let f = hir.fn_(queries.instance_fn(instance));
+        f.body.as_ref().expect("`f` has a body").walk(&mut |e| {
+            if let hir::ExprKind::Comptime(operand) = &e.kind
+                && matches!(operand.kind, hir::ExprKind::Block(_))
+            {
+                operands.push(&**operand);
+            }
+        });
+        let operand = *operands.first().expect("the operand");
+        assert!(queries.needs_missing_layout(instance));
+        assert!(queries.expr_needs_missing_layout(instance, operand));
+
+        let mut branches = Vec::new();
+        operand.walk(&mut |e| {
+            if matches!(e.kind, hir::ExprKind::If { comptime: true, .. }) {
+                branches.push(e.id);
+            }
+        });
+        for id in branches {
+            queries.tables[instance].record_branch(id, Some(false));
+        }
+        assert!(!queries.needs_missing_layout(instance));
+        assert!(!queries.expr_needs_missing_layout(instance, operand));
+    }
+
     /// An argument of a `comptime` parameter is evaluated, and its instance
     /// made, in a function where the type of a variable that the argument does
     /// not declare failed: the one report is the type's (ADR 0143).
