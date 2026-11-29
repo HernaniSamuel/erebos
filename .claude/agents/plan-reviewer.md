@@ -34,8 +34,10 @@ stale M0 build.
   symbol, without false matches; keep Grep for text that is not a symbol.
   If `LSP` returns nothing right after it starts, it is still loading the
   workspace: retry. Read the parts a claim depends on as ranges, not
-  whole files of thousands of lines (`docs/reference.md`, `src/ty.rs`),
-  and do not reread what is already in your context and unchanged.
+  whole files of thousands of lines (`docs/reference.md`, `src/ty.rs`,
+  `src/query.rs`). Keep each read to about 150 lines around the symbol,
+  and never sweep a large file in consecutive chunks: each chunk stays in
+  your context for every later call. Do not reread what is already in your context and unchanged.
 
 ## Check
 

@@ -31,7 +31,10 @@ the workspace: retry.
 
 Read only what you need: the diff, and around each hunk the code it
 depends on, as a range (`documentSymbol` gives each item's lines), not
-whole files of thousands of lines. Do not reread what is already in your
+whole files of thousands of lines. Keep each read to about 150 lines
+around the symbol, and never sweep a large file (`src/query.rs`,
+`src/ty.rs`) in consecutive chunks: each chunk stays in your context for
+every later call. Do not reread what is already in your
 context and unchanged. Reading less never means checking less: every
 changed line, every added or changed `.snap` and every caller of a changed
 function is still read.

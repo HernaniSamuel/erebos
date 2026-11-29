@@ -21,10 +21,14 @@ exactly that step, well tested, following AGENTS.md and CONTRIBUTING.md.
   `incomingCalls`. Keep Grep for text that is not a symbol (diagnostic
   messages, snapshots, docs). If `LSP` returns nothing right after it
   starts, it is still loading the workspace: retry.
-- Read only what you need. Files like `src/ty.rs` and `src/hir/lower.rs`
-  run to thousands of lines: locate the part with `LSP` (`documentSymbol`
-  lists a file's items with their lines) and read that range with
-  `offset` and `limit`. Do not reread what is already in your context and
+- Read only what you need. Files like `src/ty.rs`, `src/query.rs` and
+  `src/hir/lower.rs` run to thousands of lines: locate the part with `LSP`
+  (`documentSymbol` lists a file's items with their lines) and read that
+  range with `offset` and `limit`. Keep each read to about 150 lines
+  around the symbol (one function and its callers' lines); read more only
+  when one item is longer. Never sweep a large file in consecutive chunks
+  to learn it: each chunk stays in your context for every later call, so
+  a sweep costs far more than the lines it reads. Do not reread what is already in your context and
   unchanged; your own edits do not make it stale. Reread after
   `cargo fmt`, after accepting a snapshot, or when an edit fails because
   the text differs.
