@@ -555,6 +555,22 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   `K256`. ADR 0141 allows it ("the set of the chains that are reported may depend
   on the order"), but the first label points at code that is not wrong.
   (M6.4a, final review)
+- `src/query.rs` is 5 793 lines: one `impl Queries` of about 4 800 lines and
+  197 methods (lines 398 to 5219), then about 570 lines of tests. Agents that
+  work on it read it in large chunks (up to 1 000 lines, some two thirds of
+  the file in one run), which costs more than the lines they need. It could
+  be split by the groups the methods already form, as `bit_struct`,
+  `composite`, `hardware` and `needs` already are: instances and symbols
+  (about 600 to 1270), nesting and its reports (1270 to 1670), `check_all`
+  and the type checks (1673 to 1966), compile-time values, discriminants and
+  alignment (1968 to 2710), computed types and `make_type` (2711 to 3170),
+  copy (3171 to 3325), made types and their members (3324 to 4110), the
+  lowering to MIR (4172 to 5219), and the tests. A move with no change of
+  behaviour: the quality gate and the number of moved lines are the review,
+  not a line-by-line read of the diff. Some fields need `pub(super)`, and
+  `tests/architecture.rs` must still accept the new modules (`query/needs.rs`
+  already exists; not checked for the others). Best done before M6.4b, which
+  works in this file. (M6.4a, usage review)
 
 ## Tests
 
@@ -1150,3 +1166,15 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   `ty::instantiation-depth` before the change, and `docs/reference.md` says
   about 200 (no test pins the number). The ADRs are accepted, so the user's to
   amend. (M6.4a, final review)
+- A coverage audit of the hardware the language describes and checks. For a
+  real chip (the ESP32-C3 of `tests/svd/chips/` and one thumbv7m chip), list
+  the facts a program needs: address, width and access of each register,
+  reset values, interrupt numbers and priorities, memory regions, pins,
+  clocks, DMA; mark each as declared once in the language, checked by the
+  compiler, or left to the programmer. The roadmap lists known gaps (the MPU
+  or PMP against the memory map, a static in a named region, reading the
+  memory map from code, priorities, effects, a bound on execution time),
+  but nothing lists the gaps nobody has named. Best done before the language
+  is declared stable, since a gap found afterwards reopens it. It needs the
+  sections of `docs/reference.md` on memory maps, devices and interrupts
+  read in full. (M6.4a, usage review)

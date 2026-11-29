@@ -541,6 +541,88 @@ Agreed as useful, not yet scheduled:
   panic"), for example to forbid some calls inside interrupt handlers.
   A type-system feature of its own; not scheduled. Revisit after M6.
 
+### Suggested order of the deferred ideas
+
+Written 2026-11-24, after M6.4a. A suggestion, not a schedule: every item
+that changes the language still needs its own `Proposed` ADR, reviewed before
+any implementation. The weight is an estimate of the layers touched and the
+design left open (light: one or two layers and nothing open; medium: several
+layers or an ADR with a few questions; heavy: a new analysis, a new target or
+a design not yet agreed). Items already built are left out: returning a
+reference (M5.8), typestate for hardware (M6.2), and "effects in function
+types", which is the effect system below. Within a tier the order is by
+dependency first, then from heavy to light; an item that others wait for goes
+before them even when it is lighter.
+
+**Tier 0: finish M6.** M6.4b (heavy: `if comptime`, `compile_error`, queries
+on types), then M6.5 (medium: requirements, which use those queries).
+
+**Tier 1: the loop family, one chain.**
+
+1. Loop variants (heavy): a run-time check like division (ADR 0007) and a
+   proof that removes the checks it can. Everything below that wants a bound
+   waits for it.
+2. `for i in 0..n` (light): not blocked by the variants, and it makes most
+   counting loops need none; do it first if a light step is wanted before
+   the heavy one.
+3. Loop labels (light): independent of the rest.
+4. Pre- and postconditions, `requires` and `ensures` (heavy): reuse the
+   proof that removes checks (item 1); the first question for its ADR is
+   whether a `comptime` library can do it.
+5. A bound on execution time (heavy): needs item 1 for loops, the stack
+   bound for its shape (ADR 0123), and, for its full form, the priorities of
+   tier 3. Its cheaper form, a ceiling on the instructions of a `critical`
+   block, needs only item 1.
+
+**Tier 2: checks on the machine, independent of one another.**
+
+1. Reading the values of the memory map from code (light): the others of
+   this tier use it.
+2. The MPU or PMP checked against the memory map (medium): needs item 1 and
+   an answer to where the configuration is declared.
+3. Placing a static in a named region (medium): shares the open question of
+   how code names a region with item 2.
+4. Reset code of the program (light to medium): a hook in assembly called by
+   `_start`; nothing depends on it.
+5. Handlers with a frame (medium): the trap entry saves `mepc` and
+   `mstatus`; needed by the xv6 goal, nothing else waits for it.
+
+**Tier 3: the call-graph analyses, one chain.**
+
+1. Function pointers (medium): they decide the rule of ADR 0078 for calls
+   through a pointer, so they come before the effect system.
+2. The effect system (heavy): annotations over the call graph; needs item 1
+   to type a call through a pointer, and M6.5's `comptime` predicates are
+   its nearest neighbour.
+3. Priorities and ceilings (heavy): an analysis extending ADR 0093; the full
+   response-time bound of tier 1 waits for it. Item 2 can carry its
+   "safe in a handler" effect.
+4. Privilege modes (medium): carried by item 2; waits for the xv6 goal.
+
+**Tier 4: the target chain, from the "After M6" list.** Each step needs the
+one before it, in this order: riscv64 on QEMU `virt` (heavy: pointer width
+becomes a parameter of layout, types, the interpreter and the ABI), address
+spaces as types (medium, needs M6), a memory model and safe multicore (heavy,
+needs the atomics of the new target and tier 3's priorities), x86-64 (heavy).
+The MMU (heavy) and a wait with nothing to wake it (low priority, the one
+that is hard to prove) wait for this tier and for the xv6 goal, as their
+entries say.
+
+**Tier 5: types for hardware and tools, after the language is stable.**
+
+1. Range types (medium), then range-typed array indexes (light, on top of
+   the range types), then a `newtype` if wanted.
+2. Tests of a program's own code (medium): an ADR first; independent, but
+   best after M6.4b, since `comptime` assertions are what tests replace.
+3. Deferred formatting for logs (medium): needs `comptime` to build the
+   table, so after M6.4b.
+4. Warnings (medium): the never-ending loops among them are easier after
+   tier 1's variants.
+5. A compiler server for AI agents (heavy), the generator of random programs
+   and its reducer (heavy) and the docs and UX phase: kept as the decisions
+   already taken say, after the roadmap stabilizes and, for the docs, after
+   x86-64. They depend on nothing above, and nothing depends on them.
+
 ## Notes for M2
 
 - Struct and array literals are built in a temporary and then copied into
