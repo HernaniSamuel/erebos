@@ -17,9 +17,16 @@ impl Queries<'_> {
         let hir = self.hir;
         // Every type computed at compile time first, so that what looks at a
         // type without computing anything finds each one computed
-        // (`computed_type_if_known`; ADR 0125).
+        // (`computed_type_if_known`; ADR 0125). Neither these nor the reports
+        // below take what is written in a branch of an `if comptime`: the
+        // check of the body that holds the `if` computes it, and reports it
+        // before it looks at the branch, or, in the members of a made type,
+        // the report of the members does (ADR 0143).
         for (id, f) in hir.fns() {
-            if f.comptime == Some(Comptime::Type) && f.generic_of.is_none() {
+            if f.comptime == Some(Comptime::Type)
+                && f.generic_of.is_none()
+                && self.comptime_branch_at(f.span).is_none()
+            {
                 self.computed_type(id);
             }
         }
@@ -94,10 +101,13 @@ impl Queries<'_> {
         }
         for (id, f) in hir.fns() {
             // A `usize`, the type of what is asked for: a length, a count.
+            // One written in a branch of an `if comptime` is computed by what
+            // checks the code that has it (ADR 0143).
             if f.comptime == Some(Comptime::Value)
                 && f.generic_of.is_none()
                 && f.ret == hir::Ty::Int(hir::IntTy::Usize)
                 && !made_values.contains(&id)
+                && self.comptime_branch_at(f.span).is_none()
             {
                 self.array_len(ArrayLen::Comptime(id));
             }

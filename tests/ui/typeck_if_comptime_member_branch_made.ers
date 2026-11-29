@@ -1,0 +1,50 @@
+// emit: typeck
+// The types of `typeck_if_comptime_member_branch_unmade.ers`, made: what is
+// written in the branches in their members is reported, once each, a type
+// made twice or with two arguments among them (ADR 0129, 0143).
+const PICK: bool = true;
+
+#[linear]
+struct Token {
+    n: u8,
+}
+
+fn Bytes() -> type {
+    [u8]
+}
+
+// In a length of a field, in each branch.
+fn Written() -> type {
+    struct {
+        a: [u8; if comptime PICK { size_of([!; 2]) } else { size_of(Bytes()) }],
+        b: [u8; if comptime PICK { 1 } else { size_of([Token; 2]) }],
+    }
+}
+
+// In the value of a variant.
+fn Numbered() -> type {
+    enum: u8 {
+        One = if comptime PICK {
+            let size: usize = size_of([type; 3]);
+            1
+        } else {
+            2
+        },
+    }
+}
+
+// In a maker with a `comptime` parameter.
+fn Generic(comptime N: usize) -> type {
+    struct {
+        a: [u8; if comptime N > 0 { size_of([&u8; 2]) } else { 1 }],
+    }
+}
+
+const A: usize = size_of(Written());
+const B: usize = size_of(Written());
+const C: usize = size_of(Numbered());
+const D: usize = size_of(Generic(1));
+const E: usize = size_of(Generic(2));
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

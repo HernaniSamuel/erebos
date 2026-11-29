@@ -266,7 +266,8 @@ const MAX_INSTANCE_DEPTH: u32 = 64;
 /// Which of the reports that lowering records over written types a pass makes
 /// (ADR 0126): those outside generic functions, once, or those inside one
 /// generic function, in each instance of it, since a generic function that is
-/// never instantiated gets name resolution only.
+/// never instantiated gets name resolution only. What is written in a branch
+/// of an `if comptime` is in neither: it is the branch's (ADR 0143).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReportScope {
     Outside,
@@ -279,6 +280,11 @@ pub enum ReportScope {
     /// function, at this span, which its signature reports when it computes
     /// the type (ADR 0136).
     Parameter(Span),
+    /// What is written in the branch of an `if comptime` at this span,
+    /// outside the branches inside it (ADR 0143), which the check of the body
+    /// that holds the `if` reports. It takes nothing of a branch written in
+    /// the members of a made type, which is theirs.
+    Branch(Span),
 }
 
 /// The most instances of generic functions a program may make (ADR 0126).
@@ -589,10 +595,9 @@ pub struct Queries<'h> {
     /// handlers in `data` and their names among the byte strings: made once
     /// every body is lowered, before `core_parts` marks what dumps leave out.
     vector_table: Option<VectorTable>,
-    /// The arrays and slices of linear elements reported so far, normalized:
-    /// those written, then those an expression made (ADR 0101). Each is
-    /// reported once.
-    pub linear_arrays: Vec<hir::Ty>,
+    /// The arrays and slices of linear elements reported so far, each once
+    /// (ADR 0101).
+    pub linear_arrays: ty::LinearArrays,
     /// Items being computed, outermost first.
     in_progress: Vec<InProgress>,
     /// What each result needs, and the results being computed (ADR 0141).
@@ -695,7 +700,7 @@ impl<'h> Queries<'h> {
             data: Vec::new(),
             data_ids: HashMap::new(),
             vector_table: None,
-            linear_arrays: Vec::new(),
+            linear_arrays: ty::LinearArrays::default(),
             in_progress: Vec::new(),
             needs: Needs::default(),
         };

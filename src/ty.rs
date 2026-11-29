@@ -27,7 +27,9 @@ pub use copy::{
     report_struct_copy_fields, suggest_copy, type_is_copy,
 };
 pub use dump::dump;
-pub use linear::{has_linear_elements, is_linear, report_linear_arrays, report_linear_statics};
+pub use linear::{
+    LinearArrays, has_linear_elements, is_linear, report_linear_arrays, report_linear_statics,
+};
 use place::{Unmovable, is_place};
 use reference::is_reference;
 pub use reference::report_reference_types;
@@ -796,6 +798,11 @@ impl Checker<'_, '_> {
             report_instance_computed_uses(self.q, generic);
             report_instance_written_types(self.q, generic);
         }
+        // What is written in the branches of an `if comptime`, which those
+        // reports and the ones made before any body is checked leave out, in
+        // any body (ADR 0143).
+        let function = self.q.instance_fn(self.instance);
+        types::report_comptime_branches(self.q, function);
         self.reference_return(f);
         if let FnKind::Interrupt(vector) = f.kind {
             self.interrupt_vector(vector);

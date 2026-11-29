@@ -1,0 +1,48 @@
+// emit: mir
+// A report on what is written in a branch of an `if comptime` is made by the
+// check of the body that holds the `if`, so the body fails, as an instance
+// does over what is written in its generic function (ADR 0143). A body that
+// fails is not built or evaluated: each body here shows its report on a
+// written type and nothing of what comes after it. With ordinary `if`s, whose
+// types are reported before the bodies are checked, there would be more:
+// `analysis::linear-not-consumed` in `held`, and a failed assertion in `A`
+// and in `operand`.
+peripheral Uart {
+    read data: u8 at 0,
+}
+
+#[linear]
+struct Token {
+    n: u8,
+}
+
+const PICK: bool = true;
+
+fn held(t: Token) {
+    if comptime PICK {
+        let size: usize = size_of(*mut volatile Uart);
+    }
+}
+
+const A: usize = if comptime PICK {
+    let size: usize = size_of(*const volatile Uart);
+    assert(false);
+    size
+} else {
+    2
+};
+
+// What needs a body that failed reports nothing more.
+const B: usize = A + 1;
+
+fn operand() {
+    if comptime PICK {
+        let size: usize = size_of(*mut volatile Uart);
+    }
+    comptime {
+        assert(false);
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

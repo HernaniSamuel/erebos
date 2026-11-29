@@ -1,0 +1,112 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_if_comptime_member_branch_unmade.ers
+---
+--- mir ---
+peripheral Uart { 0 data: u8 at 0x0 } // extent 1, align 1
+
+comptime fn Written() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Written() ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Numbered() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Numbered() ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+comptime fn PICK() -> bool {
+    let _0: bool;
+
+    bb0: {
+        _0 = const true;
+        return;
+    }
+}
+
+comptime fn length() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _1 = const 4_usize;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const 4_usize;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn One() -> u8 {
+    let _0: u8;
+    let _1: usize; // size
+    let _2: u8;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _1 = const 4_usize;
+        _2 = const 1_u8;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _2 = const 2_u8;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _2;
+        return;
+    }
+}

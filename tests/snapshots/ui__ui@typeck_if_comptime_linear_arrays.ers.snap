@@ -1,0 +1,86 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_if_comptime_linear_arrays.ers
+---
+--- errors ---
+ty::linear-array
+
+  × `[Early; 2]` has elements of the linear type `Early`
+    ╭─[typeck_if_comptime_linear_arrays.ers:48:35]
+ 47 │     if comptime PICK {
+ 48 │         let size: usize = size_of([Early; 2]); // here
+    ·                                   ─────┬────
+    ·                                        ╰── its elements are linear, of type `Early`
+ 49 │     }
+    ╰────
+  help: no element of an array or a slice is ever moved out (ADR 0097, 0100), so none could be
+        consumed, only forgotten; keep each linear value in a variable of its own, or in a field
+        of a struct (ADR 0101)
+ty::linear-array
+
+  × `[Nested; 2]` has elements of the linear type `Nested`
+    ╭─[typeck_if_comptime_linear_arrays.ers:65:39]
+ 64 │         if comptime PICK {
+ 65 │             let size: usize = size_of([Nested; 2]); // here
+    ·                                       ─────┬─────
+    ·                                            ╰── its elements are linear, of type `Nested`
+ 66 │         }
+    ╰────
+  help: no element of an array or a slice is ever moved out (ADR 0097, 0100), so none could be
+        consumed, only forgotten; keep each linear value in a variable of its own, or in a field
+        of a struct (ADR 0101)
+ty::linear-array
+
+  × `[Made; 2]` has elements of the linear type `Made`
+    ╭─[typeck_if_comptime_linear_arrays.ers:80:35]
+ 79 │     if comptime PICK {
+ 80 │         let size: usize = size_of([Made; 2]); // here
+    ·                                   ────┬────
+    ·                                       ╰── its elements are linear, of type `Made`
+ 81 │     }
+    ╰────
+  help: no element of an array or a slice is ever moved out (ADR 0097, 0100), so none could be
+        consumed, only forgotten; keep each linear value in a variable of its own, or in a field
+        of a struct (ADR 0101)
+ty::linear-array
+
+  × `[Outer; 2]` has elements of the linear type `Outer`
+    ╭─[typeck_if_comptime_linear_arrays.ers:87:35]
+ 86 │     if comptime PICK {
+ 87 │         let size: usize = size_of([Outer; 2]); // here
+    ·                                   ─────┬────
+    ·                                        ╰── its elements are linear, of type `Outer`
+ 88 │     }
+    ╰────
+  help: no element of an array or a slice is ever moved out (ADR 0097, 0100), so none could be
+        consumed, only forgotten; keep each linear value in a variable of its own, or in a field
+        of a struct (ADR 0101)
+ty::linear-array
+
+  × `[Generic; 2]` has elements of the linear type `Generic`
+    ╭─[typeck_if_comptime_linear_arrays.ers:96:35]
+ 95 │     if comptime N > 0 {
+ 96 │         let size: usize = size_of([Generic; 2]); // here
+    ·                                   ──────┬─────
+    ·                                         ╰── its elements are linear, of type `Generic`
+ 97 │     }
+    ╰────
+  help: no element of an array or a slice is ever moved out (ADR 0097, 0100), so none could be
+        consumed, only forgotten; keep each linear value in a variable of its own, or in a field
+        of a struct (ADR 0101)
+
+  in `generic(1)`, called at typeck_if_comptime_linear_arrays.ers:102:5
+ty::linear-array
+
+  × `[Computed; 2]` has elements of the linear type `Computed`
+     ╭─[typeck_if_comptime_linear_arrays.ers:113:35]
+ 112 │     if comptime PICK {
+ 113 │         let size: usize = size_of([Element(); 2]); // here
+     ·                                   ───────┬──────
+     ·                                          ╰── its elements are linear, of type `Computed`
+ 114 │     }
+     ╰────
+  help: no element of an array or a slice is ever moved out (ADR 0097, 0100), so none could be
+        consumed, only forgotten; keep each linear value in a variable of its own, or in a field
+        of a struct (ADR 0101)

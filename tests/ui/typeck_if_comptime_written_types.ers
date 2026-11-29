@@ -1,0 +1,153 @@
+// emit: typeck
+// What is written in a branch of an `if comptime` is left out of the work
+// done and the reports made over the code around it, before any body is
+// checked or for an instance as a whole: the check of the body that holds the
+// `if` computes and reports it, for both branches (ADR 0143). Each rule of
+// position, a length that fails and a type that fails, in branches of a
+// function that is not generic and of one with two instances, is reported
+// once each, and in the order of the source, among those of the code outside
+// every branch. So are those in a branch in the other bodies that may hold
+// one: a constant's, a type function's, a length's, and that of a length in
+// the members of a made type.
+peripheral Uart {
+    read data: u8 at 0,
+}
+
+peripheral UART0: Uart at 0x3000;
+
+#[linear]
+struct Token {
+    n: u8,
+}
+
+fn Failing() -> type {
+    assert(false);
+    u8
+}
+
+fn Nothing() -> type {
+    !
+}
+
+fn Meta() -> type {
+    type
+}
+
+fn Bytes() -> type {
+    [u8]
+}
+
+fn Shared() -> type {
+    &u8
+}
+
+const PICK: bool = true;
+
+fn plain() {
+    let before: usize = size_of([!; 1]);
+    if comptime PICK {
+        let never: usize = size_of([!; 2]);
+        let meta: usize = size_of([type; 2]);
+        let slice: usize = size_of([u8]);
+        let by_value: usize = size_of(Uart);
+        let device: usize = size_of(*mut volatile Uart);
+        let linear: usize = size_of([Token; 2]);
+        let reference: usize = size_of([&u8; 2]);
+        let too_large: usize = size_of(Option([u8; 0x7fff_ffff]));
+        let computed_never: usize = size_of([Nothing(); 2]);
+        let computed_meta: usize = size_of(*const Meta());
+        let computed_slice: usize = size_of(Bytes());
+        let computed_reference: usize = size_of([Shared(); 3]);
+        let length: usize = size_of([u8; 1 / 0]);
+        let failed: usize = size_of(Failing());
+    } else if comptime !PICK {
+        let never: usize = size_of([!; 3]);
+        let computed_slice: Bytes() = 0;
+        let length: [u8; 2 / 0] = 0;
+    } else {
+        // A branch of a branch, and one of a length written in a branch.
+        if comptime PICK {
+            let never: usize = size_of([!; 4]);
+        }
+        let nested: usize =
+            size_of([u8; if comptime PICK { size_of([!; 5]) } else { size_of([!; 6]) }]);
+    }
+    // A branch of a length that no branch holds.
+    let outer: usize =
+        size_of([u8; if comptime PICK { size_of([!; 7]) } else { 1 }]);
+    // A linear array is reported once, at the first place it is written, in a
+    // branch here, though the one outside every branch is reported first
+    // (`typeck_if_comptime_linear_arrays.ers`).
+    if comptime PICK {
+        let first: usize = size_of([Token; 8]);
+    }
+    let second: usize = size_of([Token; 8]);
+    let after: usize = size_of([!; 8]);
+}
+
+fn generic(comptime N: usize) {
+    let before: usize = size_of([!; 11]);
+    if comptime N > 1 {
+        let never: usize = size_of([!; 12]);
+        let meta: usize = size_of([type; 12]);
+        let slice: usize = size_of([i8]);
+        let by_value: usize = size_of(Uart);
+        let device: usize = size_of(*const volatile Uart);
+        let linear: usize = size_of([Token; 12]);
+        let reference: usize = size_of([&u16; 2]);
+        let too_large: usize = size_of(Option([u8; 0x7fff_fffe + 1]));
+        let computed_never: usize = size_of([Nothing(); 12]);
+        let computed_meta: usize = size_of(*const Meta());
+        let computed_slice: usize = size_of(Bytes());
+        let computed_reference: usize = size_of([Shared(); 13]);
+        let length: usize = size_of([u8; 3 / 0]);
+        // Computed from the arguments of each instance: it fails for one.
+        let failed: usize = size_of(FailingFor(N));
+    } else {
+        let never: usize = size_of([!; 13]);
+        // Computed from the arguments of each instance: it fails for one.
+        let own_length: usize = size_of([u8; 4 / (N - 1)]);
+    }
+    let after: usize = size_of([!; 14]);
+}
+
+fn instances() {
+    generic(1);
+    generic(2);
+}
+
+fn FailingFor(comptime N: usize) -> type {
+    assert(N > 1);
+    u8
+}
+
+const SIZE: usize =
+    if comptime PICK { size_of([!; 21]) } else { size_of(Bytes()) };
+
+fn Chosen() -> type {
+    if comptime PICK {
+        let size: usize = size_of([!; 22]);
+        u8
+    } else {
+        let size: usize = size_of(*const Meta());
+        u16
+    }
+}
+
+fn Holder() -> type {
+    struct {
+        data: [u8; if comptime PICK {
+            size_of([!; 23])
+        } else {
+            size_of(Bytes())
+        }],
+    }
+}
+
+fn holds() {
+    let chosen: Chosen() = 0;
+    let holder: *const Holder() = 0 as *const Holder();
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

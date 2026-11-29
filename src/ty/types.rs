@@ -37,15 +37,16 @@ pub fn report_types_in_memory(q: &mut Queries, reach: ReportScope) {
 pub fn report_computed_uses(q: &mut Queries) {
     let hir = q.hir;
     for found in &hir.computed_uses {
-        // Those of a generic function are reported by each instance, and
-        // those in the members of a made type by the instance that made it
-        // (ADR 0129).
+        // Those of a generic function are reported by each instance, those
+        // in the members of a made type by the instance that made it
+        // (ADR 0129), and those in a branch of an `if comptime` by the check
+        // of the body that holds the `if` (ADR 0143).
         if let Ty::Computed(id) = found.ty
             && hir.fn_(id).generic_of.is_some()
         {
             continue;
         }
-        if q.made_members_at(found.span).is_some() {
+        if q.made_members_at(found.span).is_some() || q.comptime_branch_at(found.span).is_some() {
             continue;
         }
         report_computed_use(q, found);
@@ -60,8 +61,10 @@ pub fn report_instance_computed_uses(q: &mut Queries, generic: FnId) {
     let hir = q.hir;
     let uses = q.generic_computed_uses(generic).to_vec();
     for index in uses {
-        // Those in the members of a made type are the type's (ADR 0129).
-        if q.made_members_at(hir.computed_uses[index].span).is_some() {
+        // Those in the members of a made type are the type's (ADR 0129), and
+        // those in a branch of an `if comptime` the branch's (ADR 0143).
+        let span = hir.computed_uses[index].span;
+        if q.made_members_at(span).is_some() || q.comptime_branch_at(span).is_some() {
             continue;
         }
         report_computed_use(q, &hir.computed_uses[index]);
@@ -86,8 +89,29 @@ pub fn report_computed_uses_in(q: &mut Queries, generic: FnId, reach: ReportScop
 /// `comptime` parameters bound: the reports of a function's written types
 /// (ADR 0126), over the members alone.
 pub fn report_member_types(q: &mut Queries, made: MadeTypeId) {
+    report_types_of(q, ReportScope::Members(made));
+}
+
+/// What lowering recorded over the types written in each branch of the
+/// `if comptime`s in the body of `function`, which the reports on the code
+/// around them leave out (ADR 0143): reported when the body is checked, for
+/// both branches of each `if`. A branch in the members of a made type is not
+/// among them: `report_member_types` takes what is in it
+/// (`Queries::reaches`).
+pub(super) fn report_comptime_branches(q: &mut Queries, function: FnId) {
     let hir = q.hir;
-    let reach = ReportScope::Members(made);
+    for branch in &hir.comptime_branches {
+        if branch.fn_id == function {
+            report_types_of(q, ReportScope::Branch(branch.span));
+        }
+    }
+}
+
+/// Every report that lowering records over the written types that `reach`
+/// takes, those on the types computed there among them, which computes them:
+/// in the order `check_all` makes them.
+fn report_types_of(q: &mut Queries, reach: ReportScope) {
+    let hir = q.hir;
     super::report_never_in_memory(q, reach);
     report_types_in_memory(q, reach);
     for found in &hir.computed_uses {

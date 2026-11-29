@@ -10,6 +10,70 @@ use crate::query::{Queries, ReportScope};
 use super::Checker;
 use super::place::Through;
 
+/// The arrays and slices of linear elements reported so far, normalized:
+/// those written and those an expression made (ADR 0101). Each is reported
+/// once, at the first place. Its number here numbers the report among the
+/// candidates for it (`Diagnostics::push_candidate`).
+#[derive(Default)]
+pub struct LinearArrays(Vec<LinearArray>);
+
+/// One of [`LinearArrays`], with the first of the places found for its report
+/// so far, and whether that is in a branch of an `if comptime`.
+struct LinearArray {
+    ty: Ty,
+    place: Place,
+    in_branch: bool,
+}
+
+/// A place of a `ty::linear-array`, in the order of "the first place": written
+/// in code that no instance has, then written in the code of instances, each
+/// by its number in `Hir::array_types`, the order lowering met them in; then
+/// made by an expression.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Place {
+    Outside(usize),
+    Instance(usize),
+    Made,
+}
+
+impl Place {
+    fn rank(self) -> (u8, usize) {
+        match self {
+            Place::Outside(index) => (0, index),
+            Place::Instance(index) => (1, index),
+            Place::Made => (2, 0),
+        }
+    }
+}
+
+impl LinearArrays {
+    /// Whether to report `ty` at `place`, `in_branch` if it is written in a
+    /// branch of an `if comptime`; if so, the number of the report. The first
+    /// call for a type reports it. A later one reports it too only if its
+    /// place or the one kept is in a branch, and its place comes no later
+    /// than that: a branch is reported when its body is checked, which
+    /// depends on what is needed first (ADR 0143), so the order of the calls
+    /// says nothing of the order of the places. Two instances of one branch
+    /// both report it, and the final pass keeps the one of the first chain.
+    fn candidate(&mut self, ty: Ty, place: Place, in_branch: bool) -> Option<usize> {
+        let found = (self.0.iter_mut().enumerate()).find(|(_, array)| array.ty == ty);
+        let Some((report, array)) = found else {
+            self.0.push(LinearArray {
+                ty,
+                place,
+                in_branch,
+            });
+            return Some(self.0.len() - 1);
+        };
+        if !(in_branch || array.in_branch) || place > array.place {
+            return None;
+        }
+        array.place = place;
+        array.in_branch = in_branch;
+        Some(report)
+    }
+}
+
 /// Whether the values of `ty` are linear (ADR 0101): a struct declared
 /// `#[linear]`, or a type that holds one by value, as a field of a struct,
 /// a payload value of an enum (`Option(T)` and `Result(T, E)` included, as
@@ -207,11 +271,12 @@ const ARRAY_HELP: &str = "no element of an array or a slice is ever moved out (A
 /// Reports, once per type, at the first place it is written, the arrays and the slices behind a
 /// pointer whose elements are linear, which HIR lowering recorded
 /// (ADR 0101). A type with such an array inside is reported at the array
-/// only: `[[Transfer; 2]; 2]` once. The types are remembered, so that no
-/// expression is reported for making one of them (`report_made_arrays`).
+/// only: `[[Transfer; 2]; 2]` once. The types are remembered, with where
+/// each was reported (`LinearArrays`), so that no expression is reported for
+/// making one of them (`report_made_arrays`).
 pub fn report_linear_arrays(q: &mut Queries, reach: ReportScope) {
     let hir = q.hir;
-    for &(span, written) in &hir.array_types {
+    for (index, &(span, written)) in hir.array_types.iter().enumerate() {
         if !q.reaches(span, reach) {
             continue;
         }
@@ -226,15 +291,19 @@ pub fn report_linear_arrays(q: &mut Queries, reach: ReportScope) {
             continue;
         };
         // Once per type, at the first place it is written (ADR 0101).
-        if q.linear_arrays.contains(&ty) {
+        let place = if q.is_outside_instances(span) {
+            Place::Outside(index)
+        } else {
+            Place::Instance(index)
+        };
+        let in_branch = q.comptime_branch_at(span).is_some();
+        let Some(report) = q.linear_arrays.candidate(ty, place, in_branch) else {
             continue;
-        }
-        q.linear_arrays.push(ty);
-        q.diags.push(
-            array_diag(ty, elem)
-                .label(span, format!("its elements are linear, of type `{elem}`"))
-                .help(ARRAY_HELP),
-        );
+        };
+        let diag = array_diag(ty, elem)
+            .label(span, format!("its elements are linear, of type `{elem}`"))
+            .help(ARRAY_HELP);
+        q.diags.push_candidate(diag, report, place.rank());
     }
 }
 
@@ -398,18 +467,18 @@ impl Checker<'_, '_> {
             let Some(elem) = linear_elements(self.q, array) else {
                 continue;
             };
-            if self.q.linear_arrays.contains(&array) {
+            let Some(report) = self.q.linear_arrays.candidate(array, Place::Made, false) else {
                 continue;
-            }
-            self.q.linear_arrays.push(array);
-            self.q.diags.push(
-                array_diag(array, elem)
-                    .label(
-                        expr.span,
-                        format!("makes `{array}`, whose elements are linear"),
-                    )
-                    .help(ARRAY_HELP),
-            );
+            };
+            let diag = array_diag(array, elem)
+                .label(
+                    expr.span,
+                    format!("makes `{array}`, whose elements are linear"),
+                )
+                .help(ARRAY_HELP);
+            self.q
+                .diags
+                .push_candidate(diag, report, Place::Made.rank());
         }
     }
 }

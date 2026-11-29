@@ -190,8 +190,12 @@ impl<'h> Queries<'h> {
 
     /// The type that the body `id` computes, if it was computed already:
     /// for the checks that read types without computing any (`is_copy`,
-    /// `is_linear`). `check_all` computes every one before it checks
-    /// anything; those of a generic function are computed by its instances.
+    /// `is_linear`), which take one not known to be copy and not linear.
+    /// `check_all` computes, before it checks anything, every one that is
+    /// neither part of a generic function nor written in a branch of an `if
+    /// comptime`. Those of a generic function are computed by its instances,
+    /// and those in a branch by the reports over the branch, before what they
+    /// look at in it, and by the check of the code that has them (ADR 0143).
     pub fn computed_type_if_known(&self, id: FnId) -> Option<hir::Ty> {
         let ty = match self.type_parameter(id) {
             Some(ty) => ty,

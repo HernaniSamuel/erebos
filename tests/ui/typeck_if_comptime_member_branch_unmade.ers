@@ -1,0 +1,48 @@
+// emit: mir
+// What is written in a branch of an `if comptime` inside the members of a
+// made type is part of the members: its errors are reported if the type is
+// made, as those of the rest of the members are (ADR 0129, 0143). Nothing
+// makes these types, so the program is accepted and built, as it is when the
+// `if`s are ordinary ones. `typeck_if_comptime_member_branch_made.ers` makes
+// types with more kinds of error. The error here is the one that leaves the
+// body of the length it is written in whole: after another, such as a `!` as
+// an element, the compiler panics when it builds a program that never makes
+// the type, with or without the `if`.
+peripheral Uart {
+    read data: u8 at 0,
+}
+
+const PICK: bool = true;
+
+// In a length of a field, in each branch.
+fn Written() -> type {
+    struct {
+        a: [u8; if comptime PICK {
+            size_of(*mut volatile Uart)
+        } else {
+            size_of(*const volatile Uart)
+        }],
+    }
+}
+
+// In the value of a variant.
+fn Numbered() -> type {
+    enum: u8 {
+        One = if comptime PICK {
+            let size: usize = size_of(*mut volatile Uart);
+            1
+        } else {
+            2
+        },
+    }
+}
+
+// In a maker with a `comptime` parameter.
+fn Generic(comptime N: usize) -> type {
+    struct {
+        a: [u8; if comptime N > 0 { size_of(*mut volatile Uart) } else { 1 }],
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

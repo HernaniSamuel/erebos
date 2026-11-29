@@ -609,6 +609,42 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   ```
 
   (M6.4b)
+- A length that breaks a rule of position, in a member of a type that is
+  never made, is accepted by `--emit=typeck`, and the compiler panics with
+  `--emit=mir`, `--emit=llvm-ir` and `build` ("every body of a well-typed
+  program is built", `src/query/program.rs`). The body of the length fails,
+  and its report follows the members, which nothing makes. A fix decides what
+  happens to a body that fails with no report. A branch of an `if comptime` in
+  such a length does the same.
+
+  ```
+  fn Holder() -> type { struct { data: [u8; size_of([!; 23])] } }
+  entry fn main() -> ! { loop {} }
+  panic fn on_panic() -> ! { loop {} }
+  ```
+
+  (M6.4b)
+- A struct too large that is made only by a type written in a branch of an
+  `if comptime` is not `ty::too-large` with `--emit=mir`,
+  `--emit=llvm-ir` or `build` (`--emit=typeck` reports it): the loop of
+  `check_all` over the layouts of structs judges only those made before it.
+  A generic function does the same, and did before M6.4b; step 3 of M6.4b
+  extended it to non-generic code, which was rejected before. With the
+  branch it builds, at `-O0` and `-O` (add a `memory` block to build):
+
+  ```
+  const PICK: bool = true;
+  fn Big() -> type { struct { a: [u8; 0x7fff_ffff], b: u8 } }
+  fn Id(comptime T: type) -> type { u8 }
+  fn f() { if comptime PICK { let x: Id(Big()) = 0; } }
+  entry fn main() -> ! { loop {} }
+  panic fn on_panic() -> ! { loop {} }
+  ```
+
+  (M6.4b)
+- A computed type that fails the same way in two instances of a generic
+  function is reported twice: the error is inside the type function, so it is
+  not one of an instance and is not deduplicated. (M6.4b)
 
 ## Tests
 

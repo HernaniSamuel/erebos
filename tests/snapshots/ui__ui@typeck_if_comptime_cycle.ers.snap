@@ -1,0 +1,21 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_if_comptime_cycle.ers
+---
+--- errors ---
+ty::cycle
+
+  × the function `f` depends on its own value
+    ╭─[typeck_if_comptime_cycle.ers:9:4]
+  8 │ 
+  9 │ fn f() -> usize {
+    ·    ┬
+    ·    ╰── needed while computing itself
+ 10 │     if comptime PICK {
+ 11 │         let size: usize = size_of(T());
+    ·                                   ─┬─
+    ·                                    ╰── through this type
+ 12 │     }
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)

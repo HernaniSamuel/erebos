@@ -4,11 +4,12 @@ use std::collections::HashMap;
 
 use crate::diag::{Diagnostic, Diagnostics};
 use crate::hir::{
-    self, BitStructDef, BitStructId, BitStructTy, BuiltinEnum, ComputedUse, ConstId, CoreStart,
-    EnumDef, EnumId, EnumTy, ExprId, FileDef, Fn, FnId, FnKind, Hir, IntTy, Local, LocalId,
-    MadeTypeDef, ModuleDef, ModuleId, NeverInMemory, PeripheralByValue, PeripheralId, PeripheralTy,
-    PeripheralTypeDef, PeripheralTypeId, ReferenceType, StaticDef, StaticId, StructDef, StructId,
-    StructTy, Ty, TypeInMemory, UnsizedType, Visibility, VolatilePeripheral,
+    self, BitStructDef, BitStructId, BitStructTy, BuiltinEnum, ComptimeBranch, ComputedUse,
+    ConstId, CoreStart, EnumDef, EnumId, EnumTy, ExprId, ExprKind, FileDef, Fn, FnId, FnKind, Hir,
+    IntTy, Local, LocalId, MadeTypeDef, ModuleDef, ModuleId, NeverInMemory, PeripheralByValue,
+    PeripheralId, PeripheralTy, PeripheralTypeDef, PeripheralTypeId, ReferenceType, StaticDef,
+    StaticId, StructDef, StructId, StructTy, Ty, TypeInMemory, UnsizedType, Visibility,
+    VolatilePeripheral,
 };
 use crate::span::Span;
 use crate::syntax::ast;
@@ -508,6 +509,7 @@ pub fn lower(
     let entry = find_unique(&fns, FnKind::Entry, diags);
     let panic = find_unique(&fns, FnKind::Panic, diags);
     let handlers = find_handlers(&fns, &enums, diags);
+    let comptime_branches = comptime_branches(&fns);
     Some(Hir {
         modules,
         structs,
@@ -531,6 +533,7 @@ pub fn lower(
         array_types,
         reference_types,
         comptime_param_types,
+        comptime_branches,
         entry: entry?,
         panic: panic?,
         reset,
@@ -547,6 +550,33 @@ pub fn lower(
         handlers,
         files,
     })
+}
+
+/// The branches of each `if comptime` in the bodies of `fns`
+/// (`Hir::comptime_branches`). Each `if` is in the body of one function: a
+/// body computed at compile time written inside another is one of its own.
+fn comptime_branches(fns: &[Fn]) -> Vec<ComptimeBranch> {
+    let mut found = Vec::new();
+    for (index, f) in fns.iter().enumerate() {
+        let Some(body) = &f.body else {
+            continue;
+        };
+        let fn_id = FnId(index as u32);
+        body.walk(&mut |expr| {
+            if let ExprKind::If {
+                comptime: true,
+                then,
+                else_,
+                ..
+            } = &expr.kind
+            {
+                let else_ = else_.as_deref().map(|else_| else_.span);
+                let spans = std::iter::once(then.span).chain(else_);
+                found.extend(spans.map(|span| ComptimeBranch { fn_id, span }));
+            }
+        });
+    }
+    found
 }
 
 /// The integer type that an enum, declared or made, is stored as (ADR 0035,

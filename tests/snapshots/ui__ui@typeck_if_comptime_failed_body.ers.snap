@@ -1,0 +1,42 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_if_comptime_failed_body.ers
+---
+--- errors ---
+ty::volatile-peripheral
+
+  × a pointer to the peripheral type `Uart` cannot be `volatile`
+    ╭─[typeck_if_comptime_failed_body.ers:23:35]
+ 22 │     if comptime PICK {
+ 23 │         let size: usize = size_of(*mut volatile Uart);
+    ·                                   ─────────┬────────
+    ·                                            ╰── its accesses are volatile without the word
+ 24 │     }
+    ╰────
+  help: accesses through a pointer to a peripheral type reach its registers, which are always
+        accessed volatile: write `*mut Uart` (ADR 0058)
+ty::volatile-peripheral
+
+  × a pointer to the peripheral type `Uart` cannot be `volatile`
+    ╭─[typeck_if_comptime_failed_body.ers:28:31]
+ 27 │ const A: usize = if comptime PICK {
+ 28 │     let size: usize = size_of(*const volatile Uart);
+    ·                               ──────────┬─────────
+    ·                                         ╰── its accesses are volatile without the word
+ 29 │     assert(false);
+    ╰────
+  help: accesses through a pointer to a peripheral type reach its registers, which are always
+        accessed volatile: write `*const Uart` (ADR 0058)
+ty::volatile-peripheral
+
+  × a pointer to the peripheral type `Uart` cannot be `volatile`
+    ╭─[typeck_if_comptime_failed_body.ers:40:35]
+ 39 │     if comptime PICK {
+ 40 │         let size: usize = size_of(*mut volatile Uart);
+    ·                                   ─────────┬────────
+    ·                                            ╰── its accesses are volatile without the word
+ 41 │     }
+    ╰────
+  help: accesses through a pointer to a peripheral type reach its registers, which are always
+        accessed volatile: write `*mut Uart` (ADR 0058)

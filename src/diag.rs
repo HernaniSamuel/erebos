@@ -185,10 +185,32 @@ pub struct Diagnostics {
     list: Vec<Diagnostic>,
     /// The chains of the instances, once known (ADR 0126).
     chains: Option<Chains>,
+    /// The diagnostics of the list that are candidates for a report made
+    /// once, by their number in it ([`Diagnostics::push_candidate`]).
+    candidates: HashMap<usize, Candidate>,
+}
+
+/// What a candidate is one of, and where it comes among the others.
+#[derive(Clone, Copy, Debug)]
+struct Candidate {
+    report: usize,
+    rank: (u8, usize),
 }
 
 impl Diagnostics {
     pub fn push(&mut self, diag: Diagnostic) {
+        self.list.push(diag);
+    }
+
+    /// Pushes `diag` as one candidate for the report numbered `report` among
+    /// those of its code: a report to be shown once, for which a place that
+    /// comes earlier may be found after a later one, since the order that
+    /// layers run in depends on what is needed first. Of the candidates for
+    /// one report, the final pass keeps the one of the least `rank`. Until
+    /// then each counts as any diagnostic does.
+    pub fn push_candidate(&mut self, diag: Diagnostic, report: usize, rank: (u8, usize)) {
+        let candidate = Candidate { report, rank };
+        self.candidates.insert(self.list.len(), candidate);
         self.list.push(diag);
     }
 
@@ -212,6 +234,7 @@ impl Diagnostics {
     /// only a probe reported.
     pub fn truncate(&mut self, len: usize) {
         self.list.truncate(len);
+        self.candidates.retain(|&at, _| at < len);
     }
 
     /// Gives `help` to the diagnostics after the first `from`, in place of
@@ -224,6 +247,10 @@ impl Diagnostics {
     }
 
     pub fn append(&mut self, other: Diagnostics) {
+        let before = self.list.len();
+        let moved = other.candidates.into_iter();
+        self.candidates
+            .extend(moved.map(|(at, candidate)| (before + at, candidate)));
         self.list.extend(other.list);
         if other.chains.is_some() {
             self.chains = other.chains;
@@ -262,17 +289,23 @@ impl Diagnostics {
     /// ones last. Diagnostics of non-generic code at one position keep their
     /// order of emission; those of instances come after them, ordered by
     /// chain, then by message. Layers run on demand, so the order of
-    /// emission depends on the schedule; this order does not.
+    /// emission depends on the schedule; this order does not. Last, of the
+    /// candidates for one report ([`Diagnostics::push_candidate`]) it keeps
+    /// the one of the least rank, and of those of that rank the first in this
+    /// order.
     pub fn into_vec(self) -> Vec<Diagnostic> {
         let chains = self.chains.unwrap_or_default();
-        // Each diagnostic with, if it is an instance's, its chain's call
-        // sites, outermost first.
-        let mut entries: Vec<(Diagnostic, Option<Vec<Span>>)> = Vec::new();
+        let mut entries: Vec<Entry> = Vec::new();
         let mut kept: HashMap<(&'static str, bool, String, Vec<Label>), usize> = HashMap::new();
-        for mut diag in self.list {
+        for (at, mut diag) in self.list.into_iter().enumerate() {
+            let candidate = self.candidates.get(&at).copied();
             let chain = (diag.instance()).and_then(|symbol| chains.by_symbol.get(symbol));
             if chain.is_none() && diag.through_call().is_none() {
-                entries.push((diag, None));
+                entries.push(Entry {
+                    diag,
+                    sites: None,
+                    candidate,
+                });
                 continue;
             }
             let mut sites = Vec::new();
@@ -288,16 +321,22 @@ impl Diagnostics {
                 diag.message.clone(),
                 diag.labels.clone(),
             );
+            let entry = Entry {
+                diag,
+                sites: Some(sites),
+                candidate,
+            };
             match kept.get(&same) {
                 Some(&first) => {
-                    let first_sites = entries[first].1.as_deref().unwrap_or_default();
-                    if cmp_sites(&sites, first_sites) == Ordering::Less {
-                        entries[first] = (diag, Some(sites));
+                    let sites = entry.sites.as_deref().unwrap_or_default();
+                    let first_sites = entries[first].sites.as_deref().unwrap_or_default();
+                    if cmp_sites(sites, first_sites) == Ordering::Less {
+                        entries[first] = entry;
                     }
                 }
                 None => {
                     kept.insert(same, entries.len());
-                    entries.push((diag, Some(sites)));
+                    entries.push(entry);
                 }
             }
         }
@@ -305,19 +344,43 @@ impl Diagnostics {
             let at = (diag.labels.first()).map(|label| (label.span.file, label.span.lo));
             (at.is_none(), at)
         };
-        entries.sort_by(|(a, a_sites), (b, b_sites)| {
-            at(a)
-                .cmp(&at(b))
-                .then(a_sites.is_some().cmp(&b_sites.is_some()))
-                .then_with(|| match (a_sites, b_sites) {
+        entries.sort_by(|a, b| {
+            at(&a.diag)
+                .cmp(&at(&b.diag))
+                .then(a.sites.is_some().cmp(&b.sites.is_some()))
+                .then_with(|| match (&a.sites, &b.sites) {
                     (Some(x), Some(y)) => cmp_sites(x, y)
-                        .then_with(|| a.message.cmp(&b.message))
-                        .then_with(|| cmp_rest(a, b)),
+                        .then_with(|| a.diag.message.cmp(&b.diag.message))
+                        .then_with(|| cmp_rest(&a.diag, &b.diag)),
                     _ => Ordering::Equal,
                 })
         });
-        entries.into_iter().map(|(diag, _)| diag).collect()
+        // The least rank of the candidates for each report that has some; the
+        // first of that rank takes it, and no other is shown.
+        let mut least: HashMap<(&'static str, usize), Option<(u8, usize)>> = HashMap::new();
+        for entry in &entries {
+            if let Some(Candidate { report, rank }) = entry.candidate {
+                let least = least.entry((entry.diag.code, report)).or_default();
+                *least = Some(least.map_or(rank, |least| least.min(rank)));
+            }
+        }
+        entries.retain(|entry| {
+            let Some(Candidate { report, rank }) = entry.candidate else {
+                return true;
+            };
+            (least.get_mut(&(entry.diag.code, report)))
+                .is_some_and(|least| least.take_if(|least| *least == rank).is_some())
+        });
+        entries.into_iter().map(|entry| entry.diag).collect()
     }
+}
+
+/// A diagnostic in the final pass of [`Diagnostics::into_vec`].
+struct Entry {
+    diag: Diagnostic,
+    /// If it is an instance's, its chain's call sites, outermost first.
+    sites: Option<Vec<Span>>,
+    candidate: Option<Candidate>,
 }
 
 /// What orders two diagnostics of instances with the same chain and message,
@@ -524,6 +587,59 @@ mod tests {
                 "test::unlabeled"
             ]
         );
+    }
+
+    /// Of the candidates for one report, the one of the least rank is shown,
+    /// whatever order they were pushed in, and of two of that rank the first
+    /// by position; every candidate counts until the final pass, and those of
+    /// another report or of another code are apart.
+    #[test]
+    fn one_candidate_of_a_report_is_shown() {
+        let mut sources = SourceMap::default();
+        let file = sources.add("test.ers", "fn main() {}\n");
+        let diag =
+            |code, at: usize| Diagnostic::error(code, "once").label(Span::new(file, at, 12), "");
+        let candidates = [
+            ("test::a", 0, (1, 0), 1),
+            ("test::a", 0, (0, 7), 5),
+            ("test::a", 0, (0, 3), 9),
+            ("test::a", 0, (0, 3), 8),
+            ("test::a", 1, (2, 0), 2),
+            ("test::b", 0, (2, 0), 3),
+            ("test::probe", 0, (0, 0), 7),
+        ];
+        let reversed: Vec<_> = candidates.iter().rev().copied().collect();
+        for order in [candidates.to_vec(), reversed] {
+            let mut diags = Diagnostics::default();
+            diags.push(diag("test::other", 0));
+            // They move with the list, and go with what is dropped from it:
+            // what is kept of the probe would take the later `test::probe`
+            // for a candidate, and drop it.
+            let mut other = Diagnostics::default();
+            for (code, report, rank, at) in order {
+                other.push_candidate(diag(code, at), report, rank);
+            }
+            let kept = other.len();
+            other.push_candidate(diag("test::probe", 4), 0, (1, 0));
+            other.truncate(kept);
+            diags.append(other);
+            diags.push(diag("test::probe", 6));
+            assert_eq!(diags.len(), 2 + candidates.len());
+            let shown: Vec<_> = (diags.into_vec().iter())
+                .map(|d| (d.code, d.labels[0].span.lo))
+                .collect();
+            assert_eq!(
+                shown,
+                [
+                    ("test::other", 0),
+                    ("test::a", 2),
+                    ("test::b", 3),
+                    ("test::probe", 6),
+                    ("test::probe", 7),
+                    ("test::a", 8),
+                ]
+            );
+        }
     }
 
     #[test]

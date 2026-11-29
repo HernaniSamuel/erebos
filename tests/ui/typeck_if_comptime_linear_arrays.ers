@@ -1,0 +1,118 @@
+// emit: typeck
+// An array of linear elements is reported once, at the first place it is
+// written (ADR 0101), though the reports on a branch of an `if comptime` are
+// made when its body is checked (ADR 0143): what is checked first, and where
+// it is in its body, says nothing of the place. Each linear struct here is for
+// one case, whose one report is at the line marked "here".
+#[linear]
+struct Early {
+    n: u8,
+}
+
+#[linear]
+struct Nested {
+    n: u8,
+}
+
+#[linear]
+struct Made {
+    n: u8,
+}
+
+#[linear]
+struct Outer {
+    n: u8,
+}
+
+#[linear]
+struct Generic {
+    n: u8,
+}
+
+#[linear]
+struct Computed {
+    n: u8,
+}
+
+const PICK: bool = true;
+
+// The argument of a `comptime` parameter checks `second` before `first`.
+fn asks() {
+    takes(second());
+}
+
+fn takes(comptime N: usize) {}
+
+fn first() -> usize {
+    if comptime PICK {
+        let size: usize = size_of([Early; 2]); // here
+    }
+    0
+}
+
+fn second() -> usize {
+    if comptime PICK {
+        let size: usize = size_of([Early; 2]);
+    }
+    0
+}
+
+// The branch after `else` comes before the branch inside the first one in the
+// list of branches, and after it in the source.
+fn nested() {
+    if comptime PICK {
+        if comptime PICK {
+            let size: usize = size_of([Nested; 2]); // here
+        }
+    } else {
+        let size: usize = size_of([Nested; 2]);
+    }
+}
+
+// An expression makes the array in a function that is checked before the
+// branch that writes it: where it is written is reported.
+fn makes(a: Made, b: Made) {
+    [a, b];
+}
+
+fn writes() {
+    if comptime PICK {
+        let size: usize = size_of([Made; 2]); // here
+    }
+}
+
+// In a branch first, and outside every branch after it.
+fn then_outside() {
+    if comptime PICK {
+        let size: usize = size_of([Outer; 2]); // here
+    }
+    let size: usize = size_of([Outer; 2]);
+}
+
+// The same in a generic function, with the chain of one of its two
+// instances.
+fn generic(comptime N: usize) {
+    if comptime N > 0 {
+        let size: usize = size_of([Generic; 2]); // here
+    }
+    let size: usize = size_of([Generic; 2]);
+}
+
+fn instances() {
+    generic(1);
+    generic(2);
+}
+
+// The element is computed by a type written in the branch.
+fn Element() -> type {
+    Computed
+}
+
+fn computed() {
+    if comptime PICK {
+        let size: usize = size_of([Element(); 2]); // here
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

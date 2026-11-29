@@ -153,6 +153,14 @@ pub struct Hir {
     /// of its name: what a signature reports the rules on positions over
     /// (ADR 0136). Left out of the dump, like `array_types`.
     pub comptime_param_types: std::collections::HashMap<Span, Span>,
+    /// The branches of each `if comptime`, in the order of the functions
+    /// whose bodies hold the `if`s (ADR 0143): what is written in one is
+    /// left out of the work done, and the reports made, over the code around
+    /// it. No type is made inside one (`resolve::made-type-position`), and
+    /// so no function is written in one: whatever else holds a branch holds
+    /// all that the branch holds. Left out of the dump, which shows each
+    /// `if comptime`.
+    pub comptime_branches: Vec<ComptimeBranch>,
     pub entry: FnId,
     pub panic: FnId,
     /// `core::arch::_start`, the reset entry, which the compiler places by
@@ -188,6 +196,16 @@ pub struct Hir {
     /// Every source file, indexed by its id: the program's in the order of
     /// ADR 0049, then `core`'s (ADR 0052).
     pub files: Vec<FileDef>,
+}
+
+/// A branch of an `if comptime` (ADR 0143): the block after the condition,
+/// or what follows `else`.
+#[derive(Clone, Copy, Debug)]
+pub struct ComptimeBranch {
+    /// The function whose body holds the `if`: for one written in a length
+    /// or a type computed at compile time, the body that computes it.
+    pub fn_id: FnId,
+    pub span: Span,
 }
 
 /// A source file, as panic locations name it (ADR 0053), with what turns
@@ -285,8 +303,8 @@ impl Hir {
     /// those about `core` (where it starts, the ids of `PanicInfo` and
     /// `PanicReason`, `Vector`, `chip_interrupts`), the table of files, which only turns the spans
     /// shown into lines and columns, `handlers`, which the `kind` of
-    /// each function says, `array_types`, `reference_types` and
-    /// `comptime_param_types`.
+    /// each function says, `array_types`, `reference_types`,
+    /// `comptime_param_types` and `comptime_branches`.
     pub fn dump(&self) -> String {
         struct Hir<'a> {
             modules: &'a [ModuleDef],

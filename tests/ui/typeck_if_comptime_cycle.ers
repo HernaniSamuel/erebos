@@ -1,0 +1,21 @@
+// emit: typeck
+// A type written in a branch of an `if comptime` is computed when the body
+// that holds the `if` is checked, not before every body is (ADR 0143): where
+// it needs that body, the cycle is found from the body, and is reported at it
+// and worded for it. With an ordinary `if`, the same cycle is found from the
+// type, and is "this type depends on its own value" at the type.
+const PICK: bool = true;
+
+fn f() -> usize {
+    if comptime PICK {
+        let size: usize = size_of(T());
+    }
+    0
+}
+
+fn T() -> type {
+    if f() == 0 { u8 } else { u16 }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

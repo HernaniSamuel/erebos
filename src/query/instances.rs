@@ -89,35 +89,75 @@ impl Queries<'_> {
         order
     }
 
+    /// The innermost branch of an `if comptime` that holds `span`, if any
+    /// (ADR 0143): `span` is written in a branch at whatever depth if there is
+    /// one.
+    pub fn comptime_branch_at(&self, span: Span) -> Option<Span> {
+        (self.hir.comptime_branches.iter())
+            .map(|branch| branch.span)
+            .filter(|&branch| contains(branch, span))
+            .min_by_key(|branch| branch.hi - branch.lo)
+    }
+
     /// Whether a report that lowering recorded at `span` is made in the
     /// circumstances `reach` says (ADR 0126).
     pub fn reaches(&self, span: Span, reach: ReportScope) -> bool {
-        // A type written in a parameter's type belongs to that parameter alone.
+        // Most of what a pass over a branch looks at is not in it.
+        if let ReportScope::Branch(branch) = reach
+            && !contains(branch, span)
+        {
+            return false;
+        }
+        let branch = self.comptime_branch_at(span);
+        // A type written in a parameter's type belongs to that parameter
+        // alone, but for what is written in a branch inside it.
         if let ReportScope::Parameter(ty) = reach {
-            return contains(ty, span);
+            return contains(ty, span) && !branch.is_some_and(|branch| contains(ty, branch));
+        }
+        // What is written in a branch is the branch's alone (ADR 0143). A
+        // function or a made type that holds `span` holds the branch too
+        // (`Hir::comptime_branches`), so the branch is the innermost. But a
+        // branch written in the members of a made type is part of them: what
+        // is in it is reported with them, if the type is made.
+        if let Some(branch) = branch
+            && self.made_members_at(branch).is_none()
+        {
+            return reach == ReportScope::Branch(branch);
         }
         // What a function of a made type writes in its attributes is outside
         // every instance, as for any function (ADR 0130).
         if self.in_made_fn_attributes(span) {
             return matches!(reach, ReportScope::Outside);
         }
-        // The innermost: a function written in a made type is inside the
-        // function that makes it (ADR 0130).
-        let inside = self
-            .generic_spans
-            .iter()
-            .filter(|(within, _)| {
-                within.file == span.file && within.lo <= span.lo && span.hi <= within.hi
-            })
-            .min_by_key(|(within, _)| within.hi - within.lo)
-            .map(|&(_, id)| id);
+        let inside = self.generic_holding(span);
         let members = self.made_members_at(span);
         match reach {
             ReportScope::Outside => inside.is_none() && members.is_none(),
             ReportScope::Within(generic) => inside == Some(generic) && members.is_none(),
             ReportScope::Members(made) => members == Some(made),
             ReportScope::Parameter(ty) => contains(ty, span),
+            ReportScope::Branch(_) => false,
         }
+    }
+
+    /// The generic function that `span` is written in, if any: the
+    /// innermost, since a function written in a made type is inside the
+    /// function that makes it (ADR 0130).
+    fn generic_holding(&self, span: Span) -> Option<FnId> {
+        self.generic_spans
+            .iter()
+            .filter(|(within, _)| contains(*within, span))
+            .min_by_key(|(within, _)| within.hi - within.lo)
+            .map(|&(_, id)| id)
+    }
+
+    /// Whether `span` is written in code that no instance has, in a branch of
+    /// an `if comptime` or not: outside every generic function and the members
+    /// of every made type, or in the attributes of a function of a made type.
+    /// It is what `ReportScope::Outside` takes of what is in no branch.
+    pub fn is_outside_instances(&self, span: Span) -> bool {
+        self.in_made_fn_attributes(span)
+            || (self.generic_holding(span).is_none() && self.made_members_at(span).is_none())
     }
 
     /// The made type whose members are written at `span`, if any (ADR 0129):

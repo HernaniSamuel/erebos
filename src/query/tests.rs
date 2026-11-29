@@ -680,4 +680,205 @@ const Far: usize = size_of(M1(u8));{mid}"
         );
         assert!(parts.iter().any(|&(_, held)| held));
     }
+
+    /// A program with a `!` where no memory may have it at ten places, each in
+    /// an array whose length is its number: outside and inside the branches of
+    /// `if comptime`s, in a function that is generic, one that is not, in the
+    /// type of a `comptime` parameter, and in a length in the members of a
+    /// made type.
+    const BRANCHES: &str = "const PICK: bool = true;
+fn plain() {
+    let a: usize = size_of([!; 1]);
+    if comptime PICK {
+        let b: usize = size_of([!; 2]);
+        if comptime PICK {
+            let c: usize = size_of([!; 3]);
+        }
+    } else {
+        let d: usize = size_of([!; 4]);
+    }
+}
+fn Sized(comptime n: usize) -> type { u8 }
+fn generic(
+    comptime N: usize,
+    comptime x: Sized(size_of([!; 5]) + if comptime N > 0 { size_of([!; 6]) } else { 0 }),
+) {
+    let e: usize = size_of([!; 7]);
+    if comptime N > 0 {
+        let f: usize = size_of([!; 8]);
+    } else if comptime N > 1 {
+        let g: usize = size_of([!; 9]);
+    }
+}
+fn Made() -> type {
+    struct { a: [u8; if comptime PICK { size_of([!; 10]) } else { 1 }] }
+}
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }
+";
+
+    /// The number of the `!` of `BRANCHES` at `span`: the length of the array
+    /// it is the element of.
+    fn number(span: Span) -> u32 {
+        let after = &BRANCHES[span.hi as usize..];
+        let length = after
+            .strip_prefix("; ")
+            .and_then(|rest| rest.split(']').next());
+        length
+            .and_then(|length| length.parse().ok())
+            .expect("a `!` of `BRANCHES`")
+    }
+
+    /// One scope takes each report that lowering records over a written type:
+    /// what is written in a branch of an `if comptime` is the innermost
+    /// branch's, and not that of the code outside every generic function, of
+    /// the generic function, or of the parameter whose type holds the branch
+    /// (ADR 0143). What is in a branch in the members of a made type is the
+    /// members'. A report that two passes took would be shown once all the
+    /// same where both are an instance's, so no dump tells.
+    #[test]
+    fn one_scope_takes_what_is_written_in_a_branch() {
+        let hir = crate::driver::hir_of(BRANCHES).expect("the program is well formed");
+        let queries = Queries::new(&hir, DEFAULT);
+        let function = |name: &str| {
+            let found = hir.fns().find(|(_, f)| f.name == name);
+            found.expect("the function is declared").0
+        };
+        let written = &hir.never_in_memory[..hir.core.never_in_memory];
+        // The program's, and not one of `core`'s.
+        let file = written[0].span.file;
+        let parameter = (hir.comptime_param_types.values().copied())
+            .find(|ty| ty.file == file && BRANCHES[ty.lo as usize..].starts_with("Sized"))
+            .expect("the type of `x`");
+        // Each branch, named by the numbers written in it.
+        let name = |branch: Span| {
+            let numbers: Vec<u32> = (written.iter())
+                .filter(|never| contains(branch, never.span))
+                .map(|never| number(never.span))
+                .collect();
+            format!("the branch with {numbers:?}")
+        };
+        let made = (hir.made_types.iter())
+            .position(|made| made.maker == function("Made"))
+            .expect("`Made` makes a type");
+        let mut scopes = vec![
+            ("outside".to_owned(), ReportScope::Outside),
+            (
+                "generic".to_owned(),
+                ReportScope::Within(function("generic")),
+            ),
+            (
+                "members".to_owned(),
+                ReportScope::Members(hir::MadeTypeId(made as u32)),
+            ),
+        ];
+        scopes.extend(
+            (hir.comptime_branches.iter())
+                .map(|branch| (name(branch.span), ReportScope::Branch(branch.span))),
+        );
+        let taken: Vec<(u32, Vec<&str>)> = (written.iter())
+            .map(|never| {
+                let by = (scopes.iter())
+                    .filter(|&&(_, scope)| queries.reaches(never.span, scope))
+                    .map(|(name, _)| name.as_str())
+                    .collect();
+                (number(never.span), by)
+            })
+            .collect();
+        assert_eq!(
+            taken,
+            [
+                (1, vec!["outside"]),
+                (2, vec!["the branch with [2, 3]"]),
+                (3, vec!["the branch with [3]"]),
+                (4, vec!["the branch with [4]"]),
+                (5, vec!["generic"]),
+                (6, vec!["the branch with [6]"]),
+                (7, vec!["generic"]),
+                (8, vec!["the branch with [8]"]),
+                // An `else if comptime` is in the branch after `else`, and
+                // its own branch is the innermost.
+                (9, vec!["the branch with [9]"]),
+                (10, vec!["members"]),
+            ]
+        );
+        // What a signature reports of a parameter's type, besides.
+        let of_parameter: Vec<u32> = (written.iter())
+            .filter(|never| queries.reaches(never.span, ReportScope::Parameter(parameter)))
+            .map(|never| number(never.span))
+            .collect();
+        assert_eq!(of_parameter, [5]);
+        // Each branch goes with the body that holds its `if`: here the length
+        // in the type of `x` holds one, in a body of its own.
+        let of = |id: FnId| {
+            (hir.comptime_branches.iter())
+                .filter(|branch| branch.fn_id == id)
+                .count()
+        };
+        assert_eq!(of(function("plain")), 3);
+        assert_eq!(of(function("generic")), 3);
+        // And two in the length in the type of `x`, two in that of `Made`.
+        assert_eq!(hir.comptime_branches.len(), 3 + 3 + 2 + 2);
+    }
+
+    /// The check of a body makes the reports of its branches, both of each
+    /// `if comptime`, and none of those of the code around them, which
+    /// `check_all` makes before it checks anything (ADR 0143).
+    #[test]
+    fn the_check_of_a_body_reports_its_branches() {
+        let hir = crate::driver::hir_of(BRANCHES).expect("the program is well formed");
+        let mut queries = Queries::new(&hir, DEFAULT);
+        let plain = hir.fns().find(|(_, f)| f.name == "plain");
+        queries.typeck_fn(plain.expect("`plain` is declared").0);
+        let found: Vec<(&str, u32)> = (std::mem::take(&mut queries.diags).into_vec().iter())
+            .map(|diag| (diag.code, number(diag.labels[0].span)))
+            .collect();
+        let code = "ty::never-in-memory";
+        assert_eq!(found, [(code, 2), (code, 3), (code, 4)]);
+    }
+
+    /// The errors of a branch in the members of a made type are reported if the
+    /// type is made, as those of its other members are, whatever they are
+    /// (ADR 0143): a `!`, a computed slice, a reference and a linear array in
+    /// an array, in a type that nothing makes and then in one made twice. Only
+    /// the checks run: after these the compiler cannot build a program that
+    /// never makes the type, with or without the `if`.
+    #[test]
+    fn a_branch_in_members_is_reported_when_the_type_is_made() {
+        const NEVER: &str = "const PICK: bool = true;
+#[linear]
+struct Token { n: u8 }
+fn Bytes() -> type { [u8] }
+fn Never() -> type {
+    struct {
+        a: [u8; if comptime PICK { size_of([!; 2]) } else { size_of(Bytes()) }],
+        b: [u8; if comptime PICK { size_of([&u8; 2]) } else { size_of([Token; 2]) }],
+    }
+}";
+        queried(NEVER, false, |_| ());
+        let source = Box::leak(
+            format!(
+                "{NEVER}
+const A: usize = size_of(Never());
+const B: usize = size_of(Never());
+{ENTRY}"
+            )
+            .into_boxed_str(),
+        );
+        let hir = crate::driver::hir_of(source).expect("the program is well formed");
+        let mut queries = Queries::new(&hir, DEFAULT);
+        queries.check_all();
+        let found: Vec<&str> = (std::mem::take(&mut queries.diags).into_vec().iter())
+            .map(|diag| diag.code)
+            .collect();
+        assert_eq!(
+            found,
+            [
+                "ty::never-in-memory",
+                "ty::unsized",
+                "ty::reference-position",
+                "ty::linear-array",
+            ]
+        );
+    }
 }
