@@ -57,8 +57,8 @@ fn second() -> usize {
     0
 }
 
-// The branch after `else` comes before the branch inside the first one in the
-// list of branches, and after it in the source.
+// The branch after `else` is not taken: the report is in the branch inside the
+// first one, and nothing of the other is looked at.
 fn nested() {
     if comptime PICK {
         if comptime PICK {

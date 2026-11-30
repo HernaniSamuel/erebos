@@ -66,20 +66,7 @@ comptime fn length() -> usize {
     let _1: usize;
 
     bb0: {
-        if const true -> [true: bb1, false: bb2];
-    }
-
-    bb1: {
         _1 = const 4_usize;
-        goto -> bb3;
-    }
-
-    bb2: {
-        _1 = const 4_usize;
-        goto -> bb3;
-    }
-
-    bb3: {
         _0 = copy _1;
         return;
     }
@@ -91,21 +78,8 @@ comptime fn One() -> u8 {
     let _2: u8;
 
     bb0: {
-        if const true -> [true: bb1, false: bb2];
-    }
-
-    bb1: {
         _1 = const 4_usize;
         _2 = const 1_u8;
-        goto -> bb3;
-    }
-
-    bb2: {
-        _2 = const 2_u8;
-        goto -> bb3;
-    }
-
-    bb3: {
         _0 = copy _2;
         return;
     }

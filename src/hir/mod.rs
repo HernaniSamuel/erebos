@@ -206,6 +206,11 @@ pub struct ComptimeBranch {
     /// or a type computed at compile time, the body that computes it.
     pub fn_id: FnId,
     pub span: Span,
+    /// The `if` it is a branch of.
+    pub if_id: ExprId,
+    /// The value of the condition that takes it: `true` for the block after
+    /// the condition, `false` for what follows `else`.
+    pub value: bool,
 }
 
 /// A source file, as panic locations name it (ADR 0053), with what turns

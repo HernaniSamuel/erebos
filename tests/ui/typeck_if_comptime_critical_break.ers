@@ -1,0 +1,25 @@
+// emit: typeck
+// A `break` with a reference out of a `critical` block is reported where it is
+// in the code checked: in the branch not taken it does not leave the block, and
+// in the one taken it does (ADR 0143). The instance `leave(false)` has no
+// report.
+fn leave(comptime BREAKS: bool, x: &u32) -> u32 {
+    let found: &u32 = loop {
+        critical {
+            if comptime BREAKS {
+                break &*x
+            }
+        }
+        break x;
+    };
+    *found
+}
+
+entry fn main() -> ! {
+    let n: u32 = 1;
+    leave(false, &n);
+    leave(true, &n);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

@@ -281,9 +281,10 @@ pub enum ReportScope {
     /// the type (ADR 0136).
     Parameter(Span),
     /// What is written in the branch of an `if comptime` at this span,
-    /// outside the branches inside it (ADR 0143), which the check of the body
-    /// that holds the `if` reports. It takes nothing of a branch written in
-    /// the members of a made type, which is theirs.
+    /// outside the branches inside it (ADR 0143). It is reported when the
+    /// branch is taken: by the check of the body that holds the `if`, or, for
+    /// a branch written in the members of a made type, by the type's
+    /// instance, when it computes them.
     Branch(Span),
 }
 

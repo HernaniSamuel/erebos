@@ -1,0 +1,50 @@
+// emit: typeck
+// A condition, and an argument of a `comptime` parameter, are evaluated while
+// the body around them is still being checked, and ask for the types of the
+// variables that they declare, and of no other (ADR 0143): further down, in a
+// branch that is not taken, a variable has a type that would make instances
+// without end. Nothing asks for it, in a function that is not generic or in
+// one that is, and the program is accepted.
+fn Endless(comptime N: usize) -> type {
+    struct {
+        next: *const Endless(N + 1),
+    }
+}
+
+fn show(comptime N: usize) -> usize {
+    N
+}
+
+const OFF: bool = false;
+
+fn plain() -> usize {
+    let a: usize = if comptime !OFF { 1 } else { 2 };
+    let b: usize = show({
+        let own: usize = 3;
+        own
+    });
+    if comptime OFF {
+        let far: Endless(0) = loop {};
+    }
+    a + b
+}
+
+fn generic(comptime N: usize) -> usize {
+    let a: usize = if comptime N > 0 { 1 } else { 2 };
+    let b: usize = show({
+        let own: usize = N + 1;
+        own
+    });
+    if comptime N == 0 {
+        let far: Endless(N) = loop {};
+    }
+    a + b
+}
+
+entry fn main() -> ! {
+    plain();
+    generic(1);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

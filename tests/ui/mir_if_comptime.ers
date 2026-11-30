@@ -1,0 +1,76 @@
+// emit: mir
+// MIR has the code of the branch that an `if comptime` takes, where the `if`
+// is, and no condition (ADR 0143). A move, a borrow and the end of a linear
+// value in one branch happen in the instances that take it and in no other:
+// here two instances of each function take different branches, and each would
+// be rejected if what the other takes happened in it too. A variable of the
+// branch not taken has no local.
+#[linear]
+struct Token {
+    n: u32,
+}
+
+struct Pair {
+    a: u32,
+    b: u32,
+}
+
+fn keep(t: Token) -> u32 {
+    let n: u32 = t.n;
+    end(t);
+    n
+}
+
+fn consume(p: Pair) -> u32 {
+    p.a + p.b
+}
+
+// `p` is moved in one branch and read in the other.
+fn moves(comptime MOVE: bool, p: Pair) -> u32 {
+    let first: u32 = if comptime MOVE {
+        let owner: Pair = p;
+        consume(owner)
+    } else {
+        let count: u32 = 1;
+        count
+    };
+    if comptime MOVE {
+        first
+    } else {
+        first + p.a
+    }
+}
+
+// `t` is ended in one branch and passed on in the other.
+fn ends(comptime END: bool, t: Token) -> u32 {
+    if comptime END {
+        let last: u32 = t.n;
+        end(t);
+        last
+    } else {
+        keep(t)
+    }
+}
+
+// `p` is lent by one branch and written where it is not.
+fn lends(comptime LEND: bool) -> u32 {
+    let mut p: Pair = Pair { a: 1, b: 2 };
+    let other: Pair = Pair { a: 3, b: 4 };
+    let view: &Pair = if comptime LEND { &p } else { &other };
+    if comptime !LEND {
+        p.a = 5;
+    }
+    view.a + p.b
+}
+
+entry fn main() -> ! {
+    moves(true, Pair { a: 1, b: 2 });
+    moves(false, Pair { a: 1, b: 2 });
+    ends(true, Token { n: 1 });
+    ends(false, Token { n: 2 });
+    lends(true);
+    lends(false);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

@@ -1,0 +1,88 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_if_comptime_unasked_bodies.ers
+---
+--- errors ---
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_if_comptime_unasked_bodies.ers:12:37]
+ 11 │     if comptime ON {
+ 12 │         let plain: usize = size_of([!; {
+    ·                                     ┬
+    ·                                     ╰── `!` as an array element
+ 13 │             let wrong: bool = 1;
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_if_comptime_unasked_bodies.ers:13:31]
+ 12 │         let plain: usize = size_of([!; {
+ 13 │             let wrong: bool = 1;
+    ·                               ┬
+    ·                               ╰── expected `bool`, found an integer
+ 14 │             1
+    ╰────
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_if_comptime_unasked_bodies.ers:16:38]
+ 15 │         }]);
+ 16 │         let nested: usize = size_of([!; if comptime ON {
+    ·                                      ┬
+    ·                                      ╰── `!` as an array element
+ 17 │             size_of([!; {
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_if_comptime_unasked_bodies.ers:17:22]
+ 16 │         let nested: usize = size_of([!; if comptime ON {
+ 17 │             size_of([!; {
+    ·                      ┬
+    ·                      ╰── `!` as an array element
+ 18 │                 let wrong: bool = 2;
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_if_comptime_unasked_bodies.ers:18:35]
+ 17 │             size_of([!; {
+ 18 │                 let wrong: bool = 2;
+    ·                                   ┬
+    ·                                   ╰── expected `bool`, found an integer
+ 19 │                 2
+    ╰────
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_if_comptime_unasked_bodies.ers:24:41]
+ 23 │         }]);
+ 24 │         let evaluated: usize = size_of([!; {
+    ·                                         ┬
+    ·                                         ╰── `!` as an array element
+ 25 │             comptime {
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_if_comptime_unasked_bodies.ers:26:17]
+ 24 │             let evaluated: usize = size_of([!; {
+ 25 │ ╭─▶             comptime {
+ 26 │ │                   assert(false);
+    · │                   ──────┬──────
+    · │                         ╰── assertion failed
+ 27 │ ├─▶             };
+    · ╰──── while evaluating this `comptime` expression
+ 28 │                 3
+    ╰────
+  help: this code runs at compile time (ADR 0027)

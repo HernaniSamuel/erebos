@@ -1,0 +1,67 @@
+// emit: typeck
+// The errors of the type of an `if comptime` (ADR 0143): the branch taken is
+// mismatched; without an `else`, where a value other than `()` is expected, it
+// is `ty::if-without-else` whatever the condition is, and the branch is checked
+// if it is taken. The code after an `if comptime` that returns is checked, in
+// each instance: only the branch is pruned. And an `if` without `else` whose
+// branch diverges is `()`, so it ends no function that returns `!`, as an
+// ordinary one does not. An instance that takes a branch reports its errors,
+// with its chain, and one that does not reports nothing of it.
+const PICK: bool = true;
+
+fn mismatched() -> u32 {
+    let a: u32 = if comptime PICK { true } else { 1 };
+    let b: u32 = if comptime !PICK { 1 } else { true };
+    a + b
+}
+
+fn taken_without_else() -> u32 {
+    let a: u32 = if comptime PICK { 5 };
+    a
+}
+
+fn not_taken_without_else() -> u32 {
+    let a: u32 = if comptime !PICK { 5 };
+    a
+}
+
+// The branch taken is still checked.
+fn taken_without_else_with_an_error() -> u32 {
+    let a: u32 = if comptime PICK {
+        let b: bool = 1;
+        5
+    };
+    a
+}
+
+fn ends() -> ! {
+    if comptime PICK {
+        loop {}
+    }
+}
+
+fn after(comptime T: type) -> u32 {
+    if comptime T == u8 {
+        return 1;
+    }
+    let bad: u32 = true;
+    bad
+}
+
+fn only_one(comptime N: usize) -> u32 {
+    if comptime N == 2 {
+        let wrong: u32 = N == 2;
+        wrong
+    } else {
+        3
+    }
+}
+
+entry fn main() -> ! {
+    after(u8);
+    only_one(1);
+    only_one(2);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

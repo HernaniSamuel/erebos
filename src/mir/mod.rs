@@ -32,6 +32,12 @@ use crate::target;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BodyId(pub u32);
 
+impl BodyId {
+    /// No body's: what `Mir::renumber_bodies` is given for a number that no
+    /// body has.
+    pub const NONE: BodyId = BodyId(u32::MAX);
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BasicBlock(pub u32);
 
@@ -173,18 +179,24 @@ impl Mir {
     }
 
     /// Numbers the bodies anew: the body numbered `old` becomes `numbers[old]`,
-    /// which must be a permutation, and every mention of a body, in a call, a
-    /// `sym`, the roles, the handlers and the vector table, follows. The
-    /// inserted functions stay in the order of their bodies.
+    /// and every mention of a body, in a call, a `sym`, the roles, the
+    /// handlers and the vector table, follows. The inserted functions stay in
+    /// the order of their bodies. A number that `numbers` gives
+    /// [`BodyId::NONE`] is of no body, and nothing mentions it: `bodies`
+    /// holds the others, in the order of their old numbers. The new numbers
+    /// are those from 0 on, one for each body.
     pub fn renumber_bodies(&mut self, numbers: &[BodyId]) {
-        debug_assert_eq!(numbers.len(), self.bodies.len(), "every body has a number");
-        if (numbers.iter().enumerate()).all(|(old, new)| new.0 as usize == old) {
+        let old: Vec<usize> = (0..numbers.len())
+            .filter(|&old| numbers[old] != BodyId::NONE)
+            .collect();
+        debug_assert_eq!(old.len(), self.bodies.len(), "every body has a number");
+        if (old.iter()).all(|&old| numbers[old].0 as usize == old) {
             return;
         }
         let new_id = |id: BodyId| numbers[id.0 as usize];
         let mut placed: Vec<(BodyId, Body)> = (std::mem::take(&mut self.bodies).into_iter())
-            .enumerate()
-            .map(|(old, body)| (new_id(BodyId(old as u32)), body))
+            .zip(old)
+            .map(|(body, old)| (numbers[old], body))
             .collect();
         placed.sort_by_key(|(number, _)| number.0);
         debug_assert!(

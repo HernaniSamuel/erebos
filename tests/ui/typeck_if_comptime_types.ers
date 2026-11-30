@@ -1,0 +1,84 @@
+// emit: typeck
+// With an `else`, the type of an `if comptime` is that of the branch taken:
+// the other has none to agree with it. A branch taken of type `!` gives the
+// `if` that type. Without an `else`, the `if` is `()`. The dump shows each
+// `if comptime` with the value of its condition, its condition and the branch
+// taken, and the variables of the code checked: here two instances of `put`
+// take different branches, each with a variable of its own (ADR 0143).
+const PICK: bool = true;
+
+fn word() -> u32 {
+    1
+}
+
+fn yes() -> bool {
+    true
+}
+
+// No type is expected: each branch has its own, and the one taken gives it.
+fn unexpected() {
+    (if comptime PICK { word() } else { yes() });
+    (if comptime !PICK { word() } else { yes() });
+}
+
+// A type is expected, which only the branch taken is checked against: the
+// other would not be a `u32`.
+fn expected() -> u32 {
+    let first: u32 = if comptime PICK { word() } else { yes() };
+    let second: u32 = if comptime !PICK { yes() } else { 2 };
+    let chained: u32 = if comptime !PICK {
+        yes()
+    } else if comptime PICK {
+        3
+    } else {
+        yes()
+    };
+    first + second + chained
+}
+
+// A branch taken that diverges gives the `if` its type, `!`, in a function
+// that never returns and as a value of any type.
+fn forever() -> ! {
+    if comptime PICK {
+        loop {}
+    } else {
+        word()
+    }
+}
+
+fn leaves() -> u32 {
+    let a: bool = if comptime PICK { return 4 } else { 5 };
+}
+
+// The conversion of the branch taken, from a pointer to an array to a slice.
+fn converted(p: *const [u8; 4]) -> *const [u8] {
+    if comptime PICK { p } else { p }
+}
+
+// Without an `else`, the `if` is `()`, even if its branch diverges.
+fn unit() {
+    if comptime PICK {
+        word();
+    }
+    if comptime !PICK {
+        yes()
+    }
+}
+
+fn put(comptime T: type, v: T) -> u32 {
+    if comptime T == u8 {
+        let wide: u32 = v as u32;
+        wide
+    } else {
+        let flag: bool = v;
+        if flag { 1 } else { 0 }
+    }
+}
+
+entry fn main() -> ! {
+    put(u8, 3);
+    put(bool, true);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

@@ -7,49 +7,24 @@ input_file: tests/ui/typeck_if_comptime_member_branch_made.ers
 ty::never-in-memory
 
   × `!` is not a type of memory
-    ╭─[typeck_if_comptime_member_branch_made.ers:19:45]
- 18 │     struct {
- 19 │         a: [u8; if comptime PICK { size_of([!; 2]) } else { size_of(Bytes()) }],
+    ╭─[typeck_if_comptime_member_branch_made.ers:20:45]
+ 19 │     struct {
+ 20 │         a: [u8; if comptime PICK { size_of([!; 2]) } else { size_of(Bytes()) }],
     ·                                             ┬
     ·                                             ╰── `!` as an array element
- 20 │         b: [u8; if comptime PICK { 1 } else { size_of([Token; 2]) }],
+ 21 │         b: [u8; if comptime PICK { 1 } else { size_of([Token; 2]) }],
     ╰────
   help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
         without data, use `()` (ADR 0034)
-ty::unsized
-
-  × `[u8]` has no size known at compile time
-    ╭─[typeck_if_comptime_member_branch_made.ers:19:69]
- 18 │     struct {
- 19 │         a: [u8; if comptime PICK { size_of([!; 2]) } else { size_of(Bytes()) }],
-    ·                                                                     ───┬───
-    ·                                                                        ╰── `[u8]` as the operand of `size_of`
- 20 │         b: [u8; if comptime PICK { 1 } else { size_of([Token; 2]) }],
-    ╰────
-  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
-        `*const [T]` or `*mut [T]` (ADR 0031)
-ty::linear-array
-
-  × `[Token; 2]` has elements of the linear type `Token`
-    ╭─[typeck_if_comptime_member_branch_made.ers:20:55]
- 19 │         a: [u8; if comptime PICK { size_of([!; 2]) } else { size_of(Bytes()) }],
- 20 │         b: [u8; if comptime PICK { 1 } else { size_of([Token; 2]) }],
-    ·                                                       ─────┬────
-    ·                                                            ╰── its elements are linear, of type `Token`
- 21 │     }
-    ╰────
-  help: no element of an array or a slice is ever moved out (ADR 0097, 0100), so none could be
-        consumed, only forgotten; keep each linear value in a variable of its own, or in a field
-        of a struct (ADR 0101)
 ty::type-in-memory
 
   × `type` is not a type of memory
-    ╭─[typeck_if_comptime_member_branch_made.ers:28:40]
- 27 │         One = if comptime PICK {
- 28 │             let size: usize = size_of([type; 3]);
+    ╭─[typeck_if_comptime_member_branch_made.ers:29:40]
+ 28 │         One = if comptime PICK {
+ 29 │             let size: usize = size_of([type; 3]);
     ·                                        ──┬─
     ·                                          ╰── `type` as an array element
- 29 │             1
+ 30 │             1
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
@@ -57,15 +32,60 @@ ty::type-in-memory
 ty::reference-position
 
   × a reference cannot be an array element
-    ╭─[typeck_if_comptime_member_branch_made.ers:39:46]
- 38 │     struct {
- 39 │         a: [u8; if comptime N > 0 { size_of([&u8; 2]) } else { 1 }],
+    ╭─[typeck_if_comptime_member_branch_made.ers:40:46]
+ 39 │     struct {
+ 40 │         a: [u8; if comptime N > 0 { size_of([&u8; 2]) } else { 1 }],
     ·                                              ─┬─
     ·                                               ╰── `&u8` is a reference
- 40 │     }
+ 41 │     }
     ╰────
   help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
         and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
         T` or `*mut T`
 
-  in `Generic(1)`, called at typeck_if_comptime_member_branch_made.ers:46:26
+  in `Generic(1)`, called at typeck_if_comptime_member_branch_made.ers:78:26
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_if_comptime_member_branch_made.ers:49:36]
+ 48 │     #[copy(if comptime N > 0 {
+ 49 │         let size: usize = size_of([type; 4]);
+    ·                                    ──┬─
+    ·                                      ╰── `type` as an array element
+ 50 │         false
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+
+  in `Marked(1)`, called at typeck_if_comptime_member_branch_made.ers:80:26
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_if_comptime_member_branch_made.ers:55:36]
+ 54 │     #[align(if comptime N > 0 {
+ 55 │         let size: usize = size_of([type; 5]);
+    ·                                    ──┬─
+    ·                                      ╰── `type` as an array element
+ 56 │         4
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+
+  in `Marked(1)`, called at typeck_if_comptime_member_branch_made.ers:80:26
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_if_comptime_member_branch_made.ers:67:40]
+ 66 │         One = if comptime N > 0 {
+ 67 │             let size: usize = size_of([type; 7]);
+    ·                                        ──┬─
+    ·                                          ╰── `type` as an array element
+ 68 │             1
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+
+  in `Valued(1)`, called at typeck_if_comptime_member_branch_made.ers:81:26

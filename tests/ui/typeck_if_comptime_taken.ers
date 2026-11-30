@@ -1,0 +1,116 @@
+// emit: typeck
+// `typeck_if_comptime_not_taken.ers` with the conditions inverted: each thing
+// that is silent in a branch that is not taken is reported where the branch is
+// taken, in a function that is not generic as in any other, and in a generic one
+// with the chain of the instance (ADR 0143).
+fn invalid(comptime N: usize) {
+    comptime {
+        assert(N > 3);
+    };
+}
+
+fn also_invalid(comptime N: usize) {
+    comptime {
+        assert(N > 9);
+    };
+}
+
+fn Failing() -> type {
+    assert(false);
+    u8
+}
+
+fn FailingFor(comptime N: usize) -> type {
+    assert(N > 1);
+    u8
+}
+
+const SMALL: u8 = 3;
+const OFF: bool = true;
+
+fn plain() -> u32 {
+    let kept: u32 = if comptime OFF {
+        // A type error and a mismatched value.
+        let bad: u32 = 1 + true;
+        let mismatched: bool = SMALL;
+        // A call of a generic function that has no valid instance.
+        invalid(0);
+        // Variables of a type that fails to compute, one too large and one of
+        // `[T]`.
+        let failed: Failing() = 0;
+        let huge: [u32; 0x4000_0000] = loop {};
+        let slice: [u8] = loop {};
+        // Written types that break each rule of position.
+        let never: usize = size_of([!; 2]);
+        let reference: usize = size_of([&u8; 2]);
+        let meta: usize = size_of(*const type);
+        // A length that fails.
+        let length: [u8; 1 / 0] = loop {};
+        // A `match` with bindings.
+        match SMALL {
+            let bound: u8 => {
+                let other: bool = bound;
+            }
+        }
+        true
+    } else {
+        1
+    };
+    if comptime OFF {
+        let unseen: bool = 1;
+    }
+    kept
+}
+
+fn plain_operand() {
+    if comptime OFF {
+        comptime {
+            assert(false);
+        };
+    }
+}
+
+fn generic(comptime N: usize) -> u32 {
+    let kept: u32 = if comptime N > 1 {
+        let bad: u32 = 1 + true;
+        let mismatched: bool = SMALL;
+        also_invalid(N);
+        let failed: FailingFor(N - 1) = 0;
+        let huge: [u32; 0x2000_0000 * N] = loop {};
+        let slice: [u8] = loop {};
+        let never: usize = size_of([!; 3]);
+        let reference: usize = size_of([&u16; 2]);
+        let meta: usize = size_of(*const type);
+        let length: [u8; N / 0] = loop {};
+        match SMALL {
+            let bound: u8 => {
+                let other: bool = bound;
+            }
+        }
+        true
+    } else {
+        1
+    };
+    if comptime N > 1 {
+        let unseen: bool = 1;
+    }
+    kept
+}
+
+fn generic_operand(comptime N: usize) {
+    if comptime N > 1 {
+        comptime {
+            assert(N == 0);
+        };
+    }
+}
+
+entry fn main() -> ! {
+    plain();
+    plain_operand();
+    generic(2);
+    generic_operand(2);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

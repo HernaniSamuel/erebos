@@ -18,10 +18,11 @@ impl Queries<'_> {
         // Every type computed at compile time first, so that what looks at a
         // type without computing anything finds each one computed
         // (`computed_type_if_known`; ADR 0125). Neither these nor the reports
-        // below take what is written in a branch of an `if comptime`: the
-        // check of the body that holds the `if` computes it, and reports it
-        // before it looks at the branch, or, in the members of a made type,
-        // the report of the members does (ADR 0143).
+        // below take what is written in a branch of an `if comptime`. If the
+        // branch is taken, the check of the body that holds the `if` computes
+        // it and reports it before it looks at the branch, or, in the members
+        // of a made type, the type's instance does, with its members (ADR
+        // 0143).
         for (id, f) in hir.fns() {
             if f.comptime == Some(Comptime::Type)
                 && f.generic_of.is_none()
@@ -50,11 +51,20 @@ impl Queries<'_> {
         }
         self.report_too_large_applications(ReportScope::Outside);
         // A generic function is checked in its instances only (ADR 0028, 0126).
+        // A body written in a branch of an `if comptime` waits for the code
+        // that holds it, which says whether the branch is taken (ADR 0143).
+        let mut in_branches = Vec::new();
         for (id, f) in hir.fns() {
-            if !f.has_instances() {
+            if f.has_instances() {
+                continue;
+            }
+            if self.comptime_branch_at(f.span).is_some() {
+                in_branches.push(id);
+            } else {
                 self.typeck_fn(id);
             }
         }
+        self.typeck_in_taken_branches(in_branches);
         // Every constant and check is evaluated, used or not (ADR 0029).
         for id in 0..hir.consts.len() {
             self.const_value(ConstId(id as u32));
@@ -116,8 +126,10 @@ impl Queries<'_> {
         self.check_chip_interrupts();
         self.check_peripherals();
         self.check_bit_structs();
+        // Every body that exists is checked by now, so what the branches take
+        // is known.
         for (id, f) in hir.fns() {
-            if !f.has_instances() {
+            if !f.has_instances() && self.in_checked_code(f.span) {
                 self.check_comptime_exprs(self.own_instance(id));
             }
         }
@@ -186,6 +198,28 @@ impl Queries<'_> {
         self.report_unused_unsafe();
         self.conclude_instances();
         self.no_instance_is_reported();
+    }
+
+    /// Type checks those of `waiting`, bodies of no generic function written
+    /// in branches of `if comptime`s, whose every branch is taken: used or
+    /// not, as any other body is. Checking one records the branches it takes,
+    /// which may let others in. One in a branch that is not taken, or that a
+    /// body holds whose check did not reach the `if`, is never checked
+    /// (ADR 0143).
+    fn typeck_in_taken_branches(&mut self, mut waiting: Vec<FnId>) {
+        let hir = self.hir;
+        loop {
+            let (taken, rest): (Vec<FnId>, Vec<FnId>) = waiting
+                .into_iter()
+                .partition(|&id| self.in_checked_code(hir.fn_(id).span));
+            if taken.is_empty() {
+                return;
+            }
+            for id in taken {
+                self.typeck_fn(id);
+            }
+            waiting = rest;
+        }
     }
 
     /// A call that makes no instance has an error reported: of an argument, of

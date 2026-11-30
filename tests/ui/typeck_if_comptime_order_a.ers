@@ -1,0 +1,37 @@
+// emit: typeck
+// Moving items changes no verdict and no output (ADR 0143): the constant `WIDE`
+// evaluates the instance `size(8)`, which takes one branch, and `narrow` calls
+// `size(2)`, which takes the other. `typeck_if_comptime_order_b.ers` has the
+// constant after the function, and `tests/ui.rs` compares the two. So does
+// `LIMIT`, whose own branches `size` waits for. `Wrong` makes an instance with
+// an error in the branch it takes, which both report alike; without it, both
+// dump and build the same functions.
+const WIDE: usize = size(8);
+
+fn size(comptime N: usize) -> usize {
+    if comptime N > LIMIT {
+        let wide: [u8; N] = [0; N];
+        if comptime N > 16 {
+            let huge: bool = N;
+        }
+        len(&wide)
+    } else {
+        let narrow: [u8; if comptime N > 1 { N } else { 1 }] = [0; if comptime N > 1 { N } else { 1 }];
+        len(&narrow)
+    }
+}
+
+fn narrow() -> usize {
+    size(2) + WIDE
+}
+
+const LIMIT: usize = if comptime true { 4 } else { 0 };
+
+const Wrong: usize = size(32);
+
+entry fn main() -> ! {
+    narrow();
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

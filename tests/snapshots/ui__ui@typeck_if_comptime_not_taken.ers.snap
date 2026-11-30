@@ -1,0 +1,112 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_if_comptime_not_taken.ers
+---
+--- mir ---
+comptime fn Failing() -> type {
+    let _0: type;
+
+    bb0: {
+        if const false -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _0 = const type u8;
+        return;
+    }
+
+    bb2: {
+        panic(assertion failed);
+    }
+}
+
+fn plain() -> u32 {
+    let _0: u32;
+    let _1: u32; // kept
+    let _2: u32;
+
+    bb0: {
+        _2 = const 1_u32;
+        _1 = copy _2;
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn plain_operand() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+fn generic(1)() -> u32 {
+    let _0: u32;
+    let _1: u32; // kept
+    let _2: u32;
+
+    bb0: {
+        _2 = const 1_u32;
+        _1 = copy _2;
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn generic_operand(1)() -> () {
+    let _0: ();
+
+    bb0: {
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+    let _1: u32;
+    let _2: u32;
+
+    bb0: {
+        _1 = call plain();
+        call plain_operand();
+        _2 = call generic(1)();
+        call generic_operand(1)();
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+comptime fn SMALL() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 3_u8;
+        return;
+    }
+}
+
+comptime fn OFF() -> bool {
+    let _0: bool;
+
+    bb0: {
+        _0 = const false;
+        return;
+    }
+}

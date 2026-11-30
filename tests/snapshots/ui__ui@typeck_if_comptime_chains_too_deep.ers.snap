@@ -1,0 +1,318 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_if_comptime_chains_too_deep.ers
+---
+--- errors ---
+ty::instantiation-depth
+
+  × `down(0)` is more than 64 instances deep
+   ╭─[typeck_if_comptime_chains_too_deep.ers:8:13]
+ 7 │     if comptime N > 0 {
+ 8 │         1 + down(N - 1)
+   ·             ─────┬─────
+   ·                  ╰── this call makes `down(0)`
+ 9 │     } else {
+   ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `down(1)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(2)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(3)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(4)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(5)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(6)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(7)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(8)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(9)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(10)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(11)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(12)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(13)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(14)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(15)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(16)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(17)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(18)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(19)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(20)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(21)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(22)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(23)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(24)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(25)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(26)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(27)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(28)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(29)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(30)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(31)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(32)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(33)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(34)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(35)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(36)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(37)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(38)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(39)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(40)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(41)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(42)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(43)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(44)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(45)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(46)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(47)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(48)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(49)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(50)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(51)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(52)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(53)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(54)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(55)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(56)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(57)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(58)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(59)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(60)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(61)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(62)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(63)`, called at typeck_if_comptime_chains_too_deep.ers:8:13
+  in `down(64)`, called at typeck_if_comptime_chains_too_deep.ers:56:5
+ty::instantiation-depth
+
+  × `List(0)` is more than 64 instances deep
+    ╭─[typeck_if_comptime_chains_too_deep.ers:18:9]
+ 17 │     } else {
+ 18 │         List(N - 1)
+    ·         ─────┬─────
+    ·              ╰── this call makes `List(0)`
+ 19 │     }
+    ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `Next(1)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(1)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(2)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(2)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(3)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(3)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(4)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(4)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(5)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(5)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(6)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(6)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(7)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(7)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(8)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(8)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(9)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(9)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(10)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(10)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(11)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(11)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(12)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(12)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(13)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(13)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(14)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(14)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(15)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(15)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(16)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(16)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(17)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(17)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(18)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(18)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(19)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(19)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(20)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(20)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(21)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(21)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(22)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(22)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(23)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(23)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(24)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(24)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(25)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(25)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(26)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(26)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(27)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(27)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(28)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(28)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(29)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(29)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(30)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(30)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(31)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(31)`, called at typeck_if_comptime_chains_too_deep.ers:18:9
+  in `Next(32)`, called at typeck_if_comptime_chains_too_deep.ers:25:22
+  in `List(32)`, called at typeck_if_comptime_chains_too_deep.ers:29:29
+ty::instantiation-depth
+
+  × `Padded(0)` is more than 64 instances deep
+    ╭─[typeck_if_comptime_chains_too_deep.ers:35:9]
+ 34 │     } else {
+ 35 │         Padded(N - 1)
+    ·         ──────┬──────
+    ·               ╰── this call makes `Padded(0)`
+ 36 │     }
+    ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `Inner(1)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(1)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(2)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(2)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(3)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(3)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(4)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(4)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(5)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(5)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(6)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(6)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(7)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(7)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(8)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(8)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(9)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(9)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(10)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(10)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(11)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(11)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(12)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(12)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(13)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(13)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(14)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(14)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(15)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(15)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(16)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(16)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(17)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(17)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(18)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(18)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(19)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(19)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(20)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(20)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(21)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(21)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(22)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(22)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(23)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(23)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(24)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(24)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(25)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(25)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(26)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(26)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(27)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(27)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(28)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(28)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(29)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(29)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(30)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(30)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(31)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(31)`, called at typeck_if_comptime_chains_too_deep.ers:35:9
+  in `Inner(32)`, called at typeck_if_comptime_chains_too_deep.ers:42:27
+  in `Padded(32)`, called at typeck_if_comptime_chains_too_deep.ers:46:31
+ty::instantiation-depth
+
+  × `endless(64)` is more than 64 instances deep
+    ╭─[typeck_if_comptime_chains_too_deep.ers:51:9]
+ 50 │     if comptime N < 1000 || N >= 1000 {
+ 51 │         endless(N + 1);
+    ·         ───────┬──────
+    ·                ╰── this call makes `endless(64)`
+ 52 │     }
+    ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `endless(63)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(62)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(61)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(60)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(59)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(58)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(57)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(56)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(55)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(54)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(53)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(52)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(51)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(50)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(49)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(48)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(47)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(46)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(45)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(44)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(43)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(42)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(41)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(40)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(39)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(38)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(37)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(36)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(35)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(34)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(33)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(32)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(31)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(30)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(29)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(28)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(27)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(26)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(25)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(24)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(23)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(22)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(21)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(20)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(19)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(18)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(17)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(16)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(15)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(14)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(13)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(12)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(11)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(10)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(9)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(8)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(7)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(6)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(5)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(4)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(3)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(2)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(1)`, called at typeck_if_comptime_chains_too_deep.ers:51:9
+  in `endless(0)`, called at typeck_if_comptime_chains_too_deep.ers:57:5

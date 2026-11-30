@@ -570,9 +570,14 @@ fn comptime_branches(fns: &[Fn]) -> Vec<ComptimeBranch> {
                 ..
             } = &expr.kind
             {
-                let else_ = else_.as_deref().map(|else_| else_.span);
-                let spans = std::iter::once(then.span).chain(else_);
-                found.extend(spans.map(|span| ComptimeBranch { fn_id, span }));
+                let else_ = else_.as_deref().map(|else_| (false, else_.span));
+                let spans = std::iter::once((true, then.span)).chain(else_);
+                found.extend(spans.map(|(value, span)| ComptimeBranch {
+                    fn_id,
+                    span,
+                    if_id: expr.id,
+                    value,
+                }));
             }
         });
     }

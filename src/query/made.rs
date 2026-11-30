@@ -454,7 +454,7 @@ impl<'h> Queries<'h> {
         if let Made::Struct(index) = made
             && let Some((len, _)) = self.made_structs[index].def.align
         {
-            self.with_args(args, |q| q.array_len(len));
+            self.with_args(args.clone(), |q| q.array_len(len));
         }
         // The values of a made enum's variants are computed with it, each in
         // the instance, and the ones that repeat are told (ADR 0035, 0129).
@@ -466,6 +466,10 @@ impl<'h> Queries<'h> {
             }
             self.enum_ok(id);
         }
+        // What is written in the branches of the members' `if comptime`s that
+        // are taken, now that every body that computes a part of them was
+        // checked, and so says what it takes (ADR 0143).
+        self.with_args(args, |q| ty::report_member_branches(q, made_expr));
         self.needs.leave(Need::Item(Item::Members(made)));
         self.annotate(before, instance);
     }

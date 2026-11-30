@@ -1,0 +1,61 @@
+// emit: typeck
+// Each chain of `typeck_if_comptime_chains.ers` one longer than the longest
+// accepted: `down(64)`, `List(32)` and `Padded(32)`, whose chain goes through a
+// length. And a chain with no end under a branch that is always taken is
+// rejected, as it is without the `if` (ADR 0143).
+fn down(comptime N: usize) -> usize {
+    if comptime N > 0 {
+        1 + down(N - 1)
+    } else {
+        0
+    }
+}
+
+fn Next(comptime N: usize) -> type {
+    if comptime N == 0 {
+        u8
+    } else {
+        List(N - 1)
+    }
+}
+
+fn List(comptime N: usize) -> type {
+    struct {
+        n: usize,
+        next: *const Next(N),
+    }
+}
+
+const LIST: usize = size_of(List(32));
+
+fn Inner(comptime N: usize) -> type {
+    if comptime N == 0 {
+        u8
+    } else {
+        Padded(N - 1)
+    }
+}
+
+fn Padded(comptime N: usize) -> type {
+    struct {
+        n: u8,
+        pad: [u8; size_of(Inner(N))],
+    }
+}
+
+const PADDED: usize = size_of(Padded(32));
+
+// A branch that is always taken stops nothing.
+fn endless(comptime N: usize) {
+    if comptime N < 1000 || N >= 1000 {
+        endless(N + 1);
+    }
+}
+
+entry fn main() -> ! {
+    down(64);
+    endless(0);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

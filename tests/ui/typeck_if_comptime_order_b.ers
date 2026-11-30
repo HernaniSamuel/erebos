@@ -1,0 +1,32 @@
+// emit: typeck
+// The items of `typeck_if_comptime_order_a.ers`, with the constants moved:
+// `WIDE` after the functions, and `LIMIT` and `Wrong` before them.
+const LIMIT: usize = if comptime true { 4 } else { 0 };
+
+const Wrong: usize = size(32);
+
+fn size(comptime N: usize) -> usize {
+    if comptime N > LIMIT {
+        let wide: [u8; N] = [0; N];
+        if comptime N > 16 {
+            let huge: bool = N;
+        }
+        len(&wide)
+    } else {
+        let narrow: [u8; if comptime N > 1 { N } else { 1 }] = [0; if comptime N > 1 { N } else { 1 }];
+        len(&narrow)
+    }
+}
+
+fn narrow() -> usize {
+    size(2) + WIDE
+}
+
+const WIDE: usize = size(8);
+
+entry fn main() -> ! {
+    narrow();
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

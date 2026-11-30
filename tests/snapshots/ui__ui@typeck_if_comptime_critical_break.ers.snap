@@ -1,0 +1,20 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_if_comptime_critical_break.ers
+---
+--- errors ---
+ty::reference-position
+
+  × a reference cannot be the value of a `break` out of a `critical` block
+    ╭─[typeck_if_comptime_critical_break.ers:10:23]
+  9 │             if comptime BREAKS {
+ 10 │                 break &*x
+    ·                       ─┬─
+    ·                        ╰── `&u32` would outlive the critical section
+ 11 │             }
+    ╰────
+  help: a reference must not outlive the protection it was taken in (ADR 0094, 0105, 0110); use
+        the value inside the block, or break with a copy of what it refers to
+
+  in `leave(true)`, called at typeck_if_comptime_critical_break.ers:21:5

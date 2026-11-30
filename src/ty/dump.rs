@@ -161,8 +161,9 @@ pub fn dump(q: &mut Queries) -> String {
     }
     for (fn_id, f) in hir.fns().filter(|(_, f)| !hir.in_core(f.module)) {
         // A generic function is checked in its instances, which follow it,
-        // sorted by symbol (ADR 0126).
-        if !f.has_instances() {
+        // sorted by symbol (ADR 0126). A body written in a branch of an `if
+        // comptime` that is not taken was not checked (ADR 0143).
+        if !f.has_instances() && q.in_checked_code(f.span) {
             let instance = q.own_instance(fn_id);
             dump_fn(q, &mut out, instance, f);
         }
@@ -394,6 +395,14 @@ fn expr_label(q: &Queries, instance: InstanceId, f: &Fn, expr: &Expr) -> String 
     match &expr.kind {
         ExprKind::Bool(value) => format!("bool {value}"),
         ExprKind::Logical(op, _, _) => format!("logical {}", op.symbol()),
+        // With the value of its condition, which says the branch listed after
+        // it (ADR 0143); `?` if it failed.
+        ExprKind::If { comptime: true, .. } => {
+            match q.tables[instance].taken().condition(expr.id) {
+                Some(Some(value)) => format!("if comptime {value}"),
+                _ => "if comptime ?".to_owned(),
+            }
+        }
         ExprKind::If { .. } => "if".to_owned(),
         ExprKind::While { .. } => "while".to_owned(),
         ExprKind::Break { .. } => "break".to_owned(),

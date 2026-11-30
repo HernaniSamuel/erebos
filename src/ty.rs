@@ -36,12 +36,13 @@ pub use reference::report_reference_types;
 use type_path::Through;
 pub use types::{
     MAX_TYPE_DEPTH, MAX_TYPE_SIZE, MadeTypeFailure, made_type_failure, report_computed_uses,
-    report_computed_uses_in, report_instance_computed_uses, report_member_types,
-    report_types_in_memory,
+    report_computed_uses_in, report_instance_computed_uses, report_member_branches,
+    report_member_types, report_types_in_memory,
 };
 pub use unsafety::UnsafeBlocks;
 
 mod asm;
+mod branch;
 mod copy;
 mod dump;
 mod expr;
@@ -814,11 +815,6 @@ impl Checker<'_, '_> {
             report_instance_computed_uses(self.q, generic);
             report_instance_written_types(self.q, generic);
         }
-        // What is written in the branches of an `if comptime`, which those
-        // reports and the ones made before any body is checked leave out, in
-        // any body (ADR 0143).
-        let function = self.q.instance_fn(self.instance);
-        types::report_comptime_branches(self.q, function);
         self.reference_return(f);
         if let FnKind::Interrupt(vector) = f.kind {
             self.interrupt_vector(vector);
@@ -1547,6 +1543,12 @@ impl Checker<'_, '_> {
                 self.block(f, block, expected)
             }
             ExprKind::If {
+                comptime: true,
+                cond,
+                then,
+                else_,
+            } => self.if_comptime(f, expr, cond, then, else_.as_deref(), expected),
+            ExprKind::If {
                 cond, then, else_, ..
             } => {
                 self.check(f, cond, Some(Ty::Bool));
@@ -1555,14 +1557,7 @@ impl Checker<'_, '_> {
                     if let Some(want) = expected
                         && !coerces(Ty::Unit, want)
                     {
-                        self.q.diags.push(
-                            Diagnostic::error(
-                                "ty::if-without-else",
-                                format!("`if` without `else` has no `{want}` value"),
-                            )
-                            .label(expr.span, format!("expected `{want}`"))
-                            .help("add an `else` branch for when the condition is false"),
-                        );
+                        self.if_without_else(expr, want);
                         self.block(f, then, Some(want));
                         return Ty::Error;
                     }

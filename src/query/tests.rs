@@ -264,37 +264,55 @@ const Start: type = M1();"
         });
     }
 
-    /// Queries over `source` and the number of its function `f`'s own
-    /// instance, with `condition`, if it is given, recorded as the value of
-    /// the condition of every `if comptime` of `f`, before anything is
-    /// checked.
-    fn with_branches(source: &str, condition: Option<bool>) -> (Queries<'static>, InstanceId) {
+    /// Queries over `source`, with nothing checked yet, and the number of its
+    /// function `f`'s own instance.
+    fn with_f(source: &str) -> (Queries<'static>, InstanceId) {
         let source: &'static str = Box::leak(format!("{source}\n{ENTRY}").into_boxed_str());
         let hir = Box::leak(Box::new(
             crate::driver::hir_of(source).expect("the program is well formed"),
         ));
-        let mut queries = Queries::new(hir, DEFAULT);
-        let (id, f) = hir
+        let queries = Queries::new(hir, DEFAULT);
+        let (id, _) = hir
             .fns()
             .find(|(_, f)| f.path == "f")
             .expect("the function `f`");
         let instance = queries.own_instance(id);
-        if let Some(condition) = condition {
-            f.body.as_ref().expect("`f` has a body").walk(&mut |e| {
-                if matches!(e.kind, hir::ExprKind::If { comptime: true, .. }) {
-                    queries.tables[instance].record_branch(e.id, Some(condition));
-                }
-            });
-        }
         (queries, instance)
     }
 
+    /// The ids of the `if comptime`s of the function of instance `instance`.
+    fn branches_of(q: &Queries, instance: InstanceId) -> Vec<hir::ExprId> {
+        let f = q.hir.fn_(q.instance_fn(instance));
+        let mut found = Vec::new();
+        f.body.as_ref().expect("it has a body").walk(&mut |e| {
+            if matches!(e.kind, hir::ExprKind::If { comptime: true, .. }) {
+                found.push(e.id);
+            }
+        });
+        found
+    }
+
+    /// The operands of the `comptime` expressions of the function of instance
+    /// `instance` that are blocks.
+    fn comptime_blocks_of<'h>(q: &Queries<'h>, instance: InstanceId) -> Vec<&'h hir::Expr> {
+        let hir = q.hir;
+        let f = hir.fn_(q.instance_fn(instance));
+        let mut found = Vec::new();
+        f.body.as_ref().expect("it has a body").walk(&mut |e| {
+            if let hir::ExprKind::Comptime(operand) = &e.kind
+                && matches!(operand.kind, hir::ExprKind::Block(_))
+            {
+                found.push(&**operand);
+            }
+        });
+        found
+    }
+
     /// Each pass over a body with an instance's tables looks at the code that
-    /// was checked: with a branch recorded as not taken, none reports what is
-    /// in it, `--emit=typeck` shows none of it, and MIR has no `if`, no code
-    /// and no local of it, in a function's body and in that of an expression
-    /// (ADR 0143). The branches are recorded by hand, since type checking
-    /// records none and still types both.
+    /// was checked: with a branch not taken, none reports what is in it,
+    /// `--emit=typeck` shows none of it, and MIR has no `if`, no code and no
+    /// local of it, in a function's body and in that of an expression
+    /// (ADR 0143). The same program with ordinary `if`s has the reports.
     #[test]
     fn the_passes_over_a_body_look_at_the_checked_code() {
         let source = "#[linear]
@@ -325,7 +343,8 @@ fn f() -> u32 {
     }
     k
 }";
-        let (mut queries, _) = with_branches(source, None);
+        let ordinary = source.replace("if comptime false {", "if (comptime false) {");
+        let (mut queries, _) = with_f(&ordinary);
         queries.check_all();
         let diags = std::mem::take(&mut queries.diags).into_vec();
         let mut codes: Vec<&str> = diags.iter().map(|d| d.code).collect();
@@ -341,10 +360,10 @@ fn f() -> u32 {
                 "ty::unsafe-required",
                 "ty::unused-unsafe",
             ],
-            "with nothing recorded, the passes see both branches"
+            "with ordinary `if`s, the passes see both branches"
         );
 
-        let (mut queries, instance) = with_branches(source, Some(false));
+        let (mut queries, instance) = with_f(source);
         queries.check_all();
         queries.lower_all();
         let diags = std::mem::take(&mut queries.diags).into_vec();
@@ -375,16 +394,7 @@ fn f() -> u32 {
             "{body:?}"
         );
 
-        let hir = queries.hir;
-        let f = hir.fn_(queries.instance_fn(instance));
-        let mut operands = Vec::new();
-        f.body.as_ref().expect("`f` has a body").walk(&mut |e| {
-            if let hir::ExprKind::Comptime(operand) = &e.kind
-                && matches!(operand.kind, hir::ExprKind::Block(_))
-            {
-                operands.push(&**operand);
-            }
-        });
+        let operands = comptime_blocks_of(&queries, instance);
         let operand = operands.first().expect("the operand of `k`");
         let body = mir::build_expr_body(&mut queries, instance, operand).expect("it is built");
         let locals: Vec<String> = (body.locals())
@@ -403,7 +413,7 @@ fn f() -> u32 {
 fn f(x: S) {
     if comptime true { x } else { S { n: 0 } };
 }";
-        let (mut queries, instance) = with_branches(source, Some(true));
+        let (mut queries, instance) = with_f(source);
         queries.check_all();
         let body = mir::build_body(&mut queries, instance).expect("it is built");
         assert!(!queries.diags.has_errors());
@@ -421,9 +431,54 @@ fn f(x: S) {
         );
     }
 
+    /// A condition that failed takes no branch: type checking records it so,
+    /// and gives the `if` no type, so the code that holds it is not built
+    /// (ADR 0143). MIR building, were it asked to, would build neither branch
+    /// and no body. It could not be asked to with the `if` that has no type,
+    /// so here the record is changed by hand, after a check that typed the
+    /// branch, whose division by zero building it would report.
+    #[test]
+    fn a_failed_condition_builds_no_branch() {
+        let source = "fn f() {
+    if comptime true {
+        let a: u32 = 1 / 0;
+    }
+}";
+        let (mut queries, instance) = with_f(source);
+        queries.check_all();
+        assert!(mir::build_body(&mut queries, instance).is_none());
+        let codes: Vec<&str> = (std::mem::take(&mut queries.diags).into_vec().iter())
+            .map(|d| d.code)
+            .collect();
+        assert_eq!(codes, ["ty::division-by-zero"]);
+
+        let (mut queries, instance) = with_f(source);
+        queries.check_all();
+        for id in branches_of(&queries, instance) {
+            queries.tables[instance].record_branch(id, None);
+        }
+        assert!(mir::build_body(&mut queries, instance).is_none());
+        assert!(!queries.diags.has_errors());
+
+        let failed = "const ZERO: u32 = 0;
+fn f() {
+    if comptime 1 / ZERO == 0 {
+        let a: u32 = 1;
+    }
+}";
+        let (mut queries, instance) = with_f(failed);
+        queries.check_all();
+        let records: Vec<Option<Option<bool>>> = (branches_of(&queries, instance).into_iter())
+            .map(|id| queries.tables[instance].taken().condition(id))
+            .collect();
+        assert_eq!(records, [Some(None)]);
+        assert!(!queries.typeck_instance(instance));
+        assert!(queries.needs_missing_layout(instance));
+    }
+
     /// A body, and an expression of it, needs no layout for what is in a
     /// branch that was not taken (ADR 0143): not that of a variable declared
-    /// there, whose type failed.
+    /// there, whose type failed, as it would with an ordinary `if`.
     #[test]
     fn what_is_in_a_branch_not_taken_needs_no_layout() {
         let source = "fn f() -> u32 {
@@ -436,33 +491,15 @@ fn f(x: S) {
         }
     }
 }";
-        let (mut queries, instance) = with_branches(source, None);
-        queries.check_all();
-        let hir = queries.hir;
-        let mut operands = Vec::new();
-        let f = hir.fn_(queries.instance_fn(instance));
-        f.body.as_ref().expect("`f` has a body").walk(&mut |e| {
-            if let hir::ExprKind::Comptime(operand) = &e.kind
-                && matches!(operand.kind, hir::ExprKind::Block(_))
-            {
-                operands.push(&**operand);
-            }
-        });
-        let operand = *operands.first().expect("the operand");
-        assert!(queries.needs_missing_layout(instance));
-        assert!(queries.expr_needs_missing_layout(instance, operand));
-
-        let mut branches = Vec::new();
-        operand.walk(&mut |e| {
-            if matches!(e.kind, hir::ExprKind::If { comptime: true, .. }) {
-                branches.push(e.id);
-            }
-        });
-        for id in branches {
-            queries.tables[instance].record_branch(id, Some(false));
+        let ordinary = source.replace("if comptime false {", "if (comptime false) {");
+        for (source, needs) in [(ordinary.as_str(), true), (source, false)] {
+            let (mut queries, instance) = with_f(source);
+            queries.check_all();
+            let operands = comptime_blocks_of(&queries, instance);
+            let operand = *operands.first().expect("the operand");
+            assert_eq!(queries.needs_missing_layout(instance), needs);
+            assert_eq!(queries.expr_needs_missing_layout(instance, operand), needs);
         }
-        assert!(!queries.needs_missing_layout(instance));
-        assert!(!queries.expr_needs_missing_layout(instance, operand));
     }
 
     /// An argument of a `comptime` parameter is evaluated, and its instance
@@ -933,10 +970,10 @@ panic fn on_panic() -> ! { loop {} }
     /// One scope takes each report that lowering records over a written type:
     /// what is written in a branch of an `if comptime` is the innermost
     /// branch's, and not that of the code outside every generic function, of
-    /// the generic function, or of the parameter whose type holds the branch
-    /// (ADR 0143). What is in a branch in the members of a made type is the
-    /// members'. A report that two passes took would be shown once all the
-    /// same where both are an instance's, so no dump tells.
+    /// the generic function, of the parameter whose type holds the branch, or
+    /// of the members of the made type that holds it (ADR 0143). A report that
+    /// two passes took would be shown once all the same where both are an
+    /// instance's, so no dump tells.
     #[test]
     fn one_scope_takes_what_is_written_in_a_branch() {
         let hir = crate::driver::hir_of(BRANCHES).expect("the program is well formed");
@@ -1000,7 +1037,8 @@ panic fn on_panic() -> ! { loop {} }
                 // An `else if comptime` is in the branch after `else`, and
                 // its own branch is the innermost.
                 (9, vec!["the branch with [9]"]),
-                (10, vec!["members"]),
+                // In a branch in the members of `Made`.
+                (10, vec!["the branch with [10]"]),
             ]
         );
         // What a signature reports of a parameter's type, besides.
@@ -1022,8 +1060,8 @@ panic fn on_panic() -> ! { loop {} }
         assert_eq!(hir.comptime_branches.len(), 3 + 3 + 2 + 2);
     }
 
-    /// The check of a body makes the reports of its branches, both of each
-    /// `if comptime`, and none of those of the code around them, which
+    /// The check of a body makes the reports of the branches it takes, and
+    /// none of those it does not, nor of those of the code around them, which
     /// `check_all` makes before it checks anything (ADR 0143).
     #[test]
     fn the_check_of_a_body_reports_its_branches() {
@@ -1035,15 +1073,16 @@ panic fn on_panic() -> ! { loop {} }
             .map(|diag| (diag.code, number(diag.labels[0].span)))
             .collect();
         let code = "ty::never-in-memory";
-        assert_eq!(found, [(code, 2), (code, 3), (code, 4)]);
+        assert_eq!(found, [(code, 2), (code, 3)]);
     }
 
-    /// The errors of a branch in the members of a made type are reported if the
-    /// type is made, as those of its other members are, whatever they are
-    /// (ADR 0143): a `!`, a computed slice, a reference and a linear array in
-    /// an array, in a type that nothing makes and then in one made twice. Only
-    /// the checks run: after these the compiler cannot build a program that
-    /// never makes the type, with or without the `if`.
+    /// The errors of a branch that is taken in the members of a made type are
+    /// reported if the type is made, as those of its other members are,
+    /// whatever they are, and nothing of a branch not taken is (ADR 0143): a
+    /// `!`, a reference, a computed slice and a linear array in an array, in a
+    /// type that nothing makes and then in one made twice. Only the checks
+    /// run: after these the compiler cannot build a program that never makes
+    /// the type, with or without the `if`.
     #[test]
     fn a_branch_in_members_is_reported_when_the_type_is_made() {
         const NEVER: &str = "const PICK: bool = true;
@@ -1052,8 +1091,10 @@ struct Token { n: u8 }
 fn Bytes() -> type { [u8] }
 fn Never() -> type {
     struct {
-        a: [u8; if comptime PICK { size_of([!; 2]) } else { size_of(Bytes()) }],
-        b: [u8; if comptime PICK { size_of([&u8; 2]) } else { size_of([Token; 2]) }],
+        a: [u8; if comptime PICK { size_of([!; 2]) } else { size_of([&u16; 2]) }],
+        b: [u8; if comptime PICK { size_of([&u8; 2]) } else { size_of(Bytes()) }],
+        c: [u8; if comptime !PICK { size_of([!; 3]) } else { size_of(Bytes()) }],
+        d: [u8; if comptime !PICK { size_of([Token; 3]) } else { size_of([Token; 2]) }],
     }
 }";
         queried(NEVER, false, |_| ());
@@ -1076,8 +1117,8 @@ const B: usize = size_of(Never());
             found,
             [
                 "ty::never-in-memory",
-                "ty::unsized",
                 "ty::reference-position",
+                "ty::unsized",
                 "ty::linear-array",
             ]
         );

@@ -1,0 +1,29 @@
+// emit: typeck
+// A condition names no variable (ADR 0029): it is the operand of its
+// `comptime`, in a function that is not generic and in a generic one. Name
+// resolution reports it, with nothing of either branch (ADR 0143).
+fn plain(running: bool) -> u32 {
+    if comptime running {
+        let silent: bool = 1;
+        true
+    } else {
+        2
+    }
+}
+
+fn generic(comptime N: usize, running: usize) -> u32 {
+    if comptime running == N {
+        let silent: bool = 1;
+        true
+    } else {
+        2
+    }
+}
+
+entry fn main() -> ! {
+    plain(true);
+    generic(1, 2);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

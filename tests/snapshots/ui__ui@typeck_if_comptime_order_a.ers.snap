@@ -1,0 +1,18 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_if_comptime_order_a.ers
+---
+--- errors ---
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_if_comptime_order_a.ers:15:30]
+ 14 │         if comptime N > 16 {
+ 15 │             let huge: bool = N;
+    ·                              ┬
+    ·                              ╰── expected `bool`, found `usize`
+ 16 │         }
+    ╰────
+
+  in `size(32)`, called at typeck_if_comptime_order_a.ers:30:22

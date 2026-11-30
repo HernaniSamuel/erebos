@@ -97,6 +97,83 @@ fn the_order_of_items_changes_no_diagnostic_of_an_instance() {
     assert_eq!(a, b);
 }
 
+/// Moving items changes nothing of what the branches of an `if comptime` take
+/// (ADR 0143): `typeck_if_comptime_order_a.ers` and `_b.ers` hold the same
+/// items, with a constant that makes an instance written before and after the
+/// function that makes the one that takes the other branch. What the instance
+/// that fails reports is the same, but for the file name and the lines and
+/// columns. Without it, each function has the same dump, but for the ids and
+/// the places of its expressions, and the same MIR.
+#[test]
+fn the_order_of_items_changes_nothing_a_branch_at_compile_time_takes() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ui");
+    let read = |name: &str| {
+        fs::read_to_string(dir.join(format!("typeck_if_comptime_order_{name}.ers")))
+            .unwrap()
+            .replace("\r\n", "\n")
+    };
+    let (a, b) = (read("a"), read("b"));
+    let wrong = "const Wrong: usize = size(32);\n";
+    assert!(a.contains(wrong) && b.contains(wrong));
+    let run = |text: &str, stage: Stage| {
+        let path = Path::new("typeck_if_comptime_order.ers");
+        driver::dump(
+            path,
+            text,
+            stage,
+            driver::DEFAULT_TARGET,
+            OptLevel::None,
+            false,
+        )
+    };
+    // The reports without the places they show: the lines of the source are
+    // where the file name, the line and column and the margin say.
+    let errors = |text: &str| {
+        (run(text, Stage::Typeck).unwrap_err().lines())
+            .filter(|line| !line.contains(['│', '╭', '╰', '·']))
+            .map(|line| line.find("called at ").map_or(line, |at| &line[..at]))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let (found_a, found_b) = (errors(&a), errors(&b));
+    assert!(found_a.contains("in `size(32)`"), "{found_a}");
+    assert_eq!(found_a.matches("ty::").count(), 1, "{found_a}");
+    assert_eq!(found_a, found_b);
+    // Each function of a dump, in the order of their texts: its first line
+    // and the ones under it.
+    let functions = |dump: String| {
+        let mut functions: Vec<String> = Vec::new();
+        for line in dump.lines().filter(|line| !line.is_empty()) {
+            // An expression without its id and its place.
+            let line = match line.strip_prefix("    expr ") {
+                Some(expr) => (expr.split(' ').skip(1))
+                    .filter(|word| !(word.ends_with(':') && word.contains("..")))
+                    .collect::<Vec<_>>()
+                    .join(" "),
+                None => line.to_owned(),
+            };
+            match functions.last_mut() {
+                Some(last) if line == "}" || !line.contains("fn ") => {
+                    last.push('\n');
+                    last.push_str(&line);
+                }
+                _ => functions.push(line),
+            }
+        }
+        functions.sort();
+        functions
+    };
+    let (a, b) = (a.replace(wrong, ""), b.replace(wrong, ""));
+    for stage in [Stage::Typeck, Stage::Mir] {
+        let a = functions(run(&a, stage).unwrap());
+        let b = functions(run(&b, stage).unwrap());
+        for branch in ["size(2)", "size(8)"] {
+            assert!(a.iter().any(|f| f.contains(branch)), "{a:#?}");
+        }
+        assert_eq!(a, b);
+    }
+}
+
 /// What a signature reports is the same whichever call reaches it first
 /// (ADR 0136): `typeck_comptime_param_order_a.ers` and `_b.ers` call two
 /// generic functions that both call `g`, in the two orders. The failure in the

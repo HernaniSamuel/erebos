@@ -2,13 +2,14 @@
 // What is written in a branch of an `if comptime` is left out of the work
 // done and the reports made over the code around it, before any body is
 // checked or for an instance as a whole: the check of the body that holds the
-// `if` computes and reports it, for both branches (ADR 0143). Each rule of
-// position, a length that fails and a type that fails, in branches of a
-// function that is not generic and of one with two instances, is reported
-// once each, and in the order of the source, among those of the code outside
-// every branch. So are those in a branch in the other bodies that may hold
-// one: a constant's, a type function's, a length's, and that of a length in
-// the members of a made type.
+// `if` computes and reports it when it takes the branch, and nothing computes
+// or reports it when it does not (ADR 0143). Each rule of position, a length
+// that fails and a type that fails, in branches taken in a function that is
+// not generic and in one with two instances, is reported once each, and in the
+// order of the source, among those of the code outside every branch, and the
+// same in a branch not taken is silent. So it is in the branches in the other
+// bodies that may hold one: a constant's, a type function's, a length's, and
+// that of a length in the members of a made type.
 peripheral Uart {
     read data: u8 at 0,
 }
@@ -101,11 +102,13 @@ fn generic(comptime N: usize) {
         let computed_slice: usize = size_of(Bytes());
         let computed_reference: usize = size_of([Shared(); 13]);
         let length: usize = size_of([u8; 3 / 0]);
-        // Computed from the arguments of each instance: it fails for one.
+        // Computed from the arguments of the instance: it fails for the one
+        // that takes the branch.
         let failed: usize = size_of(FailingFor(N));
     } else {
         let never: usize = size_of([!; 13]);
-        // Computed from the arguments of each instance: it fails for one.
+        // Computed from the arguments of the instance: it fails for the one
+        // that takes the branch.
         let own_length: usize = size_of([u8; 4 / (N - 1)]);
     }
     let after: usize = size_of([!; 14]);
@@ -117,7 +120,7 @@ fn instances() {
 }
 
 fn FailingFor(comptime N: usize) -> type {
-    assert(N > 1);
+    assert(N != 2);
     u8
 }
 

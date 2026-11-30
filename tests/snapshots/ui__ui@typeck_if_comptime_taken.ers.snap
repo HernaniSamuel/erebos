@@ -1,0 +1,376 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_if_comptime_taken.ers
+---
+--- errors ---
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_if_comptime_taken.ers:8:9]
+  6 │     fn invalid(comptime N: usize) {
+  7 │ ╭─▶     comptime {
+  8 │ │           assert(N > 3);
+    · │           ──────┬──────
+    · │                 ╰── assertion failed
+  9 │ ├─▶     };
+    · ╰──── while evaluating this `comptime` expression
+ 10 │     }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+
+  in `invalid(0)`, called at typeck_if_comptime_taken.ers:37:9
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_if_comptime_taken.ers:14:9]
+ 12 │     fn also_invalid(comptime N: usize) {
+ 13 │ ╭─▶     comptime {
+ 14 │ │           assert(N > 9);
+    · │           ──────┬──────
+    · │                 ╰── assertion failed
+ 15 │ ├─▶     };
+    · ╰──── while evaluating this `comptime` expression
+ 16 │     }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+
+  in `also_invalid(2)`, called at typeck_if_comptime_taken.ers:77:9
+  in `generic(2)`, called at typeck_if_comptime_taken.ers:111:5
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_if_comptime_taken.ers:19:5]
+ 18 │ fn Failing() -> type {
+ 19 │     assert(false);
+    ·     ──────┬──────
+    ·           ╰── assertion failed
+ 20 │     u8
+    ╰────
+    ╭─[typeck_if_comptime_taken.ers:40:21]
+ 39 │         // `[T]`.
+ 40 │         let failed: Failing() = 0;
+    ·                     ────┬────┬
+    ·                         │    ╰── while evaluating this type
+    ·                         ╰── called here
+ 41 │         let huge: [u32; 0x4000_0000] = loop {};
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_if_comptime_taken.ers:24:5]
+ 23 │ fn FailingFor(comptime N: usize) -> type {
+ 24 │     assert(N > 1);
+    ·     ──────┬──────
+    ·           ╰── assertion failed
+ 25 │     u8
+    ╰────
+    ╭─[typeck_if_comptime_taken.ers:78:21]
+ 77 │         also_invalid(N);
+ 78 │         let failed: FailingFor(N - 1) = 0;
+    ·                     ────────┬────────┬
+    ·                             │        ╰── while evaluating this type
+    ·                             ╰── called here
+ 79 │         let huge: [u32; 0x2000_0000 * N] = loop {};
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+
+  in `FailingFor(1)`, called at typeck_if_comptime_taken.ers:78:21
+  in `generic(2)`, called at typeck_if_comptime_taken.ers:111:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_if_comptime_taken.ers:34:28]
+ 33 │         // A type error and a mismatched value.
+ 34 │         let bad: u32 = 1 + true;
+    ·                            ──┬─
+    ·                              ╰── expected `u32`, found `bool`
+ 35 │         let mismatched: bool = SMALL;
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_if_comptime_taken.ers:35:32]
+ 34 │         let bad: u32 = 1 + true;
+ 35 │         let mismatched: bool = SMALL;
+    ·                                ──┬──
+    ·                                  ╰── expected `bool`, found `u8`
+ 36 │         // A call of a generic function that has no valid instance.
+    ╰────
+ty::too-large
+
+  × `[u32; 1073741824]` is too large
+    ╭─[typeck_if_comptime_taken.ers:41:13]
+ 40 │         let failed: Failing() = 0;
+ 41 │         let huge: [u32; 0x4000_0000] = loop {};
+    ·             ──┬─
+    ·               ╰── does not fit in the address space
+ 42 │         let slice: [u8] = loop {};
+    ╰────
+  help: objects are limited to 2147483647 bytes on this target
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+    ╭─[typeck_if_comptime_taken.ers:42:20]
+ 41 │         let huge: [u32; 0x4000_0000] = loop {};
+ 42 │         let slice: [u8] = loop {};
+    ·                    ──┬─
+    ·                      ╰── `[u8]` as the type of a variable
+ 43 │         // Written types that break each rule of position.
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_if_comptime_taken.ers:44:37]
+ 43 │         // Written types that break each rule of position.
+ 44 │         let never: usize = size_of([!; 2]);
+    ·                                     ┬
+    ·                                     ╰── `!` as an array element
+ 45 │         let reference: usize = size_of([&u8; 2]);
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::reference-position
+
+  × a reference cannot be an array element
+    ╭─[typeck_if_comptime_taken.ers:45:41]
+ 44 │         let never: usize = size_of([!; 2]);
+ 45 │         let reference: usize = size_of([&u8; 2]);
+    ·                                         ─┬─
+    ·                                          ╰── `&u8` is a reference
+ 46 │         let meta: usize = size_of(*const type);
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_if_comptime_taken.ers:46:42]
+ 45 │         let reference: usize = size_of([&u8; 2]);
+ 46 │         let meta: usize = size_of(*const type);
+    ·                                          ──┬─
+    ·                                            ╰── `type` as the pointee of a pointer
+ 47 │         // A length that fails.
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_if_comptime_taken.ers:48:30]
+ 47 │         // A length that fails.
+ 48 │         let length: [u8; 1 / 0] = loop {};
+    ·                              ┬
+    ·                              ╰── this divisor is zero
+ 49 │         // A `match` with bindings.
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_if_comptime_taken.ers:52:35]
+ 51 │             let bound: u8 => {
+ 52 │                 let other: bool = bound;
+    ·                                   ──┬──
+    ·                                     ╰── expected `bool`, found `u8`
+ 53 │             }
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_if_comptime_taken.ers:55:9]
+ 54 │         }
+ 55 │         true
+    ·         ──┬─
+    ·           ╰── expected `u32`, found `bool`
+ 56 │     } else {
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_if_comptime_taken.ers:60:28]
+ 59 │     if comptime OFF {
+ 60 │         let unseen: bool = 1;
+    ·                            ┬
+    ·                            ╰── expected `bool`, found an integer
+ 61 │     }
+    ╰────
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_if_comptime_taken.ers:68:13]
+ 66 │         if comptime OFF {
+ 67 │ ╭─▶         comptime {
+ 68 │ │               assert(false);
+    · │               ──────┬──────
+    · │                     ╰── assertion failed
+ 69 │ ├─▶         };
+    · ╰──── while evaluating this `comptime` expression
+ 70 │         }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_if_comptime_taken.ers:75:28]
+ 74 │     let kept: u32 = if comptime N > 1 {
+ 75 │         let bad: u32 = 1 + true;
+    ·                            ──┬─
+    ·                              ╰── expected `u32`, found `bool`
+ 76 │         let mismatched: bool = SMALL;
+    ╰────
+
+  in `generic(2)`, called at typeck_if_comptime_taken.ers:111:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_if_comptime_taken.ers:76:32]
+ 75 │         let bad: u32 = 1 + true;
+ 76 │         let mismatched: bool = SMALL;
+    ·                                ──┬──
+    ·                                  ╰── expected `bool`, found `u8`
+ 77 │         also_invalid(N);
+    ╰────
+
+  in `generic(2)`, called at typeck_if_comptime_taken.ers:111:5
+ty::too-large
+
+  × `[u32; 1073741824]` is too large
+    ╭─[typeck_if_comptime_taken.ers:79:13]
+ 78 │         let failed: FailingFor(N - 1) = 0;
+ 79 │         let huge: [u32; 0x2000_0000 * N] = loop {};
+    ·             ──┬─
+    ·               ╰── does not fit in the address space
+ 80 │         let slice: [u8] = loop {};
+    ╰────
+  help: objects are limited to 2147483647 bytes on this target
+
+  in `generic(2)`, called at typeck_if_comptime_taken.ers:111:5
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+    ╭─[typeck_if_comptime_taken.ers:80:20]
+ 79 │         let huge: [u32; 0x2000_0000 * N] = loop {};
+ 80 │         let slice: [u8] = loop {};
+    ·                    ──┬─
+    ·                      ╰── `[u8]` as the type of a variable
+ 81 │         let never: usize = size_of([!; 3]);
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+
+  in `generic(2)`, called at typeck_if_comptime_taken.ers:111:5
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_if_comptime_taken.ers:81:37]
+ 80 │         let slice: [u8] = loop {};
+ 81 │         let never: usize = size_of([!; 3]);
+    ·                                     ┬
+    ·                                     ╰── `!` as an array element
+ 82 │         let reference: usize = size_of([&u16; 2]);
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+
+  in `generic(2)`, called at typeck_if_comptime_taken.ers:111:5
+ty::reference-position
+
+  × a reference cannot be an array element
+    ╭─[typeck_if_comptime_taken.ers:82:41]
+ 81 │         let never: usize = size_of([!; 3]);
+ 82 │         let reference: usize = size_of([&u16; 2]);
+    ·                                         ──┬─
+    ·                                           ╰── `&u16` is a reference
+ 83 │         let meta: usize = size_of(*const type);
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `generic(2)`, called at typeck_if_comptime_taken.ers:111:5
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_if_comptime_taken.ers:83:42]
+ 82 │         let reference: usize = size_of([&u16; 2]);
+ 83 │         let meta: usize = size_of(*const type);
+    ·                                          ──┬─
+    ·                                            ╰── `type` as the pointee of a pointer
+ 84 │         let length: [u8; N / 0] = loop {};
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+
+  in `generic(2)`, called at typeck_if_comptime_taken.ers:111:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_if_comptime_taken.ers:84:30]
+ 83 │         let meta: usize = size_of(*const type);
+ 84 │         let length: [u8; N / 0] = loop {};
+    ·                              ┬
+    ·                              ╰── this divisor is zero
+ 85 │         match SMALL {
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `generic(2)`, called at typeck_if_comptime_taken.ers:111:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_if_comptime_taken.ers:87:35]
+ 86 │             let bound: u8 => {
+ 87 │                 let other: bool = bound;
+    ·                                   ──┬──
+    ·                                     ╰── expected `bool`, found `u8`
+ 88 │             }
+    ╰────
+
+  in `generic(2)`, called at typeck_if_comptime_taken.ers:111:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_if_comptime_taken.ers:90:9]
+ 89 │         }
+ 90 │         true
+    ·         ──┬─
+    ·           ╰── expected `u32`, found `bool`
+ 91 │     } else {
+    ╰────
+
+  in `generic(2)`, called at typeck_if_comptime_taken.ers:111:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_if_comptime_taken.ers:95:28]
+ 94 │     if comptime N > 1 {
+ 95 │         let unseen: bool = 1;
+    ·                            ┬
+    ·                            ╰── expected `bool`, found an integer
+ 96 │     }
+    ╰────
+
+  in `generic(2)`, called at typeck_if_comptime_taken.ers:111:5
+eval::assertion-failed
+
+  × assertion failed
+     ╭─[typeck_if_comptime_taken.ers:103:13]
+ 101 │         if comptime N > 1 {
+ 102 │ ╭─▶         comptime {
+ 103 │ │               assert(N == 0);
+     · │               ───────┬──────
+     · │                      ╰── assertion failed
+ 104 │ ├─▶         };
+     · ╰──── while evaluating this `comptime` expression
+ 105 │         }
+     ╰────
+  help: this code runs at compile time (ADR 0027)
+
+  in `generic_operand(2)`, called at typeck_if_comptime_taken.ers:112:5

@@ -1,0 +1,38 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/analysis_if_comptime_linear.ers
+---
+--- errors ---
+analysis::linear-not-consumed
+
+  × linear value `t` of type `Token` is not consumed
+    ╭─[analysis_if_comptime_linear.ers:10:1]
+  9 │     
+ 10 │ ╭─▶ fn finish(comptime END: bool, t: Token) {
+ 11 │ │       if comptime END {
+ 12 │ │           end(t);
+ 13 │ │       }
+ 14 │ ├─▶ }
+    · ╰──── linear value comes in as the parameter `t`; `t` is still held when the function returns here
+ 15 │     
+    ╰────
+  help: consume it: pass it to a function that does, return it, or end it with `end` where its
+        fields are visible (ADR 0102)
+
+  in `finish(false)`, called at analysis_if_comptime_linear.ers:26:5
+analysis::linear-not-consumed
+
+  × linear value `t` of type `Token` is not consumed
+    ╭─[analysis_if_comptime_linear.ers:18:1]
+ 17 │     
+ 18 │ ╭─▶ fn plain(t: Token) {
+ 19 │ │       if comptime ENDS {
+ 20 │ │           end(t);
+ 21 │ │       }
+ 22 │ ├─▶ }
+    · ╰──── linear value comes in as the parameter `t`; `t` is still held when the function returns here
+ 23 │     
+    ╰────
+  help: consume it: pass it to a function that does, return it, or end it with `end` where its
+        fields are visible (ADR 0102)

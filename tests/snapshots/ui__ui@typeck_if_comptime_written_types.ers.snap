@@ -7,55 +7,55 @@ input_file: tests/ui/typeck_if_comptime_written_types.ers
 eval::assertion-failed
 
   × assertion failed
-    ╭─[typeck_if_comptime_written_types.ers:24:5]
- 23 │ fn Failing() -> type {
- 24 │     assert(false);
+    ╭─[typeck_if_comptime_written_types.ers:25:5]
+ 24 │ fn Failing() -> type {
+ 25 │     assert(false);
     ·     ──────┬──────
     ·           ╰── assertion failed
- 25 │     u8
+ 26 │     u8
     ╰────
-    ╭─[typeck_if_comptime_written_types.ers:62:37]
- 61 │         let length: usize = size_of([u8; 1 / 0]);
- 62 │         let failed: usize = size_of(Failing());
+    ╭─[typeck_if_comptime_written_types.ers:63:37]
+ 62 │         let length: usize = size_of([u8; 1 / 0]);
+ 63 │         let failed: usize = size_of(Failing());
     ·                                     ────┬────┬
     ·                                         │    ╰── while evaluating this type
     ·                                         ╰── called here
- 63 │     } else if comptime !PICK {
+ 64 │     } else if comptime !PICK {
     ╰────
   help: this code runs at compile time (ADR 0027)
 ty::never-in-memory
 
   × `!` is not a type of memory
-    ╭─[typeck_if_comptime_written_types.ers:47:34]
- 46 │ fn plain() {
- 47 │     let before: usize = size_of([!; 1]);
+    ╭─[typeck_if_comptime_written_types.ers:48:34]
+ 47 │ fn plain() {
+ 48 │     let before: usize = size_of([!; 1]);
     ·                                  ┬
     ·                                  ╰── `!` as an array element
- 48 │     if comptime PICK {
+ 49 │     if comptime PICK {
     ╰────
   help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
         without data, use `()` (ADR 0034)
 ty::never-in-memory
 
   × `!` is not a type of memory
-    ╭─[typeck_if_comptime_written_types.ers:49:37]
- 48 │     if comptime PICK {
- 49 │         let never: usize = size_of([!; 2]);
+    ╭─[typeck_if_comptime_written_types.ers:50:37]
+ 49 │     if comptime PICK {
+ 50 │         let never: usize = size_of([!; 2]);
     ·                                     ┬
     ·                                     ╰── `!` as an array element
- 50 │         let meta: usize = size_of([type; 2]);
+ 51 │         let meta: usize = size_of([type; 2]);
     ╰────
   help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
         without data, use `()` (ADR 0034)
 ty::type-in-memory
 
   × `type` is not a type of memory
-    ╭─[typeck_if_comptime_written_types.ers:50:36]
- 49 │         let never: usize = size_of([!; 2]);
- 50 │         let meta: usize = size_of([type; 2]);
+    ╭─[typeck_if_comptime_written_types.ers:51:36]
+ 50 │         let never: usize = size_of([!; 2]);
+ 51 │         let meta: usize = size_of([type; 2]);
     ·                                    ──┬─
     ·                                      ╰── `type` as an array element
- 51 │         let slice: usize = size_of([u8]);
+ 52 │         let slice: usize = size_of([u8]);
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
@@ -63,48 +63,48 @@ ty::type-in-memory
 ty::unsized
 
   × `[u8]` has no size known at compile time
-    ╭─[typeck_if_comptime_written_types.ers:51:36]
- 50 │         let meta: usize = size_of([type; 2]);
- 51 │         let slice: usize = size_of([u8]);
+    ╭─[typeck_if_comptime_written_types.ers:52:36]
+ 51 │         let meta: usize = size_of([type; 2]);
+ 52 │         let slice: usize = size_of([u8]);
     ·                                    ──┬─
     ·                                      ╰── `[u8]` as the operand of `size_of`
- 52 │         let by_value: usize = size_of(Uart);
+ 53 │         let by_value: usize = size_of(Uart);
     ╰────
   help: its length is known only at run time, so it exists only behind a pointer, as a slice:
         `*const [T]` or `*mut [T]` (ADR 0031)
 ty::peripheral-by-value
 
   × `Uart` is a peripheral type, which no value has
-    ╭─[typeck_if_comptime_written_types.ers:52:39]
- 51 │         let slice: usize = size_of([u8]);
- 52 │         let by_value: usize = size_of(Uart);
+    ╭─[typeck_if_comptime_written_types.ers:53:39]
+ 52 │         let slice: usize = size_of([u8]);
+ 53 │         let by_value: usize = size_of(Uart);
     ·                                       ──┬─
     ·                                         ╰── `Uart` as the operand of `size_of`
- 53 │         let device: usize = size_of(*mut volatile Uart);
+ 54 │         let device: usize = size_of(*mut volatile Uart);
     ╰────
   help: a peripheral type describes a device's registers, reached one at a time from a peripheral
         or through a pointer, such as `*mut Uart` (ADR 0058)
 ty::volatile-peripheral
 
   × a pointer to the peripheral type `Uart` cannot be `volatile`
-    ╭─[typeck_if_comptime_written_types.ers:53:37]
- 52 │         let by_value: usize = size_of(Uart);
- 53 │         let device: usize = size_of(*mut volatile Uart);
+    ╭─[typeck_if_comptime_written_types.ers:54:37]
+ 53 │         let by_value: usize = size_of(Uart);
+ 54 │         let device: usize = size_of(*mut volatile Uart);
     ·                                     ─────────┬────────
     ·                                              ╰── its accesses are volatile without the word
- 54 │         let linear: usize = size_of([Token; 2]);
+ 55 │         let linear: usize = size_of([Token; 2]);
     ╰────
   help: accesses through a pointer to a peripheral type reach its registers, which are always
         accessed volatile: write `*mut Uart` (ADR 0058)
 ty::linear-array
 
   × `[Token; 2]` has elements of the linear type `Token`
-    ╭─[typeck_if_comptime_written_types.ers:54:37]
- 53 │         let device: usize = size_of(*mut volatile Uart);
- 54 │         let linear: usize = size_of([Token; 2]);
+    ╭─[typeck_if_comptime_written_types.ers:55:37]
+ 54 │         let device: usize = size_of(*mut volatile Uart);
+ 55 │         let linear: usize = size_of([Token; 2]);
     ·                                     ─────┬────
     ·                                          ╰── its elements are linear, of type `Token`
- 55 │         let reference: usize = size_of([&u8; 2]);
+ 56 │         let reference: usize = size_of([&u8; 2]);
     ╰────
   help: no element of an array or a slice is ever moved out (ADR 0097, 0100), so none could be
         consumed, only forgotten; keep each linear value in a variable of its own, or in a field
@@ -112,12 +112,12 @@ ty::linear-array
 ty::reference-position
 
   × a reference cannot be an array element
-    ╭─[typeck_if_comptime_written_types.ers:55:41]
- 54 │         let linear: usize = size_of([Token; 2]);
- 55 │         let reference: usize = size_of([&u8; 2]);
+    ╭─[typeck_if_comptime_written_types.ers:56:41]
+ 55 │         let linear: usize = size_of([Token; 2]);
+ 56 │         let reference: usize = size_of([&u8; 2]);
     ·                                         ─┬─
     ·                                          ╰── `&u8` is a reference
- 56 │         let too_large: usize = size_of(Option([u8; 0x7fff_ffff]));
+ 57 │         let too_large: usize = size_of(Option([u8; 0x7fff_ffff]));
     ╰────
   help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
         and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
@@ -125,36 +125,36 @@ ty::reference-position
 ty::too-large
 
   × `Option([u8; 2147483647])` is too large
-    ╭─[typeck_if_comptime_written_types.ers:56:40]
- 55 │         let reference: usize = size_of([&u8; 2]);
- 56 │         let too_large: usize = size_of(Option([u8; 0x7fff_ffff]));
+    ╭─[typeck_if_comptime_written_types.ers:57:40]
+ 56 │         let reference: usize = size_of([&u8; 2]);
+ 57 │         let too_large: usize = size_of(Option([u8; 0x7fff_ffff]));
     ·                                        ────────────┬────────────
     ·                                                    ╰── does not fit in the address space
- 57 │         let computed_never: usize = size_of([Nothing(); 2]);
+ 58 │         let computed_never: usize = size_of([Nothing(); 2]);
     ╰────
   help: objects are limited to 2147483647 bytes on this target; an enum is as large as its largest
         variant, with its tag, rounded up to its alignment (ADR 0039, 0045)
 ty::never-in-memory
 
   × `!` is not a type of memory
-    ╭─[typeck_if_comptime_written_types.ers:57:46]
- 56 │         let too_large: usize = size_of(Option([u8; 0x7fff_ffff]));
- 57 │         let computed_never: usize = size_of([Nothing(); 2]);
+    ╭─[typeck_if_comptime_written_types.ers:58:46]
+ 57 │         let too_large: usize = size_of(Option([u8; 0x7fff_ffff]));
+ 58 │         let computed_never: usize = size_of([Nothing(); 2]);
     ·                                              ────┬────
     ·                                                  ╰── `!` as an array element
- 58 │         let computed_meta: usize = size_of(*const Meta());
+ 59 │         let computed_meta: usize = size_of(*const Meta());
     ╰────
   help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
         without data, use `()` (ADR 0034)
 ty::type-in-memory
 
   × `type` is not a type of memory
-    ╭─[typeck_if_comptime_written_types.ers:58:51]
- 57 │         let computed_never: usize = size_of([Nothing(); 2]);
- 58 │         let computed_meta: usize = size_of(*const Meta());
+    ╭─[typeck_if_comptime_written_types.ers:59:51]
+ 58 │         let computed_never: usize = size_of([Nothing(); 2]);
+ 59 │         let computed_meta: usize = size_of(*const Meta());
     ·                                                   ───┬──
     ·                                                      ╰── `type` as the pointee of a pointer
- 59 │         let computed_slice: usize = size_of(Bytes());
+ 60 │         let computed_slice: usize = size_of(Bytes());
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
@@ -162,24 +162,24 @@ ty::type-in-memory
 ty::unsized
 
   × `[u8]` has no size known at compile time
-    ╭─[typeck_if_comptime_written_types.ers:59:45]
- 58 │         let computed_meta: usize = size_of(*const Meta());
- 59 │         let computed_slice: usize = size_of(Bytes());
+    ╭─[typeck_if_comptime_written_types.ers:60:45]
+ 59 │         let computed_meta: usize = size_of(*const Meta());
+ 60 │         let computed_slice: usize = size_of(Bytes());
     ·                                             ───┬───
     ·                                                ╰── `[u8]` as the operand of `size_of`
- 60 │         let computed_reference: usize = size_of([Shared(); 3]);
+ 61 │         let computed_reference: usize = size_of([Shared(); 3]);
     ╰────
   help: its length is known only at run time, so it exists only behind a pointer, as a slice:
         `*const [T]` or `*mut [T]` (ADR 0031)
 ty::reference-position
 
   × a reference cannot be an array element
-    ╭─[typeck_if_comptime_written_types.ers:60:50]
- 59 │         let computed_slice: usize = size_of(Bytes());
- 60 │         let computed_reference: usize = size_of([Shared(); 3]);
+    ╭─[typeck_if_comptime_written_types.ers:61:50]
+ 60 │         let computed_slice: usize = size_of(Bytes());
+ 61 │         let computed_reference: usize = size_of([Shared(); 3]);
     ·                                                  ────┬───
     ·                                                      ╰── `&u8` is a reference
- 61 │         let length: usize = size_of([u8; 1 / 0]);
+ 62 │         let length: usize = size_of([u8; 1 / 0]);
     ╰────
   help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
         and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
@@ -187,106 +187,35 @@ ty::reference-position
 ty::division-by-zero
 
   × division by zero
-    ╭─[typeck_if_comptime_written_types.ers:61:46]
- 60 │         let computed_reference: usize = size_of([Shared(); 3]);
- 61 │         let length: usize = size_of([u8; 1 / 0]);
+    ╭─[typeck_if_comptime_written_types.ers:62:46]
+ 61 │         let computed_reference: usize = size_of([Shared(); 3]);
+ 62 │         let length: usize = size_of([u8; 1 / 0]);
     ·                                              ┬
     ·                                              ╰── this divisor is zero
- 62 │         let failed: usize = size_of(Failing());
+ 63 │         let failed: usize = size_of(Failing());
     ╰────
   help: at run time this would call the panic function (ADR 0007)
 ty::never-in-memory
 
   × `!` is not a type of memory
-    ╭─[typeck_if_comptime_written_types.ers:64:37]
- 63 │     } else if comptime !PICK {
- 64 │         let never: usize = size_of([!; 3]);
-    ·                                     ┬
-    ·                                     ╰── `!` as an array element
- 65 │         let computed_slice: Bytes() = 0;
-    ╰────
-  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
-        without data, use `()` (ADR 0034)
-ty::unsized
-
-  × `[u8]` has no size known at compile time
-    ╭─[typeck_if_comptime_written_types.ers:65:29]
- 64 │         let never: usize = size_of([!; 3]);
- 65 │         let computed_slice: Bytes() = 0;
-    ·                             ───┬───
-    ·                                ╰── `[u8]` as the type of a variable
- 66 │         let length: [u8; 2 / 0] = 0;
-    ╰────
-  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
-        `*const [T]` or `*mut [T]` (ADR 0031)
-ty::division-by-zero
-
-  × division by zero
-    ╭─[typeck_if_comptime_written_types.ers:66:30]
- 65 │         let computed_slice: Bytes() = 0;
- 66 │         let length: [u8; 2 / 0] = 0;
-    ·                              ┬
-    ·                              ╰── this divisor is zero
- 67 │     } else {
-    ╰────
-  help: at run time this would call the panic function (ADR 0007)
-ty::never-in-memory
-
-  × `!` is not a type of memory
-    ╭─[typeck_if_comptime_written_types.ers:70:41]
- 69 │         if comptime PICK {
- 70 │             let never: usize = size_of([!; 4]);
-    ·                                         ┬
-    ·                                         ╰── `!` as an array element
- 71 │         }
-    ╰────
-  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
-        without data, use `()` (ADR 0034)
-ty::never-in-memory
-
-  × `!` is not a type of memory
-    ╭─[typeck_if_comptime_written_types.ers:73:54]
- 72 │         let nested: usize =
- 73 │             size_of([u8; if comptime PICK { size_of([!; 5]) } else { size_of([!; 6]) }]);
-    ·                                                      ┬
-    ·                                                      ╰── `!` as an array element
- 74 │     }
-    ╰────
-  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
-        without data, use `()` (ADR 0034)
-ty::never-in-memory
-
-  × `!` is not a type of memory
-    ╭─[typeck_if_comptime_written_types.ers:73:79]
- 72 │         let nested: usize =
- 73 │             size_of([u8; if comptime PICK { size_of([!; 5]) } else { size_of([!; 6]) }]);
-    ·                                                                               ┬
-    ·                                                                               ╰── `!` as an array element
- 74 │     }
-    ╰────
-  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
-        without data, use `()` (ADR 0034)
-ty::never-in-memory
-
-  × `!` is not a type of memory
-    ╭─[typeck_if_comptime_written_types.ers:77:50]
- 76 │     let outer: usize =
- 77 │         size_of([u8; if comptime PICK { size_of([!; 7]) } else { 1 }]);
+    ╭─[typeck_if_comptime_written_types.ers:78:50]
+ 77 │     let outer: usize =
+ 78 │         size_of([u8; if comptime PICK { size_of([!; 7]) } else { 1 }]);
     ·                                                  ┬
     ·                                                  ╰── `!` as an array element
- 78 │     // A linear array is reported once, at the first place it is written, in a
+ 79 │     // A linear array is reported once, at the first place it is written, in a
     ╰────
   help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
         without data, use `()` (ADR 0034)
 ty::linear-array
 
   × `[Token; 8]` has elements of the linear type `Token`
-    ╭─[typeck_if_comptime_written_types.ers:82:36]
- 81 │     if comptime PICK {
- 82 │         let first: usize = size_of([Token; 8]);
+    ╭─[typeck_if_comptime_written_types.ers:83:36]
+ 82 │     if comptime PICK {
+ 83 │         let first: usize = size_of([Token; 8]);
     ·                                    ─────┬────
     ·                                         ╰── its elements are linear, of type `Token`
- 83 │     }
+ 84 │     }
     ╰────
   help: no element of an array or a slice is ever moved out (ADR 0097, 0100), so none could be
         consumed, only forgotten; keep each linear value in a variable of its own, or in a field
@@ -294,358 +223,322 @@ ty::linear-array
 ty::never-in-memory
 
   × `!` is not a type of memory
-    ╭─[typeck_if_comptime_written_types.ers:85:33]
- 84 │     let second: usize = size_of([Token; 8]);
- 85 │     let after: usize = size_of([!; 8]);
+    ╭─[typeck_if_comptime_written_types.ers:86:33]
+ 85 │     let second: usize = size_of([Token; 8]);
+ 86 │     let after: usize = size_of([!; 8]);
     ·                                 ┬
     ·                                 ╰── `!` as an array element
- 86 │ }
+ 87 │ }
     ╰────
   help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
         without data, use `()` (ADR 0034)
 ty::never-in-memory
 
   × `!` is not a type of memory
-    ╭─[typeck_if_comptime_written_types.ers:89:34]
- 88 │ fn generic(comptime N: usize) {
- 89 │     let before: usize = size_of([!; 11]);
+    ╭─[typeck_if_comptime_written_types.ers:90:34]
+ 89 │ fn generic(comptime N: usize) {
+ 90 │     let before: usize = size_of([!; 11]);
     ·                                  ┬
     ·                                  ╰── `!` as an array element
- 90 │     if comptime N > 1 {
+ 91 │     if comptime N > 1 {
     ╰────
   help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
         without data, use `()` (ADR 0034)
 
-  in `generic(1)`, called at typeck_if_comptime_written_types.ers:115:5
+  in `generic(1)`, called at typeck_if_comptime_written_types.ers:118:5
 ty::never-in-memory
 
   × `!` is not a type of memory
-    ╭─[typeck_if_comptime_written_types.ers:91:37]
- 90 │     if comptime N > 1 {
- 91 │         let never: usize = size_of([!; 12]);
+    ╭─[typeck_if_comptime_written_types.ers:92:37]
+ 91 │     if comptime N > 1 {
+ 92 │         let never: usize = size_of([!; 12]);
     ·                                     ┬
     ·                                     ╰── `!` as an array element
- 92 │         let meta: usize = size_of([type; 12]);
+ 93 │         let meta: usize = size_of([type; 12]);
     ╰────
   help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
         without data, use `()` (ADR 0034)
 
-  in `generic(1)`, called at typeck_if_comptime_written_types.ers:115:5
+  in `generic(2)`, called at typeck_if_comptime_written_types.ers:119:5
 ty::type-in-memory
 
   × `type` is not a type of memory
-    ╭─[typeck_if_comptime_written_types.ers:92:36]
- 91 │         let never: usize = size_of([!; 12]);
- 92 │         let meta: usize = size_of([type; 12]);
+    ╭─[typeck_if_comptime_written_types.ers:93:36]
+ 92 │         let never: usize = size_of([!; 12]);
+ 93 │         let meta: usize = size_of([type; 12]);
     ·                                    ──┬─
     ·                                      ╰── `type` as an array element
- 93 │         let slice: usize = size_of([i8]);
+ 94 │         let slice: usize = size_of([i8]);
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
         a type function may be one (ADR 0125)
 
-  in `generic(1)`, called at typeck_if_comptime_written_types.ers:115:5
+  in `generic(2)`, called at typeck_if_comptime_written_types.ers:119:5
 ty::unsized
 
   × `[i8]` has no size known at compile time
-    ╭─[typeck_if_comptime_written_types.ers:93:36]
- 92 │         let meta: usize = size_of([type; 12]);
- 93 │         let slice: usize = size_of([i8]);
+    ╭─[typeck_if_comptime_written_types.ers:94:36]
+ 93 │         let meta: usize = size_of([type; 12]);
+ 94 │         let slice: usize = size_of([i8]);
     ·                                    ──┬─
     ·                                      ╰── `[i8]` as the operand of `size_of`
- 94 │         let by_value: usize = size_of(Uart);
+ 95 │         let by_value: usize = size_of(Uart);
     ╰────
   help: its length is known only at run time, so it exists only behind a pointer, as a slice:
         `*const [T]` or `*mut [T]` (ADR 0031)
 
-  in `generic(1)`, called at typeck_if_comptime_written_types.ers:115:5
+  in `generic(2)`, called at typeck_if_comptime_written_types.ers:119:5
 ty::peripheral-by-value
 
   × `Uart` is a peripheral type, which no value has
-    ╭─[typeck_if_comptime_written_types.ers:94:39]
- 93 │         let slice: usize = size_of([i8]);
- 94 │         let by_value: usize = size_of(Uart);
+    ╭─[typeck_if_comptime_written_types.ers:95:39]
+ 94 │         let slice: usize = size_of([i8]);
+ 95 │         let by_value: usize = size_of(Uart);
     ·                                       ──┬─
     ·                                         ╰── `Uart` as the operand of `size_of`
- 95 │         let device: usize = size_of(*const volatile Uart);
+ 96 │         let device: usize = size_of(*const volatile Uart);
     ╰────
   help: a peripheral type describes a device's registers, reached one at a time from a peripheral
         or through a pointer, such as `*mut Uart` (ADR 0058)
 
-  in `generic(1)`, called at typeck_if_comptime_written_types.ers:115:5
+  in `generic(2)`, called at typeck_if_comptime_written_types.ers:119:5
 ty::volatile-peripheral
 
   × a pointer to the peripheral type `Uart` cannot be `volatile`
-    ╭─[typeck_if_comptime_written_types.ers:95:37]
- 94 │         let by_value: usize = size_of(Uart);
- 95 │         let device: usize = size_of(*const volatile Uart);
+    ╭─[typeck_if_comptime_written_types.ers:96:37]
+ 95 │         let by_value: usize = size_of(Uart);
+ 96 │         let device: usize = size_of(*const volatile Uart);
     ·                                     ──────────┬─────────
     ·                                               ╰── its accesses are volatile without the word
- 96 │         let linear: usize = size_of([Token; 12]);
+ 97 │         let linear: usize = size_of([Token; 12]);
     ╰────
   help: accesses through a pointer to a peripheral type reach its registers, which are always
         accessed volatile: write `*const Uart` (ADR 0058)
 
-  in `generic(1)`, called at typeck_if_comptime_written_types.ers:115:5
+  in `generic(2)`, called at typeck_if_comptime_written_types.ers:119:5
 ty::linear-array
 
   × `[Token; 12]` has elements of the linear type `Token`
-    ╭─[typeck_if_comptime_written_types.ers:96:37]
- 95 │         let device: usize = size_of(*const volatile Uart);
- 96 │         let linear: usize = size_of([Token; 12]);
+    ╭─[typeck_if_comptime_written_types.ers:97:37]
+ 96 │         let device: usize = size_of(*const volatile Uart);
+ 97 │         let linear: usize = size_of([Token; 12]);
     ·                                     ─────┬─────
     ·                                          ╰── its elements are linear, of type `Token`
- 97 │         let reference: usize = size_of([&u16; 2]);
+ 98 │         let reference: usize = size_of([&u16; 2]);
     ╰────
   help: no element of an array or a slice is ever moved out (ADR 0097, 0100), so none could be
         consumed, only forgotten; keep each linear value in a variable of its own, or in a field
         of a struct (ADR 0101)
 
-  in `generic(1)`, called at typeck_if_comptime_written_types.ers:115:5
+  in `generic(2)`, called at typeck_if_comptime_written_types.ers:119:5
 ty::reference-position
 
   × a reference cannot be an array element
-    ╭─[typeck_if_comptime_written_types.ers:97:41]
- 96 │         let linear: usize = size_of([Token; 12]);
- 97 │         let reference: usize = size_of([&u16; 2]);
+    ╭─[typeck_if_comptime_written_types.ers:98:41]
+ 97 │         let linear: usize = size_of([Token; 12]);
+ 98 │         let reference: usize = size_of([&u16; 2]);
     ·                                         ──┬─
     ·                                           ╰── `&u16` is a reference
- 98 │         let too_large: usize = size_of(Option([u8; 0x7fff_fffe + 1]));
+ 99 │         let too_large: usize = size_of(Option([u8; 0x7fff_fffe + 1]));
     ╰────
   help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
         and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
         T` or `*mut T`
 
-  in `generic(1)`, called at typeck_if_comptime_written_types.ers:115:5
+  in `generic(2)`, called at typeck_if_comptime_written_types.ers:119:5
 ty::too-large
 
   × `Option([u8; 2147483647])` is too large
-    ╭─[typeck_if_comptime_written_types.ers:98:40]
- 97 │         let reference: usize = size_of([&u16; 2]);
- 98 │         let too_large: usize = size_of(Option([u8; 0x7fff_fffe + 1]));
-    ·                                        ──────────────┬──────────────
-    ·                                                      ╰── does not fit in the address space
- 99 │         let computed_never: usize = size_of([Nothing(); 12]);
-    ╰────
+     ╭─[typeck_if_comptime_written_types.ers:99:40]
+  98 │         let reference: usize = size_of([&u16; 2]);
+  99 │         let too_large: usize = size_of(Option([u8; 0x7fff_fffe + 1]));
+     ·                                        ──────────────┬──────────────
+     ·                                                      ╰── does not fit in the address space
+ 100 │         let computed_never: usize = size_of([Nothing(); 12]);
+     ╰────
   help: objects are limited to 2147483647 bytes on this target; an enum is as large as its largest
         variant, with its tag, rounded up to its alignment (ADR 0039, 0045)
 
-  in `generic(1)`, called at typeck_if_comptime_written_types.ers:115:5
+  in `generic(2)`, called at typeck_if_comptime_written_types.ers:119:5
 ty::never-in-memory
 
   × `!` is not a type of memory
-     ╭─[typeck_if_comptime_written_types.ers:99:46]
-  98 │         let too_large: usize = size_of(Option([u8; 0x7fff_fffe + 1]));
-  99 │         let computed_never: usize = size_of([Nothing(); 12]);
+     ╭─[typeck_if_comptime_written_types.ers:100:46]
+  99 │         let too_large: usize = size_of(Option([u8; 0x7fff_fffe + 1]));
+ 100 │         let computed_never: usize = size_of([Nothing(); 12]);
      ·                                              ────┬────
      ·                                                  ╰── `!` as an array element
- 100 │         let computed_meta: usize = size_of(*const Meta());
+ 101 │         let computed_meta: usize = size_of(*const Meta());
      ╰────
   help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
         without data, use `()` (ADR 0034)
 
-  in `generic(1)`, called at typeck_if_comptime_written_types.ers:115:5
+  in `generic(2)`, called at typeck_if_comptime_written_types.ers:119:5
 ty::type-in-memory
 
   × `type` is not a type of memory
-     ╭─[typeck_if_comptime_written_types.ers:100:51]
-  99 │         let computed_never: usize = size_of([Nothing(); 12]);
- 100 │         let computed_meta: usize = size_of(*const Meta());
+     ╭─[typeck_if_comptime_written_types.ers:101:51]
+ 100 │         let computed_never: usize = size_of([Nothing(); 12]);
+ 101 │         let computed_meta: usize = size_of(*const Meta());
      ·                                                   ───┬──
      ·                                                      ╰── `type` as the pointee of a pointer
- 101 │         let computed_slice: usize = size_of(Bytes());
+ 102 │         let computed_slice: usize = size_of(Bytes());
      ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
         a type function may be one (ADR 0125)
 
-  in `generic(1)`, called at typeck_if_comptime_written_types.ers:115:5
+  in `generic(2)`, called at typeck_if_comptime_written_types.ers:119:5
 ty::unsized
 
   × `[u8]` has no size known at compile time
-     ╭─[typeck_if_comptime_written_types.ers:101:45]
- 100 │         let computed_meta: usize = size_of(*const Meta());
- 101 │         let computed_slice: usize = size_of(Bytes());
+     ╭─[typeck_if_comptime_written_types.ers:102:45]
+ 101 │         let computed_meta: usize = size_of(*const Meta());
+ 102 │         let computed_slice: usize = size_of(Bytes());
      ·                                             ───┬───
      ·                                                ╰── `[u8]` as the operand of `size_of`
- 102 │         let computed_reference: usize = size_of([Shared(); 13]);
+ 103 │         let computed_reference: usize = size_of([Shared(); 13]);
      ╰────
   help: its length is known only at run time, so it exists only behind a pointer, as a slice:
         `*const [T]` or `*mut [T]` (ADR 0031)
 
-  in `generic(1)`, called at typeck_if_comptime_written_types.ers:115:5
+  in `generic(2)`, called at typeck_if_comptime_written_types.ers:119:5
 ty::reference-position
 
   × a reference cannot be an array element
-     ╭─[typeck_if_comptime_written_types.ers:102:50]
- 101 │         let computed_slice: usize = size_of(Bytes());
- 102 │         let computed_reference: usize = size_of([Shared(); 13]);
+     ╭─[typeck_if_comptime_written_types.ers:103:50]
+ 102 │         let computed_slice: usize = size_of(Bytes());
+ 103 │         let computed_reference: usize = size_of([Shared(); 13]);
      ·                                                  ────┬───
      ·                                                      ╰── `&u8` is a reference
- 103 │         let length: usize = size_of([u8; 3 / 0]);
+ 104 │         let length: usize = size_of([u8; 3 / 0]);
      ╰────
   help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
         and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
         T` or `*mut T`
 
-  in `generic(1)`, called at typeck_if_comptime_written_types.ers:115:5
+  in `generic(2)`, called at typeck_if_comptime_written_types.ers:119:5
 ty::division-by-zero
 
   × division by zero
-     ╭─[typeck_if_comptime_written_types.ers:103:46]
- 102 │         let computed_reference: usize = size_of([Shared(); 13]);
- 103 │         let length: usize = size_of([u8; 3 / 0]);
+     ╭─[typeck_if_comptime_written_types.ers:104:46]
+ 103 │         let computed_reference: usize = size_of([Shared(); 13]);
+ 104 │         let length: usize = size_of([u8; 3 / 0]);
      ·                                              ┬
      ·                                              ╰── this divisor is zero
- 104 │         // Computed from the arguments of each instance: it fails for one.
+ 105 │         // Computed from the arguments of the instance: it fails for the one
      ╰────
   help: at run time this would call the panic function (ADR 0007)
 
-  in `generic(1)`, called at typeck_if_comptime_written_types.ers:115:5
+  in `generic(2)`, called at typeck_if_comptime_written_types.ers:119:5
 ty::never-in-memory
 
   × `!` is not a type of memory
-     ╭─[typeck_if_comptime_written_types.ers:107:37]
- 106 │     } else {
- 107 │         let never: usize = size_of([!; 13]);
+     ╭─[typeck_if_comptime_written_types.ers:109:37]
+ 108 │     } else {
+ 109 │         let never: usize = size_of([!; 13]);
      ·                                     ┬
      ·                                     ╰── `!` as an array element
- 108 │         // Computed from the arguments of each instance: it fails for one.
+ 110 │         // Computed from the arguments of the instance: it fails for the one
      ╰────
   help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
         without data, use `()` (ADR 0034)
 
-  in `generic(1)`, called at typeck_if_comptime_written_types.ers:115:5
+  in `generic(1)`, called at typeck_if_comptime_written_types.ers:118:5
 ty::division-by-zero
 
   × division by zero
-     ╭─[typeck_if_comptime_written_types.ers:109:50]
- 108 │         // Computed from the arguments of each instance: it fails for one.
- 109 │         let own_length: usize = size_of([u8; 4 / (N - 1)]);
+     ╭─[typeck_if_comptime_written_types.ers:112:50]
+ 111 │         // that takes the branch.
+ 112 │         let own_length: usize = size_of([u8; 4 / (N - 1)]);
      ·                                                  ───┬───
      ·                                                     ╰── this divisor is zero
- 110 │     }
+ 113 │     }
      ╰────
   help: at run time this would call the panic function (ADR 0007)
 
-  in `generic(1)`, called at typeck_if_comptime_written_types.ers:115:5
+  in `generic(1)`, called at typeck_if_comptime_written_types.ers:118:5
 ty::never-in-memory
 
   × `!` is not a type of memory
-     ╭─[typeck_if_comptime_written_types.ers:111:33]
- 110 │     }
- 111 │     let after: usize = size_of([!; 14]);
+     ╭─[typeck_if_comptime_written_types.ers:114:33]
+ 113 │     }
+ 114 │     let after: usize = size_of([!; 14]);
      ·                                 ┬
      ·                                 ╰── `!` as an array element
- 112 │ }
+ 115 │ }
      ╰────
   help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
         without data, use `()` (ADR 0034)
 
-  in `generic(1)`, called at typeck_if_comptime_written_types.ers:115:5
+  in `generic(1)`, called at typeck_if_comptime_written_types.ers:118:5
 eval::assertion-failed
 
   × assertion failed
-     ╭─[typeck_if_comptime_written_types.ers:120:5]
- 104 │         // Computed from the arguments of each instance: it fails for one.
- 105 │         let failed: usize = size_of(FailingFor(N));
+     ╭─[typeck_if_comptime_written_types.ers:123:5]
+ 106 │         // that takes the branch.
+ 107 │         let failed: usize = size_of(FailingFor(N));
      ·                                     ──────┬──────┬
      ·                                           │      ╰── while evaluating this type
      ·                                           ╰── called here
- 106 │     } else {
- 107 │         let never: usize = size_of([!; 13]);
- 108 │         // Computed from the arguments of each instance: it fails for one.
- 109 │         let own_length: usize = size_of([u8; 4 / (N - 1)]);
- 110 │     }
- 111 │     let after: usize = size_of([!; 14]);
- 112 │ }
- 113 │ 
- 114 │ fn instances() {
- 115 │     generic(1);
- 116 │     generic(2);
- 117 │ }
- 118 │ 
- 119 │ fn FailingFor(comptime N: usize) -> type {
- 120 │     assert(N > 1);
-     ·     ──────┬──────
-     ·           ╰── assertion failed
- 121 │     u8
+ 108 │     } else {
+ 109 │         let never: usize = size_of([!; 13]);
+ 110 │         // Computed from the arguments of the instance: it fails for the one
+ 111 │         // that takes the branch.
+ 112 │         let own_length: usize = size_of([u8; 4 / (N - 1)]);
+ 113 │     }
+ 114 │     let after: usize = size_of([!; 14]);
+ 115 │ }
+ 116 │ 
+ 117 │ fn instances() {
+ 118 │     generic(1);
+ 119 │     generic(2);
+ 120 │ }
+ 121 │ 
+ 122 │ fn FailingFor(comptime N: usize) -> type {
+ 123 │     assert(N != 2);
+     ·     ───────┬──────
+     ·            ╰── assertion failed
+ 124 │     u8
      ╰────
   help: this code runs at compile time (ADR 0027)
 
-  in `FailingFor(1)`, called at typeck_if_comptime_written_types.ers:105:37
-  in `generic(1)`, called at typeck_if_comptime_written_types.ers:115:5
+  in `FailingFor(2)`, called at typeck_if_comptime_written_types.ers:107:37
+  in `generic(2)`, called at typeck_if_comptime_written_types.ers:119:5
 ty::never-in-memory
 
   × `!` is not a type of memory
-     ╭─[typeck_if_comptime_written_types.ers:125:33]
- 124 │ const SIZE: usize =
- 125 │     if comptime PICK { size_of([!; 21]) } else { size_of(Bytes()) };
+     ╭─[typeck_if_comptime_written_types.ers:128:33]
+ 127 │ const SIZE: usize =
+ 128 │     if comptime PICK { size_of([!; 21]) } else { size_of(Bytes()) };
      ·                                 ┬
      ·                                 ╰── `!` as an array element
- 126 │ 
+ 129 │ 
      ╰────
   help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
         without data, use `()` (ADR 0034)
-ty::unsized
-
-  × `[u8]` has no size known at compile time
-     ╭─[typeck_if_comptime_written_types.ers:125:58]
- 124 │ const SIZE: usize =
- 125 │     if comptime PICK { size_of([!; 21]) } else { size_of(Bytes()) };
-     ·                                                          ───┬───
-     ·                                                             ╰── `[u8]` as the operand of `size_of`
- 126 │ 
-     ╰────
-  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
-        `*const [T]` or `*mut [T]` (ADR 0031)
 ty::never-in-memory
 
   × `!` is not a type of memory
-     ╭─[typeck_if_comptime_written_types.ers:129:36]
- 128 │     if comptime PICK {
- 129 │         let size: usize = size_of([!; 22]);
+     ╭─[typeck_if_comptime_written_types.ers:132:36]
+ 131 │     if comptime PICK {
+ 132 │         let size: usize = size_of([!; 22]);
      ·                                    ┬
      ·                                    ╰── `!` as an array element
- 130 │         u8
+ 133 │         u8
      ╰────
   help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
         without data, use `()` (ADR 0034)
-ty::type-in-memory
-
-  × `type` is not a type of memory
-     ╭─[typeck_if_comptime_written_types.ers:132:42]
- 131 │     } else {
- 132 │         let size: usize = size_of(*const Meta());
-     ·                                          ───┬──
-     ·                                             ╰── `type` as the pointee of a pointer
- 133 │         u16
-     ╰────
-  help: a value of type `type` exists only while the program is compiled, so no field, element,
-        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
 ty::never-in-memory
 
   × `!` is not a type of memory
-     ╭─[typeck_if_comptime_written_types.ers:140:22]
- 139 │         data: [u8; if comptime PICK {
- 140 │             size_of([!; 23])
+     ╭─[typeck_if_comptime_written_types.ers:143:22]
+ 142 │         data: [u8; if comptime PICK {
+ 143 │             size_of([!; 23])
      ·                      ┬
      ·                      ╰── `!` as an array element
- 141 │         } else {
+ 144 │         } else {
      ╰────
   help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
         without data, use `()` (ADR 0034)
-ty::unsized
-
-  × `[u8]` has no size known at compile time
-     ╭─[typeck_if_comptime_written_types.ers:142:21]
- 141 │         } else {
- 142 │             size_of(Bytes())
-     ·                     ───┬───
-     ·                        ╰── `[u8]` as the operand of `size_of`
- 143 │         }],
-     ╰────
-  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
-        `*const [T]` or `*mut [T]` (ADR 0031)

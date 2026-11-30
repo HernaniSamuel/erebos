@@ -1,0 +1,62 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_if_comptime_endless_beside.ers
+---
+--- typeck ---
+fn show(2)() -> usize
+    expr 5 comptime param N 591..592: usize
+fn show(3)() -> usize
+    expr 5 comptime param N 591..592: usize
+fn plain() -> usize
+    let a: usize
+    let own: usize
+    let b: usize
+    expr 6 if comptime true 663..696: usize
+    expr 7 comptime 666..679: bool
+    expr 8 not 675..679: bool
+    expr 9 const OFF 676..679: bool
+    expr 10 int 1 682..683: usize
+    expr 13 call 717..770: usize
+    expr 14 block 722..769: usize
+    expr 15 int 3 749..750: usize
+    expr 16 local own 760..763: usize
+    expr 17 if comptime false 776..838: ()
+    expr 18 comptime 779..791: bool
+    expr 19 const OFF 788..791: bool
+    expr 23 binary + 843..848: usize
+    expr 24 local a 843..844: usize
+    expr 25 local b 847..848: usize
+fn generic(1)() -> usize
+    let a: usize
+    let own: usize
+    let b: usize
+    expr 26 if comptime true 912..946: usize
+    expr 27 comptime 915..929: bool
+    expr 28 binary > 924..929: bool
+    expr 29 comptime param N 924..925: usize
+    expr 30 int 0 928..929: usize
+    expr 31 int 1 932..933: usize
+    expr 34 call 967..1024: usize
+    expr 35 block 972..1023: usize
+    expr 36 binary + 999..1004: usize
+    expr 37 comptime param N 999..1000: usize
+    expr 38 int 1 1003..1004: usize
+    expr 39 local own 1014..1017: usize
+    expr 40 if comptime false 1030..1095: ()
+    expr 41 comptime 1033..1048: bool
+    expr 42 binary == 1042..1048: bool
+    expr 43 comptime param N 1042..1043: usize
+    expr 44 int 0 1047..1048: usize
+    expr 48 binary + 1100..1105: usize
+    expr 49 local a 1100..1101: usize
+    expr 50 local b 1104..1105: usize
+entry fn main() -> !
+    expr 51 call 1136..1143: usize
+    expr 52 call 1149..1159: usize
+    expr 53 int 1 1157..1158: usize
+    expr 54 loop 1165..1172: !
+panic fn on_panic() -> !
+    expr 55 loop 1203..1210: !
+comptime fn OFF() -> bool
+    expr 56 bool false 614..619: bool

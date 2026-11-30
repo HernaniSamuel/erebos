@@ -1,0 +1,1962 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_if_comptime_chains.ers
+---
+--- typeck ---
+fn down(0)() -> usize
+    expr 0 if comptime false 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 11 block 609..626: usize
+    expr 12 int 0 619..620: usize
+fn down(1)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(10)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(11)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(12)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(13)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(14)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(15)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(16)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(17)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(18)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(19)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(2)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(20)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(21)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(22)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(23)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(24)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(25)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(26)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(27)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(28)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(29)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(3)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(30)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(31)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(32)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(33)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(34)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(35)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(36)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(37)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(38)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(39)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(4)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(40)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(41)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(42)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(43)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(44)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(45)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(46)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(47)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(48)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(49)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(5)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(50)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(51)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(52)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(53)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(54)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(55)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(56)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(57)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(58)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(59)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(6)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(60)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(61)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(62)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(63)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(7)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(8)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn down(9)() -> usize
+    expr 0 if comptime true 554..626: usize
+    expr 1 comptime 557..571: bool
+    expr 2 binary > 566..571: bool
+    expr 3 comptime param N 566..567: usize
+    expr 4 int 0 570..571: usize
+    expr 5 binary + 582..597: usize
+    expr 6 int 1 582..583: usize
+    expr 7 call 586..597: usize
+    expr 8 binary - 591..596: usize
+    expr 9 comptime param N 591..592: usize
+    expr 10 int 1 595..596: usize
+fn Next(0)() -> type
+    expr 13 if comptime true 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 18 type u8 700..702: type
+fn Next(1)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(10)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(11)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(12)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(13)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(14)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(15)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(16)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(17)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(18)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(19)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(2)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(20)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(21)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(22)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(23)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(24)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(25)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(26)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(27)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(28)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(29)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(3)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(30)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(31)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(4)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(5)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(6)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(7)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(8)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn Next(9)() -> type
+    expr 13 if comptime false 671..741: type
+    expr 14 comptime 674..689: bool
+    expr 15 binary == 683..689: bool
+    expr 16 comptime param N 683..684: usize
+    expr 17 int 0 688..689: usize
+    expr 19 block 714..741: type
+    expr 20 call 724..735: type
+    expr 21 binary - 729..734: usize
+    expr 22 comptime param N 729..730: usize
+    expr 23 int 1 733..734: usize
+fn List(0)() -> type
+    expr 24 made type 786..848: type
+fn List(1)() -> type
+    expr 24 made type 786..848: type
+fn List(10)() -> type
+    expr 24 made type 786..848: type
+fn List(11)() -> type
+    expr 24 made type 786..848: type
+fn List(12)() -> type
+    expr 24 made type 786..848: type
+fn List(13)() -> type
+    expr 24 made type 786..848: type
+fn List(14)() -> type
+    expr 24 made type 786..848: type
+fn List(15)() -> type
+    expr 24 made type 786..848: type
+fn List(16)() -> type
+    expr 24 made type 786..848: type
+fn List(17)() -> type
+    expr 24 made type 786..848: type
+fn List(18)() -> type
+    expr 24 made type 786..848: type
+fn List(19)() -> type
+    expr 24 made type 786..848: type
+fn List(2)() -> type
+    expr 24 made type 786..848: type
+fn List(20)() -> type
+    expr 24 made type 786..848: type
+fn List(21)() -> type
+    expr 24 made type 786..848: type
+fn List(22)() -> type
+    expr 24 made type 786..848: type
+fn List(23)() -> type
+    expr 24 made type 786..848: type
+fn List(24)() -> type
+    expr 24 made type 786..848: type
+fn List(25)() -> type
+    expr 24 made type 786..848: type
+fn List(26)() -> type
+    expr 24 made type 786..848: type
+fn List(27)() -> type
+    expr 24 made type 786..848: type
+fn List(28)() -> type
+    expr 24 made type 786..848: type
+fn List(29)() -> type
+    expr 24 made type 786..848: type
+fn List(3)() -> type
+    expr 24 made type 786..848: type
+fn List(30)() -> type
+    expr 24 made type 786..848: type
+fn List(31)() -> type
+    expr 24 made type 786..848: type
+fn List(4)() -> type
+    expr 24 made type 786..848: type
+fn List(5)() -> type
+    expr 24 made type 786..848: type
+fn List(6)() -> type
+    expr 24 made type 786..848: type
+fn List(7)() -> type
+    expr 24 made type 786..848: type
+fn List(8)() -> type
+    expr 24 made type 786..848: type
+fn List(9)() -> type
+    expr 24 made type 786..848: type
+struct List(0) { n: usize at 0, next: *const u8 at 4 } size 8, align 4
+struct List(1) { n: usize at 0, next: *const List(0) at 4 } size 8, align 4
+struct List(10) { n: usize at 0, next: *const List(9) at 4 } size 8, align 4
+struct List(11) { n: usize at 0, next: *const List(10) at 4 } size 8, align 4
+struct List(12) { n: usize at 0, next: *const List(11) at 4 } size 8, align 4
+struct List(13) { n: usize at 0, next: *const List(12) at 4 } size 8, align 4
+struct List(14) { n: usize at 0, next: *const List(13) at 4 } size 8, align 4
+struct List(15) { n: usize at 0, next: *const List(14) at 4 } size 8, align 4
+struct List(16) { n: usize at 0, next: *const List(15) at 4 } size 8, align 4
+struct List(17) { n: usize at 0, next: *const List(16) at 4 } size 8, align 4
+struct List(18) { n: usize at 0, next: *const List(17) at 4 } size 8, align 4
+struct List(19) { n: usize at 0, next: *const List(18) at 4 } size 8, align 4
+struct List(2) { n: usize at 0, next: *const List(1) at 4 } size 8, align 4
+struct List(20) { n: usize at 0, next: *const List(19) at 4 } size 8, align 4
+struct List(21) { n: usize at 0, next: *const List(20) at 4 } size 8, align 4
+struct List(22) { n: usize at 0, next: *const List(21) at 4 } size 8, align 4
+struct List(23) { n: usize at 0, next: *const List(22) at 4 } size 8, align 4
+struct List(24) { n: usize at 0, next: *const List(23) at 4 } size 8, align 4
+struct List(25) { n: usize at 0, next: *const List(24) at 4 } size 8, align 4
+struct List(26) { n: usize at 0, next: *const List(25) at 4 } size 8, align 4
+struct List(27) { n: usize at 0, next: *const List(26) at 4 } size 8, align 4
+struct List(28) { n: usize at 0, next: *const List(27) at 4 } size 8, align 4
+struct List(29) { n: usize at 0, next: *const List(28) at 4 } size 8, align 4
+struct List(3) { n: usize at 0, next: *const List(2) at 4 } size 8, align 4
+struct List(30) { n: usize at 0, next: *const List(29) at 4 } size 8, align 4
+struct List(31) { n: usize at 0, next: *const List(30) at 4 } size 8, align 4
+struct List(4) { n: usize at 0, next: *const List(3) at 4 } size 8, align 4
+struct List(5) { n: usize at 0, next: *const List(4) at 4 } size 8, align 4
+struct List(6) { n: usize at 0, next: *const List(5) at 4 } size 8, align 4
+struct List(7) { n: usize at 0, next: *const List(6) at 4 } size 8, align 4
+struct List(8) { n: usize at 0, next: *const List(7) at 4 } size 8, align 4
+struct List(9) { n: usize at 0, next: *const List(8) at 4 } size 8, align 4
+fn Inner(0)() -> type
+    expr 27 if comptime true 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 32 type u8 963..965: type
+fn Inner(1)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(10)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(11)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(12)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(13)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(14)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(15)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(16)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(17)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(18)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(19)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(2)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(20)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(21)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(22)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(23)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(24)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(25)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(26)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(27)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(28)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(29)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(3)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(30)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(31)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(4)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(5)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(6)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(7)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(8)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Inner(9)() -> type
+    expr 27 if comptime false 934..1006: type
+    expr 28 comptime 937..952: bool
+    expr 29 binary == 946..952: bool
+    expr 30 comptime param N 946..947: usize
+    expr 31 int 0 951..952: usize
+    expr 33 block 977..1006: type
+    expr 34 call 987..1000: type
+    expr 35 binary - 994..999: usize
+    expr 36 comptime param N 994..995: usize
+    expr 37 int 1 998..999: usize
+fn Padded(0)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(1)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(10)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(11)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(12)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(13)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(14)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(15)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(16)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(17)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(18)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(19)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(2)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(20)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(21)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(22)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(23)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(24)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(25)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(26)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(27)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(28)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(29)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(3)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(30)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(31)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(4)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(5)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(6)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(7)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(8)() -> type
+    expr 38 made type 1053..1120: type
+fn Padded(9)() -> type
+    expr 38 made type 1053..1120: type
+struct Padded(0) { n: u8 at 0, pad: [u8; 1] at 1 } size 2, align 1
+struct Padded(1) { n: u8 at 0, pad: [u8; 2] at 1 } size 3, align 1
+struct Padded(10) { n: u8 at 0, pad: [u8; 11] at 1 } size 12, align 1
+struct Padded(11) { n: u8 at 0, pad: [u8; 12] at 1 } size 13, align 1
+struct Padded(12) { n: u8 at 0, pad: [u8; 13] at 1 } size 14, align 1
+struct Padded(13) { n: u8 at 0, pad: [u8; 14] at 1 } size 15, align 1
+struct Padded(14) { n: u8 at 0, pad: [u8; 15] at 1 } size 16, align 1
+struct Padded(15) { n: u8 at 0, pad: [u8; 16] at 1 } size 17, align 1
+struct Padded(16) { n: u8 at 0, pad: [u8; 17] at 1 } size 18, align 1
+struct Padded(17) { n: u8 at 0, pad: [u8; 18] at 1 } size 19, align 1
+struct Padded(18) { n: u8 at 0, pad: [u8; 19] at 1 } size 20, align 1
+struct Padded(19) { n: u8 at 0, pad: [u8; 20] at 1 } size 21, align 1
+struct Padded(2) { n: u8 at 0, pad: [u8; 3] at 1 } size 4, align 1
+struct Padded(20) { n: u8 at 0, pad: [u8; 21] at 1 } size 22, align 1
+struct Padded(21) { n: u8 at 0, pad: [u8; 22] at 1 } size 23, align 1
+struct Padded(22) { n: u8 at 0, pad: [u8; 23] at 1 } size 24, align 1
+struct Padded(23) { n: u8 at 0, pad: [u8; 24] at 1 } size 25, align 1
+struct Padded(24) { n: u8 at 0, pad: [u8; 25] at 1 } size 26, align 1
+struct Padded(25) { n: u8 at 0, pad: [u8; 26] at 1 } size 27, align 1
+struct Padded(26) { n: u8 at 0, pad: [u8; 27] at 1 } size 28, align 1
+struct Padded(27) { n: u8 at 0, pad: [u8; 28] at 1 } size 29, align 1
+struct Padded(28) { n: u8 at 0, pad: [u8; 29] at 1 } size 30, align 1
+struct Padded(29) { n: u8 at 0, pad: [u8; 30] at 1 } size 31, align 1
+struct Padded(3) { n: u8 at 0, pad: [u8; 4] at 1 } size 5, align 1
+struct Padded(30) { n: u8 at 0, pad: [u8; 31] at 1 } size 32, align 1
+struct Padded(31) { n: u8 at 0, pad: [u8; 32] at 1 } size 33, align 1
+struct Padded(4) { n: u8 at 0, pad: [u8; 5] at 1 } size 6, align 1
+struct Padded(5) { n: u8 at 0, pad: [u8; 6] at 1 } size 7, align 1
+struct Padded(6) { n: u8 at 0, pad: [u8; 7] at 1 } size 8, align 1
+struct Padded(7) { n: u8 at 0, pad: [u8; 8] at 1 } size 9, align 1
+struct Padded(8) { n: u8 at 0, pad: [u8; 9] at 1 } size 10, align 1
+struct Padded(9) { n: u8 at 0, pad: [u8; 10] at 1 } size 11, align 1
+fn first(false)(n: u32) -> u32
+    expr 42 if comptime false 1218..1292: u32
+    expr 43 comptime 1221..1233: bool
+    expr 44 comptime param ODD 1230..1233: bool
+    expr 51 block 1275..1292: u32
+    expr 52 local n 1285..1286: u32
+fn first(true)(n: u32) -> u32
+    expr 42 if comptime true 1218..1292: u32
+    expr 43 comptime 1221..1233: bool
+    expr 44 comptime param ODD 1230..1233: bool
+    expr 45 binary + 1244..1263: u32
+    expr 46 call 1244..1259: u32
+    expr 47 not 1251..1255: bool
+    expr 48 comptime param ODD 1252..1255: bool
+    expr 49 local n 1257..1258: u32
+    expr 50 int 1 1262..1263: u32
+fn second(false)(n: u32) -> u32
+    expr 53 if comptime false 1347..1419: u32
+    expr 54 comptime 1350..1362: bool
+    expr 55 comptime param ODD 1359..1362: bool
+    expr 57 block 1386..1419: u32
+    expr 58 binary + 1396..1413: u32
+    expr 59 call 1396..1409: u32
+    expr 60 comptime param ODD 1402..1405: bool
+    expr 61 local n 1407..1408: u32
+    expr 62 int 2 1412..1413: u32
+entry fn main() -> !
+    expr 63 call 1450..1458: usize
+    expr 64 int 63 1455..1457: usize
+    expr 65 call 1464..1478: u32
+    expr 66 bool true 1470..1474: bool
+    expr 67 int 0 1476..1477: u32
+    expr 68 call 1484..1500: u32
+    expr 69 bool false 1491..1496: bool
+    expr 70 int 0 1498..1499: u32
+    expr 71 loop 1506..1513: !
+panic fn on_panic() -> !
+    expr 72 loop 1544..1551: !
+comptime fn LIST() -> usize
+    expr 73 size_of(_) 872..889: usize
+comptime fn PADDED() -> usize
+    expr 76 size_of(_) 1146..1165: usize
+comptime fn type(0)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(1)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(10)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(11)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(12)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(13)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(14)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(15)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(16)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(17)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(18)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(19)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(2)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(20)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(21)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(22)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(23)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(24)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(25)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(26)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(27)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(28)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(29)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(3)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(30)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(31)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(4)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(5)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(6)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(7)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(8)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(9)() -> type
+    expr 26 call 834..841: type
+    expr 25 comptime param N 839..840: usize
+comptime fn type(0)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(1)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(10)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(11)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(12)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(13)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(14)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(15)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(16)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(17)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(18)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(19)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(2)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(20)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(21)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(22)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(23)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(24)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(25)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(26)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(27)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(28)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(29)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(3)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(30)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(31)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(4)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(5)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(6)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(7)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(8)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn type(9)() -> type
+    expr 41 call 1103..1111: type
+    expr 40 comptime param N 1109..1110: usize
+comptime fn length(0)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(1)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(10)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(11)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(12)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(13)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(14)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(15)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(16)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(17)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(18)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(19)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(2)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(20)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(21)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(22)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(23)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(24)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(25)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(26)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(27)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(28)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(29)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(3)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(30)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(31)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(4)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(5)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(6)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(7)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(8)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn length(9)() -> usize
+    expr 39 size_of(_) 1095..1112: usize
+comptime fn type() -> type
+    expr 75 call 880..888: type
+    expr 74 int 31 885..887: usize
+comptime fn type() -> type
+    expr 78 call 1154..1164: type
+    expr 77 int 31 1161..1163: usize

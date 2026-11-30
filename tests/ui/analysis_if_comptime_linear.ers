@@ -1,0 +1,31 @@
+// emit: mir
+// A linear value that is ended only in a branch not taken is not ended: the
+// instance that does not take the branch is rejected, and the one that does is
+// not, as is a function that is not generic (ADR 0101, 0143).
+#[linear]
+struct Token {
+    n: u32,
+}
+
+fn finish(comptime END: bool, t: Token) {
+    if comptime END {
+        end(t);
+    }
+}
+
+const ENDS: bool = false;
+
+fn plain(t: Token) {
+    if comptime ENDS {
+        end(t);
+    }
+}
+
+entry fn main() -> ! {
+    finish(true, Token { n: 1 });
+    finish(false, Token { n: 2 });
+    plain(Token { n: 3 });
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

@@ -223,14 +223,9 @@ impl Checker<'_, '_> {
     /// end of `check_all` (`no_instance_is_reported`).
     fn comptime_argument(&mut self, f: &Fn, arg: &Expr, declared: Ty) -> Option<InstanceArg> {
         self.q.tables[self.instance].comptime_args.insert(arg.id);
-        let (reports, elsewhere) = (self.q.diags.len(), self.elsewhere);
         self.comptime_depth += 1;
-        let ty = self.check(f, arg, Some(declared));
+        let (ty, failed) = self.check_to_evaluate(f, arg, declared);
         self.comptime_depth -= 1;
-        // As for a body (`check_instance`): what its check reports fails it,
-        // but for the errors of the constants of its patterns. The MIR of code
-        // with an error may be invalid, with every type known.
-        let failed = self.q.diags.len() - reports > self.elsewhere - elsewhere;
         let runtime = self.require_comptime(f, arg);
         // With no type to give it a value, as after an error, it is only
         // checked.
@@ -245,6 +240,21 @@ impl Checker<'_, '_> {
             return None;
         }
         value
+    }
+
+    /// Checks `expr` against `expected` where it is evaluated while the body
+    /// around it is still being checked: the argument of a `comptime`
+    /// parameter and the condition of an `if comptime` (ADR 0126, 0143).
+    /// Returns its type, and whether its check failed, in which case it is not
+    /// evaluated.
+    pub(super) fn check_to_evaluate(&mut self, f: &Fn, expr: &Expr, expected: Ty) -> (Ty, bool) {
+        let (reports, elsewhere) = (self.q.diags.len(), self.elsewhere);
+        let ty = self.check(f, expr, Some(expected));
+        // As for a body (`check_instance`): what its check reports fails it,
+        // but for the errors of the constants of its patterns. The MIR of code
+        // with an error may be invalid, with every type known.
+        let failed = self.q.diags.len() - reports > self.elsewhere - elsewhere;
+        (ty, failed)
     }
 
     /// Reports each use in `arg` of something only known at run time:

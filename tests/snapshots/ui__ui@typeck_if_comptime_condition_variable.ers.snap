@@ -1,0 +1,28 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_if_comptime_condition_variable.ers
+---
+--- errors ---
+ty::not-comptime
+
+  × `running` is only known at run time
+   ╭─[typeck_if_comptime_condition_variable.ers:6:17]
+ 5 │ fn plain(running: bool) -> u32 {
+ 6 │     if comptime running {
+   ·                 ───┬───
+   ·                    ╰── a variable of the running program, used at compile time
+ 7 │         let silent: bool = 1;
+   ╰────
+  help: compile-time code can use constants, literals and function calls (ADR 0029)
+ty::not-comptime
+
+  × `running` is only known at run time
+    ╭─[typeck_if_comptime_condition_variable.ers:15:17]
+ 14 │ fn generic(comptime N: usize, running: usize) -> u32 {
+ 15 │     if comptime running == N {
+    ·                 ───┬───
+    ·                    ╰── a variable of the running program, used at compile time
+ 16 │         let silent: bool = 1;
+    ╰────
+  help: compile-time code can use constants, literals and function calls (ADR 0029)

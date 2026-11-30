@@ -87,21 +87,21 @@ pub fn report_computed_uses_in(q: &mut Queries, generic: FnId, reach: ReportScop
 /// What lowering recorded over the types written in the members of the made
 /// type `made` (ADR 0129), reported when its instance computes them, with the
 /// `comptime` parameters bound: the reports of a function's written types
-/// (ADR 0126), over the members alone.
+/// (ADR 0126), over the members alone, but for what is in their branches
+/// (`report_member_branches`).
 pub fn report_member_types(q: &mut Queries, made: MadeTypeId) {
     report_types_of(q, ReportScope::Members(made));
 }
 
-/// What lowering recorded over the types written in each branch of the
-/// `if comptime`s in the body of `function`, which the reports on the code
-/// around them leave out (ADR 0143): reported when the body is checked, for
-/// both branches of each `if`. A branch in the members of a made type is not
-/// among them: `report_member_types` takes what is in it
-/// (`Queries::reaches`).
-pub(super) fn report_comptime_branches(q: &mut Queries, function: FnId) {
+/// [`report_member_types`] for what is written in the branches of the `if
+/// comptime`s in the members of `made` that the instance in context takes,
+/// asked once every body that computes a part of the members is checked, so
+/// that each has recorded what it takes (ADR 0143). A body there that nothing
+/// checks takes no branch.
+pub fn report_member_branches(q: &mut Queries, made: MadeTypeId) {
     let hir = q.hir;
     for branch in &hir.comptime_branches {
-        if branch.fn_id == function {
+        if q.made_members_at(branch.span) == Some(made) && q.in_checked_code(branch.span) {
             report_types_of(q, ReportScope::Branch(branch.span));
         }
     }
@@ -109,8 +109,9 @@ pub(super) fn report_comptime_branches(q: &mut Queries, function: FnId) {
 
 /// Every report that lowering records over the written types that `reach`
 /// takes, those on the types computed there among them, which computes them:
-/// in the order `check_all` makes them.
-fn report_types_of(q: &mut Queries, reach: ReportScope) {
+/// in the order `check_all` makes them. The check of a body asks it for each
+/// branch it takes (`Checker::if_comptime`).
+pub(super) fn report_types_of(q: &mut Queries, reach: ReportScope) {
     let hir = q.hir;
     super::report_never_in_memory(q, reach);
     report_types_in_memory(q, reach);

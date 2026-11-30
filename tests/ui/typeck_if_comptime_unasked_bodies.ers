@@ -1,0 +1,57 @@
+// emit: typeck
+// A body written in a branch that is taken, such as a length, is checked as
+// any other body of a function that is not generic is, used or not, and its
+// `comptime` expressions are evaluated: here nothing asks for these lengths,
+// since each is in an array of `!`, which no type keeps. One of them is in a
+// branch inside another, which says that it is taken only once it is checked.
+// The same bodies in a branch that is not taken are not checked (ADR 0143).
+const ON: bool = true;
+
+fn taken() {
+    if comptime ON {
+        let plain: usize = size_of([!; {
+            let wrong: bool = 1;
+            1
+        }]);
+        let nested: usize = size_of([!; if comptime ON {
+            size_of([!; {
+                let wrong: bool = 2;
+                2
+            }])
+        } else {
+            0
+        }]);
+        let evaluated: usize = size_of([!; {
+            comptime {
+                assert(false);
+            };
+            3
+        }]);
+    }
+}
+
+fn not_taken() {
+    if comptime !ON {
+        let plain: usize = size_of([!; {
+            let silent: bool = 1;
+            1
+        }]);
+        let nested: usize = size_of([!; if comptime ON {
+            size_of([!; {
+                let silent: bool = 2;
+                2
+            }])
+        } else {
+            0
+        }]);
+        let evaluated: usize = size_of([!; {
+            comptime {
+                assert(false);
+            };
+            3
+        }]);
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

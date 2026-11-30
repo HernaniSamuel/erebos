@@ -1,0 +1,77 @@
+// emit: typeck
+// A condition that fails, in its check or in its evaluation, or that needs the
+// check of its own body: no branch is checked, the `if` has no type, and the
+// one report is what made it fail (ADR 0143). Every branch here would be an
+// error, as would the value of each `if`, and one `if` without `else` is where
+// a value is expected.
+fn fails() -> bool {
+    assert(false);
+    true
+}
+
+fn byte() -> u8 {
+    3
+}
+
+// Not a `bool`.
+fn not_a_bool() -> u32 {
+    let a: u32 = if comptime byte() {
+        let silent: bool = 1;
+        true
+    } else {
+        false
+    };
+    a
+}
+
+const ONE: u32 = 1;
+
+// Evaluating it fails.
+fn failed() -> u32 {
+    let a: u32 = if comptime fails() {
+        let silent: bool = 1;
+        true
+    } else {
+        false
+    };
+    let b: u32 = if comptime ONE / 0 == 0 {
+        true
+    };
+    if comptime ONE % 0 == 0 {
+        silent()
+    } else {
+        let silent: [u8; 2 / 0] = 0;
+    }
+    a + b
+}
+
+fn silent() -> u32 {
+    0
+}
+
+// It needs the check of its own body, in a function that is not generic and in
+// an instance.
+fn own() -> bool {
+    if comptime own() {
+        let silent: bool = 1;
+        true
+    } else {
+        false
+    }
+}
+
+fn own_instance(comptime N: usize) -> bool {
+    if comptime own_instance(N) {
+        let silent: bool = 1;
+        true
+    } else {
+        false
+    }
+}
+
+entry fn main() -> ! {
+    own_instance(1);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

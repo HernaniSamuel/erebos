@@ -68,7 +68,9 @@ impl Queries<'_> {
     /// (ADR 0126, "Dumps and the order of bodies"): the functions in the
     /// order of HIR, and after each its instances with arguments, sorted by
     /// symbol. A generic function has no instance without arguments, so its
-    /// instances take its place.
+    /// instances take its place. The own instance of a body written in a
+    /// branch of an `if comptime` that is not taken is not among them: that
+    /// body has no MIR (ADR 0143). Asked once every body is checked.
     pub(super) fn canonical_order(&self) -> Vec<InstanceId> {
         let mut with_args: Vec<Vec<(String, InstanceId)>> = vec![Vec::new(); self.hir.fns.len()];
         for (index, instance) in self.fn_instances.iter().enumerate() {
@@ -80,7 +82,7 @@ impl Queries<'_> {
         let mut order = Vec::with_capacity(self.fn_instances.len());
         for (index, mut instances) in with_args.into_iter().enumerate() {
             let own = self.own_instances[index];
-            if own.0 != u32::MAX {
+            if own.0 != u32::MAX && self.in_checked_code(self.hir.fns[index].span) {
                 order.push(own);
             }
             instances.sort();
@@ -97,6 +99,21 @@ impl Queries<'_> {
             .map(|branch| branch.span)
             .filter(|&branch| contains(branch, span))
             .min_by_key(|branch| branch.hi - branch.lo)
+    }
+
+    /// Whether the code at `span` is in the code that was checked (ADR 0143):
+    /// every branch of an `if comptime` that holds it is the one its `if`
+    /// takes, as the check of the body that holds the `if` recorded it. A body
+    /// that was not checked takes none. For a body that is part of a generic
+    /// function, the instance asked is that of the context.
+    pub fn in_checked_code(&self, span: Span) -> bool {
+        (self.hir.comptime_branches.iter())
+            .filter(|branch| contains(branch.span, span))
+            .all(|branch| {
+                self.known_body_key(branch.fn_id).is_some_and(|id| {
+                    self.tables[id].taken().condition(branch.if_id) == Some(Some(branch.value))
+                })
+            })
     }
 
     /// Whether a report that lowering recorded at `span` is made in the
@@ -116,12 +133,8 @@ impl Queries<'_> {
         }
         // What is written in a branch is the branch's alone (ADR 0143). A
         // function or a made type that holds `span` holds the branch too
-        // (`Hir::comptime_branches`), so the branch is the innermost. But a
-        // branch written in the members of a made type is part of them: what
-        // is in it is reported with them, if the type is made.
-        if let Some(branch) = branch
-            && self.made_members_at(branch).is_none()
-        {
+        // (`Hir::comptime_branches`), so the branch is the innermost.
+        if let Some(branch) = branch {
             return reach == ReportScope::Branch(branch);
         }
         // What a function of a made type writes in its attributes is outside

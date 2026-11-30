@@ -1,0 +1,74 @@
+// emit: typeck
+// A branch not taken stops a chain of instances, and the limits are what they
+// were (ADR 0143). `down(63)` is the longest accepted from here: `down(0)` is
+// at depth 64. A type function holds a finite chain of its own types, through
+// a pointer or through a length, of which each item is two levels deep,
+// `List` and `Next`: 31 is the longest. And two instances of one function may
+// call each other without a cycle. `typeck_if_comptime_chains_too_deep.ers`
+// has each chain one longer.
+fn down(comptime N: usize) -> usize {
+    if comptime N > 0 {
+        1 + down(N - 1)
+    } else {
+        0
+    }
+}
+
+fn Next(comptime N: usize) -> type {
+    if comptime N == 0 {
+        u8
+    } else {
+        List(N - 1)
+    }
+}
+
+fn List(comptime N: usize) -> type {
+    struct {
+        n: usize,
+        next: *const Next(N),
+    }
+}
+
+const LIST: usize = size_of(List(31));
+
+fn Inner(comptime N: usize) -> type {
+    if comptime N == 0 {
+        u8
+    } else {
+        Padded(N - 1)
+    }
+}
+
+fn Padded(comptime N: usize) -> type {
+    struct {
+        n: u8,
+        pad: [u8; size_of(Inner(N))],
+    }
+}
+
+const PADDED: usize = size_of(Padded(31));
+
+fn first(comptime ODD: bool, n: u32) -> u32 {
+    if comptime ODD {
+        second(!ODD, n) + 1
+    } else {
+        n
+    }
+}
+
+fn second(comptime ODD: bool, n: u32) -> u32 {
+    if comptime ODD {
+        n
+    } else {
+        first(ODD, n) + 2
+    }
+}
+
+entry fn main() -> ! {
+    down(63);
+    first(true, 0);
+    second(false, 0);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

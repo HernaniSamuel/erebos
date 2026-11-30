@@ -1,7 +1,8 @@
 // emit: typeck
 // The types of `typeck_if_comptime_member_branch_unmade.ers`, made: what is
-// written in the branches in their members is reported, once each, a type
-// made twice or with two arguments among them (ADR 0129, 0143).
+// written in the branches taken in their members is reported, once each, a
+// type made twice or with two arguments among them, and nothing of what is in
+// the branches not taken (ADR 0129, 0143).
 const PICK: bool = true;
 
 #[linear]
@@ -40,11 +41,44 @@ fn Generic(comptime N: usize) -> type {
     }
 }
 
+// In what is computed after the types of the fields: the condition of
+// `#[copy]`, the argument of `#[align]` and the value of a variant, in makers
+// with a `comptime` parameter, whose bodies the members alone have checked.
+fn Marked(comptime N: usize) -> type {
+    #[copy(if comptime N > 0 {
+        let size: usize = size_of([type; 4]);
+        false
+    } else {
+        true
+    })]
+    #[align(if comptime N > 0 {
+        let size: usize = size_of([type; 5]);
+        4
+    } else {
+        let size: usize = size_of([type; 6]);
+        1
+    })]
+    struct { a: u8 }
+}
+
+fn Valued(comptime N: usize) -> type {
+    enum: u8 {
+        One = if comptime N > 0 {
+            let size: usize = size_of([type; 7]);
+            1
+        } else {
+            2
+        },
+    }
+}
+
 const A: usize = size_of(Written());
 const B: usize = size_of(Written());
 const C: usize = size_of(Numbered());
 const D: usize = size_of(Generic(1));
 const E: usize = size_of(Generic(2));
+const F: usize = size_of(Marked(1));
+const G: usize = size_of(Valued(1));
 
 entry fn main() -> ! { loop {} }
 panic fn on_panic() -> ! { loop {} }

@@ -1,0 +1,26 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_if_comptime_not_taken_name.ers
+---
+--- errors ---
+resolve::unknown-function
+
+  × cannot find function `missing_plain`
+    ╭─[typeck_if_comptime_not_taken_name.ers:34:9]
+ 33 │         // A name that nothing declares.
+ 34 │         missing_plain();
+    ·         ──────┬──────
+    ·               ╰── not found
+ 35 │         // A type error and a mismatched value.
+    ╰────
+resolve::unknown-function
+
+  × cannot find function `missing_generic`
+    ╭─[typeck_if_comptime_not_taken_name.ers:77:9]
+ 76 │     let kept: u32 = if comptime N > 1 {
+ 77 │         missing_generic();
+    ·         ───────┬───────
+    ·                ╰── not found
+ 78 │         let bad: u32 = 1 + true;
+    ╰────

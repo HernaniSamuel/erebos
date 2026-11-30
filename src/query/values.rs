@@ -373,6 +373,25 @@ impl Queries<'_> {
         value
     }
 
+    /// `comptime_value` of `expr`, which type checking asks for while it
+    /// still checks the body around it: the argument of a `comptime` parameter
+    /// and the condition of an `if comptime`, whose own check passed. `None`
+    /// too if what building it needs is missing, whose error is reported by
+    /// the end of `check_all` if it was not yet.
+    pub fn value_while_checking(
+        &mut self,
+        instance: InstanceId,
+        expr: &hir::Expr,
+    ) -> Option<ConstValue> {
+        // The code around it is still being checked, so nothing has asked
+        // what building it needs: a type that failed, or that a rule on a type
+        // as written rejects, cannot be built.
+        if self.in_instance(instance, |q| q.expr_needs_missing_layout(instance, expr)) {
+            return None;
+        }
+        self.comptime_value(instance, expr)
+    }
+
     /// The value of the argument `expr` of a `comptime` parameter of type
     /// `declared` in instance `instance` (ADR 0126), evaluated where the call
     /// is written; `None` if it failed, which was reported, if it was refused
@@ -387,13 +406,7 @@ impl Queries<'_> {
         expr: &hir::Expr,
         declared: hir::Ty,
     ) -> Option<InstanceArg> {
-        // The code around the argument is still being checked, so nothing
-        // has asked what building the argument needs: a type that failed, or
-        // that a rule on a type as written rejects, cannot be built.
-        if self.in_instance(instance, |q| q.expr_needs_missing_layout(instance, expr)) {
-            return None;
-        }
-        let value = self.comptime_value(instance, expr)?;
+        let value = self.value_while_checking(instance, expr)?;
         match declared {
             hir::Ty::Type => {
                 let number = value.int(TYPE_BYTES);

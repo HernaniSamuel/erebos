@@ -1,0 +1,107 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_if_comptime_types_errors.ers
+---
+--- errors ---
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_if_comptime_types_errors.ers:13:37]
+ 12 │ fn mismatched() -> u32 {
+ 13 │     let a: u32 = if comptime PICK { true } else { 1 };
+    ·                                     ──┬─
+    ·                                       ╰── expected `u32`, found `bool`
+ 14 │     let b: u32 = if comptime !PICK { 1 } else { true };
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_if_comptime_types_errors.ers:14:49]
+ 13 │     let a: u32 = if comptime PICK { true } else { 1 };
+ 14 │     let b: u32 = if comptime !PICK { 1 } else { true };
+    ·                                                 ──┬─
+    ·                                                   ╰── expected `u32`, found `bool`
+ 15 │     a + b
+    ╰────
+ty::if-without-else
+
+  × `if` without `else` has no `u32` value
+    ╭─[typeck_if_comptime_types_errors.ers:19:18]
+ 18 │ fn taken_without_else() -> u32 {
+ 19 │     let a: u32 = if comptime PICK { 5 };
+    ·                  ───────────┬──────────
+    ·                             ╰── expected `u32`
+ 20 │     a
+    ╰────
+  help: add an `else` branch for when the condition is false
+ty::if-without-else
+
+  × `if` without `else` has no `u32` value
+    ╭─[typeck_if_comptime_types_errors.ers:24:18]
+ 23 │ fn not_taken_without_else() -> u32 {
+ 24 │     let a: u32 = if comptime !PICK { 5 };
+    ·                  ───────────┬───────────
+    ·                             ╰── expected `u32`
+ 25 │     a
+    ╰────
+  help: add an `else` branch for when the condition is false
+ty::if-without-else
+
+  × `if` without `else` has no `u32` value
+    ╭─[typeck_if_comptime_types_errors.ers:30:18]
+ 29 │     fn taken_without_else_with_an_error() -> u32 {
+ 30 │ ╭─▶     let a: u32 = if comptime PICK {
+ 31 │ │           let b: bool = 1;
+ 32 │ │           5
+ 33 │ ├─▶     };
+    · ╰──── expected `u32`
+ 34 │         a
+    ╰────
+  help: add an `else` branch for when the condition is false
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_if_comptime_types_errors.ers:31:23]
+ 30 │     let a: u32 = if comptime PICK {
+ 31 │         let b: bool = 1;
+    ·                       ┬
+    ·                       ╰── expected `bool`, found an integer
+ 32 │         5
+    ╰────
+ty::if-without-else
+
+  × `if` without `else` has no `!` value
+    ╭─[typeck_if_comptime_types_errors.ers:38:5]
+ 37 │     fn ends() -> ! {
+ 38 │ ╭─▶     if comptime PICK {
+ 39 │ │           loop {}
+ 40 │ ├─▶     }
+    · ╰──── expected `!`
+ 41 │     }
+    ╰────
+  help: add an `else` branch for when the condition is false
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_if_comptime_types_errors.ers:47:20]
+ 46 │     }
+ 47 │     let bad: u32 = true;
+    ·                    ──┬─
+    ·                      ╰── expected `u32`, found `bool`
+ 48 │     bad
+    ╰────
+
+  in `after(u8)`, called at typeck_if_comptime_types_errors.ers:61:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_if_comptime_types_errors.ers:53:26]
+ 52 │     if comptime N == 2 {
+ 53 │         let wrong: u32 = N == 2;
+    ·                          ───┬──
+    ·                             ╰── expected `u32`, found `bool`
+ 54 │         wrong
+    ╰────
+
+  in `only_one(2)`, called at typeck_if_comptime_types_errors.ers:63:5

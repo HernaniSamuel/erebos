@@ -1841,6 +1841,9 @@ struct Block {
     /// Its header (`if`, `while`, `match`) may name a value known at compile
     /// time, so that its code may never run and is not checked.
     maybe_unchecked: bool,
+    /// It is a block of an `if comptime` or of one of its `else`s, or its
+    /// condition: a branch that is not taken is not checked (ADR 0143).
+    branch: bool,
     /// A statement of it may not complete: what follows is dead code.
     dead: bool,
     /// It is the body of a naked function, which is one `asm` expression and
@@ -1894,17 +1897,30 @@ fn names_a_constant(header: &str) -> bool {
         })
 }
 
+/// Whether the header of a block begins the condition of an `if comptime`, or
+/// is the then-block of one whose condition is written here.
+fn is_if_comptime(header: &str) -> bool {
+    let words: Vec<&str> = header_words(header).filter(|w| !w.is_empty()).collect();
+    words.windows(2).any(|pair| pair == ["if", "comptime"])
+}
+
 /// The offsets at which a statement may be inserted: just after the `{` that
 /// opens the body of a function and just after each `;` that ends a line
 /// inside one, each at the start of the next line. A place is left out when
 /// the statement would be dead code (after a statement that diverges, in its
-/// block) or inside a block whose condition may be a constant, where the
+/// block), inside a block whose condition may be a constant, where the
 /// compiler does not check it (reference, "Checks on values known at
-/// compile time"). Strings, character literals and comments are skipped.
+/// compile time"), or inside a block of an `if comptime` or of its `else`s,
+/// which may be a branch not taken (ADR 0143). Strings, character literals
+/// and comments are skipped.
 fn statement_boundaries(text: &str) -> Vec<usize> {
     let never = never_functions(text);
     let mut stack: Vec<Block> = Vec::new();
     let mut header = String::new();
+    // Whether the last thing was the `}` of a block of an `if comptime`, so
+    // that an `else`, or the block after a condition written as one, goes with
+    // it.
+    let mut after_branch = false;
     let mut comment = 0usize;
     let mut points = Vec::new();
     let mut offset = 0;
@@ -1953,8 +1969,14 @@ fn statement_boundaries(text: &str) -> Vec<usize> {
                 let function = header
                     .split(|k: char| !k.is_alphanumeric() && k != '_')
                     .any(|w| w == "fn");
+                let continued = after_branch
+                    && header_words(&header)
+                        .find(|w| !w.is_empty())
+                        .is_none_or(|first| first == "else");
+                after_branch = false;
                 stack.push(Block {
                     function,
+                    branch: continued || is_if_comptime(&header),
                     maybe_unchecked: !function && names_a_constant(&header),
                     dead: false,
                     naked: function && header.contains("#[naked]"),
@@ -1966,11 +1988,12 @@ fn statement_boundaries(text: &str) -> Vec<usize> {
                 header.clear();
                 last = Some(('{', function));
             } else if c == '}' {
-                stack.pop();
+                after_branch = stack.pop().is_some_and(|block| block.branch);
                 code.push(c);
                 header.clear();
                 last = Some(('}', false));
             } else if c == ';' {
+                after_branch = false;
                 code.push(c);
                 header.clear();
                 last = Some((';', false));
@@ -1985,9 +2008,8 @@ fn statement_boundaries(text: &str) -> Vec<usize> {
         }
         let diverging = diverges(&code, &never);
         let usable = stack.iter().any(|b| b.function)
-            && !stack
-                .iter()
-                .any(|b| b.maybe_unchecked || b.dead || b.naked || b.generic);
+            && !(stack.iter())
+                .any(|b| b.maybe_unchecked || b.branch || b.dead || b.naked || b.generic);
         if line.ends_with('\n') && usable {
             match last {
                 Some(('{', true)) => points.push(offset + line.len()),
@@ -2517,6 +2539,70 @@ fn other(a: u32) {
         .map(|p| text[..*p].matches('\n').count() + 1)
         .collect();
     assert_eq!(lines, vec![7, 8]);
+}
+
+/// A branch of an `if comptime` that is not taken is not checked, so no place
+/// is in a block of one, nor of its `else`s, whichever is taken: a statement
+/// with an error written there is accepted. An ordinary `if` before an `else
+/// if comptime` keeps its places.
+#[test]
+fn a_branch_at_compile_time_has_no_statement_boundaries() {
+    let text = "fn f(x: u32) {
+    let a = x;
+    if comptime flag() {
+        let b = x;
+    } else if x == 0 {
+        let c = x;
+    }
+    // A comment between the two.
+    else {
+        let d = x;
+    }
+    let e = x;
+    if comptime { flag() } {
+        let g = x;
+    } else {
+        let h = x;
+    }
+    let i: u32 = if comptime flag() { 1 } else { 2 };
+    if x == 0 {
+        let j = x;
+    } else if comptime flag() {
+        let k = x;
+    } else {
+        let l = x;
+    }
+    let m = x;
+}
+";
+    let points = statement_boundaries(text);
+    let lines: Vec<usize> = points
+        .iter()
+        .map(|p| text[..*p].matches('\n').count() + 1)
+        .collect();
+    // The opening of `f`, after `a`, `e` and `i`, in the ordinary then-block,
+    // after `j`, and after `m`.
+    assert_eq!(lines, vec![2, 3, 13, 19, 21, 27]);
+
+    // The same wrong statement is accepted in the branch that is not taken.
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/e2e/hello.ers");
+    let program = |taken: bool| {
+        format!(
+            "const TAKEN: bool = {taken};
+panic fn on_panic() -> ! {{
+    loop {{}}
+}}
+entry fn main() -> ! {{
+    if comptime TAKEN {{
+        let injected: u32 = true;
+    }}
+    loop {{}}
+}}
+"
+        )
+    };
+    assert!(compiles(&path, &program(false), Stage::Typeck));
+    assert!(!compiles(&path, &program(true), Stage::Typeck));
 }
 
 /// The codes of the table of the section "Diagnostics" of the reference.

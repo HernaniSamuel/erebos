@@ -165,7 +165,9 @@ impl Queries<'_> {
         });
         // Until here a body is numbered as its instance is; the final numbers
         // are those of the canonical order.
-        let mut numbers = vec![BodyId(u32::MAX); self.fn_instances.len()];
+        // An instance that the order leaves out, a body in a branch of an `if
+        // comptime` that is not taken, has no body (ADR 0143).
+        let mut numbers = vec![BodyId::NONE; self.fn_instances.len()];
         for (number, id) in order.iter().enumerate() {
             numbers[id.0 as usize] = BodyId(number as u32);
         }
@@ -174,22 +176,19 @@ impl Queries<'_> {
         let reset = self.fn_body_id(self.hir.reset);
         let critical_enter = self.fn_body_id(self.hir.critical_enter);
         let critical_exit = self.fn_body_id(self.hir.critical_exit);
-        let bodies: Vec<mir::Body> = self
-            .bodies
-            .0
-            .into_iter()
-            .map(|body| match body {
-                State::Done(Some(body)) => Rc::unwrap_or_clone(body),
+        // Each with the number it has until then.
+        let (ids, bodies): (Vec<BodyId>, Vec<mir::Body>) = (self.bodies.0.into_iter().enumerate())
+            .filter(|&(id, _)| numbers[id] != BodyId::NONE)
+            .map(|(id, body)| match body {
+                State::Done(Some(body)) => (BodyId(id as u32), Rc::unwrap_or_clone(body)),
                 _ => unreachable!("every body of a well-typed program is built"),
             })
-            .collect();
+            .unzip();
         // The `#[export]` functions of `core` (`runtime`, with a symbol that
         // is no path) but `_start` (ADR 0123).
-        let inserted = (bodies.iter().enumerate())
-            .filter(|(id, body)| {
-                body.runtime && !body.name.contains('.') && *id != reset.0 as usize
-            })
-            .map(|(id, _)| BodyId(id as u32))
+        let inserted = (ids.iter().zip(&bodies))
+            .filter(|&(&id, body)| body.runtime && !body.name.contains('.') && id != reset)
+            .map(|(&id, _)| id)
             .collect();
         let mut mir = Mir {
             structs,

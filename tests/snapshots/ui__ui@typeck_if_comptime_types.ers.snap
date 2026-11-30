@@ -1,0 +1,110 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_if_comptime_types.ers
+---
+--- typeck ---
+fn word() -> u32
+    expr 0 int 1 523..524: u32
+fn yes() -> bool
+    expr 1 bool true 551..555: bool
+fn unexpected() -> ()
+    expr 2 if comptime true 658..702: u32
+    expr 3 comptime 662..675: bool
+    expr 4 const PICK 671..675: bool
+    expr 5 call 678..684: u32
+    expr 8 if comptime false 708..753: bool
+    expr 9 comptime 712..726: bool
+    expr 10 not 721..726: bool
+    expr 11 const PICK 722..726: bool
+    expr 13 block 743..752: bool
+    expr 14 call 745..750: bool
+fn expected() -> u32
+    let first: u32
+    let second: u32
+    let chained: u32
+    expr 15 if comptime true 908..950: u32
+    expr 16 comptime 911..924: bool
+    expr 17 const PICK 920..924: bool
+    expr 18 call 927..933: u32
+    expr 21 if comptime false 974..1012: u32
+    expr 22 comptime 977..991: bool
+    expr 23 not 986..991: bool
+    expr 24 const PICK 987..991: bool
+    expr 26 block 1007..1012: u32
+    expr 27 int 2 1009..1010: u32
+    expr 28 if comptime false 1037..1143: u32
+    expr 29 comptime 1040..1054: bool
+    expr 30 not 1049..1054: bool
+    expr 31 const PICK 1050..1054: bool
+    expr 33 if comptime true 1082..1143: u32
+    expr 34 comptime 1085..1098: bool
+    expr 35 const PICK 1094..1098: bool
+    expr 36 int 3 1109..1110: u32
+    expr 39 binary + 1149..1173: u32
+    expr 40 binary + 1149..1163: u32
+    expr 41 local first 1149..1154: u32
+    expr 42 local second 1157..1163: u32
+    expr 43 local chained 1166..1173: u32
+fn forever() -> !
+    expr 44 if comptime true 1327..1395: !
+    expr 45 comptime 1330..1343: bool
+    expr 46 const PICK 1339..1343: bool
+    expr 47 loop 1354..1361: !
+fn leaves() -> u32
+    let a: bool
+    expr 50 if comptime true 1438..1478: !
+    expr 51 comptime 1441..1454: bool
+    expr 52 const PICK 1450..1454: bool
+    expr 53 return 1457..1465: !
+    expr 54 int 4 1464..1465: u32
+fn converted(p: *const [u8; 4]) -> *const [u8]
+    expr 57 if comptime true 1614..1647: *const [u8]
+    expr 58 comptime 1617..1630: bool
+    expr 59 const PICK 1626..1630: bool
+    expr 60 local p 1633..1634: *const [u8; 4] as *const [u8]
+fn unit() -> ()
+    expr 63 if comptime true 1736..1776: ()
+    expr 64 comptime 1739..1752: bool
+    expr 65 const PICK 1748..1752: bool
+    expr 66 call 1763..1769: u32
+    expr 67 if comptime false 1781..1820: ()
+    expr 68 comptime 1784..1798: bool
+    expr 69 not 1793..1798: bool
+    expr 70 const PICK 1794..1798: bool
+fn put(bool)(v: bool) -> u32
+    let flag: bool
+    expr 73 if comptime false 1868..2016: u32
+    expr 74 comptime 1871..1887: bool
+    expr 75 binary == 1880..1887: bool
+    expr 76 comptime param T 1880..1881: type
+    expr 77 type u8 1885..1887: type
+    expr 81 block 1948..2016: u32
+    expr 82 local v 1975..1976: bool
+    expr 83 if 1986..2010: u32
+    expr 84 local flag 1989..1993: bool
+    expr 85 int 1 1996..1997: u32
+    expr 86 block 2005..2010: u32
+    expr 87 int 0 2007..2008: u32
+fn put(u8)(v: u8) -> u32
+    let wide: u32
+    expr 73 if comptime true 1868..2016: u32
+    expr 74 comptime 1871..1887: bool
+    expr 75 binary == 1880..1887: bool
+    expr 76 comptime param T 1880..1881: type
+    expr 77 type u8 1885..1887: type
+    expr 78 as u32 1914..1922: u32
+    expr 79 local v 1914..1915: u8
+    expr 80 local wide 1932..1936: u32
+entry fn main() -> !
+    expr 88 call 2047..2057: u32
+    expr 89 type u8 2051..2053: type
+    expr 90 int 3 2055..2056: u8
+    expr 91 call 2063..2078: u32
+    expr 92 type bool 2067..2071: type
+    expr 93 bool true 2073..2077: bool
+    expr 94 loop 2084..2091: !
+panic fn on_panic() -> !
+    expr 95 loop 2122..2129: !
+comptime fn PICK() -> bool
+    expr 96 bool true 493..497: bool

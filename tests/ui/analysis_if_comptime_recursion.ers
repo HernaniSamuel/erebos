@@ -1,0 +1,40 @@
+// emit: mir
+// Recursion that is only in a branch not taken is no recursion: neither the
+// call graph nor any analysis sees what is not in the code checked, a call at
+// run time or one at compile time, in a function that is not generic and in an
+// instance (ADR 0120, 0135, 0143).
+const AGAIN: bool = false;
+
+fn plain(n: u32) -> u32 {
+    if comptime AGAIN {
+        let length: [u8; plain_length()] = loop {};
+        plain(n - 1)
+    } else {
+        n
+    }
+}
+
+fn plain_length() -> usize {
+    if comptime AGAIN {
+        plain(0) as usize
+    } else {
+        1
+    }
+}
+
+fn generic(comptime N: usize, n: u32) -> u32 {
+    if comptime N > 0 {
+        generic(N, n)
+    } else {
+        n
+    }
+}
+
+entry fn main() -> ! {
+    plain(1);
+    plain_length();
+    generic(0, 1);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }
