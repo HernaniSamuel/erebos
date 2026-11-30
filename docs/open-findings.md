@@ -635,6 +635,29 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   pass whose cost grows faster was seen; it was not profiled. `ui_slow` in
   `tests/ui.rs` runs that program, and the ui binary takes 33 s where it took
   20 s. The user decided on 2026-11-30 that the number stands. (M6.4b, step 9)
+- The time to check a program grows faster than linearly with the number of
+  `if comptime`s: 2000 functions with one each took 1.87 s with
+  `--emit=mir` in the debug build, and 0.70 s with `if (comptime c)` (500
+  functions: 0.28 s and 0.25 s). Not profiled. The likely cause is that
+  `comptime_branch_at` and `in_checked_code` (`src/query/instances.rs`)
+  scan every branch of the program, and that each branch taken makes a pass
+  over lists of the whole program. It does not matter at realistic sizes.
+  (M6.4b)
+- A call of `compile_error` with a wrong message can get a second report,
+  though ADR 0144 says it is one error for the call and the argument is never
+  evaluated. In `unsafe { compile_error({ let v: u32 = *p; &b"x" }) }` the
+  block is also `ty::unused-unsafe`, since the argument is dropped with its
+  only unsafe operation. In a function that is not generic, a length written
+  inside the argument is still evaluated and reported, and so is one inside an
+  `if comptime false` of the argument, whose branches are never checked. Only
+  code that is already wrong in an unusual way sees it. (M6.4b)
+- The doc comment of `Queries::unsafe_blocks` (`src/query.rs`) says it holds
+  the `unsafe` blocks of generic functions with whether some instance uses
+  each. It also holds the branches of an `if comptime` inside each block that
+  no instance has checked (ADR 0143). (M6.4b)
+- `.claude/agents/implementer.md`, `code-reviewer.md` and `plan-reviewer.md`
+  give `src/query.rs` as an example of a very large file. Step 0 of M6.4b
+  split it into the modules of `src/query/`. (M6.4b)
 
 ## Tests
 
@@ -1008,6 +1031,26 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   again. Suspected: a timing flake of the guest on QEMU under load; it was not
   run at the base commit of M6.4a, so a cause in this milestone is not excluded.
   (M6.4a, final review)
+- The `if comptime` of `build` in `tests/e2e/compile_time_branches.ers` stops
+  the chain of types too, going up: made ordinary alone, the program is
+  rejected (checked on riscv32). So the entry above on `Next`, and the
+  Decisions of step 10 in the plan, are wrong to name `walk`'s `if comptime`
+  as the only thing that stops that chain. (M6.4b)
+- The header of `tests/ui/analysis_if_comptime_linear.ers` reads as if the
+  function that is not generic were accepted. The snapshot rejects it, rightly,
+  since its condition is `false`. (M6.4b)
+- `tests/ui/typeck_type_queries.ers` has a dead line, `t = [t; 0];`, which the
+  next line overwrites before any query. (M6.4b)
+- The filter of `tests/rejected.rs` on functions that take a value with no
+  success case (the entry above) leaves out more than it needs: 14 of the 24
+  places are the opening of a function, which always runs, and an injection
+  there was reported in each. Applying `no_success` only to the places after a
+  `;` would keep them. (M6.4b)
+- The module doc of `tests/ui.rs` does not mention `tests/ui/slow/`. (M6.4b)
+- Two comments of `tests/e2e/compile_time_branches.ers` are loose: "the
+  elements, pointees and referents are integers" should say unsigned integers,
+  since a signed one would print as a large number, and "The last one is a
+  `compile_error`", after a list of types, means the last branch. (M6.4b)
 
 ## Docs
 
@@ -1271,3 +1314,16 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   is declared stable, since a gap found afterwards reopens it. It needs the
   sections of `docs/reference.md` on memory maps, devices and interrupts
   read in full. (M6.4a, usage review)
+- `docs/reference.md`, "Where a linear value may not be held", on which place
+  takes `ty::linear-array` when one is in a branch of an `if comptime`: "those
+  of the structs come first" may be read to include made structs, which are
+  ordered with the function that makes them, and "those of the constants,
+  statics, `comptime` blocks and enums, each of these in the order of the
+  source" as one group in source order, where the constants come first, then
+  the statics, the blocks and the enums, each group in source order. The order
+  is what the compiler does; no ADR asks for it, so the text could instead say
+  only that the place does not depend on the order of checking. (M6.4b)
+- `.claude/plans/M6.4b.md`, the Decisions of step 6, "Tests": the case of a
+  failed condition "in the only instance that leaves a branch unchecked" does
+  not describe `one_not_taken`, whose other instance also leaves a branch
+  unchecked. The header of the `.ers` file is right. (M6.4b)
