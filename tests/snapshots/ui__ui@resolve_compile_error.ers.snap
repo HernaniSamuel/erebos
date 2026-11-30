@@ -1,0 +1,73 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/resolve_compile_error.ers
+---
+--- errors ---
+resolve::reserved-name
+
+  × `compile_error` is a reserved name
+   ╭─[resolve_compile_error.ers:5:4]
+ 4 │ 
+ 5 │ fn compile_error(message: &[u8]) {}
+   ·    ──────┬──────
+   ·          ╰── a built-in function has this name
+ 6 │ 
+   ╰────
+  help: `compile_error(msg)` is built in (ADR 0144)
+resolve::reserved-name
+
+  × `compile_error` is a reserved name
+   ╭─[resolve_compile_error.ers:8:11]
+ 7 │ mod constant {
+ 8 │     const compile_error: u8 = 1;
+   ·           ──────┬──────
+   ·                 ╰── a built-in function has this name
+ 9 │ }
+   ╰────
+  help: `compile_error(msg)` is built in (ADR 0144)
+resolve::reserved-name
+
+  × `compile_error` is a reserved name
+    ╭─[resolve_compile_error.ers:12:16]
+ 11 │ mod structure {
+ 12 │     pub struct compile_error {
+    ·                ──────┬──────
+    ·                      ╰── a built-in function has this name
+ 13 │         value: u8,
+    ╰────
+  help: `compile_error(msg)` is built in (ADR 0144)
+ty::wrong-arg-count
+
+  × `compile_error` takes 1 argument, but 0 were given
+    ╭─[resolve_compile_error.ers:18:5]
+ 17 │ fn arguments() {
+ 18 │     compile_error();
+    ·     ───────┬───────
+    ·            ╰── in this call
+ 19 │     compile_error(&b"one", &b"two");
+    ╰────
+  help: `compile_error(msg)` rejects the code it is in when that is checked, with the message
+        `msg`, a `&b"..."` (ADR 0144)
+ty::wrong-arg-count
+
+  × `compile_error` takes 1 argument, but 2 were given
+    ╭─[resolve_compile_error.ers:19:5]
+ 18 │     compile_error();
+ 19 │     compile_error(&b"one", &b"two");
+    ·     ───────────────┬───────────────
+    ·                    ╰── in this call
+ 20 │ }
+    ╰────
+  help: `compile_error(msg)` rejects the code it is in when that is checked, with the message
+        `msg`, a `&b"..."` (ADR 0144)
+resolve::unknown-name
+
+  × cannot find `nothing` in this scope
+    ╭─[resolve_compile_error.ers:28:19]
+ 27 │ fn names() {
+ 28 │     compile_error(nothing);
+    ·                   ───┬───
+    ·                      ╰── not found
+ 29 │ }
+    ╰────

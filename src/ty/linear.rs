@@ -503,6 +503,7 @@ fn operands_of<'a>(
         | ExprKind::SizeOf(_)
         | ExprKind::AlignOf(_)
         | ExprKind::OffsetOf(..)
+        | ExprKind::CompileError { .. }
         | ExprKind::Const(_)
         | ExprKind::Static(_)
         | ExprKind::Peripheral(_)

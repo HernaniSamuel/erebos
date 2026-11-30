@@ -663,6 +663,7 @@ fn children_of<'a>(expr: &'a Expr, taken: &TakenBranches, out: &mut Vec<&'a Expr
         | ExprKind::SizeOf(_)
         | ExprKind::AlignOf(_)
         | ExprKind::OffsetOf(..)
+        | ExprKind::CompileError { .. }
         | ExprKind::Const(_)
         | ExprKind::Static(_)
         | ExprKind::Peripheral(_)

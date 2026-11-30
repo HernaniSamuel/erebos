@@ -1,0 +1,154 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_compile_error_message.ers
+---
+--- errors ---
+ty::compile-error-message
+
+  × the message of `compile_error` must be a borrowed byte string literal
+    ╭─[typeck_compile_error_message.ers:14:36]
+ 13 │ fn variable(message: &[u8]) -> u32 {
+ 14 │     let value: u32 = compile_error(message);
+    ·                                    ───┬───
+    ·                                       ╰── not a `&b"..."`
+ 15 │     value
+    ╰────
+  help: the message is read when the program is compiled and never evaluated: write it as
+        `&b"..."` (ADR 0144)
+ty::compile-error-message
+
+  × the message of `compile_error` must be a borrowed byte string literal
+    ╭─[typeck_compile_error_message.ers:19:36]
+ 18 │ fn constant() -> u32 {
+ 19 │     let value: u32 = compile_error(MESSAGE);
+    ·                                    ───┬───
+    ·                                       ╰── not a `&b"..."`
+ 20 │     value
+    ╰────
+  help: the message is read when the program is compiled and never evaluated: write it as
+        `&b"..."` (ADR 0144)
+ty::compile-error-message
+
+  × the message of `compile_error` must be a borrowed byte string literal
+    ╭─[typeck_compile_error_message.ers:24:36]
+ 23 │ fn not_borrowed() -> u32 {
+ 24 │     let value: u32 = compile_error(b"not borrowed");
+    ·                                    ───────┬───────
+    ·                                           ╰── not a `&b"..."`
+ 25 │     value
+    ╰────
+  help: the message is read when the program is compiled and never evaluated: write it as
+        `&b"..."` (ADR 0144)
+ty::compile-error-message
+
+  × the message of `compile_error` must be a borrowed byte string literal
+    ╭─[typeck_compile_error_message.ers:29:36]
+ 28 │ fn raw() -> u32 {
+ 29 │     let value: u32 = compile_error(&raw const b"raw");
+    ·                                    ────────┬────────
+    ·                                            ╰── not a `&b"..."`
+ 30 │     value
+    ╰────
+  help: the message is read when the program is compiled and never evaluated: write it as
+        `&b"..."` (ADR 0144)
+ty::compile-error-message
+
+  × the message of `compile_error` must be a borrowed byte string literal
+    ╭─[typeck_compile_error_message.ers:34:19]
+ 33 │ fn borrowed_as_mutable() {
+ 34 │     compile_error(&mut b"mutable")
+    ·                   ───────┬───────
+    ·                          ╰── not a `&b"..."`
+ 35 │ }
+    ╰────
+  help: the message is read when the program is compiled and never evaluated: write it as
+        `&b"..."` (ADR 0144)
+ty::compile-error-message
+
+  × the message of `compile_error` must be a borrowed byte string literal
+    ╭─[typeck_compile_error_message.ers:38:19]
+ 37 │ fn borrowed_as_volatile() {
+ 38 │     compile_error(&volatile b"volatile")
+    ·                   ──────────┬──────────
+    ·                             ╰── not a `&b"..."`
+ 39 │ }
+    ╰────
+  help: the message is read when the program is compiled and never evaluated: write it as
+        `&b"..."` (ADR 0144)
+ty::compile-error-message
+
+  × the message of `compile_error` must be a borrowed byte string literal
+    ╭─[typeck_compile_error_message.ers:42:19]
+ 41 │ fn in_a_block() {
+ 42 │     compile_error({ &b"in a block" })
+    ·                   ─────────┬────────
+    ·                            ╰── not a `&b"..."`
+ 43 │ }
+    ╰────
+  help: the message is read when the program is compiled and never evaluated: write it as
+        `&b"..."` (ADR 0144)
+ty::compile-error-message
+
+  × the message of `compile_error` must be a borrowed byte string literal
+    ╭─[typeck_compile_error_message.ers:47:19]
+ 46 │ fn ill_typed() {
+ 47 │     compile_error(text() + true)
+    ·                   ──────┬──────
+    ·                         ╰── not a `&b"..."`
+ 48 │ }
+    ╰────
+  help: the message is read when the program is compiled and never evaluated: write it as
+        `&b"..."` (ADR 0144)
+ty::compile-error-message
+
+  × the message of `compile_error` must be a borrowed byte string literal
+    ╭─[typeck_compile_error_message.ers:52:19]
+ 51 │     fn unevaluated() {
+ 52 │ ╭─▶     compile_error(comptime {
+ 53 │ │           assert(false);
+ 54 │ │           &b"unevaluated"
+ 55 │ ├─▶     })
+    · ╰──── not a `&b"..."`
+ 56 │     }
+    ╰────
+  help: the message is read when the program is compiled and never evaluated: write it as
+        `&b"..."` (ADR 0144)
+ty::compile-error-message
+
+  × the message of `compile_error` must be a borrowed byte string literal
+    ╭─[typeck_compile_error_message.ers:62:24]
+ 61 │ fn inside_a_comptime_argument(length: usize) {
+ 62 │     show(compile_error(length));
+    ·                        ───┬──
+    ·                           ╰── not a `&b"..."`
+ 63 │ }
+    ╰────
+  help: the message is read when the program is compiled and never evaluated: write it as
+        `&b"..."` (ADR 0144)
+ty::compile-error-message
+
+  × the message of `compile_error` must be a borrowed byte string literal
+    ╭─[typeck_compile_error_message.ers:71:19]
+ 70 │ fn calls() {
+ 71 │     compile_error(twice(1))
+    ·                   ────┬───
+    ·                       ╰── not a `&b"..."`
+ 72 │ }
+    ╰────
+  help: the message is read when the program is compiled and never evaluated: write it as
+        `&b"..."` (ADR 0144)
+ty::compile-error-message
+
+  × the message of `compile_error` must be a borrowed byte string literal
+    ╭─[typeck_compile_error_message.ers:77:19]
+ 76 │ fn generic(comptime N: usize) {
+ 77 │     compile_error(N)
+    ·                   ┬
+    ·                   ╰── not a `&b"..."`
+ 78 │ }
+    ╰────
+  help: the message is read when the program is compiled and never evaluated: write it as
+        `&b"..."` (ADR 0144)
+
+  in `generic(1)`, called at typeck_compile_error_message.ers:81:5

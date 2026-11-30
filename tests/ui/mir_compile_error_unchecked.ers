@@ -1,0 +1,52 @@
+// emit: mir
+// A `compile_error` in code that is not checked rejects nothing (ADR 0144): in
+// a branch not taken, of a function that is not generic or of an instance, and
+// in a generic function never instantiated. The program is accepted and built.
+// Nor is anything said of a message of the wrong form there, and the variables
+// it declares, a binding among them, are none of the function's.
+
+const OFF: bool = false;
+
+const LEFT_OUT: u8 = if comptime OFF { compile_error(&b"in a constant") } else { 1 };
+
+fn plain(number: u32) -> u32 {
+    if comptime OFF {
+        compile_error(&b"in a branch not taken")
+    }
+    if comptime OFF {
+        compile_error({
+            let declared: u32 = 2;
+            match declared {
+                let bound: u32 => bound,
+            }
+        })
+    }
+    number
+}
+
+fn put(comptime T: type) -> u8 {
+    if comptime T == u8 {
+        LEFT_OUT
+    } else {
+        compile_error({
+            let size: [u8; size_of(T)] = [0; size_of(T)];
+            size
+        })
+    }
+}
+
+fn never_instantiated(comptime N: usize) {
+    compile_error(&b"never instantiated")
+}
+
+fn never_instantiated_either(comptime N: usize) {
+    compile_error(N)
+}
+
+entry fn main() -> ! {
+    plain(1);
+    put(u8);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

@@ -1921,6 +1921,15 @@ pub enum ExprKind {
     IsCopy(Box<Expr>),
     /// `slice(p, n)`, built in (ADR 0031): a slice of `n` elements from `p`.
     Slice(Box<Expr>, Box<Expr>),
+    /// `compile_error(msg)`, built in (ADR 0144): checking it is an error,
+    /// and its type is `!`. The argument, written at `argument`, is read by
+    /// HIR lowering and is no code: it is neither checked nor evaluated.
+    /// `message` is its bytes if it is a borrowed byte string literal,
+    /// `&b"..."`, and `None` for anything else, which type checking reports.
+    CompileError {
+        message: Option<Vec<u8>>,
+        argument: Span,
+    },
     /// `size_of(T)`, a `usize` constant.
     SizeOf(Ty),
     /// `align_of(T)`, a `usize` constant.
@@ -2271,6 +2280,7 @@ impl Expr {
             | ExprKind::SizeOf(_)
             | ExprKind::AlignOf(_)
             | ExprKind::OffsetOf(..)
+            | ExprKind::CompileError { .. }
             | ExprKind::Const(_)
             | ExprKind::Static(_)
             | ExprKind::Peripheral(_)

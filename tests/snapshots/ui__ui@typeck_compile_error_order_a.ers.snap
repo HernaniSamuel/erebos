@@ -1,0 +1,30 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_compile_error_order_a.ers
+---
+--- errors ---
+ty::compile-error
+
+  × `size(8)`: too large
+    ╭─[typeck_compile_error_order_a.ers:10:9]
+  9 │     if comptime N > 2 {
+ 10 │         compile_error(&b"too large")
+    ·         ──────────────┬─────────────
+    ·                       ╰── rejected by `compile_error`
+ 11 │     } else {
+    ╰────
+
+  in `size(8)`, called at typeck_compile_error_order_a.ers:16:18
+ty::compile-error
+
+  × `size(16)`: too large
+    ╭─[typeck_compile_error_order_a.ers:10:9]
+  9 │     if comptime N > 2 {
+ 10 │         compile_error(&b"too large")
+    ·         ──────────────┬─────────────
+    ·                       ╰── rejected by `compile_error`
+ 11 │     } else {
+    ╰────
+
+  in `size(16)`, called at typeck_compile_error_order_a.ers:24:5

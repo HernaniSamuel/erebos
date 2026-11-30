@@ -43,6 +43,7 @@ pub use unsafety::UnsafeBlocks;
 
 mod asm;
 mod branch;
+mod compile_error;
 mod copy;
 mod dump;
 mod expr;
@@ -469,6 +470,7 @@ pub fn check_fn(q: &mut Queries, instance: InstanceId, f: &Fn) -> usize {
         nested_or: None,
         assert_message: Vec::new(),
         comptime_depth: 0,
+        compile_errors: 0,
         type_lets: HashSet::new(),
     };
     checker.fn_(f);
@@ -636,6 +638,10 @@ struct Checker<'a, 'h> {
     assert_message: Vec<ExprId>,
     /// How many `comptime` operands enclose the expression being checked.
     comptime_depth: u32,
+    /// How many calls of `compile_error` this check has reported, whatever
+    /// their messages: one more after a `comptime` operand than before it
+    /// says that its check reported one (ADR 0144).
+    compile_errors: usize,
     /// The initializers of the variables of type `type` reported in code
     /// compiled for the target: reported there, not again (ADR 0125).
     type_lets: HashSet<ExprId>,
@@ -1315,9 +1321,14 @@ impl Checker<'_, '_> {
             // the expected type passed through (ADR 0029).
             ExprKind::Comptime(inner) => {
                 self.comptime_depth += 1;
+                let rejected = self.compile_errors;
                 let inner_ty = self.check(f, inner, expected);
                 self.comptime_depth -= 1;
                 match inner_ty {
+                    // The code around a `compile_error` reports nothing
+                    // because of its type (ADR 0144): the operand's `!` goes
+                    // on, as a block's does.
+                    Ty::Never if self.compile_errors > rejected => Ty::Never,
                     // A value computed at compile time is data (ADR 0034).
                     Ty::Never => {
                         self.q.diags.push(never_in_memory(
@@ -1537,6 +1548,9 @@ impl Checker<'_, '_> {
                 Ty::Bool
             }
             ExprKind::Slice(pointer, len) => self.make_slice(f, pointer, len),
+            ExprKind::CompileError { message, argument } => {
+                self.compile_error(expr.span, message.as_deref(), *argument)
+            }
             // The block's type, as any block's: the mask changes no type
             // (ADR 0086).
             ExprKind::Block(block) | ExprKind::Critical(block) | ExprKind::Unsafe(block) => {

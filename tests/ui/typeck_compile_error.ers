@@ -1,0 +1,128 @@
+// emit: typeck
+// `compile_error` in generic code (ADR 0144): the diagnostic names the instance
+// or the signature that checks the call, so that each one that is rejected has
+// its own, with its chain.
+
+// A branch that two instances take and a third does not: two diagnostics.
+fn put(comptime T: type) {
+    if comptime T == u8 {
+    } else {
+        compile_error(&b"`put` takes a `u8`")
+    }
+}
+
+// One instance reached from two callers: one diagnostic, with the chain that
+// comes first.
+fn once(comptime N: usize) {
+    compile_error(&b"once")
+}
+
+fn first_caller() {
+    once(1);
+}
+
+fn second_caller() {
+    once(1);
+}
+
+// Two calls in one instance: two.
+fn twice(comptime N: usize) {
+    if N == 0 {
+        compile_error(&b"the first");
+    }
+    compile_error(&b"the second");
+}
+
+// In the type of a `comptime` parameter: two signatures of one function, which
+// is shown without arguments, so one diagnostic. Neither call makes an
+// instance.
+fn Same(comptime T: type) -> type {
+    T
+}
+
+fn signed(
+    comptime N: usize,
+    comptime value: Same({ compile_error(&b"in the signature") }),
+) {}
+
+// In a function of a made type, and in a member of one.
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct {
+        len: usize,
+
+        fn push(&mut self) {
+            if comptime N < 8 {
+                compile_error(&b"the ring is too small")
+            }
+        }
+    }
+}
+
+fn Buffer(comptime N: usize) -> type {
+    struct {
+        data: [u8; {
+            if comptime N == 0 {
+                compile_error(&b"an empty buffer")
+            } else {
+                N
+            }
+        }],
+    }
+}
+
+// In a length and in a `comptime` operand of an instance.
+fn sized(comptime N: usize) {
+    let data: [u8; {
+        if comptime N == 0 {
+            compile_error(&b"an empty array")
+        } else {
+            N
+        }
+    }] = loop {};
+}
+
+fn operand(comptime N: usize) {
+    comptime {
+        if N != 0 {
+            compile_error(&b"in an operand")
+        }
+    };
+}
+
+// A type function that an instance calls.
+fn Word(comptime T: type) -> type {
+    if comptime T == bool {
+        compile_error(&b"no word for it")
+    } else {
+        T
+    }
+}
+
+fn holds(comptime T: type) {
+    let word: Word(T) = loop {};
+}
+
+fn pushes(small: &mut Ring(u16, 4), large: &mut Ring(u16, 8)) {
+    small.push();
+    large.push();
+}
+
+entry fn main() -> ! {
+    put(u8);
+    put(u32);
+    put(bool);
+    first_caller();
+    second_caller();
+    twice(3);
+    signed(1, 0);
+    signed(2, 0);
+    let empty: Buffer(0) = loop {};
+    sized(0);
+    sized(4);
+    operand(2);
+    holds(bool);
+    holds(u8);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

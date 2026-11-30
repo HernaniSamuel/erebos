@@ -97,6 +97,35 @@ fn the_order_of_items_changes_no_diagnostic_of_an_instance() {
     assert_eq!(a, b);
 }
 
+/// Moving items changes nothing of what `compile_error` rejects (ADR 0144):
+/// `typeck_compile_error_order_a.ers` and `_b.ers` hold the same items, with a
+/// constant that makes a rejected instance written before and after the
+/// function that makes it at run time. Each instance has its diagnostic, and
+/// they are the same, in the same order, but for the file name and the lines
+/// and columns of the calls in the notes.
+#[test]
+fn the_order_of_items_changes_nothing_compile_error_rejects() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ui");
+    let read = |name: &str| {
+        let output = compile(&dir.join(format!("typeck_compile_error_order_{name}.ers")));
+        output
+            .replace(
+                &format!("typeck_compile_error_order_{name}"),
+                "typeck_compile_error_order",
+            )
+            .lines()
+            .map(|line| line.find("called at ").map_or(line, |at| &line[..at]))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let (a, b) = (read("a"), read("b"));
+    assert_eq!(a.matches("ty::compile-error").count(), 2, "{a}");
+    for instance in ["`size(8)`: too large", "`size(16)`: too large"] {
+        assert_eq!(a.matches(instance).count(), 1, "{a}");
+    }
+    assert_eq!(a, b);
+}
+
 /// Moving items changes nothing of what the branches of an `if comptime` take
 /// (ADR 0143): `typeck_if_comptime_order_a.ers` and `_b.ers` hold the same
 /// items, with a constant that makes an instance written before and after the

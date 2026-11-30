@@ -10820,6 +10820,8 @@ Every error has a stable code, shown with the message.
 | `ty::try-operand` | `?` on a value that is neither an `Option` nor a `Result`, that is, a type made by `core::Option` or `core::Result`: an enum of the program or one made by another function, with the variants of those, is not (ADR 0139) |
 | `ty::try-return` | `?` in a function whose return type is not an `Option` (for an `Option` operand), or a `Result` with the operand's error type, `!` included (for a `Result` operand); a return type made by another function than the operand's (ADR 0139) |
 | `ty::if-without-else` | `if` without `else` where a value is expected |
+| `ty::compile-error` | a `compile_error` in code that is checked (ADR 0144) |
+| `ty::compile-error-message` | an argument of `compile_error` other than a borrowed byte string literal, `&b"..."` (ADR 0144) |
 | `ty::wrong-arg-count` | call with the wrong number of arguments |
 | `ty::param-type` | parameter of type `()` or `!`, also one whose type is computed to be `!` in its instance (`fn log(comptime E: type, e: E)` with `E = !`, ADR 0138) |
 | `ty::special-fn-params` | entry function with parameters |

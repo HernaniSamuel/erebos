@@ -506,6 +506,7 @@ fn expr_label(q: &Queries, instance: InstanceId, f: &Fn, expr: &Expr) -> String 
         ExprKind::End(_) => "end".to_owned(),
         ExprKind::IsCopy(_) => "is_copy".to_owned(),
         ExprKind::Slice(..) => "slice".to_owned(),
+        ExprKind::CompileError { .. } => "compile_error".to_owned(),
         ExprKind::Loop(_) => "loop".to_owned(),
         ExprKind::Match { .. } => "match".to_owned(),
         ExprKind::Asm(_) => "asm".to_owned(),

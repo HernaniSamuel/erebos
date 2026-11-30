@@ -493,6 +493,13 @@ impl Queries<'_> {
         }
     }
 
+    /// `node_name` of the node of the chain whose code instance `id` is, or
+    /// is part of: how a diagnostic found there names it in its message (ADR
+    /// 0144). `None` for the code of a non-generic item.
+    pub fn chain_name(&self, id: InstanceId) -> Option<String> {
+        self.chain_node(id).map(|node| self.node_name(node))
+    }
+
     /// The symbol of the node of the chain whose code instance `id` is, or
     /// is part of: what a diagnostic found there is tagged with (ADR 0126,
     /// 0136). `None` for the code of a non-generic item.

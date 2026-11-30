@@ -1210,6 +1210,12 @@ impl Builder<'_, '_> {
                 operand if self.current.is_some() => self.temp(ty, Rvalue::IsCopy(operand)),
                 _ => Operand::Const(Const::Bool(false)),
             },
+            // Checking it is an error, reported then, so the body did not
+            // check and is not used (ADR 0144).
+            hir::ExprKind::CompileError { .. } => {
+                self.failed = true;
+                Operand::Const(Const::Unit)
+            }
             hir::ExprKind::Slice(pointer, len) => {
                 let mut ptr = self.expr(pointer);
                 // Read now if evaluating the length could assign it.

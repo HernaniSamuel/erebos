@@ -1,0 +1,32 @@
+// emit: hir
+// `compile_error` is built in: no item has the name, and a call takes one
+// argument (ADR 0144). Its names are resolved whatever its form.
+
+fn compile_error(message: &[u8]) {}
+
+mod constant {
+    const compile_error: u8 = 1;
+}
+
+mod structure {
+    pub struct compile_error {
+        value: u8,
+    }
+}
+
+fn arguments() {
+    compile_error();
+    compile_error(&b"one", &b"two");
+}
+
+// A variable may have the name.
+fn variable() {
+    let compile_error: u8 = 1;
+}
+
+fn names() {
+    compile_error(nothing);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

@@ -1,0 +1,74 @@
+// emit: typeck
+// `compile_error` outside generic code (ADR 0144): the message alone. It is an
+// error in all code that is checked, whether that code could run or not, and
+// its type is `!`, so nothing around it is reported.
+
+const OFF: bool = false;
+const ON: bool = true;
+
+const SILENT: u8 = if comptime OFF { compile_error(&b"not taken") } else { 1 };
+const TAKEN: u8 = if comptime ON { compile_error(&b"taken, in a constant") } else { 1 };
+
+// A parameterless type function is not generic.
+fn Plain() -> type {
+    compile_error(&b"in a type function without parameters")
+}
+
+const T: type = Plain();
+
+// A constant that evaluates a function that failed so reports nothing.
+fn fails() -> u32 {
+    compile_error(&b"in a function that a constant evaluates")
+}
+
+const FAILED: u32 = fails();
+
+fn after_return() {
+    return;
+    compile_error(&b"after a `return`")
+}
+
+fn as_a_value() -> u32 {
+    let value: u32 = compile_error(&b"as a value of type `u32`");
+    value
+}
+
+fn as_a_statement() -> u32 {
+    compile_error(&b"as a statement");
+    1
+}
+
+fn could_never_run(flag: bool, number: u8) {
+    let both: bool = false && compile_error(&b"in the right operand of `&&`");
+    match number {
+        0 => {}
+        _ => compile_error(&b"in an arm of a `match`"),
+    }
+}
+
+fn bytes() {
+    compile_error(&b"a line\nand \xff")
+}
+
+// A variable may have the name, and a call of it is the built-in all the same.
+fn shadowed() {
+    let compile_error: u32 = 1;
+    compile_error(&b"the built-in")
+}
+
+// An argument of a `comptime` parameter whose check failed: no instance.
+fn show(comptime N: usize) {
+    compile_error(&b"never checked: no instance of `show` is made")
+}
+
+fn argument() {
+    show(compile_error(&b"in a `comptime` argument"));
+}
+
+// Not checked: a generic function that is never instantiated.
+fn never_instantiated(comptime N: usize) {
+    compile_error(&b"never instantiated")
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

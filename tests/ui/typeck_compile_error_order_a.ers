@@ -1,0 +1,29 @@
+// emit: typeck
+// Two instances that `compile_error` rejects, with the items in two orders
+// (`tests/ui/typeck_compile_error_order_b.ers` is this program with the
+// constant and its user moved): the instance `size(8)` is made by the constant
+// `K`, evaluated when `uses_k` is checked, and by `runs`. The output of the two
+// programs is the same but for the lines of the calls in the notes
+// (`tests/ui.rs` compares them).
+fn size(comptime N: usize) -> usize {
+    if comptime N > 2 {
+        compile_error(&b"too large")
+    } else {
+        N
+    }
+}
+
+const K: usize = size(8);
+
+fn uses_k() {
+    let buf: [u8; K] = [0; K];
+}
+
+fn runs() {
+    size(8);
+    size(16);
+    size(2);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

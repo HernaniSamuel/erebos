@@ -14,7 +14,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
-use crate::diag::Diagnostic;
+use crate::diag::{Diagnostic, push_message_byte};
 use crate::int::IntTy;
 use crate::mir::{
     BasicBlock, BinOp, Body, BodyId, Const, EnumDef, Local, Operand, PanicCause, Place, PlaceElem,
@@ -623,10 +623,7 @@ impl Interp<'_, '_> {
                 ty: Ty::Int(IntTy::U8),
                 len: None,
             };
-            match self.read_at(byte, span)?.int() as u8 {
-                byte @ b' '..=b'~' => text.push(char::from(byte)),
-                byte => text.push_str(&format!("\\x{byte:02x}")),
-            }
+            push_message_byte(&mut text, self.read_at(byte, span)?.int() as u8);
         }
         Ok(text)
     }

@@ -1340,6 +1340,19 @@ fn injected_odd(injected_n: u32) -> bool {
     injected_even(injected_n - 1)
 }"
     ),
+    // `compile_error` (ADR 0144).
+    s!(
+        "ty::compile-error",
+        Mir,
+        Statements,
+        "compile_error(&b\"injected\");"
+    ),
+    s!(
+        "ty::compile-error-message",
+        Mir,
+        Statements,
+        "compile_error(&raw const b\"injected\");"
+    ),
     // Compile-time evaluation.
     s!(
         "eval::assertion-failed",

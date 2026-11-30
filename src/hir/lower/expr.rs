@@ -860,6 +860,36 @@ impl Lowerer<'_> {
         }
     }
 
+    /// The call `compile_error(arg)` (ADR 0144): its message is read here
+    /// from `arg`, if that is a borrowed byte string literal.
+    fn compile_error(&mut self, arg: &ast::Expr) -> ExprKind {
+        let message = match &arg.kind {
+            ast::ExprKind::Ref {
+                mutable: false,
+                volatile: false,
+                expr: referent,
+            } => match &referent.kind {
+                // A rejected one was reported by the lexer.
+                ast::ExprKind::ByteString(bytes) => Some(bytes.clone().unwrap_or_default()),
+                _ => None,
+            },
+            _ => None,
+        };
+        if message.is_none() {
+            // Its names are resolved, as those of all code are, and then it
+            // is dropped. So are its variables: no walk of the body finds
+            // them, so they would be taken for variables of the code that
+            // was checked (`Fn::checked_locals`) even where the call is not.
+            let locals = self.locals.len();
+            self.expr(arg);
+            self.locals.truncate(locals);
+        }
+        ExprKind::CompileError {
+            message,
+            argument: arg.span,
+        }
+    }
+
     pub(super) fn expr(&mut self, expr: &ast::Expr) -> Expr {
         let id = ExprId(self.next_expr);
         self.next_expr += 1;
@@ -981,6 +1011,36 @@ impl Lowerer<'_> {
                     None if name.name == "is_copy" => ExprKind::IsCopy(first),
                     None => ExprKind::Len(first),
                 }
+            }
+            // Built in too (ADR 0144).
+            ast::ExprKind::Call(path, args)
+                if let Some(name) = plain_name(path)
+                    && name.name == "compile_error" =>
+            {
+                let [arg] = args.as_slice() else {
+                    for arg in args {
+                        self.expr(arg);
+                    }
+                    self.diags.push(
+                        Diagnostic::error(
+                            "ty::wrong-arg-count",
+                            format!(
+                                "`compile_error` takes 1 argument, but {} were given",
+                                args.len()
+                            ),
+                        )
+                        .label(expr.span, "in this call")
+                        .help(
+                            "`compile_error(msg)` rejects the code it is in when that is checked, with the message `msg`, a `&b\"...\"` (ADR 0144)",
+                        ),
+                    );
+                    return Expr {
+                        id,
+                        kind: ExprKind::Unit,
+                        span: expr.span,
+                    };
+                };
+                self.compile_error(arg)
             }
             // `Option(e)` and `Result(e, f)`: the built-in enums, with types
             // written as expressions as arguments (ADR 0045, 0125).

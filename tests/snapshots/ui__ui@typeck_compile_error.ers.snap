@@ -1,0 +1,139 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_compile_error.ers
+---
+--- errors ---
+ty::compile-error
+
+  × `put(u32)`: `put` takes a `u8`
+    ╭─[typeck_compile_error.ers:10:9]
+  9 │     } else {
+ 10 │         compile_error(&b"`put` takes a `u8`")
+    ·         ──────────────────┬──────────────────
+    ·                           ╰── rejected by `compile_error`
+ 11 │     }
+    ╰────
+
+  in `put(u32)`, called at typeck_compile_error.ers:112:5
+ty::compile-error
+
+  × `put(bool)`: `put` takes a `u8`
+    ╭─[typeck_compile_error.ers:10:9]
+  9 │     } else {
+ 10 │         compile_error(&b"`put` takes a `u8`")
+    ·         ──────────────────┬──────────────────
+    ·                           ╰── rejected by `compile_error`
+ 11 │     }
+    ╰────
+
+  in `put(bool)`, called at typeck_compile_error.ers:113:5
+ty::compile-error
+
+  × `once(1)`: once
+    ╭─[typeck_compile_error.ers:17:5]
+ 16 │ fn once(comptime N: usize) {
+ 17 │     compile_error(&b"once")
+    ·     ───────────┬───────────
+    ·                ╰── rejected by `compile_error`
+ 18 │ }
+    ╰────
+
+  in `once(1)`, called at typeck_compile_error.ers:21:5
+ty::compile-error
+
+  × `twice(3)`: the first
+    ╭─[typeck_compile_error.ers:31:9]
+ 30 │     if N == 0 {
+ 31 │         compile_error(&b"the first");
+    ·         ──────────────┬─────────────
+    ·                       ╰── rejected by `compile_error`
+ 32 │     }
+    ╰────
+
+  in `twice(3)`, called at typeck_compile_error.ers:116:5
+ty::compile-error
+
+  × `twice(3)`: the second
+    ╭─[typeck_compile_error.ers:33:5]
+ 32 │     }
+ 33 │     compile_error(&b"the second");
+    ·     ──────────────┬──────────────
+    ·                   ╰── rejected by `compile_error`
+ 34 │ }
+    ╰────
+
+  in `twice(3)`, called at typeck_compile_error.ers:116:5
+ty::compile-error
+
+  × `signed`: in the signature
+    ╭─[typeck_compile_error.ers:45:28]
+ 44 │     comptime N: usize,
+ 45 │     comptime value: Same({ compile_error(&b"in the signature") }),
+    ·                            ─────────────────┬─────────────────
+    ·                                             ╰── rejected by `compile_error`
+ 46 │ ) {}
+    ╰────
+
+  in `signed`, called at typeck_compile_error.ers:117:5
+ty::compile-error
+
+  × `Ring(u16, 4)::push`: the ring is too small
+    ╭─[typeck_compile_error.ers:55:17]
+ 54 │             if comptime N < 8 {
+ 55 │                 compile_error(&b"the ring is too small")
+    ·                 ────────────────────┬───────────────────
+    ·                                     ╰── rejected by `compile_error`
+ 56 │             }
+    ╰────
+
+  in `Ring(u16, 4)::push`, called at typeck_compile_error.ers:106:5
+ty::compile-error
+
+  × `Buffer(0)`: an empty buffer
+    ╭─[typeck_compile_error.ers:65:17]
+ 64 │             if comptime N == 0 {
+ 65 │                 compile_error(&b"an empty buffer")
+    ·                 ─────────────────┬────────────────
+    ·                                  ╰── rejected by `compile_error`
+ 66 │             } else {
+    ╰────
+
+  in `Buffer(0)`, called at typeck_compile_error.ers:119:16
+ty::compile-error
+
+  × `sized(0)`: an empty array
+    ╭─[typeck_compile_error.ers:77:13]
+ 76 │         if comptime N == 0 {
+ 77 │             compile_error(&b"an empty array")
+    ·             ────────────────┬────────────────
+    ·                             ╰── rejected by `compile_error`
+ 78 │         } else {
+    ╰────
+
+  in `sized(0)`, called at typeck_compile_error.ers:120:5
+ty::compile-error
+
+  × `operand(2)`: in an operand
+    ╭─[typeck_compile_error.ers:87:13]
+ 86 │         if N != 0 {
+ 87 │             compile_error(&b"in an operand")
+    ·             ────────────────┬───────────────
+    ·                             ╰── rejected by `compile_error`
+ 88 │         }
+    ╰────
+
+  in `operand(2)`, called at typeck_compile_error.ers:122:5
+ty::compile-error
+
+  × `Word(bool)`: no word for it
+    ╭─[typeck_compile_error.ers:95:9]
+ 94 │     if comptime T == bool {
+ 95 │         compile_error(&b"no word for it")
+    ·         ────────────────┬────────────────
+    ·                         ╰── rejected by `compile_error`
+ 96 │     } else {
+    ╰────
+
+  in `Word(bool)`, called at typeck_compile_error.ers:102:15
+  in `holds(bool)`, called at typeck_compile_error.ers:123:5

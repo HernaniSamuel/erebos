@@ -1,0 +1,121 @@
+// emit: typeck
+// A `comptime` operand of type `!` is `ty::never-in-memory` (ADR 0034), but
+// not where its check reports a `compile_error` (ADR 0144). The other rules of
+// the type `!` apply to the call as they do to any expression of it.
+
+const OFF: bool = false;
+const MESSAGE: *const [u8] = &raw const b"a constant";
+
+const CONSTANT: u32 = comptime compile_error(&b"in a constant");
+
+fn die() -> ! {
+    loop {}
+}
+
+// Silent about the `comptime` operand: one report each.
+fn as_a_value() -> u32 {
+    let value: u32 = comptime compile_error(&b"as a value");
+    value
+}
+
+fn in_a_block() {
+    comptime {
+        compile_error(&b"in a block");
+    };
+}
+
+fn in_a_condition() {
+    if comptime compile_error(&b"in a condition") {
+        let unseen: u8 = true;
+    }
+}
+
+fn one_inside_another() {
+    comptime comptime compile_error(&b"one operand inside another");
+}
+
+fn with_a_bad_message() {
+    comptime compile_error(MESSAGE);
+}
+
+fn generic(comptime N: usize) {
+    comptime {
+        compile_error(&b"in an instance");
+    };
+}
+
+// What the rule hides: the operand is `!` because of the `loop`, and its check
+// reports a `compile_error` all the same.
+fn hidden(comptime N: usize) {
+    comptime {
+        if N != 0 {
+            compile_error(&b"in an operand that is `!` without it")
+        }
+        loop {}
+    };
+}
+
+// Reported as before: no `compile_error` is involved.
+fn a_loop() {
+    comptime loop {};
+}
+
+fn a_call() {
+    comptime die();
+}
+
+// A `compile_error` in a branch that is not taken is not checked.
+fn not_checked() {
+    comptime {
+        if comptime OFF {
+            compile_error(&b"not taken")
+        }
+        loop {}
+    };
+}
+
+// Only what the check of the operand reports counts: not a `compile_error`
+// before it, nor after one in an operand before it, nor one in a length
+// written in it, which has a check of its own.
+fn beside() {
+    compile_error(&b"before the operand");
+    comptime loop {};
+}
+
+fn after_a_silent_one() {
+    comptime compile_error(&b"in the operand before");
+    comptime loop {};
+}
+
+fn in_a_length() {
+    comptime {
+        let unseen: [u8; compile_error(&b"in a length in the operand")] = loop {};
+        loop {}
+    };
+}
+
+// The other rules of `!`, which stay, also where the call is under
+// `comptime`: a `comptime` operand it makes `!` keeps that type.
+fn borrowed() {
+    let r: &u32 = &compile_error(&b"borrowed");
+}
+
+fn matched() {
+    match compile_error(&b"matched") {}
+}
+
+fn matched_under_comptime() {
+    match comptime compile_error(&b"matched under `comptime`") {}
+}
+
+fn left_operand() -> u32 {
+    compile_error(&b"the left operand") + 1
+}
+
+entry fn main() -> ! {
+    generic(1);
+    hidden(1);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

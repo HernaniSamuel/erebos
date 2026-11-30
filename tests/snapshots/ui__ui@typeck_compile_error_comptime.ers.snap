@@ -1,0 +1,284 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_compile_error_comptime.ers
+---
+--- errors ---
+ty::compile-error
+
+  × in a constant
+    ╭─[typeck_compile_error_comptime.ers:9:32]
+  8 │ 
+  9 │ const CONSTANT: u32 = comptime compile_error(&b"in a constant");
+    ·                                ────────────────┬───────────────
+    ·                                                ╰── rejected by `compile_error`
+ 10 │ 
+    ╰────
+ty::compile-error
+
+  × as a value
+    ╭─[typeck_compile_error_comptime.ers:17:31]
+ 16 │ fn as_a_value() -> u32 {
+ 17 │     let value: u32 = comptime compile_error(&b"as a value");
+    ·                               ──────────────┬──────────────
+    ·                                             ╰── rejected by `compile_error`
+ 18 │     value
+    ╰────
+ty::compile-error
+
+  × in a block
+    ╭─[typeck_compile_error_comptime.ers:23:9]
+ 22 │     comptime {
+ 23 │         compile_error(&b"in a block");
+    ·         ──────────────┬──────────────
+    ·                       ╰── rejected by `compile_error`
+ 24 │     };
+    ╰────
+ty::compile-error
+
+  × in a condition
+    ╭─[typeck_compile_error_comptime.ers:28:17]
+ 27 │ fn in_a_condition() {
+ 28 │     if comptime compile_error(&b"in a condition") {
+    ·                 ────────────────┬────────────────
+    ·                                 ╰── rejected by `compile_error`
+ 29 │         let unseen: u8 = true;
+    ╰────
+ty::compile-error
+
+  × one operand inside another
+    ╭─[typeck_compile_error_comptime.ers:34:23]
+ 33 │ fn one_inside_another() {
+ 34 │     comptime comptime compile_error(&b"one operand inside another");
+    ·                       ──────────────────────┬──────────────────────
+    ·                                             ╰── rejected by `compile_error`
+ 35 │ }
+    ╰────
+ty::compile-error-message
+
+  × the message of `compile_error` must be a borrowed byte string literal
+    ╭─[typeck_compile_error_comptime.ers:38:28]
+ 37 │ fn with_a_bad_message() {
+ 38 │     comptime compile_error(MESSAGE);
+    ·                            ───┬───
+    ·                               ╰── not a `&b"..."`
+ 39 │ }
+    ╰────
+  help: the message is read when the program is compiled and never evaluated: write it as
+        `&b"..."` (ADR 0144)
+ty::compile-error
+
+  × `generic(1)`: in an instance
+    ╭─[typeck_compile_error_comptime.ers:43:9]
+ 42 │     comptime {
+ 43 │         compile_error(&b"in an instance");
+    ·         ────────────────┬────────────────
+    ·                         ╰── rejected by `compile_error`
+ 44 │     };
+    ╰────
+
+  in `generic(1)`, called at typeck_compile_error_comptime.ers:116:5
+ty::compile-error
+
+  × `hidden(1)`: in an operand that is `!` without it
+    ╭─[typeck_compile_error_comptime.ers:52:13]
+ 51 │         if N != 0 {
+ 52 │             compile_error(&b"in an operand that is `!` without it")
+    ·             ───────────────────────────┬───────────────────────────
+    ·                                        ╰── rejected by `compile_error`
+ 53 │         }
+    ╰────
+
+  in `hidden(1)`, called at typeck_compile_error_comptime.ers:117:5
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_compile_error_comptime.ers:60:5]
+ 59 │ fn a_loop() {
+ 60 │     comptime loop {};
+    ·     ────────┬───────
+    ·             ╰── `!` as the value of a `comptime` expression
+ 61 │ }
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_compile_error_comptime.ers:64:5]
+ 63 │ fn a_call() {
+ 64 │     comptime die();
+    ·     ───────┬──────
+    ·            ╰── `!` as the value of a `comptime` expression
+ 65 │ }
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_compile_error_comptime.ers:69:5]
+ 68 │     fn not_checked() {
+ 69 │ ╭─▶     comptime {
+ 70 │ │           if comptime OFF {
+ 71 │ │               compile_error(&b"not taken")
+ 72 │ │           }
+ 73 │ │           loop {}
+ 74 │ ├─▶     };
+    · ╰──── `!` as the value of a `comptime` expression
+ 75 │     }
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::compile-error
+
+  × before the operand
+    ╭─[typeck_compile_error_comptime.ers:81:5]
+ 80 │ fn beside() {
+ 81 │     compile_error(&b"before the operand");
+    ·     ──────────────────┬──────────────────
+    ·                       ╰── rejected by `compile_error`
+ 82 │     comptime loop {};
+    ╰────
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_compile_error_comptime.ers:82:5]
+ 81 │     compile_error(&b"before the operand");
+ 82 │     comptime loop {};
+    ·     ────────┬───────
+    ·             ╰── `!` as the value of a `comptime` expression
+ 83 │ }
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::compile-error
+
+  × in the operand before
+    ╭─[typeck_compile_error_comptime.ers:86:14]
+ 85 │ fn after_a_silent_one() {
+ 86 │     comptime compile_error(&b"in the operand before");
+    ·              ────────────────────┬───────────────────
+    ·                                  ╰── rejected by `compile_error`
+ 87 │     comptime loop {};
+    ╰────
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_compile_error_comptime.ers:87:5]
+ 86 │     comptime compile_error(&b"in the operand before");
+ 87 │     comptime loop {};
+    ·     ────────┬───────
+    ·             ╰── `!` as the value of a `comptime` expression
+ 88 │ }
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_compile_error_comptime.ers:91:5]
+ 90 │     fn in_a_length() {
+ 91 │ ╭─▶     comptime {
+ 92 │ │           let unseen: [u8; compile_error(&b"in a length in the operand")] = loop {};
+ 93 │ │           loop {}
+ 94 │ ├─▶     };
+    · ╰──── `!` as the value of a `comptime` expression
+ 95 │     }
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::compile-error
+
+  × in a length in the operand
+    ╭─[typeck_compile_error_comptime.ers:92:26]
+ 91 │     comptime {
+ 92 │         let unseen: [u8; compile_error(&b"in a length in the operand")] = loop {};
+    ·                          ──────────────────────┬──────────────────────
+    ·                                                ╰── rejected by `compile_error`
+ 93 │         loop {}
+    ╰────
+ty::compile-error
+
+  × borrowed
+     ╭─[typeck_compile_error_comptime.ers:100:20]
+  99 │ fn borrowed() {
+ 100 │     let r: &u32 = &compile_error(&b"borrowed");
+     ·                    ─────────────┬─────────────
+     ·                                 ╰── rejected by `compile_error`
+ 101 │ }
+     ╰────
+ty::never-in-memory
+
+  × `!` is not a type of memory
+     ╭─[typeck_compile_error_comptime.ers:100:20]
+  99 │ fn borrowed() {
+ 100 │     let r: &u32 = &compile_error(&b"borrowed");
+     ·                    ─────────────┬─────────────
+     ·                                 ╰── `!` as the type of a value under `&`
+ 101 │ }
+     ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+ty::compile-error
+
+  × matched
+     ╭─[typeck_compile_error_comptime.ers:104:11]
+ 103 │ fn matched() {
+ 104 │     match compile_error(&b"matched") {}
+     ·           ─────────────┬────────────
+     ·                        ╰── rejected by `compile_error`
+ 105 │ }
+     ╰────
+ty::match-type
+
+  × cannot `match` on a value of type `!`
+     ╭─[typeck_compile_error_comptime.ers:104:11]
+ 103 │ fn matched() {
+ 104 │     match compile_error(&b"matched") {}
+     ·           ─────────────┬────────────
+     ·                        ╰── has type `!`
+ 105 │ }
+     ╰────
+  help: a `match` takes an integer, a `bool` or an enum (ADR 0037)
+ty::match-type
+
+  × cannot `match` on a value of type `!`
+     ╭─[typeck_compile_error_comptime.ers:108:11]
+ 107 │ fn matched_under_comptime() {
+ 108 │     match comptime compile_error(&b"matched under `comptime`") {}
+     ·           ──────────────────────────┬─────────────────────────
+     ·                                     ╰── has type `!`
+ 109 │ }
+     ╰────
+  help: a `match` takes an integer, a `bool` or an enum (ADR 0037)
+ty::compile-error
+
+  × matched under `comptime`
+     ╭─[typeck_compile_error_comptime.ers:108:20]
+ 107 │ fn matched_under_comptime() {
+ 108 │     match comptime compile_error(&b"matched under `comptime`") {}
+     ·                    ─────────────────────┬─────────────────────
+     ·                                         ╰── rejected by `compile_error`
+ 109 │ }
+     ╰────
+ty::compile-error
+
+  × the left operand
+     ╭─[typeck_compile_error_comptime.ers:112:5]
+ 111 │ fn left_operand() -> u32 {
+ 112 │     compile_error(&b"the left operand") + 1
+     ·     ─────────────────┬─────────────────
+     ·                      ╰── rejected by `compile_error`
+ 113 │ }
+     ╰────
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_compile_error_comptime.ers:112:43]
+ 111 │ fn left_operand() -> u32 {
+ 112 │     compile_error(&b"the left operand") + 1
+     ·                                           ┬
+     ·                                           ╰── expected `!`, found an integer
+ 113 │ }
+     ╰────

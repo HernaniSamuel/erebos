@@ -1,0 +1,29 @@
+// emit: typeck
+// `tests/ui/typeck_compile_error_order_a.ers` with the constant `K` written
+// after the functions that use it, and `runs` before `uses_k`: the schedule of
+// the checks differs, and so do the lines of the calls in the notes, and
+// nothing else differs in the output. The comment has as many lines as that of
+// the other program, so that the generic function is on the same lines.
+//
+fn size(comptime N: usize) -> usize {
+    if comptime N > 2 {
+        compile_error(&b"too large")
+    } else {
+        N
+    }
+}
+
+fn runs() {
+    size(8);
+    size(16);
+    size(2);
+}
+
+fn uses_k() {
+    let buf: [u8; K] = [0; K];
+}
+
+const K: usize = size(8);
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

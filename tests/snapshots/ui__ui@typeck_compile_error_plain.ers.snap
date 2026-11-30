@@ -1,0 +1,116 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_compile_error_plain.ers
+---
+--- errors ---
+ty::compile-error
+
+  × taken, in a constant
+    ╭─[typeck_compile_error_plain.ers:10:36]
+  9 │ const SILENT: u8 = if comptime OFF { compile_error(&b"not taken") } else { 1 };
+ 10 │ const TAKEN: u8 = if comptime ON { compile_error(&b"taken, in a constant") } else { 1 };
+    ·                                    ───────────────────┬───────────────────
+    ·                                                       ╰── rejected by `compile_error`
+ 11 │ 
+    ╰────
+ty::compile-error
+
+  × in a type function without parameters
+    ╭─[typeck_compile_error_plain.ers:14:5]
+ 13 │ fn Plain() -> type {
+ 14 │     compile_error(&b"in a type function without parameters")
+    ·     ────────────────────────────┬───────────────────────────
+    ·                                 ╰── rejected by `compile_error`
+ 15 │ }
+    ╰────
+ty::compile-error
+
+  × in a function that a constant evaluates
+    ╭─[typeck_compile_error_plain.ers:21:5]
+ 20 │ fn fails() -> u32 {
+ 21 │     compile_error(&b"in a function that a constant evaluates")
+    ·     ─────────────────────────────┬────────────────────────────
+    ·                                  ╰── rejected by `compile_error`
+ 22 │ }
+    ╰────
+ty::compile-error
+
+  × after a `return`
+    ╭─[typeck_compile_error_plain.ers:28:5]
+ 27 │     return;
+ 28 │     compile_error(&b"after a `return`")
+    ·     ─────────────────┬─────────────────
+    ·                      ╰── rejected by `compile_error`
+ 29 │ }
+    ╰────
+ty::compile-error
+
+  × as a value of type `u32`
+    ╭─[typeck_compile_error_plain.ers:32:22]
+ 31 │ fn as_a_value() -> u32 {
+ 32 │     let value: u32 = compile_error(&b"as a value of type `u32`");
+    ·                      ─────────────────────┬─────────────────────
+    ·                                           ╰── rejected by `compile_error`
+ 33 │     value
+    ╰────
+ty::compile-error
+
+  × as a statement
+    ╭─[typeck_compile_error_plain.ers:37:5]
+ 36 │ fn as_a_statement() -> u32 {
+ 37 │     compile_error(&b"as a statement");
+    ·     ────────────────┬────────────────
+    ·                     ╰── rejected by `compile_error`
+ 38 │     1
+    ╰────
+ty::compile-error
+
+  × in the right operand of `&&`
+    ╭─[typeck_compile_error_plain.ers:42:31]
+ 41 │ fn could_never_run(flag: bool, number: u8) {
+ 42 │     let both: bool = false && compile_error(&b"in the right operand of `&&`");
+    ·                               ───────────────────────┬───────────────────────
+    ·                                                      ╰── rejected by `compile_error`
+ 43 │     match number {
+    ╰────
+ty::compile-error
+
+  × in an arm of a `match`
+    ╭─[typeck_compile_error_plain.ers:45:14]
+ 44 │         0 => {}
+ 45 │         _ => compile_error(&b"in an arm of a `match`"),
+    ·              ────────────────────┬────────────────────
+    ·                                  ╰── rejected by `compile_error`
+ 46 │     }
+    ╰────
+ty::compile-error
+
+  × a line\x0aand \xff
+    ╭─[typeck_compile_error_plain.ers:50:5]
+ 49 │ fn bytes() {
+ 50 │     compile_error(&b"a line\nand \xff")
+    ·     ─────────────────┬─────────────────
+    ·                      ╰── rejected by `compile_error`
+ 51 │ }
+    ╰────
+ty::compile-error
+
+  × the built-in
+    ╭─[typeck_compile_error_plain.ers:56:5]
+ 55 │     let compile_error: u32 = 1;
+ 56 │     compile_error(&b"the built-in")
+    ·     ───────────────┬───────────────
+    ·                    ╰── rejected by `compile_error`
+ 57 │ }
+    ╰────
+ty::compile-error
+
+  × in a `comptime` argument
+    ╭─[typeck_compile_error_plain.ers:65:10]
+ 64 │ fn argument() {
+ 65 │     show(compile_error(&b"in a `comptime` argument"));
+    ·          ─────────────────────┬─────────────────────
+    ·                               ╰── rejected by `compile_error`
+ 66 │ }
+    ╰────

@@ -1,0 +1,86 @@
+// emit: typeck
+// A message of `compile_error` that is not a borrowed byte string literal is
+// `ty::compile-error-message`, in place of `ty::compile-error` and with nothing
+// else about the argument, which is neither checked nor evaluated (ADR 0144).
+// The type of the call is `!` all the same.
+
+const MESSAGE: *const [u8] = &raw const b"a constant";
+
+fn text() -> u32 {
+    1
+}
+
+fn variable(message: &[u8]) -> u32 {
+    let value: u32 = compile_error(message);
+    value
+}
+
+fn constant() -> u32 {
+    let value: u32 = compile_error(MESSAGE);
+    value
+}
+
+fn not_borrowed() -> u32 {
+    let value: u32 = compile_error(b"not borrowed");
+    value
+}
+
+fn raw() -> u32 {
+    let value: u32 = compile_error(&raw const b"raw");
+    value
+}
+
+fn borrowed_as_mutable() {
+    compile_error(&mut b"mutable")
+}
+
+fn borrowed_as_volatile() {
+    compile_error(&volatile b"volatile")
+}
+
+fn in_a_block() {
+    compile_error({ &b"in a block" })
+}
+
+// What the argument would report if it were code is not reported.
+fn ill_typed() {
+    compile_error(text() + true)
+}
+
+// Nor is it evaluated.
+fn unevaluated() {
+    compile_error(comptime {
+        assert(false);
+        &b"unevaluated"
+    })
+}
+
+// It is not searched for what only run time knows either.
+fn show(comptime N: usize) {}
+
+fn inside_a_comptime_argument(length: usize) {
+    show(compile_error(length));
+}
+
+// Nothing in it is a call: `twice` has no instance, which would be rejected.
+fn twice(comptime N: usize) {
+    compile_error(&b"an instance made by a message")
+}
+
+fn calls() {
+    compile_error(twice(1))
+}
+
+// One mistake in the source, whatever the instances that check it: one
+// diagnostic, with the chain that comes first.
+fn generic(comptime N: usize) {
+    compile_error(N)
+}
+
+entry fn main() -> ! {
+    generic(1);
+    generic(2);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

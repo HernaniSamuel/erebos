@@ -172,6 +172,16 @@ impl Chains {
     }
 }
 
+/// Adds `byte`, of a message that the program wrote, to `text` as
+/// diagnostics show it: printable ASCII as it is, any other byte as `\xNN`
+/// (ADR 0031, 0144).
+pub fn push_message_byte(text: &mut String, byte: u8) {
+    match byte {
+        b' '..=b'~' => text.push(char::from(byte)),
+        byte => text.push_str(&format!("\\x{byte:02x}")),
+    }
+}
+
 /// Orders two lists of call sites, outermost first, by file in the order the
 /// compiler numbers files, then by offset; a list that is a prefix of the
 /// other comes first (ADR 0126).
