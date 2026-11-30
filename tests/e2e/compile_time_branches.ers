@@ -1,0 +1,557 @@
+// Branches at compile time (ADR 0143 to 0145): `if comptime` checks and
+// compiles only the branch that its condition selects in each instance. The
+// program has
+// - `put`, a generic function with a branch per kind of type, which uses each
+//   query of ADR 0145. It is called with the ten integer types, `bool`, raw
+//   pointers, references, slices behind a raw pointer and a reference, arrays,
+//   a declared and a made struct, and an enum with and without payloads. A
+//   branch uses its value as the instances that take it can, which the others
+//   could not compile. The last one is a `compile_error`, which no instance
+//   takes;
+// - a finite chain of instances, `chain(63, ..)` down to `chain(0, ..)`, the
+//   longest that is accepted;
+// - a finite chain of types through one maker: `List(N)` points to
+//   `List(N - 1)`, down to `List(0)`, which points to a byte. `build` makes a
+//   value of each in a frame of its own, up to `List(31)`, and `walk` reads
+//   them back down, to the deepest instance that is accepted;
+// - a driver over two buses, which logs the error of the one that can fail and
+//   skips the call of `log`, whose parameter would have type `!`, for the one
+//   that cannot (ADR 0138);
+// - a function that is not generic, under constants.
+// Each line is written into a buffer, so that it can be computed twice: when
+// the program runs, and under `comptime`. The line computed when it runs is
+// printed and compared with the other.
+// expect-output: uint 200; uint 60000; uint 4000000000; uint 5000000000; uint 12
+// expect-output: int -128; int -30000; int -7; int -5000000000; int 42
+// expect-output: bool true; bool false
+// expect-output: pointer 70000; pointer 513
+// expect-output: reference 9; reference 250
+// expect-output: raw slice 1 600 3; slice 4 5; slice 7 8 9
+// expect-output: array 10 20 30 40; array 100000 2
+// expect-output: struct -3 4; struct 600 60000
+// expect-output: enum 2; enum nak 9; enum timeout
+// expect-output: chain 437415883
+// expect-output: types 503
+// expect-output: flaky ok 12; log; enum nak 6
+// expect-output: steady ok 22; ok 26
+// expect-output: constants 264
+// expect-output: ok
+// expect-exit: 0
+mod board;
+use board::{exit, print, putc};
+
+// A line of output, built where it is computed. Its value can be that of a
+// `comptime` expression: it holds numbers alone.
+#[copy]
+struct Out {
+    bytes: [u8; 96],
+    len: usize,
+}
+
+impl Out {
+    fn new() -> Self {
+        Self { bytes: [0; 96], len: 0 }
+    }
+
+    fn byte(&mut self, b: u8) {
+        self.bytes[self.len] = b;
+        self.len += 1;
+    }
+
+    fn text(&mut self, s: &[u8]) {
+        let mut i: usize = 0;
+        while i < len(s) {
+            self.byte(s[i]);
+            i += 1;
+        }
+    }
+
+    // Starts an item of the line, after `; ` if there is one before it.
+    fn item(&mut self, name: &[u8]) {
+        if self.len > 0 {
+            self.text(&b"; ");
+        }
+        self.text(name);
+    }
+
+    fn digits(&mut self, n: u64) {
+        let mut digits: [u8; 20] = [0; 20];
+        let mut count: usize = 0;
+        let mut rest: u64 = n;
+        loop {
+            digits[19 - count] = b'0' + (rest % 10) as u8;
+            count += 1;
+            rest /= 10;
+            if rest == 0 {
+                break;
+            }
+        }
+        self.text(&digits[20 - count..]);
+    }
+
+    // A space and `n`.
+    fn number(&mut self, n: u64) {
+        self.byte(b' ');
+        self.digits(n);
+    }
+
+    // A space and `n`, with its sign.
+    fn signed(&mut self, n: i64) {
+        if n < 0 {
+            self.text(&b" -");
+            self.digits((0 - n) as u64);
+        } else {
+            self.number(n as u64);
+        }
+    }
+
+    fn same(&self, other: &Self) -> bool {
+        if self.len != other.len {
+            return false;
+        }
+        let mut i: usize = 0;
+        while i < self.len {
+            if self.bytes[i] != other.bytes[i] {
+                return false;
+            }
+            i += 1;
+        }
+        true
+    }
+}
+
+// ------------------------------------------------- a branch per kind of type
+
+// Writes a value of any kind of type the program calls it with. A branch is
+// checked only in the instances that take it, so each uses `v` as its kind
+// allows: the elements, pointees and referents are integers, and a struct or
+// an enum has a `describe` of its own. A slice is a pointer or a reference, so
+// `is_slice` is asked before `is_pointer` and `is_reference`.
+fn put(comptime T: type, out: &mut Out, v: T) {
+    if comptime is_integer(T) {
+        if comptime is_signed(T) {
+            out.item(&b"int");
+            out.signed(v as i64);
+        } else {
+            out.item(&b"uint");
+            out.number(v as u64);
+        }
+    } else if comptime T == bool {
+        out.item(&b"bool ");
+        if v {
+            out.text(&b"true");
+        } else {
+            out.text(&b"false");
+        }
+    } else if comptime is_slice(T) {
+        if comptime is_pointer(T) {
+            out.item(&b"raw slice");
+            let mut i: usize = 0;
+            while i < len(v) {
+                // Sound: the program passes a slice of a whole local array,
+                // which outlives the call.
+                out.number(unsafe { (*v)[i] } as u64);
+                i += 1;
+            }
+        } else if comptime is_reference(T) {
+            out.item(&b"slice");
+            let mut i: usize = 0;
+            while i < len(v) {
+                out.number(v[i] as u64);
+                i += 1;
+            }
+        }
+    } else if comptime is_pointer(T) {
+        out.item(&b"pointer");
+        // Sound: the program passes the address of a local, which outlives
+        // the call.
+        out.number(unsafe { *v } as u64);
+    } else if comptime is_reference(T) {
+        out.item(&b"reference");
+        out.number(*v as u64);
+    } else if comptime is_array(T) {
+        out.item(&b"array");
+        let mut i: usize = 0;
+        while i < len(&v) {
+            out.number(v[i] as u64);
+            i += 1;
+        }
+    } else if comptime is_struct(T) {
+        out.item(&b"struct");
+        v.describe(out);
+    } else if comptime is_enum(T) {
+        out.item(&b"enum");
+        v.describe(out);
+    } else {
+        compile_error(&b"`put` has no branch for this kind of type")
+    }
+}
+
+// A declared struct, not copy: `put` moves it.
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+impl Point {
+    fn describe(&self, out: &mut Out) {
+        out.signed(self.x as i64);
+        out.signed(self.y as i64);
+    }
+}
+
+// A made struct.
+fn Span(comptime T: type) -> type {
+    struct {
+        low: T,
+        high: T,
+
+        pub fn describe(&self, out: &mut Out) {
+            out.number(self.low as u64);
+            out.number(self.high as u64);
+        }
+    }
+}
+
+const WordSpan: type = Span(u16);
+
+// An enum without payloads.
+enum Mode: u8 {
+    Off = 0,
+    Slow = 1,
+    Fast = 2,
+}
+
+impl Mode {
+    fn describe(&self, out: &mut Out) {
+        out.number(*self as u64);
+    }
+}
+
+// An enum with a payload, the error of a bus.
+enum BusError: u8 {
+    Nak(u8) = 0,
+    Timeout = 1,
+}
+
+impl BusError {
+    fn describe(&self, out: &mut Out) {
+        match *self {
+            .Nak(let reg: u8) => {
+                out.text(&b" nak");
+                out.number(reg as u64);
+            }
+            .Timeout => out.text(&b" timeout"),
+        }
+    }
+}
+
+fn unsigned_integers() -> Out {
+    let mut out: Out = Out::new();
+    put(u8, &mut out, 200);
+    put(u16, &mut out, 60000);
+    put(u32, &mut out, 4_000_000_000);
+    put(u64, &mut out, 5_000_000_000);
+    put(usize, &mut out, 12);
+    out
+}
+
+fn signed_integers() -> Out {
+    let mut out: Out = Out::new();
+    put(i8, &mut out, -128);
+    put(i16, &mut out, -30000);
+    put(i32, &mut out, -7);
+    put(i64, &mut out, -5_000_000_000);
+    put(isize, &mut out, 42);
+    out
+}
+
+fn booleans() -> Out {
+    let mut out: Out = Out::new();
+    put(bool, &mut out, true);
+    put(bool, &mut out, false);
+    out
+}
+
+fn pointers() -> Out {
+    let mut out: Out = Out::new();
+    let word: u32 = 70000;
+    let mut half: u16 = 513;
+    put(*const u32, &mut out, &raw const word);
+    put(*mut u16, &mut out, &raw mut half);
+    out
+}
+
+fn references() -> Out {
+    let mut out: Out = Out::new();
+    let word: u32 = 9;
+    let mut byte: u8 = 250;
+    put(&u32, &mut out, &word);
+    put(&mut u8, &mut out, &mut byte);
+    out
+}
+
+fn slices() -> Out {
+    let mut out: Out = Out::new();
+    let halves: [u16; 3] = [1, 600, 3];
+    let bytes: [u8; 2] = [4, 5];
+    let mut words: [u32; 3] = [7, 8, 9];
+    put(*const [u16], &mut out, &raw const halves);
+    put(&[u8], &mut out, &bytes);
+    put(&mut [u32], &mut out, &mut words);
+    out
+}
+
+fn arrays() -> Out {
+    let mut out: Out = Out::new();
+    put([u8; 4], &mut out, [10, 20, 30, 40]);
+    put([u32; 2], &mut out, [100000, 2]);
+    out
+}
+
+fn structs() -> Out {
+    let mut out: Out = Out::new();
+    put(Point, &mut out, Point { x: -3, y: 4 });
+    put(WordSpan, &mut out, WordSpan { low: 600, high: 60000 });
+    out
+}
+
+fn enums() -> Out {
+    let mut out: Out = Out::new();
+    put(Mode, &mut out, Mode::Fast);
+    put(BusError, &mut out, BusError::Nak(9));
+    put(BusError, &mut out, BusError::Timeout);
+    out
+}
+
+// ------------------------------------------------ a finite chain of instances
+
+// Each instance calls the next, down to the one for 0, whose branch calls
+// none. Without the branch taken alone, the instance for 0 would ask for the
+// one for `0 - 1`, and the chain would not end. `chain(63, ..)`, called from
+// a function that is not generic, puts `chain(0, ..)` at depth 64, the limit
+// (ADR 0126).
+fn chain(comptime N: u32, x: u32) -> u32 {
+    if comptime N == 0 {
+        x
+    } else {
+        chain(N - 1, x * 3 + N)
+    }
+}
+
+fn instances() -> Out {
+    let mut out: Out = Out::new();
+    out.item(&b"chain");
+    out.number(chain(63, 1) as u64);
+    out
+}
+
+// ----------------------------------- a finite chain of types through a maker
+
+// What a `List(N)` points to: the list before it, or a byte for the first.
+fn Next(comptime N: usize) -> type {
+    if comptime N == 0 {
+        u8
+    } else {
+        List(N - 1)
+    }
+}
+
+fn List(comptime N: usize) -> type {
+    struct {
+        n: usize,
+        next: *const Next(N),
+
+        pub fn new(next: *const Next(N)) -> Self {
+            Self { n: N, next: next }
+        }
+    }
+}
+
+// The sum of the numbers of the lists from `node` down, and of the byte at the
+// end. What `next` points to is a byte in the first branch and a list in the
+// other.
+fn walk(comptime N: usize, node: *const List(N)) -> usize {
+    // Sound: `node` points to a list in a frame of `build` that has not
+    // returned.
+    let n: usize = unsafe { (*node).n };
+    // Sound: as above.
+    let next: *const Next(N) = unsafe { (*node).next };
+    if comptime N == 0 {
+        // Sound: `next` is the address of the byte in `types`.
+        n + unsafe { *next } as usize
+    } else {
+        n + walk(N - 1, next)
+    }
+}
+
+// Makes the lists from `List(N)` to `List(TOP)`, each pointing to the one
+// before, in a frame each, then walks them. `&raw const node` is a pointer to
+// `Next(N + 1)`, which is `List(N)`.
+fn build(comptime N: usize, comptime TOP: usize, below: *const Next(N)) -> usize {
+    let node: List(N) = List(N)::new(below);
+    if comptime N < TOP {
+        build(N + 1, TOP, &raw const node)
+    } else {
+        walk(N, &raw const node)
+    }
+}
+
+// 0 + 1 + .. + 31 and the byte, 7. `walk(0, ..)` is at depth 64: `build`'s
+// instances take the first 32 levels and `walk`'s the others.
+fn types() -> Out {
+    let mut out: Out = Out::new();
+    out.item(&b"types");
+    let end: u8 = 7;
+    out.number(build(0, 31, &raw const end) as u64);
+    out
+}
+
+// ------------------------------------------------- a driver over two buses
+
+// A bus whose reads can fail: it has four registers.
+fn FlakyBus() -> type {
+    struct {
+        first: u8,
+
+        pub fn Error() -> type {
+            BusError
+        }
+
+        pub fn read(&self, reg: u8) -> Result(u8, Self::Error()) {
+            if reg >= 4 {
+                return .Err(.Nak(reg));
+            }
+            .Ok(self.first + reg)
+        }
+    }
+}
+
+// A bus whose reads cannot fail: its error type is `!`.
+fn SteadyBus() -> type {
+    struct {
+        first: u8,
+
+        pub fn Error() -> type {
+            !
+        }
+
+        pub fn read(&self, reg: u8) -> Result(u8, Self::Error()) {
+            .Ok(self.first + reg)
+        }
+    }
+}
+
+const Flaky: type = FlakyBus();
+const Steady: type = SteadyBus();
+
+// `log` has no instance with `E = !`: its parameter would have type `!`.
+fn log(comptime E: type, out: &mut Out, error: E) {
+    out.item(&b"log");
+    put(E, out, error);
+}
+
+// The arm for `.Err` is checked in both instances, though it never runs where
+// `E` is `!`; the call of `log` is checked in the other alone.
+fn poll(comptime Bus: type, comptime E: type, bus: &Bus, reg: u8, out: &mut Out) {
+    match bus.read(reg) {
+        .Ok(let v: u8) => {
+            out.text(&b"ok");
+            out.number(v as u64);
+        }
+        .Err(let e: E) => {
+            if comptime E == (!) {
+            } else {
+                log(E, out, e);
+            }
+        }
+    }
+}
+
+fn flaky() -> Out {
+    let mut out: Out = Out::new();
+    out.text(&b"flaky ");
+    let bus: Flaky = Flaky { first: 10 };
+    poll(Flaky, Flaky::Error(), &bus, 2, &mut out);
+    poll(Flaky, Flaky::Error(), &bus, 6, &mut out);
+    out
+}
+
+fn steady() -> Out {
+    let mut out: Out = Out::new();
+    out.text(&b"steady ");
+    let bus: Steady = Steady { first: 20 };
+    poll(Steady, Steady::Error(), &bus, 2, &mut out);
+    out.text(&b"; ");
+    poll(Steady, Steady::Error(), &bus, 6, &mut out);
+    out
+}
+
+// ------------------------------------ a function that is not generic
+
+const WIDE: bool = false;
+const COUNTED: bool = true;
+
+// Conditional compilation: the branch that the constants leave out is not
+// type checked, so what it holds could not be compiled.
+fn sum(bytes: &[u8]) -> u32 {
+    let mut total: u32 = 0;
+    let mut i: usize = 0;
+    while i < len(bytes) {
+        total += bytes[i] as u32;
+        i += 1;
+    }
+    if comptime COUNTED {
+        total += len(bytes) as u32;
+    }
+    if comptime WIDE {
+        let wide: u64 = total;
+        compile_error(&b"the wide sum is not written")
+    } else {
+        total
+    }
+}
+
+fn constants() -> Out {
+    let mut out: Out = Out::new();
+    out.item(&b"constants");
+    out.number(sum(&b"\x01\x02\xff\x00\x00\x00") as u64);
+    out
+}
+
+// ------------------------------------------------------------------ the lines
+
+// Prints a line computed when the program runs, and compares it with the same
+// line computed at compile time.
+fn show(at_run_time: Out, at_compile_time: Out) {
+    print(&at_run_time.bytes[..at_run_time.len]);
+    putc(b'\n');
+    if !at_run_time.same(&at_compile_time) {
+        print(&b"differs at compile time\n");
+        exit(1);
+    }
+}
+
+entry fn main() -> ! {
+    show(unsigned_integers(), comptime unsigned_integers());
+    show(signed_integers(), comptime signed_integers());
+    show(booleans(), comptime booleans());
+    show(pointers(), comptime pointers());
+    show(references(), comptime references());
+    show(slices(), comptime slices());
+    show(arrays(), comptime arrays());
+    show(structs(), comptime structs());
+    show(enums(), comptime enums());
+    show(instances(), comptime instances());
+    show(types(), comptime types());
+    show(flaky(), comptime flaky());
+    show(steady(), comptime steady());
+    show(constants(), comptime constants());
+    print(&b"ok\n");
+    exit(0)
+}
+
+panic fn on_panic() -> ! {
+    print(&b"panic\n");
+    exit(1)
+}
