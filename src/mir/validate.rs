@@ -1447,13 +1447,14 @@ impl<'a> Checker<'a> {
                     );
                 }
             }
-            Rvalue::IsCopy(operand) => {
+            Rvalue::TypeQuery(query, operand) => {
+                let name = query.name();
                 if let Some(ty) = self.operand(operand)
                     && ty != Ty::Type
                 {
-                    self.violation("T5", format!("`is_copy` takes a type, not `{ty}`"));
+                    self.violation("T5", format!("`{name}` takes a type, not `{ty}`"));
                 }
-                self.fit("`is_copy`", Ty::Bool, dest);
+                self.fit(&format!("`{name}`"), Ty::Bool, dest);
             }
             Rvalue::MakeType(form, operands) => {
                 let wanted = match form {
@@ -2539,7 +2540,7 @@ mod tests {
     use crate::mir::{
         AsmOperand, AsmOptions, AsmReg, BasicBlockData, DataId, DefaultHandler, EnumId, EnumRef,
         Field, Handler, Layout, LocalDecl, PanicSite, PeripheralLayout, Ref, Register, Static,
-        StaticId, StructRef, Variant, VectorTable,
+        StaticId, StructRef, TypeQuery, Variant, VectorTable,
     };
     use crate::span::{SourceMap, Span};
 
@@ -2847,6 +2848,35 @@ mod tests {
             ),
         );
         breaks_only(&body, "T5");
+    }
+
+    /// T5 of each query on a type (ADR 0131, 0145): its operand is a type and
+    /// its answer a `bool`, and a violation names the query.
+    #[test]
+    fn t5_a_type_query_takes_a_type_and_gives_a_bool() {
+        for query in TypeQuery::ALL {
+            // `_18 = query(operand)`, in a body marked `comptime`, whose
+            // `_11` is a `bool`, `_17` a `u64` and `_19` of type `type`.
+            let asking = |operand: u32, dest: Ty| {
+                let mut body = typed();
+                body.comptime = true;
+                body.locals.push(decl(dest));
+                body.locals.push(decl(Ty::Type));
+                statement_of(
+                    &mut body,
+                    Statement::Assign(local(18), Rvalue::TypeQuery(query, copy(operand))),
+                );
+                body
+            };
+            accepts(rules(&asking(19, Ty::Bool)));
+            for (operand, dest) in [(BOOL, Ty::Bool), (U64, Ty::Bool), (19, u32_ty())] {
+                let body = asking(operand, dest);
+                breaks_only(&body, "T5");
+                let found = format!("{:?}", check_body(&body));
+                let name = format!("`{}`", query.name());
+                assert!(found.contains(&name), "{found}");
+            }
+        }
     }
 
     #[test]

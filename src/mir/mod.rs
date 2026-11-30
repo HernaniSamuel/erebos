@@ -25,7 +25,7 @@ use std::sync::OnceLock;
 pub use crate::int::IntTy;
 pub use crate::layout::{Layout, PeripheralLayout};
 pub use crate::memory::{MemoryMap, Region};
-pub use crate::ops::{BinOp, UnOp};
+pub use crate::ops::{BinOp, TypeQuery, UnOp};
 use crate::span::Span;
 use crate::target;
 
@@ -601,7 +601,7 @@ impl Body {
                     Statement::Assign(_, rvalue) => match rvalue {
                         Rvalue::Use(operand)
                         | Rvalue::Unary(_, operand)
-                        | Rvalue::IsCopy(operand)
+                        | Rvalue::TypeQuery(_, operand)
                         | Rvalue::Cast(operand, _) => f(operand),
                         Rvalue::Binary(_, lhs, rhs) => {
                             f(lhs);
@@ -1582,7 +1582,7 @@ impl Statement {
             Statement::Assign(_, rvalue) => match rvalue {
                 Rvalue::Use(operand)
                 | Rvalue::Unary(_, operand)
-                | Rvalue::IsCopy(operand)
+                | Rvalue::TypeQuery(_, operand)
                 | Rvalue::Cast(operand, _) => f(operand),
                 Rvalue::Binary(_, lhs, rhs) => {
                     f(lhs);
@@ -1851,10 +1851,10 @@ pub enum Rvalue {
     /// The type that `form` makes of the operands, which are of type `type`
     /// (ADR 0125): only in a body marked `comptime` (rule Y1).
     MakeType(TypeForm, Vec<Operand>),
-    /// Whether the type that the operand, of type `type`, names is copy, a
-    /// `bool` (ADR 0131): only in a body marked `comptime` (rule Y1), where the
-    /// operand is not a constant already.
-    IsCopy(Operand),
+    /// What the query answers for the type that the operand, of type `type`,
+    /// names, a `bool` (ADR 0131, 0145): only in a body marked `comptime`
+    /// (rule Y1), where the operand is not a constant already.
+    TypeQuery(TypeQuery, Operand),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2056,7 +2056,7 @@ impl fmt::Display for Rvalue {
             Rvalue::Slice { ptr, len } => write!(f, "slice({ptr}, {len})"),
             Rvalue::SliceAddress(place) => write!(f, "address({place})"),
             Rvalue::SliceLen(place) => write!(f, "len({place})"),
-            Rvalue::IsCopy(operand) => write!(f, "is_copy({operand})"),
+            Rvalue::TypeQuery(query, operand) => write!(f, "{}({operand})", query.name()),
             Rvalue::MakeType(form, operands) => {
                 let operands: Vec<String> = operands.iter().map(Operand::to_string).collect();
                 let form = match form {

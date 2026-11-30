@@ -1,0 +1,18 @@
+// emit: typeck
+// A query on a type takes one type (ADR 0131, 0145): a call with no argument
+// or with two is `ty::wrong-arg-count`, with a help that says what the query
+// asks.
+fn counts() {
+    is_copy();
+    is_integer(u8, i8);
+    is_signed();
+    is_pointer(u8, i8);
+    is_reference();
+    is_array(u8, i8);
+    is_slice();
+    is_struct(u8, i8);
+    is_enum();
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

@@ -1,0 +1,60 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_type_queries_dump.ers
+---
+--- typeck ---
+fn describe(bool)() -> u8
+    expr 0 if comptime false 324..764: u8
+    expr 1 comptime 327..349: bool
+    expr 2 is_integer 336..349: bool
+    expr 3 comptime param T 347..348: type
+    expr 11 if comptime false 413..764: u8
+    expr 12 comptime 416..436: bool
+    expr 13 is_slice 425..436: bool
+    expr 14 comptime param T 434..435: type
+    expr 16 if comptime false 460..764: u8
+    expr 17 comptime 463..485: bool
+    expr 18 is_pointer 472..485: bool
+    expr 19 comptime param T 483..484: type
+    expr 21 if comptime false 509..764: u8
+    expr 22 comptime 512..536: bool
+    expr 23 is_reference 521..536: bool
+    expr 24 comptime param T 534..535: type
+    expr 26 if comptime false 560..764: u8
+    expr 27 comptime 563..583: bool
+    expr 28 is_array 572..583: bool
+    expr 29 comptime param T 581..582: type
+    expr 31 if comptime false 607..764: u8
+    expr 32 comptime 610..631: bool
+    expr 33 is_struct 619..631: bool
+    expr 34 comptime param T 629..630: type
+    expr 36 if comptime false 655..764: u8
+    expr 37 comptime 658..677: bool
+    expr 38 is_enum 667..677: bool
+    expr 39 comptime param T 675..676: type
+    expr 41 if comptime true 701..764: u8
+    expr 42 comptime 704..723: bool
+    expr 43 is_copy 713..723: bool
+    expr 44 comptime param T 721..722: type
+    expr 45 int 9 734..735: u8
+fn describe(i8)() -> u8
+    expr 0 if comptime true 324..764: u8
+    expr 1 comptime 327..349: bool
+    expr 2 is_integer 336..349: bool
+    expr 3 comptime param T 347..348: type
+    expr 4 if comptime true 360..401: u8
+    expr 5 comptime 363..384: bool
+    expr 6 is_signed 372..384: bool
+    expr 7 comptime param T 382..383: type
+    expr 8 int 2 387..388: u8
+fn uses() -> u8
+    expr 48 binary + 790..819: u8
+    expr 49 call 790..804: u8
+    expr 50 type bool 799..803: type
+    expr 51 call 807..819: u8
+    expr 52 type i8 816..818: type
+entry fn main() -> !
+    expr 53 loop 846..853: !
+panic fn on_panic() -> !
+    expr 54 loop 883..890: !

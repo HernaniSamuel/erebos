@@ -8,7 +8,7 @@ use crate::hir::{
     ConstId, CoreStart, EnumDef, EnumId, EnumTy, ExprId, ExprKind, FileDef, Fn, FnId, FnKind, Hir,
     IntTy, Local, LocalId, MadeTypeDef, ModuleDef, ModuleId, NeverInMemory, PeripheralByValue,
     PeripheralId, PeripheralTy, PeripheralTypeDef, PeripheralTypeId, ReferenceType, StaticDef,
-    StaticId, StructDef, StructId, StructTy, Ty, TypeInMemory, UnsizedType, Visibility,
+    StaticId, StructDef, StructId, StructTy, Ty, TypeInMemory, TypeQuery, UnsizedType, Visibility,
     VolatilePeripheral,
 };
 use crate::span::Span;
@@ -1548,9 +1548,23 @@ fn builtin_fn(name: &str) -> Option<&'static str> {
         "len" => Some("`len(s)` is built in (ADR 0031)"),
         "slice" => Some("`slice(p, n)` is built in (ADR 0031)"),
         "end" => Some("`end(e)` is built in (ADR 0102)"),
-        "is_copy" => Some("`is_copy(t)` is built in (ADR 0131)"),
         "compile_error" => Some("`compile_error(msg)` is built in (ADR 0144)"),
-        _ => None,
+        _ => TypeQuery::from_name(name).map(query_is_built_in),
+    }
+}
+
+/// The help of `builtin_fn` for the function that asks `query`.
+fn query_is_built_in(query: TypeQuery) -> &'static str {
+    match query {
+        TypeQuery::Copy => "`is_copy(t)` is built in (ADR 0131)",
+        TypeQuery::Integer => "`is_integer(t)` is built in (ADR 0145)",
+        TypeQuery::Signed => "`is_signed(t)` is built in (ADR 0145)",
+        TypeQuery::Pointer => "`is_pointer(t)` is built in (ADR 0145)",
+        TypeQuery::Reference => "`is_reference(t)` is built in (ADR 0145)",
+        TypeQuery::Array => "`is_array(t)` is built in (ADR 0145)",
+        TypeQuery::Slice => "`is_slice(t)` is built in (ADR 0145)",
+        TypeQuery::Struct => "`is_struct(t)` is built in (ADR 0145)",
+        TypeQuery::Enum => "`is_enum(t)` is built in (ADR 0145)",
     }
 }
 

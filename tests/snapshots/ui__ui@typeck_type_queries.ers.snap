@@ -1,0 +1,2505 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_type_queries.ers
+---
+--- mir ---
+struct Plain { 0 a: u32 at 0 } // size 4, align 4
+#[packed] struct Packed { 0 a: u8 at 0, 1 b: u32 at 1 } // size 5, align 1
+struct Own { 0 data: [u8; 4] at 0 } // size 4, align 1
+struct Named() { 0 data: [u8; 5] at 0 } // size 5, align 1
+struct Node() { 0 next: *const Node() at 0, 1 data: [u8; 2] at 4 } // size 8, align 4
+struct Flags: u8 { ready: bool at 0 }
+enum Color: u8 { Red = 0, Green = 1 }
+enum Shape: u8 { 0 Dot(0 u32 at 4) = 0, 1 Empty = 1 } // size 8, align 4
+enum Listed(): u8 { 0 A(0 [u8; 3] at 1) = 0 } // size 4, align 1
+enum Option(Cell(u8)): u8 { 0 None = 0, 1 Some(0 Cell(u8) at 1) = 1 } // size 2, align 1
+enum Option(u8): u8 { 0 None = 0, 1 Some(0 u8 at 1) = 1 } // size 2, align 1
+enum Result(u8, !): u8 { 0 Ok(0 u8 at 1) = 0, 1 Err(0 ! at 1) = 1 } // size 2, align 1
+enum Slot(u8): u8 { 0 Free = 0, 1 Full(0 u8 at 1) = 1 } // size 2, align 1
+
+peripheral Channel { 0 data: u32 at 0x0 } // extent 4, align 4
+
+fn kinds(!)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 0_u32;
+        return;
+    }
+}
+
+fn kinds(&[u8;4])() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 8_u32;
+        return;
+    }
+}
+
+fn kinds(&[u8])() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 40_u32;
+        return;
+    }
+}
+
+fn kinds(&mut [u8])() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 40_u32;
+        return;
+    }
+}
+
+fn kinds(&mut u8)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 8_u32;
+        return;
+    }
+}
+
+fn kinds(&mut volatile [u8])() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 40_u32;
+        return;
+    }
+}
+
+fn kinds(&mut volatile u8)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 8_u32;
+        return;
+    }
+}
+
+fn kinds(&u8)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 8_u32;
+        return;
+    }
+}
+
+fn kinds(&volatile [u8])() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 40_u32;
+        return;
+    }
+}
+
+fn kinds(&volatile u8)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 8_u32;
+        return;
+    }
+}
+
+fn kinds(())() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 0_u32;
+        return;
+    }
+}
+
+fn kinds(*const Channel)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 4_u32;
+        return;
+    }
+}
+
+fn kinds(*const [u8;4])() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 4_u32;
+        return;
+    }
+}
+
+fn kinds(*const [u8])() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 36_u32;
+        return;
+    }
+}
+
+fn kinds(*const u8)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 4_u32;
+        return;
+    }
+}
+
+fn kinds(*const volatile [u8])() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 36_u32;
+        return;
+    }
+}
+
+fn kinds(*const volatile u8)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 4_u32;
+        return;
+    }
+}
+
+fn kinds(*mut [u8])() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 36_u32;
+        return;
+    }
+}
+
+fn kinds(*mut u8)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 4_u32;
+        return;
+    }
+}
+
+fn kinds(*mut volatile [u8])() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 36_u32;
+        return;
+    }
+}
+
+fn kinds(*mut volatile u8)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 4_u32;
+        return;
+    }
+}
+
+fn kinds(Cell(u8))() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 64_u32;
+        return;
+    }
+}
+
+fn kinds(Channel)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 0_u32;
+        return;
+    }
+}
+
+fn kinds(Color)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 128_u32;
+        return;
+    }
+}
+
+fn kinds(Flags)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 0_u32;
+        return;
+    }
+}
+
+fn kinds(Option(u8))() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 128_u32;
+        return;
+    }
+}
+
+fn kinds(Packed)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 64_u32;
+        return;
+    }
+}
+
+fn kinds(Plain)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 64_u32;
+        return;
+    }
+}
+
+fn kinds(Result(u8,!))() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 128_u32;
+        return;
+    }
+}
+
+fn kinds(Shape)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 128_u32;
+        return;
+    }
+}
+
+fn kinds(Slot(u8))() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 128_u32;
+        return;
+    }
+}
+
+fn kinds([u8;0])() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 16_u32;
+        return;
+    }
+}
+
+fn kinds([u8;4])() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 16_u32;
+        return;
+    }
+}
+
+fn kinds([u8])() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 0_u32;
+        return;
+    }
+}
+
+fn kinds(bool)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 0_u32;
+        return;
+    }
+}
+
+fn kinds(core::PanicInfo)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 64_u32;
+        return;
+    }
+}
+
+fn kinds(core::PanicReason)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 128_u32;
+        return;
+    }
+}
+
+fn kinds(i16)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 3_u32;
+        return;
+    }
+}
+
+fn kinds(i32)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 3_u32;
+        return;
+    }
+}
+
+fn kinds(i64)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 3_u32;
+        return;
+    }
+}
+
+fn kinds(i8)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 3_u32;
+        return;
+    }
+}
+
+fn kinds(isize)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 3_u32;
+        return;
+    }
+}
+
+fn kinds(type)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 0_u32;
+        return;
+    }
+}
+
+fn kinds(u16)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 1_u32;
+        return;
+    }
+}
+
+fn kinds(u32)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 1_u32;
+        return;
+    }
+}
+
+fn kinds(u64)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 1_u32;
+        return;
+    }
+}
+
+fn kinds(u8)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 1_u32;
+        return;
+    }
+}
+
+fn kinds(usize)() -> u32 {
+    let _0: u32;
+    let _1: u32; // all
+
+    bb0: {
+        _0 = const 1_u32;
+        return;
+    }
+}
+
+comptime fn Cell(u8)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Cell(u8) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Slot(u8)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Slot(u8) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Pick(false)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        if const false -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _1 = const type i16;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const type u8;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Pick(true)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _1 = const type i16;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const type u8;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn integer(type)() -> bool {
+    let _0: bool;
+
+    bb0: {
+        _0 = const false;
+        return;
+    }
+}
+
+fn integer(u8)() -> bool {
+    let _0: bool;
+
+    bb0: {
+        _0 = const true;
+        return;
+    }
+}
+
+comptime fn Handle(*const Plain)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Handle(*const Plain) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Handle(bool)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Handle(bool) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Handle(u8)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Handle(u8) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Node() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Node() ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Tagged() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Tagged() ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Listed() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Listed() ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Named() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Named() ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+comptime fn INTEGER() -> u32 {
+    let _0: u32;
+
+    bb0: {
+        _0 = const 1_u32;
+        return;
+    }
+}
+
+comptime fn SIGNED() -> u32 {
+    let _0: u32;
+
+    bb0: {
+        _0 = const 2_u32;
+        return;
+    }
+}
+
+comptime fn POINTER() -> u32 {
+    let _0: u32;
+
+    bb0: {
+        _0 = const 4_u32;
+        return;
+    }
+}
+
+comptime fn REFERENCE() -> u32 {
+    let _0: u32;
+
+    bb0: {
+        _0 = const 8_u32;
+        return;
+    }
+}
+
+comptime fn ARRAY() -> u32 {
+    let _0: u32;
+
+    bb0: {
+        _0 = const 16_u32;
+        return;
+    }
+}
+
+comptime fn SLICE() -> u32 {
+    let _0: u32;
+
+    bb0: {
+        _0 = const 32_u32;
+        return;
+    }
+}
+
+comptime fn STRUCT() -> u32 {
+    let _0: u32;
+
+    bb0: {
+        _0 = const 64_u32;
+        return;
+    }
+}
+
+comptime fn ENUM() -> u32 {
+    let _0: u32;
+
+    bb0: {
+        _0 = const 128_u32;
+        return;
+    }
+}
+
+comptime fn Byte() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u8;
+        return;
+    }
+}
+
+comptime fn Again() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u8;
+        return;
+    }
+}
+
+comptime fn Bytes() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type [u8];
+        return;
+    }
+}
+
+comptime fn Kind() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type type;
+        return;
+    }
+}
+
+comptime fn Chosen() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Pick(true)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: u32;
+    let _2: u32;
+    let _3: bool;
+    let _4: u32;
+    let _5: u32;
+    let _6: bool;
+    let _7: u32;
+    let _8: u32;
+    let _9: bool;
+    let _10: u32;
+    let _11: u32;
+    let _12: bool;
+    let _13: u32;
+    let _14: u32;
+    let _15: bool;
+    let _16: u32;
+    let _17: u32;
+    let _18: u32;
+    let _19: bool;
+    let _20: u32;
+    let _21: u32;
+    let _22: u32;
+    let _23: bool;
+    let _24: u32;
+    let _25: u32;
+    let _26: u32;
+    let _27: bool;
+    let _28: u32;
+    let _29: u32;
+    let _30: u32;
+    let _31: bool;
+    let _32: u32;
+    let _33: u32;
+    let _34: u32;
+    let _35: bool;
+    let _36: u32;
+    let _37: bool;
+    let _38: u32;
+    let _39: bool;
+    let _40: u32;
+    let _41: bool;
+    let _42: u32;
+    let _43: bool;
+
+    bb0: {
+        _1 = call kinds(u8)();
+        _2 = copy _1;
+        _3 = Eq(copy _2, const 1_u32);
+        if copy _3 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _4 = call kinds(u16)();
+        _5 = copy _4;
+        _6 = Eq(copy _5, const 1_u32);
+        if copy _6 -> [true: bb3, false: bb4];
+    }
+
+    bb2: {
+        panic(assertion failed);
+    }
+
+    bb3: {
+        _7 = call kinds(u32)();
+        _8 = copy _7;
+        _9 = Eq(copy _8, const 1_u32);
+        if copy _9 -> [true: bb5, false: bb6];
+    }
+
+    bb4: {
+        panic(assertion failed);
+    }
+
+    bb5: {
+        _10 = call kinds(u64)();
+        _11 = copy _10;
+        _12 = Eq(copy _11, const 1_u32);
+        if copy _12 -> [true: bb7, false: bb8];
+    }
+
+    bb6: {
+        panic(assertion failed);
+    }
+
+    bb7: {
+        _13 = call kinds(usize)();
+        _14 = copy _13;
+        _15 = Eq(copy _14, const 1_u32);
+        if copy _15 -> [true: bb9, false: bb10];
+    }
+
+    bb8: {
+        panic(assertion failed);
+    }
+
+    bb9: {
+        _16 = call kinds(i8)();
+        _17 = copy _16;
+        _18 = BitOr(const 1_u32, const 2_u32);
+        _19 = Eq(copy _17, copy _18);
+        if copy _19 -> [true: bb11, false: bb12];
+    }
+
+    bb10: {
+        panic(assertion failed);
+    }
+
+    bb11: {
+        _20 = call kinds(i16)();
+        _21 = copy _20;
+        _22 = BitOr(const 1_u32, const 2_u32);
+        _23 = Eq(copy _21, copy _22);
+        if copy _23 -> [true: bb13, false: bb14];
+    }
+
+    bb12: {
+        panic(assertion failed);
+    }
+
+    bb13: {
+        _24 = call kinds(i32)();
+        _25 = copy _24;
+        _26 = BitOr(const 1_u32, const 2_u32);
+        _27 = Eq(copy _25, copy _26);
+        if copy _27 -> [true: bb15, false: bb16];
+    }
+
+    bb14: {
+        panic(assertion failed);
+    }
+
+    bb15: {
+        _28 = call kinds(i64)();
+        _29 = copy _28;
+        _30 = BitOr(const 1_u32, const 2_u32);
+        _31 = Eq(copy _29, copy _30);
+        if copy _31 -> [true: bb17, false: bb18];
+    }
+
+    bb16: {
+        panic(assertion failed);
+    }
+
+    bb17: {
+        _32 = call kinds(isize)();
+        _33 = copy _32;
+        _34 = BitOr(const 1_u32, const 2_u32);
+        _35 = Eq(copy _33, copy _34);
+        if copy _35 -> [true: bb19, false: bb20];
+    }
+
+    bb18: {
+        panic(assertion failed);
+    }
+
+    bb19: {
+        _36 = call kinds(bool)();
+        _37 = Eq(copy _36, const 0_u32);
+        if copy _37 -> [true: bb21, false: bb22];
+    }
+
+    bb20: {
+        panic(assertion failed);
+    }
+
+    bb21: {
+        _38 = call kinds(())();
+        _39 = Eq(copy _38, const 0_u32);
+        if copy _39 -> [true: bb23, false: bb24];
+    }
+
+    bb22: {
+        panic(assertion failed);
+    }
+
+    bb23: {
+        _40 = call kinds(!)();
+        _41 = Eq(copy _40, const 0_u32);
+        if copy _41 -> [true: bb25, false: bb26];
+    }
+
+    bb24: {
+        panic(assertion failed);
+    }
+
+    bb25: {
+        _42 = call kinds(type)();
+        _43 = Eq(copy _42, const 0_u32);
+        if copy _43 -> [true: bb27, false: bb28];
+    }
+
+    bb26: {
+        panic(assertion failed);
+    }
+
+    bb27: {
+        return;
+    }
+
+    bb28: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: u32;
+    let _2: u32;
+    let _3: bool;
+    let _4: u32;
+    let _5: u32;
+    let _6: bool;
+    let _7: u32;
+    let _8: u32;
+    let _9: bool;
+    let _10: u32;
+    let _11: u32;
+    let _12: bool;
+    let _13: u32;
+    let _14: u32;
+    let _15: bool;
+    let _16: u32;
+    let _17: u32;
+    let _18: bool;
+    let _19: u32;
+    let _20: u32;
+    let _21: bool;
+    let _22: u32;
+    let _23: u32;
+    let _24: bool;
+    let _25: u32;
+    let _26: u32;
+    let _27: bool;
+    let _28: u32;
+    let _29: u32;
+    let _30: bool;
+    let _31: u32;
+    let _32: u32;
+    let _33: bool;
+    let _34: u32;
+    let _35: u32;
+    let _36: u32;
+    let _37: bool;
+    let _38: u32;
+    let _39: u32;
+    let _40: u32;
+    let _41: bool;
+    let _42: u32;
+    let _43: u32;
+    let _44: u32;
+    let _45: bool;
+    let _46: u32;
+    let _47: u32;
+    let _48: u32;
+    let _49: bool;
+    let _50: u32;
+    let _51: u32;
+    let _52: u32;
+    let _53: bool;
+    let _54: u32;
+    let _55: u32;
+    let _56: u32;
+    let _57: bool;
+    let _58: u32;
+    let _59: u32;
+    let _60: u32;
+    let _61: bool;
+    let _62: u32;
+    let _63: u32;
+    let _64: u32;
+    let _65: bool;
+    let _66: u32;
+    let _67: bool;
+
+    bb0: {
+        _1 = call kinds(*const u8)();
+        _2 = copy _1;
+        _3 = Eq(copy _2, const 4_u32);
+        if copy _3 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _4 = call kinds(*mut u8)();
+        _5 = copy _4;
+        _6 = Eq(copy _5, const 4_u32);
+        if copy _6 -> [true: bb3, false: bb4];
+    }
+
+    bb2: {
+        panic(assertion failed);
+    }
+
+    bb3: {
+        _7 = call kinds(*const volatile u8)();
+        _8 = copy _7;
+        _9 = Eq(copy _8, const 4_u32);
+        if copy _9 -> [true: bb5, false: bb6];
+    }
+
+    bb4: {
+        panic(assertion failed);
+    }
+
+    bb5: {
+        _10 = call kinds(*mut volatile u8)();
+        _11 = copy _10;
+        _12 = Eq(copy _11, const 4_u32);
+        if copy _12 -> [true: bb7, false: bb8];
+    }
+
+    bb6: {
+        panic(assertion failed);
+    }
+
+    bb7: {
+        _13 = call kinds(*const [u8;4])();
+        _14 = copy _13;
+        _15 = Eq(copy _14, const 4_u32);
+        if copy _15 -> [true: bb9, false: bb10];
+    }
+
+    bb8: {
+        panic(assertion failed);
+    }
+
+    bb9: {
+        _16 = call kinds(*const Channel)();
+        _17 = copy _16;
+        _18 = Eq(copy _17, const 4_u32);
+        if copy _18 -> [true: bb11, false: bb12];
+    }
+
+    bb10: {
+        panic(assertion failed);
+    }
+
+    bb11: {
+        _19 = call kinds(&u8)();
+        _20 = copy _19;
+        _21 = Eq(copy _20, const 8_u32);
+        if copy _21 -> [true: bb13, false: bb14];
+    }
+
+    bb12: {
+        panic(assertion failed);
+    }
+
+    bb13: {
+        _22 = call kinds(&mut u8)();
+        _23 = copy _22;
+        _24 = Eq(copy _23, const 8_u32);
+        if copy _24 -> [true: bb15, false: bb16];
+    }
+
+    bb14: {
+        panic(assertion failed);
+    }
+
+    bb15: {
+        _25 = call kinds(&volatile u8)();
+        _26 = copy _25;
+        _27 = Eq(copy _26, const 8_u32);
+        if copy _27 -> [true: bb17, false: bb18];
+    }
+
+    bb16: {
+        panic(assertion failed);
+    }
+
+    bb17: {
+        _28 = call kinds(&mut volatile u8)();
+        _29 = copy _28;
+        _30 = Eq(copy _29, const 8_u32);
+        if copy _30 -> [true: bb19, false: bb20];
+    }
+
+    bb18: {
+        panic(assertion failed);
+    }
+
+    bb19: {
+        _31 = call kinds(&[u8;4])();
+        _32 = copy _31;
+        _33 = Eq(copy _32, const 8_u32);
+        if copy _33 -> [true: bb21, false: bb22];
+    }
+
+    bb20: {
+        panic(assertion failed);
+    }
+
+    bb21: {
+        _34 = call kinds(*const [u8])();
+        _35 = copy _34;
+        _36 = BitOr(const 4_u32, const 32_u32);
+        _37 = Eq(copy _35, copy _36);
+        if copy _37 -> [true: bb23, false: bb24];
+    }
+
+    bb22: {
+        panic(assertion failed);
+    }
+
+    bb23: {
+        _38 = call kinds(*mut [u8])();
+        _39 = copy _38;
+        _40 = BitOr(const 4_u32, const 32_u32);
+        _41 = Eq(copy _39, copy _40);
+        if copy _41 -> [true: bb25, false: bb26];
+    }
+
+    bb24: {
+        panic(assertion failed);
+    }
+
+    bb25: {
+        _42 = call kinds(*const volatile [u8])();
+        _43 = copy _42;
+        _44 = BitOr(const 4_u32, const 32_u32);
+        _45 = Eq(copy _43, copy _44);
+        if copy _45 -> [true: bb27, false: bb28];
+    }
+
+    bb26: {
+        panic(assertion failed);
+    }
+
+    bb27: {
+        _46 = call kinds(*mut volatile [u8])();
+        _47 = copy _46;
+        _48 = BitOr(const 4_u32, const 32_u32);
+        _49 = Eq(copy _47, copy _48);
+        if copy _49 -> [true: bb29, false: bb30];
+    }
+
+    bb28: {
+        panic(assertion failed);
+    }
+
+    bb29: {
+        _50 = call kinds(&[u8])();
+        _51 = copy _50;
+        _52 = BitOr(const 8_u32, const 32_u32);
+        _53 = Eq(copy _51, copy _52);
+        if copy _53 -> [true: bb31, false: bb32];
+    }
+
+    bb30: {
+        panic(assertion failed);
+    }
+
+    bb31: {
+        _54 = call kinds(&mut [u8])();
+        _55 = copy _54;
+        _56 = BitOr(const 8_u32, const 32_u32);
+        _57 = Eq(copy _55, copy _56);
+        if copy _57 -> [true: bb33, false: bb34];
+    }
+
+    bb32: {
+        panic(assertion failed);
+    }
+
+    bb33: {
+        _58 = call kinds(&volatile [u8])();
+        _59 = copy _58;
+        _60 = BitOr(const 8_u32, const 32_u32);
+        _61 = Eq(copy _59, copy _60);
+        if copy _61 -> [true: bb35, false: bb36];
+    }
+
+    bb34: {
+        panic(assertion failed);
+    }
+
+    bb35: {
+        _62 = call kinds(&mut volatile [u8])();
+        _63 = copy _62;
+        _64 = BitOr(const 8_u32, const 32_u32);
+        _65 = Eq(copy _63, copy _64);
+        if copy _65 -> [true: bb37, false: bb38];
+    }
+
+    bb36: {
+        panic(assertion failed);
+    }
+
+    bb37: {
+        _66 = call kinds([u8])();
+        _67 = Eq(copy _66, const 0_u32);
+        if copy _67 -> [true: bb39, false: bb40];
+    }
+
+    bb38: {
+        panic(assertion failed);
+    }
+
+    bb39: {
+        return;
+    }
+
+    bb40: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: u32;
+    let _2: u32;
+    let _3: bool;
+    let _4: u32;
+    let _5: u32;
+    let _6: bool;
+    let _7: u32;
+    let _8: u32;
+    let _9: bool;
+    let _10: u32;
+    let _11: u32;
+    let _12: bool;
+    let _13: u32;
+    let _14: u32;
+    let _15: bool;
+    let _16: u32;
+    let _17: u32;
+    let _18: bool;
+    let _19: u32;
+    let _20: bool;
+    let _21: u32;
+    let _22: u32;
+    let _23: bool;
+    let _24: u32;
+    let _25: u32;
+    let _26: bool;
+    let _27: u32;
+    let _28: u32;
+    let _29: bool;
+    let _30: u32;
+    let _31: u32;
+    let _32: bool;
+    let _33: u32;
+    let _34: u32;
+    let _35: bool;
+    let _36: u32;
+    let _37: u32;
+    let _38: bool;
+    let _39: u32;
+    let _40: bool;
+
+    bb0: {
+        _1 = call kinds([u8;4])();
+        _2 = copy _1;
+        _3 = Eq(copy _2, const 16_u32);
+        if copy _3 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _4 = call kinds([u8;0])();
+        _5 = copy _4;
+        _6 = Eq(copy _5, const 16_u32);
+        if copy _6 -> [true: bb3, false: bb4];
+    }
+
+    bb2: {
+        panic(assertion failed);
+    }
+
+    bb3: {
+        _7 = call kinds(Plain)();
+        _8 = copy _7;
+        _9 = Eq(copy _8, const 64_u32);
+        if copy _9 -> [true: bb5, false: bb6];
+    }
+
+    bb4: {
+        panic(assertion failed);
+    }
+
+    bb5: {
+        _10 = call kinds(Packed)();
+        _11 = copy _10;
+        _12 = Eq(copy _11, const 64_u32);
+        if copy _12 -> [true: bb7, false: bb8];
+    }
+
+    bb6: {
+        panic(assertion failed);
+    }
+
+    bb7: {
+        _13 = call kinds(core::PanicInfo)();
+        _14 = copy _13;
+        _15 = Eq(copy _14, const 64_u32);
+        if copy _15 -> [true: bb9, false: bb10];
+    }
+
+    bb8: {
+        panic(assertion failed);
+    }
+
+    bb9: {
+        _16 = call kinds(Cell(u8))();
+        _17 = copy _16;
+        _18 = Eq(copy _17, const 64_u32);
+        if copy _18 -> [true: bb11, false: bb12];
+    }
+
+    bb10: {
+        panic(assertion failed);
+    }
+
+    bb11: {
+        _19 = call kinds(Flags)();
+        _20 = Eq(copy _19, const 0_u32);
+        if copy _20 -> [true: bb13, false: bb14];
+    }
+
+    bb12: {
+        panic(assertion failed);
+    }
+
+    bb13: {
+        _21 = call kinds(Color)();
+        _22 = copy _21;
+        _23 = Eq(copy _22, const 128_u32);
+        if copy _23 -> [true: bb15, false: bb16];
+    }
+
+    bb14: {
+        panic(assertion failed);
+    }
+
+    bb15: {
+        _24 = call kinds(Shape)();
+        _25 = copy _24;
+        _26 = Eq(copy _25, const 128_u32);
+        if copy _26 -> [true: bb17, false: bb18];
+    }
+
+    bb16: {
+        panic(assertion failed);
+    }
+
+    bb17: {
+        _27 = call kinds(core::PanicReason)();
+        _28 = copy _27;
+        _29 = Eq(copy _28, const 128_u32);
+        if copy _29 -> [true: bb19, false: bb20];
+    }
+
+    bb18: {
+        panic(assertion failed);
+    }
+
+    bb19: {
+        _30 = call kinds(Slot(u8))();
+        _31 = copy _30;
+        _32 = Eq(copy _31, const 128_u32);
+        if copy _32 -> [true: bb21, false: bb22];
+    }
+
+    bb20: {
+        panic(assertion failed);
+    }
+
+    bb21: {
+        _33 = call kinds(Option(u8))();
+        _34 = copy _33;
+        _35 = Eq(copy _34, const 128_u32);
+        if copy _35 -> [true: bb23, false: bb24];
+    }
+
+    bb22: {
+        panic(assertion failed);
+    }
+
+    bb23: {
+        _36 = call kinds(Result(u8,!))();
+        _37 = copy _36;
+        _38 = Eq(copy _37, const 128_u32);
+        if copy _38 -> [true: bb25, false: bb26];
+    }
+
+    bb24: {
+        panic(assertion failed);
+    }
+
+    bb25: {
+        _39 = call kinds(Channel)();
+        _40 = Eq(copy _39, const 0_u32);
+        if copy _40 -> [true: bb27, false: bb28];
+    }
+
+    bb26: {
+        panic(assertion failed);
+    }
+
+    bb27: {
+        return;
+    }
+
+    bb28: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: u32;
+    let _2: u32;
+    let _3: bool;
+    let _4: u32;
+    let _5: u32;
+    let _6: bool;
+    let _7: u32;
+    let _8: bool;
+    let _9: u32;
+    let _10: u32;
+    let _11: u32;
+    let _12: bool;
+    let _13: u32;
+    let _14: u32;
+    let _15: u32;
+    let _16: bool;
+    let _17: u32;
+    let _18: bool;
+    let _19: bool;
+    let _20: bool;
+    let _21: bool;
+    let _22: bool;
+    let _23: type;
+    let _24: bool;
+    let _25: bool;
+    let _26: type;
+    let _27: bool;
+    let _28: bool;
+    let _29: type;
+    let _30: type;
+    let _31: type;
+    let _32: bool;
+    let _33: type;
+    let _34: type;
+    let _35: bool;
+
+    bb0: {
+        _1 = call kinds(u8)();
+        _2 = copy _1;
+        _3 = Eq(copy _2, const 1_u32);
+        if copy _3 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _4 = call kinds(u8)();
+        _5 = copy _4;
+        _6 = Eq(copy _5, const 1_u32);
+        if copy _6 -> [true: bb3, false: bb4];
+    }
+
+    bb2: {
+        panic(assertion failed);
+    }
+
+    bb3: {
+        _7 = call kinds([u8])();
+        _8 = Eq(copy _7, const 0_u32);
+        if copy _8 -> [true: bb5, false: bb6];
+    }
+
+    bb4: {
+        panic(assertion failed);
+    }
+
+    bb5: {
+        _9 = call kinds(*const [u8])();
+        _10 = copy _9;
+        _11 = BitOr(const 4_u32, const 32_u32);
+        _12 = Eq(copy _10, copy _11);
+        if copy _12 -> [true: bb7, false: bb8];
+    }
+
+    bb6: {
+        panic(assertion failed);
+    }
+
+    bb7: {
+        _13 = call kinds(&mut [u8])();
+        _14 = copy _13;
+        _15 = BitOr(const 8_u32, const 32_u32);
+        _16 = Eq(copy _14, copy _15);
+        if copy _16 -> [true: bb9, false: bb10];
+    }
+
+    bb8: {
+        panic(assertion failed);
+    }
+
+    bb9: {
+        _17 = call kinds(type)();
+        _18 = Eq(copy _17, const 0_u32);
+        if copy _18 -> [true: bb11, false: bb12];
+    }
+
+    bb10: {
+        panic(assertion failed);
+    }
+
+    bb11: {
+        _19 = call integer(u8)();
+        if copy _19 -> [true: bb13, false: bb14];
+    }
+
+    bb12: {
+        panic(assertion failed);
+    }
+
+    bb13: {
+        _21 = call integer(type)();
+        _22 = Not(copy _21);
+        _20 = copy _22;
+        goto -> bb15;
+    }
+
+    bb14: {
+        _20 = const false;
+        goto -> bb15;
+    }
+
+    bb15: {
+        if copy _20 -> [true: bb16, false: bb17];
+    }
+
+    bb16: {
+        if const true -> [true: bb18, false: bb19];
+    }
+
+    bb17: {
+        panic(assertion failed);
+    }
+
+    bb18: {
+        _23 = call Pick(true)();
+        _24 = is_signed(copy _23);
+        if copy _24 -> [true: bb20, false: bb21];
+    }
+
+    bb19: {
+        panic(assertion failed);
+    }
+
+    bb20: {
+        _26 = call Pick(false)();
+        _27 = is_signed(copy _26);
+        _28 = Not(copy _27);
+        _25 = copy _28;
+        goto -> bb22;
+    }
+
+    bb21: {
+        _25 = const false;
+        goto -> bb22;
+    }
+
+    bb22: {
+        if copy _25 -> [true: bb23, false: bb24];
+    }
+
+    bb23: {
+        _29 = call Pick(true)();
+        _30 = type [_] (copy _29);
+        _31 = type *const (copy _30);
+        _32 = is_slice(copy _31);
+        if copy _32 -> [true: bb25, false: bb26];
+    }
+
+    bb24: {
+        panic(assertion failed);
+    }
+
+    bb25: {
+        _33 = call Pick(false)();
+        _34 = type [_; 2] (copy _33);
+        _35 = is_array(copy _34);
+        if copy _35 -> [true: bb27, false: bb28];
+    }
+
+    bb26: {
+        panic(assertion failed);
+    }
+
+    bb27: {
+        return;
+    }
+
+    bb28: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: type;
+    let _2: bool;
+    let _3: type;
+    let _4: bool;
+    let _5: type;
+    let _6: bool;
+    let _7: bool;
+
+    bb0: {
+        _1 = call Handle(u8)();
+        _2 = is_copy(copy _1);
+        if copy _2 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _3 = call Handle(*const Plain)();
+        _4 = is_copy(copy _3);
+        if copy _4 -> [true: bb3, false: bb4];
+    }
+
+    bb2: {
+        panic(assertion failed);
+    }
+
+    bb3: {
+        _5 = call Handle(bool)();
+        _6 = is_copy(copy _5);
+        _7 = Not(copy _6);
+        if copy _7 -> [true: bb5, false: bb6];
+    }
+
+    bb4: {
+        panic(assertion failed);
+    }
+
+    bb5: {
+        return;
+    }
+
+    bb6: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: bool;
+    let _2: bool;
+    let _3: bool;
+    let _4: bool;
+    let _5: type;
+    let _6: bool;
+    let _7: bool;
+    let _8: type;
+    let _9: bool;
+    let _10: bool;
+
+    bb0: {
+        _1 = Eq(const 8_usize, const 8_usize);
+        if copy _1 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = Eq(const 4_usize, const 4_usize);
+        if copy _2 -> [true: bb3, false: bb4];
+    }
+
+    bb2: {
+        panic(assertion failed);
+    }
+
+    bb3: {
+        _3 = Eq(const 5_usize, const 5_usize);
+        if copy _3 -> [true: bb5, false: bb6];
+    }
+
+    bb4: {
+        panic(assertion failed);
+    }
+
+    bb5: {
+        _4 = Eq(const 4_usize, const 4_usize);
+        if copy _4 -> [true: bb7, false: bb8];
+    }
+
+    bb6: {
+        panic(assertion failed);
+    }
+
+    bb7: {
+        _5 = call Tagged();
+        _6 = is_copy(copy _5);
+        if copy _6 -> [true: bb9, false: bb10];
+    }
+
+    bb8: {
+        panic(assertion failed);
+    }
+
+    bb9: {
+        _8 = call Listed();
+        _9 = is_copy(copy _8);
+        _7 = copy _9;
+        goto -> bb11;
+    }
+
+    bb10: {
+        _7 = const false;
+        goto -> bb11;
+    }
+
+    bb11: {
+        if copy _7 -> [true: bb12, false: bb13];
+    }
+
+    bb12: {
+        _10 = const true;
+        goto -> bb14;
+    }
+
+    bb13: {
+        _10 = const false;
+        goto -> bb14;
+    }
+
+    bb14: {
+        if copy _10 -> [true: bb15, false: bb16];
+    }
+
+    bb15: {
+        return;
+    }
+
+    bb16: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: type; // t
+    let _2: bool;
+    let _3: bool;
+    let _4: bool;
+    let _5: bool;
+    let _6: bool;
+    let _7: bool;
+    let _8: bool;
+    let _9: bool;
+    let _10: bool;
+    let _11: bool;
+    let _12: bool;
+    let _13: bool;
+    let _14: bool;
+    let _15: bool;
+    let _16: bool;
+    let _17: bool;
+    let _18: bool;
+    let _19: bool;
+    let _20: bool;
+    let _21: type;
+    let _22: type;
+    let _23: bool;
+    let _24: bool;
+    let _25: bool;
+    let _26: bool;
+    let _27: bool;
+    let _28: bool;
+    let _29: bool;
+    let _30: bool;
+    let _31: bool;
+    let _32: bool;
+    let _33: bool;
+    let _34: bool;
+    let _35: type;
+    let _36: bool;
+    let _37: type;
+    let _38: bool;
+    let _39: bool;
+    let _40: bool;
+    let _41: bool;
+    let _42: bool;
+    let _43: type;
+    let _44: bool;
+
+    bb0: {
+        _1 = const type i8;
+        _2 = is_integer(copy _1);
+        if copy _2 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _4 = is_signed(copy _1);
+        _3 = copy _4;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _3 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        if copy _3 -> [true: bb4, false: bb5];
+    }
+
+    bb4: {
+        _5 = is_pointer(copy _1);
+        _6 = Not(copy _5);
+        if copy _6 -> [true: bb6, false: bb7];
+    }
+
+    bb5: {
+        panic(assertion failed);
+    }
+
+    bb6: {
+        _8 = is_reference(copy _1);
+        _9 = Not(copy _8);
+        _7 = copy _9;
+        goto -> bb8;
+    }
+
+    bb7: {
+        _7 = const false;
+        goto -> bb8;
+    }
+
+    bb8: {
+        if copy _7 -> [true: bb9, false: bb10];
+    }
+
+    bb9: {
+        _11 = is_array(copy _1);
+        _12 = Not(copy _11);
+        _10 = copy _12;
+        goto -> bb11;
+    }
+
+    bb10: {
+        _10 = const false;
+        goto -> bb11;
+    }
+
+    bb11: {
+        if copy _10 -> [true: bb12, false: bb13];
+    }
+
+    bb12: {
+        _13 = is_slice(copy _1);
+        _14 = Not(copy _13);
+        if copy _14 -> [true: bb14, false: bb15];
+    }
+
+    bb13: {
+        panic(assertion failed);
+    }
+
+    bb14: {
+        _16 = is_struct(copy _1);
+        _17 = Not(copy _16);
+        _15 = copy _17;
+        goto -> bb16;
+    }
+
+    bb15: {
+        _15 = const false;
+        goto -> bb16;
+    }
+
+    bb16: {
+        if copy _15 -> [true: bb17, false: bb18];
+    }
+
+    bb17: {
+        _19 = is_enum(copy _1);
+        _20 = Not(copy _19);
+        _18 = copy _20;
+        goto -> bb19;
+    }
+
+    bb18: {
+        _18 = const false;
+        goto -> bb19;
+    }
+
+    bb19: {
+        if copy _18 -> [true: bb20, false: bb21];
+    }
+
+    bb20: {
+        _21 = type [_] (copy _1);
+        _22 = type *const (copy _21);
+        _1 = copy _22;
+        _23 = is_pointer(copy _1);
+        if copy _23 -> [true: bb22, false: bb23];
+    }
+
+    bb21: {
+        panic(assertion failed);
+    }
+
+    bb22: {
+        _25 = is_slice(copy _1);
+        _24 = copy _25;
+        goto -> bb24;
+    }
+
+    bb23: {
+        _24 = const false;
+        goto -> bb24;
+    }
+
+    bb24: {
+        if copy _24 -> [true: bb25, false: bb26];
+    }
+
+    bb25: {
+        _26 = is_integer(copy _1);
+        _27 = Not(copy _26);
+        if copy _27 -> [true: bb27, false: bb28];
+    }
+
+    bb26: {
+        panic(assertion failed);
+    }
+
+    bb27: {
+        _29 = is_signed(copy _1);
+        _30 = Not(copy _29);
+        _28 = copy _30;
+        goto -> bb29;
+    }
+
+    bb28: {
+        _28 = const false;
+        goto -> bb29;
+    }
+
+    bb29: {
+        if copy _28 -> [true: bb30, false: bb31];
+    }
+
+    bb30: {
+        _1 = const type &mut u8;
+        _31 = is_reference(copy _1);
+        if copy _31 -> [true: bb32, false: bb33];
+    }
+
+    bb31: {
+        panic(assertion failed);
+    }
+
+    bb32: {
+        _33 = is_slice(copy _1);
+        _34 = Not(copy _33);
+        _32 = copy _34;
+        goto -> bb34;
+    }
+
+    bb33: {
+        _32 = const false;
+        goto -> bb34;
+    }
+
+    bb34: {
+        if copy _32 -> [true: bb35, false: bb36];
+    }
+
+    bb35: {
+        _35 = type [_; 0] (copy _1);
+        _1 = copy _35;
+        _1 = const type [u8; 2];
+        _36 = is_array(copy _1);
+        if copy _36 -> [true: bb37, false: bb38];
+    }
+
+    bb36: {
+        panic(assertion failed);
+    }
+
+    bb37: {
+        _37 = call Cell(u8)();
+        _1 = copy _37;
+        _38 = is_struct(copy _1);
+        if copy _38 -> [true: bb39, false: bb40];
+    }
+
+    bb38: {
+        panic(assertion failed);
+    }
+
+    bb39: {
+        _39 = const true;
+        goto -> bb41;
+    }
+
+    bb40: {
+        _39 = const false;
+        goto -> bb41;
+    }
+
+    bb41: {
+        if copy _39 -> [true: bb42, false: bb43];
+    }
+
+    bb42: {
+        _41 = is_copy(copy _1);
+        _42 = Not(copy _41);
+        _40 = copy _42;
+        goto -> bb44;
+    }
+
+    bb43: {
+        _40 = const false;
+        goto -> bb44;
+    }
+
+    bb44: {
+        if copy _40 -> [true: bb45, false: bb46];
+    }
+
+    bb45: {
+        _43 = type Option (copy _1);
+        _1 = copy _43;
+        _44 = is_enum(copy _1);
+        if copy _44 -> [true: bb47, false: bb48];
+    }
+
+    bb46: {
+        panic(assertion failed);
+    }
+
+    bb47: {
+        return;
+    }
+
+    bb48: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn Color::Red() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+comptime fn Color::Green() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 1_u8;
+        return;
+    }
+}
+
+comptime fn Shape::Dot() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+comptime fn Shape::Empty() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 1_u8;
+        return;
+    }
+}
+
+comptime fn condition() -> bool {
+    let _0: bool;
+
+    bb0: {
+        _0 = const true;
+        return;
+    }
+}
+
+comptime fn length() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _1 = const 4_usize;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const 1_usize;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Free(u8)() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+comptime fn Full(u8)() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 1_u8;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type type;
+        return;
+    }
+}
+
+comptime fn condition(*const Plain)() -> bool {
+    let _0: bool;
+    let _1: bool;
+
+    bb0: {
+        if const false -> [true: bb2, false: bb1];
+    }
+
+    bb1: {
+        _1 = const true;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const true;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn condition(bool)() -> bool {
+    let _0: bool;
+    let _1: bool;
+
+    bb0: {
+        if const false -> [true: bb2, false: bb1];
+    }
+
+    bb1: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const true;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn condition(u8)() -> bool {
+    let _0: bool;
+    let _1: bool;
+
+    bb0: {
+        if const true -> [true: bb2, false: bb1];
+    }
+
+    bb1: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const true;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Node() ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn length() -> usize {
+    let _0: usize;
+    let _1: type;
+    let _2: bool;
+    let _3: usize;
+
+    bb0: {
+        _1 = type made Node() ();
+        _2 = is_struct(copy _1);
+        if copy _2 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _3 = const 2_usize;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _3 = const 1_usize;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _3;
+        return;
+    }
+}
+
+comptime fn condition() -> bool {
+    let _0: bool;
+    let _1: type;
+    let _2: bool;
+    let _3: bool;
+    let _4: type;
+    let _5: bool;
+    let _6: bool;
+
+    bb0: {
+        _1 = type made Tagged() ();
+        _2 = is_struct(copy _1);
+        if copy _2 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _4 = type made Tagged() ();
+        _5 = is_enum(copy _4);
+        _6 = Not(copy _5);
+        _3 = copy _6;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _3 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _3;
+        return;
+    }
+}
+
+comptime fn condition() -> bool {
+    let _0: bool;
+    let _1: type;
+    let _2: bool;
+
+    bb0: {
+        _1 = type made Listed() ();
+        _2 = is_enum(copy _1);
+        _0 = copy _2;
+        return;
+    }
+}
+
+comptime fn length() -> usize {
+    let _0: usize;
+    let _1: type;
+    let _2: bool;
+    let _3: usize;
+
+    bb0: {
+        _1 = type made Listed() ();
+        _2 = is_enum(copy _1);
+        if copy _2 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _3 = const 3_usize;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _3 = const 1_usize;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _3;
+        return;
+    }
+}
+
+comptime fn A() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+comptime fn length() -> usize {
+    let _0: usize;
+    let _1: type;
+    let _2: bool;
+    let _3: usize;
+
+    bb0: {
+        _1 = call Named();
+        _2 = is_struct(copy _1);
+        if copy _2 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _3 = const 5_usize;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _3 = const 1_usize;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _3;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Node();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Listed();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Named();
+        _0 = copy _1;
+        return;
+    }
+}

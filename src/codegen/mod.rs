@@ -1678,7 +1678,7 @@ impl<'a, 'ctx> FnCodegen<'a, 'ctx> {
             }
             Rvalue::SliceAddress(place) => return self.read_slice_part(*place, 0),
             Rvalue::SliceLen(place) => return self.read_slice_part(*place, 1),
-            Rvalue::Slice { .. } | Rvalue::MakeType(..) | Rvalue::IsCopy(_) => {
+            Rvalue::Slice { .. } | Rvalue::MakeType(..) | Rvalue::TypeQuery(..) => {
                 unreachable!(
                     "a slice is written to its place whole, and a type is never built or asked"
                 )

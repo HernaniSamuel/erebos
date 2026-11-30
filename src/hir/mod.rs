@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 pub use crate::int::IntTy;
-pub use crate::ops::{BinOp, LogicalOp, UnOp};
+pub use crate::ops::{BinOp, LogicalOp, TypeQuery, UnOp};
 use crate::span::Span;
 pub use crate::syntax::ast::{
     AccessMode, AsmOption, AsmOptionKind, ReadEffect, ReceiverKind, StrLit, WriteAction,
@@ -1916,9 +1916,10 @@ pub enum ExprKind {
     Len(Box<Expr>),
     /// `end(e)`, built in (ADR 0102): ends the value of a `#[linear]` struct.
     End(Box<Expr>),
-    /// `is_copy(t)`, built in (ADR 0131): whether the type `t` is copy, a
+    /// `is_copy(t)` (ADR 0131), `is_integer(t)` or another query on a type
+    /// (ADR 0145), built in: what the query answers for the type `t`, a
     /// `bool` known at compile time.
-    IsCopy(Box<Expr>),
+    TypeQuery(TypeQuery, Box<Expr>),
     /// `slice(p, n)`, built in (ADR 0031): a slice of `n` elements from `p`.
     Slice(Box<Expr>, Box<Expr>),
     /// `compile_error(msg)`, built in (ADR 0144): checking it is an error,
@@ -2326,7 +2327,7 @@ impl Expr {
             | ExprKind::Assert(e, None, _)
             | ExprKind::Len(e)
             | ExprKind::End(e)
-            | ExprKind::IsCopy(e)
+            | ExprKind::TypeQuery(_, e)
             | ExprKind::Comptime(e)
             | ExprKind::PtrTy { pointee: e, .. }
             | ExprKind::Try(e, _) => e.walk_checked(taken, f),

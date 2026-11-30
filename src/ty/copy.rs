@@ -71,10 +71,11 @@ pub fn copy_value(q: &mut Queries, ty: Ty) -> Option<bool> {
     }
 }
 
-/// What `is_copy(t)` answers for the type `ty` (ADR 0131): the answer of
-/// `copy_value`, except that a peripheral type and a slice `[T]` are not copy,
-/// which no value of them could be, and that `{error}` has no answer. `!` is
-/// copy, as in `copy_value`: it has no value to duplicate (ADR 0138).
+/// What `is_copy(t)` answers for the type `ty` (ADR 0131), which `type_query`
+/// asks for it: the answer of `copy_value`, except that a peripheral type and
+/// a slice `[T]` are not copy, which no value of them could be, and that
+/// `{error}` has no answer. `!` is copy, as in `copy_value`: it has no value
+/// to duplicate (ADR 0138).
 pub fn type_is_copy(q: &mut Queries, ty: Ty) -> Option<bool> {
     match ty {
         Ty::Error => None,

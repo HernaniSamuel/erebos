@@ -1,0 +1,178 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_type_queries_errors.ers
+---
+--- errors ---
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+   ╭─[typeck_type_queries_errors.ers:5:24]
+ 4 │ // compile time, or `ty::type-at-run-time`, which names the query.
+ 5 │ fn integer() -> bool { is_integer(u32) }
+   ·                        ───────┬───────
+   ·                               ╰── a call of `is_integer`
+ 6 │ fn signed() -> bool { is_signed(i8) }
+   ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+   ╭─[typeck_type_queries_errors.ers:6:23]
+ 5 │ fn integer() -> bool { is_integer(u32) }
+ 6 │ fn signed() -> bool { is_signed(i8) }
+   ·                       ──────┬──────
+   ·                             ╰── a call of `is_signed`
+ 7 │ fn pointer() -> bool { is_pointer(*const u8) }
+   ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+   ╭─[typeck_type_queries_errors.ers:7:24]
+ 6 │ fn signed() -> bool { is_signed(i8) }
+ 7 │ fn pointer() -> bool { is_pointer(*const u8) }
+   ·                        ──────────┬──────────
+   ·                                  ╰── a call of `is_pointer`
+ 8 │ fn reference() -> bool { is_reference(&u8) }
+   ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+   ╭─[typeck_type_queries_errors.ers:8:26]
+ 7 │ fn pointer() -> bool { is_pointer(*const u8) }
+ 8 │ fn reference() -> bool { is_reference(&u8) }
+   ·                          ────────┬────────
+   ·                                  ╰── a call of `is_reference`
+ 9 │ fn array() -> bool { is_array([u8; 4]) }
+   ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_type_queries_errors.ers:9:22]
+  8 │ fn reference() -> bool { is_reference(&u8) }
+  9 │ fn array() -> bool { is_array([u8; 4]) }
+    ·                      ────────┬────────
+    ·                              ╰── a call of `is_array`
+ 10 │ fn slice_pointer() -> bool { is_slice(*const [u8]) }
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_type_queries_errors.ers:10:30]
+  9 │ fn array() -> bool { is_array([u8; 4]) }
+ 10 │ fn slice_pointer() -> bool { is_slice(*const [u8]) }
+    ·                              ──────────┬──────────
+    ·                                        ╰── a call of `is_slice`
+ 11 │ fn structure() -> bool { is_struct(core::PanicInfo) }
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_type_queries_errors.ers:11:26]
+ 10 │ fn slice_pointer() -> bool { is_slice(*const [u8]) }
+ 11 │ fn structure() -> bool { is_struct(core::PanicInfo) }
+    ·                          ─────────────┬────────────
+    ·                                       ╰── a call of `is_struct`
+ 12 │ fn enumeration() -> bool { is_enum(Option(u8)) }
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_type_queries_errors.ers:12:28]
+ 11 │ fn structure() -> bool { is_struct(core::PanicInfo) }
+ 12 │ fn enumeration() -> bool { is_enum(Option(u8)) }
+    ·                            ─────────┬─────────
+    ·                                     ╰── a call of `is_enum`
+ 13 │ 
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_type_queries_errors.ers:16:40]
+ 15 │ // `if (comptime c)` is: its operand is a place required at compile time.
+ 16 │ fn generic(comptime T: type) -> bool { is_integer(T) }
+    ·                                        ──────┬──────
+    ·                                              ╰── a call of `is_integer`
+ 17 │ 
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+
+  in `generic(u8)`, called at typeck_type_queries_errors.ers:18:21
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_type_queries_errors.ers:21:8]
+ 20 │ fn ordinary() {
+ 21 │     if is_integer(u8) {}
+    ·        ───────┬──────
+    ·               ╰── a call of `is_integer`
+ 22 │     if (comptime is_enum(u8)) {}
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_type_queries_errors.ers:27:27]
+ 26 │ fn not_a_type() {
+ 27 │     comptime { is_integer(5); };
+    ·                           ┬
+    ·                           ╰── expected `type`, found an integer
+ 28 │     comptime { is_signed(true); };
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_type_queries_errors.ers:28:26]
+ 27 │     comptime { is_integer(5); };
+ 28 │     comptime { is_signed(true); };
+    ·                          ──┬─
+    ·                            ╰── expected `type`, found `bool`
+ 29 │     comptime { is_pointer(0 as *const u8); };
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_type_queries_errors.ers:29:27]
+ 28 │     comptime { is_signed(true); };
+ 29 │     comptime { is_pointer(0 as *const u8); };
+    ·                           ───────┬──────
+    ·                                  ╰── expected `type`, found `*const u8`
+ 30 │     comptime { is_slice(b"abc"); };
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_type_queries_errors.ers:30:25]
+ 29 │     comptime { is_pointer(0 as *const u8); };
+ 30 │     comptime { is_slice(b"abc"); };
+    ·                         ───┬──
+    ·                            ╰── expected `type`, found `[u8; 3]`
+ 31 │ }
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_type_queries_errors.ers:35:28]
+ 34 │ fn not_a_bool() {
+ 35 │     let x: u8 = comptime { is_array(u8) };
+    ·                            ──────┬─────
+    ·                                  ╰── expected `u8`, found `bool`
+ 36 │ }
+    ╰────

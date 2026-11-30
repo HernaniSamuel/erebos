@@ -8,7 +8,7 @@ use crate::hir::literal;
 use crate::hir::{
     Asm, AsmOperand, AsmOperandKind, AsmOption, AsmReg, AsmSym, BitStructId, Block, BuiltinEnum,
     Comptime, EnumId, Expr, ExprId, ExprKind, FnId, IntTy, Local, LocalId, MadeTypeId,
-    MadeTypeKind, ModuleId, NeverPosition, Stmt, StructId, Ty, UnsizedPosition,
+    MadeTypeKind, ModuleId, NeverPosition, Stmt, StructId, Ty, TypeQuery, UnsizedPosition,
 };
 use crate::span::Span;
 use crate::syntax::ast;
@@ -968,20 +968,21 @@ impl Lowerer<'_> {
             // Built in, whatever else has the name (ADR 0031).
             ast::ExprKind::Call(path, args)
                 if let Some(name) = plain_name(path)
-                    && matches!(name.name.as_str(), "len" | "slice" | "end" | "is_copy") =>
+                    && (matches!(name.name.as_str(), "len" | "slice" | "end")
+                        || TypeQuery::from_name(&name.name).is_some()) =>
             {
                 let mut args: Vec<Expr> = args.iter().map(|arg| self.expr(arg)).collect();
-                let (params, help) = match name.name.as_str() {
-                    "len" => (1, "`len(s)` gives the length of one slice (ADR 0031)"),
-                    "is_copy" => (
-                        1,
-                        "`is_copy(t)` takes one type and says whether it is copy (ADR 0131)",
-                    ),
-                    "end" => (
-                        1,
-                        "`end(e)` ends one value of a `#[linear]` struct (ADR 0102)",
-                    ),
-                    _ => (2, "`slice(p, n)` takes a pointer and a length (ADR 0031)"),
+                let query = TypeQuery::from_name(&name.name);
+                let (params, help) = match query {
+                    Some(query) => (1, query_arguments_help(query)),
+                    None => match name.name.as_str() {
+                        "len" => (1, "`len(s)` gives the length of one slice (ADR 0031)"),
+                        "end" => (
+                            1,
+                            "`end(e)` ends one value of a `#[linear]` struct (ADR 0102)",
+                        ),
+                        _ => (2, "`slice(p, n)` takes a pointer and a length (ADR 0031)"),
+                    },
                 };
                 if args.len() != params {
                     let plural = if params == 1 { "" } else { "s" };
@@ -1005,11 +1006,11 @@ impl Lowerer<'_> {
                     };
                 }
                 let first = Box::new(args.remove(0));
-                match args.pop() {
-                    Some(len) => ExprKind::Slice(first, Box::new(len)),
-                    None if name.name == "end" => ExprKind::End(first),
-                    None if name.name == "is_copy" => ExprKind::IsCopy(first),
-                    None => ExprKind::Len(first),
+                match (query, args.pop()) {
+                    (Some(query), _) => ExprKind::TypeQuery(query, first),
+                    (None, Some(len)) => ExprKind::Slice(first, Box::new(len)),
+                    (None, None) if name.name == "end" => ExprKind::End(first),
+                    (None, None) => ExprKind::Len(first),
                 }
             }
             // Built in too (ADR 0144).
@@ -1491,6 +1492,36 @@ fn named(fields: &[&LitField]) -> Vec<String> {
     (fields.iter())
         .map(|field| format!("`{}`", field.name.name))
         .collect()
+}
+
+/// The help of a call of the query `query` with another number of arguments:
+/// what it takes and what it says (ADR 0131, 0145).
+fn query_arguments_help(query: TypeQuery) -> &'static str {
+    match query {
+        TypeQuery::Copy => "`is_copy(t)` takes one type and says whether it is copy (ADR 0131)",
+        TypeQuery::Integer => {
+            "`is_integer(t)` takes one type and says whether it is an integer type (ADR 0145)"
+        }
+        TypeQuery::Signed => {
+            "`is_signed(t)` takes one type and says whether it is a signed integer type (ADR 0145)"
+        }
+        TypeQuery::Pointer => {
+            "`is_pointer(t)` takes one type and says whether it is a raw pointer type (ADR 0145)"
+        }
+        TypeQuery::Reference => {
+            "`is_reference(t)` takes one type and says whether it is a reference type (ADR 0145)"
+        }
+        TypeQuery::Array => {
+            "`is_array(t)` takes one type and says whether it is an array type, `[T; N]` (ADR 0145)"
+        }
+        TypeQuery::Slice => {
+            "`is_slice(t)` takes one type and says whether it is a pointer or a reference to a slice type (ADR 0145)"
+        }
+        TypeQuery::Struct => {
+            "`is_struct(t)` takes one type and says whether it is a struct, other than a bit-field struct (ADR 0145)"
+        }
+        TypeQuery::Enum => "`is_enum(t)` takes one type and says whether it is an enum (ADR 0145)",
+    }
 }
 
 /// How `asm` writes where an operand lives.

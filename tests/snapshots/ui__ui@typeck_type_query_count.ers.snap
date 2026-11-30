@@ -1,0 +1,107 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_type_query_count.ers
+---
+--- errors ---
+ty::wrong-arg-count
+
+  × `is_copy` takes 1 argument, but 0 were given
+   ╭─[typeck_type_query_count.ers:6:5]
+ 5 │ fn counts() {
+ 6 │     is_copy();
+   ·     ────┬────
+   ·         ╰── in this call
+ 7 │     is_integer(u8, i8);
+   ╰────
+  help: `is_copy(t)` takes one type and says whether it is copy (ADR 0131)
+ty::wrong-arg-count
+
+  × `is_integer` takes 1 argument, but 2 were given
+   ╭─[typeck_type_query_count.ers:7:5]
+ 6 │     is_copy();
+ 7 │     is_integer(u8, i8);
+   ·     ─────────┬────────
+   ·              ╰── in this call
+ 8 │     is_signed();
+   ╰────
+  help: `is_integer(t)` takes one type and says whether it is an integer type (ADR 0145)
+ty::wrong-arg-count
+
+  × `is_signed` takes 1 argument, but 0 were given
+   ╭─[typeck_type_query_count.ers:8:5]
+ 7 │     is_integer(u8, i8);
+ 8 │     is_signed();
+   ·     ─────┬─────
+   ·          ╰── in this call
+ 9 │     is_pointer(u8, i8);
+   ╰────
+  help: `is_signed(t)` takes one type and says whether it is a signed integer type (ADR 0145)
+ty::wrong-arg-count
+
+  × `is_pointer` takes 1 argument, but 2 were given
+    ╭─[typeck_type_query_count.ers:9:5]
+  8 │     is_signed();
+  9 │     is_pointer(u8, i8);
+    ·     ─────────┬────────
+    ·              ╰── in this call
+ 10 │     is_reference();
+    ╰────
+  help: `is_pointer(t)` takes one type and says whether it is a raw pointer type (ADR 0145)
+ty::wrong-arg-count
+
+  × `is_reference` takes 1 argument, but 0 were given
+    ╭─[typeck_type_query_count.ers:10:5]
+  9 │     is_pointer(u8, i8);
+ 10 │     is_reference();
+    ·     ───────┬──────
+    ·            ╰── in this call
+ 11 │     is_array(u8, i8);
+    ╰────
+  help: `is_reference(t)` takes one type and says whether it is a reference type (ADR 0145)
+ty::wrong-arg-count
+
+  × `is_array` takes 1 argument, but 2 were given
+    ╭─[typeck_type_query_count.ers:11:5]
+ 10 │     is_reference();
+ 11 │     is_array(u8, i8);
+    ·     ────────┬───────
+    ·             ╰── in this call
+ 12 │     is_slice();
+    ╰────
+  help: `is_array(t)` takes one type and says whether it is an array type, `[T; N]` (ADR 0145)
+ty::wrong-arg-count
+
+  × `is_slice` takes 1 argument, but 0 were given
+    ╭─[typeck_type_query_count.ers:12:5]
+ 11 │     is_array(u8, i8);
+ 12 │     is_slice();
+    ·     ─────┬────
+    ·          ╰── in this call
+ 13 │     is_struct(u8, i8);
+    ╰────
+  help: `is_slice(t)` takes one type and says whether it is a pointer or a reference to a slice
+        type (ADR 0145)
+ty::wrong-arg-count
+
+  × `is_struct` takes 1 argument, but 2 were given
+    ╭─[typeck_type_query_count.ers:13:5]
+ 12 │     is_slice();
+ 13 │     is_struct(u8, i8);
+    ·     ────────┬────────
+    ·             ╰── in this call
+ 14 │     is_enum();
+    ╰────
+  help: `is_struct(t)` takes one type and says whether it is a struct, other than a bit-field
+        struct (ADR 0145)
+ty::wrong-arg-count
+
+  × `is_enum` takes 1 argument, but 0 were given
+    ╭─[typeck_type_query_count.ers:14:5]
+ 13 │     is_struct(u8, i8);
+ 14 │     is_enum();
+    ·     ────┬────
+    ·         ╰── in this call
+ 15 │ }
+    ╰────
+  help: `is_enum(t)` takes one type and says whether it is an enum (ADR 0145)

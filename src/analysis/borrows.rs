@@ -481,7 +481,7 @@ impl<'b> Flow<'b> {
                     match rvalue {
                         Rvalue::Use(operand)
                         | Rvalue::Unary(_, operand)
-                        | Rvalue::IsCopy(operand)
+                        | Rvalue::TypeQuery(_, operand)
                         | Rvalue::Cast(operand, _) => self.operand(&mut stmt, operand),
                         Rvalue::MakeType(_, operands) => {
                             for operand in operands {

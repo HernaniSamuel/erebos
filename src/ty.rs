@@ -24,7 +24,7 @@ use crate::span::Span;
 pub use asm::{AsmChecked, AsmPiece};
 pub use copy::{
     copy_declaration_fails, copy_value, is_copy, report_copy_fields, report_enum_copy_fields,
-    report_struct_copy_fields, suggest_copy, type_is_copy,
+    report_struct_copy_fields, suggest_copy,
 };
 pub use dump::dump;
 pub use linear::{
@@ -34,6 +34,7 @@ use place::{Unmovable, is_place};
 use reference::is_reference;
 pub use reference::report_reference_types;
 use type_path::Through;
+pub use type_query::type_query;
 pub use types::{
     MAX_TYPE_DEPTH, MAX_TYPE_SIZE, MadeTypeFailure, made_type_failure, report_computed_uses,
     report_computed_uses_in, report_instance_computed_uses, report_member_branches,
@@ -54,6 +55,7 @@ mod pattern;
 mod place;
 mod reference;
 mod type_path;
+mod type_query;
 mod types;
 mod unsafety;
 mod usefulness;
@@ -1542,8 +1544,8 @@ impl Checker<'_, '_> {
                 Ty::Unit
             }
             // A type, whatever its form; the answer is known at compile time
-            // (ADR 0131).
-            ExprKind::IsCopy(operand) => {
+            // (ADR 0131, 0145).
+            ExprKind::TypeQuery(_, operand) => {
                 self.check(f, operand, Some(Ty::Type));
                 Ty::Bool
             }

@@ -1,0 +1,68 @@
+// emit: typeck
+// A query on a type asks only what the type is (ADR 0145): it does not fail
+// because the type reaches a failed value, and an argument that is `{error}`
+// makes it fail with no report. Each assertion below that is denied reports,
+// which shows that its query was answered; each of the silent ones would
+// report for one answer or the other if it were evaluated.
+const ZERO: usize = 0;
+
+struct BadLength { a: [u8; 4 / ZERO] }
+
+fn Fails() -> type {
+    assert(false);
+    u8
+}
+
+const Broken: type = Fails();
+
+struct BadField { a: Broken }
+
+#[copy(1 / ZERO == 0)]
+struct BadCopy { a: u8 }
+
+fn BadMade(comptime N: usize) -> type {
+    struct { a: [u8; N / ZERO] }
+}
+
+// Answered: a struct with a failed length, one with a field of a failed type,
+// one whose `#[copy]` condition failed, a made one with a failed length, and a
+// pointer, a reference and an array of such a type.
+comptime { assert(!is_struct(BadLength)); }
+comptime { assert(!is_struct(BadField)); }
+comptime { assert(!is_struct(BadCopy)); }
+comptime { assert(!is_struct(BadMade(1))); }
+comptime { assert(!is_pointer(*const BadLength)); }
+comptime { assert(!is_reference(&BadField)); }
+comptime { assert(!is_array([BadLength; 2])); }
+
+// Silent: the type that failed, a pointer to it and a slice of it, and an
+// array with a failed length, written as the argument.
+comptime { assert(is_integer(Broken)); }
+comptime { assert(!is_integer(Broken)); }
+comptime { assert(!is_pointer(*const Broken)); }
+comptime { assert(!is_slice(*const [Broken])); }
+comptime { assert(!is_array([u8; 4 / ZERO])); }
+
+// So is what asks them: a constant and what uses it, a condition of `#[copy]`
+// and what asks about its type, and the condition of an `if comptime`, whose
+// branches are not checked.
+const ASKED: bool = is_integer(Broken);
+
+comptime { assert(ASKED); }
+comptime { assert(!ASKED); }
+
+#[copy(is_struct(Broken))]
+struct Asks { a: u8 }
+
+comptime { assert(!is_copy(Asks)); }
+
+fn branches() {
+    if comptime is_enum(Broken) {
+        let wrong: u8 = true;
+    } else {
+        let wrong: bool = 1;
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

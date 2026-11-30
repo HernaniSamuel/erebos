@@ -1,0 +1,39 @@
+// emit: typeck
+// Where a query on a type may be written, and what it takes (ADR 0131, 0145).
+// In a body compiled for the target it is where something is required at
+// compile time, or `ty::type-at-run-time`, which names the query.
+fn integer() -> bool { is_integer(u32) }
+fn signed() -> bool { is_signed(i8) }
+fn pointer() -> bool { is_pointer(*const u8) }
+fn reference() -> bool { is_reference(&u8) }
+fn array() -> bool { is_array([u8; 4]) }
+fn slice_pointer() -> bool { is_slice(*const [u8]) }
+fn structure() -> bool { is_struct(core::PanicInfo) }
+fn enumeration() -> bool { is_enum(Option(u8)) }
+
+// So in an instance, and in the condition of an ordinary `if`, which
+// `if (comptime c)` is: its operand is a place required at compile time.
+fn generic(comptime T: type) -> bool { is_integer(T) }
+
+fn uses() -> bool { generic(u8) }
+
+fn ordinary() {
+    if is_integer(u8) {}
+    if (comptime is_enum(u8)) {}
+}
+
+// The argument is a type.
+fn not_a_type() {
+    comptime { is_integer(5); };
+    comptime { is_signed(true); };
+    comptime { is_pointer(0 as *const u8); };
+    comptime { is_slice(b"abc"); };
+}
+
+// And the answer is a `bool`.
+fn not_a_bool() {
+    let x: u8 = comptime { is_array(u8) };
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

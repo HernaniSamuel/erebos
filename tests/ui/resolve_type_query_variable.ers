@@ -1,0 +1,17 @@
+// emit: hir
+// A variable may have the name of a query on a type, and a call of that name
+// is the built-in all the same (ADR 0145): the parameter and the variables
+// below are locals, and each call, with the local of its name in scope or
+// being declared, is the query.
+fn pick(is_integer: u8) -> u8 {
+    let is_signed: bool = comptime { is_signed(i8) };
+    let is_slice: u8 = is_integer;
+    if is_signed && comptime { is_integer(u8) && !is_slice(u8) } {
+        is_slice
+    } else {
+        is_integer
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

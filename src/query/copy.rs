@@ -4,7 +4,6 @@ use crate::eval::{self, Origin};
 use crate::hir::{self, FnId};
 use crate::layout::Composite;
 use crate::span::Span;
-use crate::ty;
 
 use super::needs::Need;
 use super::{Began, Item, Made, Queries, State};
@@ -156,12 +155,5 @@ impl Queries<'_> {
         }
         self.finish(Item::Copy(composite));
         Some(value.and_then(|value| value.bytes.first().map(|&byte| byte != 0)))
-    }
-
-    /// Whether the type that the number `value` names is copy, as `is_copy`
-    /// answers (ADR 0131); `None` if it has no answer (`ty::type_is_copy`).
-    pub fn type_is_copy(&mut self, value: u64) -> Option<bool> {
-        let ty = self.type_of_value(value);
-        ty::type_is_copy(self, ty)
     }
 }

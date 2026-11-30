@@ -1,0 +1,219 @@
+// emit: mir
+// Each query on the kind of a type, asked of each kind of type (ADR 0145). An
+// answer that is wrong fails its assertion, so the program is accepted only if
+// every one is right. `kinds(T)` asks all eight of `T`, each answer a bit, so
+// one assertion has the eight answers, the false ones too; the MIR of each of
+// its instances has them as one constant. It asks them of a `comptime`
+// parameter, whose type is known when its body is built. The last `comptime`
+// block asks them of a variable, which the evaluator answers.
+const INTEGER: u32 = 1;
+const SIGNED: u32 = 2;
+const POINTER: u32 = 4;
+const REFERENCE: u32 = 8;
+const ARRAY: u32 = 16;
+const SLICE: u32 = 32;
+const STRUCT: u32 = 64;
+const ENUM: u32 = 128;
+
+fn kinds(comptime T: type) -> u32 {
+    comptime {
+        let mut all: u32 = 0;
+        if is_integer(T) { all = all | INTEGER; }
+        if is_signed(T) { all = all | SIGNED; }
+        if is_pointer(T) { all = all | POINTER; }
+        if is_reference(T) { all = all | REFERENCE; }
+        if is_array(T) { all = all | ARRAY; }
+        if is_slice(T) { all = all | SLICE; }
+        if is_struct(T) { all = all | STRUCT; }
+        if is_enum(T) { all = all | ENUM; }
+        all
+    }
+}
+
+struct Plain { a: u32 }
+
+#[packed]
+struct Packed { a: u8, b: u32 }
+
+struct Flags: u8 { ready: bool at 0 }
+
+enum Color: u8 { Red = 0, Green = 1 }
+
+enum Shape: u8 { Dot(u32) = 0, Empty = 1 }
+
+peripheral Channel {
+    read write data: u32 at 0,
+}
+
+fn Cell(comptime T: type) -> type {
+    struct { value: T }
+}
+
+fn Slot(comptime T: type) -> type {
+    enum: u8 { Free = 0, Full(T) = 1 }
+}
+
+// The integers, and the types that are none of the eight.
+comptime {
+    assert(kinds(u8) == INTEGER);
+    assert(kinds(u16) == INTEGER);
+    assert(kinds(u32) == INTEGER);
+    assert(kinds(u64) == INTEGER);
+    assert(kinds(usize) == INTEGER);
+    assert(kinds(i8) == INTEGER | SIGNED);
+    assert(kinds(i16) == INTEGER | SIGNED);
+    assert(kinds(i32) == INTEGER | SIGNED);
+    assert(kinds(i64) == INTEGER | SIGNED);
+    assert(kinds(isize) == INTEGER | SIGNED);
+    assert(kinds(bool) == 0);
+    assert(kinds(()) == 0);
+    assert(kinds(!) == 0);
+    assert(kinds(type) == 0);
+}
+
+// Pointers and references, those to slices too, which are slices; `[T]` by
+// itself is none.
+comptime {
+    assert(kinds(*const u8) == POINTER);
+    assert(kinds(*mut u8) == POINTER);
+    assert(kinds(*const volatile u8) == POINTER);
+    assert(kinds(*mut volatile u8) == POINTER);
+    assert(kinds(*const [u8; 4]) == POINTER);
+    assert(kinds(*const Channel) == POINTER);
+    assert(kinds(&u8) == REFERENCE);
+    assert(kinds(&mut u8) == REFERENCE);
+    assert(kinds(&volatile u8) == REFERENCE);
+    assert(kinds(&mut volatile u8) == REFERENCE);
+    assert(kinds(&[u8; 4]) == REFERENCE);
+    assert(kinds(*const [u8]) == POINTER | SLICE);
+    assert(kinds(*mut [u8]) == POINTER | SLICE);
+    assert(kinds(*const volatile [u8]) == POINTER | SLICE);
+    assert(kinds(*mut volatile [u8]) == POINTER | SLICE);
+    assert(kinds(&[u8]) == REFERENCE | SLICE);
+    assert(kinds(&mut [u8]) == REFERENCE | SLICE);
+    assert(kinds(&volatile [u8]) == REFERENCE | SLICE);
+    assert(kinds(&mut volatile [u8]) == REFERENCE | SLICE);
+    assert(kinds([u8]) == 0);
+}
+
+// Arrays, structs and enums, and what is like a struct and is none.
+comptime {
+    assert(kinds([u8; 4]) == ARRAY);
+    assert(kinds([u8; 0]) == ARRAY);
+    assert(kinds(Plain) == STRUCT);
+    assert(kinds(Packed) == STRUCT);
+    assert(kinds(core::PanicInfo) == STRUCT);
+    assert(kinds(Cell(u8)) == STRUCT);
+    assert(kinds(Flags) == 0);
+    assert(kinds(Color) == ENUM);
+    assert(kinds(Shape) == ENUM);
+    assert(kinds(core::PanicReason) == ENUM);
+    assert(kinds(Slot(u8)) == ENUM);
+    assert(kinds(Option(u8)) == ENUM);
+    assert(kinds(Result(u8, !)) == ENUM);
+    assert(kinds(Channel) == 0);
+}
+
+// The answer is that of the type the argument denotes: through an alias of a
+// type, of an alias and of a slice type, an alias of `type`, as a value and as
+// the type of a `comptime` parameter, and a computed type.
+const Byte: type = u8;
+const Again: type = Byte;
+const Bytes: type = [u8];
+const Kind: type = type;
+
+fn Pick(comptime B: bool) -> type {
+    if B { i16 } else { u8 }
+}
+
+const Chosen: type = Pick(true);
+
+fn integer(comptime T: Kind) -> bool {
+    comptime { is_integer(T) }
+}
+
+comptime {
+    assert(kinds(Byte) == INTEGER);
+    assert(kinds(Again) == INTEGER);
+    assert(kinds(Bytes) == 0);
+    assert(kinds(*const Bytes) == POINTER | SLICE);
+    assert(kinds(&mut Bytes) == REFERENCE | SLICE);
+    assert(kinds(Kind) == 0);
+    assert(integer(Again) && !integer(Kind));
+    assert(is_signed(Chosen));
+    assert(is_signed(Pick(true)) && !is_signed(Pick(false)));
+    assert(is_slice(*const [Pick(true)]));
+    assert(is_array([Pick(false); 2]));
+}
+
+// A condition of `#[copy]` may ask a query (ADR 0131, 0145).
+fn Handle(comptime T: type) -> type {
+    #[copy(is_integer(T) || is_pointer(T))]
+    struct { value: T }
+}
+
+comptime {
+    assert(is_copy(Handle(u8)));
+    assert(is_copy(Handle(*const Plain)));
+    assert(!is_copy(Handle(bool)));
+}
+
+// A query reads no member and no condition, so the members of a type may ask
+// one of the type itself, with no cycle: a length, a `#[copy]` condition and a
+// payload's length, with `Self`, by the call that makes the type and by the
+// name of an item.
+fn Node() -> type {
+    struct {
+        next: *const Self,
+        data: [u8; if is_struct(Self) { 2 } else { 1 }],
+    }
+}
+
+fn Tagged() -> type {
+    #[copy(is_struct(Self) && !is_enum(Self))]
+    struct { a: u8 }
+}
+
+fn Listed() -> type {
+    #[copy(is_enum(Self))]
+    enum: u8 { A([u8; if is_enum(Self) { 3 } else { 1 }]) = 0 }
+}
+
+fn Named() -> type {
+    struct { data: [u8; if is_struct(Named()) { 5 } else { 1 }] }
+}
+
+#[copy(is_struct(Own))]
+struct Own { data: [u8; if is_struct(Own) { 4 } else { 1 }] }
+
+comptime {
+    assert(size_of(Node()) == 8);
+    assert(size_of(Listed()) == 4);
+    assert(size_of(Named()) == 5);
+    assert(size_of(Own) == 4);
+    assert(is_copy(Tagged()) && is_copy(Listed()) && is_copy(Own));
+}
+
+// Each query asked of a variable, true of one type and false of another: the
+// evaluator answers.
+comptime {
+    let mut t: type = i8;
+    assert(is_integer(t) && is_signed(t));
+    assert(!is_pointer(t) && !is_reference(t) && !is_array(t));
+    assert(!is_slice(t) && !is_struct(t) && !is_enum(t));
+    t = *const [t];
+    assert(is_pointer(t) && is_slice(t));
+    assert(!is_integer(t) && !is_signed(t));
+    t = &mut u8;
+    assert(is_reference(t) && !is_slice(t));
+    t = [t; 0];
+    t = [u8; 2];
+    assert(is_array(t));
+    t = Cell(u8);
+    assert(is_struct(t) && is_copy(u8) && !is_copy(t));
+    t = Option(t);
+    assert(is_enum(t));
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

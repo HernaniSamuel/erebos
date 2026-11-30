@@ -1,5 +1,6 @@
-//! Operators. Shared vocabulary for every layer, like integer types: the
-//! meaning of `+` does not change between AST, HIR and MIR.
+//! Operators, and the built-in queries on types. Shared vocabulary for every
+//! layer, like integer types: the meaning of `+` does not change between AST,
+//! HIR and MIR.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UnOp {
@@ -27,6 +28,60 @@ pub enum BinOp {
     Le,
     Gt,
     Ge,
+}
+
+/// A built-in query on a type, `is_copy(t)` (ADR 0131) or one of the eight
+/// on its kind (ADR 0145): one form in HIR and one operation in MIR, with the
+/// query as a part of each.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TypeQuery {
+    Copy,
+    Integer,
+    Signed,
+    Pointer,
+    Reference,
+    Array,
+    Slice,
+    Struct,
+    Enum,
+}
+
+impl TypeQuery {
+    /// Every query, each once.
+    pub const ALL: [TypeQuery; 9] = [
+        TypeQuery::Copy,
+        TypeQuery::Integer,
+        TypeQuery::Signed,
+        TypeQuery::Pointer,
+        TypeQuery::Reference,
+        TypeQuery::Array,
+        TypeQuery::Slice,
+        TypeQuery::Struct,
+        TypeQuery::Enum,
+    ];
+
+    /// The built-in function that asks it, as source, dumps and diagnostics
+    /// write it.
+    pub fn name(self) -> &'static str {
+        match self {
+            TypeQuery::Copy => "is_copy",
+            TypeQuery::Integer => "is_integer",
+            TypeQuery::Signed => "is_signed",
+            TypeQuery::Pointer => "is_pointer",
+            TypeQuery::Reference => "is_reference",
+            TypeQuery::Array => "is_array",
+            TypeQuery::Slice => "is_slice",
+            TypeQuery::Struct => "is_struct",
+            TypeQuery::Enum => "is_enum",
+        }
+    }
+
+    /// The query that the built-in function `name` asks, if it asks one.
+    pub fn from_name(name: &str) -> Option<TypeQuery> {
+        TypeQuery::ALL
+            .into_iter()
+            .find(|query| query.name() == name)
+    }
 }
 
 /// `&&` and `||`. Not a [`BinOp`]: the right side is evaluated only when

@@ -1393,12 +1393,13 @@ impl Interp<'_, '_> {
                 self.read_at(len, span)
             }
             Rvalue::Slice { .. } => unreachable!("a slice is written to its place whole"),
-            // Whether the type is copy, which may evaluate a condition; one
-            // that failed has no answer, and nothing more is told (ADR 0131).
-            Rvalue::IsCopy(operand) => {
+            // What the query answers for the type. `is_copy` may evaluate a
+            // condition; a type with no answer was reported, and nothing more
+            // is told (ADR 0131, 0145).
+            Rvalue::TypeQuery(query, operand) => {
                 let number = self.operand(operand, span)?.int();
-                match self.q.type_is_copy(number) {
-                    Some(copy) => Ok(Scalar::Int(u64::from(copy))),
+                match self.q.type_query(*query, number) {
+                    Some(answer) => Ok(Scalar::Int(u64::from(answer))),
                     None => Err(Failure::Poisoned),
                 }
             }

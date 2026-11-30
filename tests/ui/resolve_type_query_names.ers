@@ -1,0 +1,28 @@
+// emit: hir
+// Each of the eight queries on the kind of a type is built in (ADR 0145), so
+// no item may take its name (ADR 0049), whatever the item is: a function, a
+// constant, a static, a struct, an enum, a module, a `use` or a peripheral.
+fn is_integer(t: type) -> bool { true }
+
+const is_signed: bool = true;
+
+static is_pointer: u32 = 0;
+
+struct is_reference { a: u8 }
+
+enum is_array: u8 { A = 0 }
+
+mod is_slice {}
+
+mod inner {
+    pub struct Thing { a: u8 }
+}
+
+use inner::Thing as is_struct;
+
+peripheral is_enum {
+    read write data: u32 at 0,
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

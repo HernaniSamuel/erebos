@@ -1,0 +1,94 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/resolve_type_query_names.ers
+---
+--- errors ---
+resolve::reserved-name
+
+  × `is_integer` is a reserved name
+   ╭─[resolve_type_query_names.ers:5:4]
+ 4 │ // constant, a static, a struct, an enum, a module, a `use` or a peripheral.
+ 5 │ fn is_integer(t: type) -> bool { true }
+   ·    ─────┬────
+   ·         ╰── a built-in function has this name
+ 6 │ 
+   ╰────
+  help: `is_integer(t)` is built in (ADR 0145)
+resolve::reserved-name
+
+  × `is_signed` is a reserved name
+   ╭─[resolve_type_query_names.ers:7:7]
+ 6 │ 
+ 7 │ const is_signed: bool = true;
+   ·       ────┬────
+   ·           ╰── a built-in function has this name
+ 8 │ 
+   ╰────
+  help: `is_signed(t)` is built in (ADR 0145)
+resolve::reserved-name
+
+  × `is_pointer` is a reserved name
+    ╭─[resolve_type_query_names.ers:9:8]
+  8 │ 
+  9 │ static is_pointer: u32 = 0;
+    ·        ─────┬────
+    ·             ╰── a built-in function has this name
+ 10 │ 
+    ╰────
+  help: `is_pointer(t)` is built in (ADR 0145)
+resolve::reserved-name
+
+  × `is_reference` is a reserved name
+    ╭─[resolve_type_query_names.ers:11:8]
+ 10 │ 
+ 11 │ struct is_reference { a: u8 }
+    ·        ──────┬─────
+    ·              ╰── a built-in function has this name
+ 12 │ 
+    ╰────
+  help: `is_reference(t)` is built in (ADR 0145)
+resolve::reserved-name
+
+  × `is_array` is a reserved name
+    ╭─[resolve_type_query_names.ers:13:6]
+ 12 │ 
+ 13 │ enum is_array: u8 { A = 0 }
+    ·      ────┬───
+    ·          ╰── a built-in function has this name
+ 14 │ 
+    ╰────
+  help: `is_array(t)` is built in (ADR 0145)
+resolve::reserved-name
+
+  × `is_slice` is a reserved name
+    ╭─[resolve_type_query_names.ers:15:5]
+ 14 │ 
+ 15 │ mod is_slice {}
+    ·     ────┬───
+    ·         ╰── a built-in function has this name
+ 16 │ 
+    ╰────
+  help: `is_slice(t)` is built in (ADR 0145)
+resolve::reserved-name
+
+  × `is_struct` is a reserved name
+    ╭─[resolve_type_query_names.ers:21:21]
+ 20 │ 
+ 21 │ use inner::Thing as is_struct;
+    ·                     ────┬────
+    ·                         ╰── a built-in function has this name
+ 22 │ 
+    ╰────
+  help: `is_struct(t)` is built in (ADR 0145)
+resolve::reserved-name
+
+  × `is_enum` is a reserved name
+    ╭─[resolve_type_query_names.ers:23:12]
+ 22 │ 
+ 23 │ peripheral is_enum {
+    ·            ───┬───
+    ·               ╰── a built-in function has this name
+ 24 │     read write data: u32 at 0,
+    ╰────
+  help: `is_enum(t)` is built in (ADR 0145)

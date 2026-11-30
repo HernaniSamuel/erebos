@@ -684,7 +684,7 @@ fn children_of<'a>(expr: &'a Expr, taken: &TakenBranches, out: &mut Vec<&'a Expr
         | ExprKind::Assert(e, None, _)
         | ExprKind::Len(e)
         | ExprKind::End(e)
-        | ExprKind::IsCopy(e)
+        | ExprKind::TypeQuery(_, e)
         | ExprKind::Comptime(e)
         | ExprKind::PtrTy { pointee: e, .. }
         | ExprKind::Try(e, _)

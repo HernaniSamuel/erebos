@@ -1,0 +1,52 @@
+// emit: mir
+// A query on a type in MIR (ADR 0145). In a type function, a query of a type
+// known when the body is built, as that of a `comptime` parameter, is the
+// constant it answers; of a variable it is the operation, named as the query
+// is written, `is_copy` as before (ADR 0131).
+struct Pair { a: u32, b: u32 }
+
+fn Asked(comptime T: type) -> type {
+    let known_copy: bool = is_copy(T);
+    let known_integer: bool = is_integer(T);
+    let known_signed: bool = is_signed(T);
+    let known_pointer: bool = is_pointer(T);
+    let known_reference: bool = is_reference(T);
+    let known_array: bool = is_array(T);
+    let known_slice: bool = is_slice(T);
+    let known_struct: bool = is_struct(T);
+    let known_enum: bool = is_enum(T);
+    let t: type = T;
+    let copy: bool = is_copy(t);
+    let integer: bool = is_integer(t);
+    let signed: bool = is_signed(t);
+    let pointer: bool = is_pointer(t);
+    let reference: bool = is_reference(t);
+    let array: bool = is_array(t);
+    let slice_type: bool = is_slice(t);
+    let structure: bool = is_struct(t);
+    let enumeration: bool = is_enum(t);
+    t
+}
+
+// A function of each answer's type, so that `Asked(Pair)` is made.
+fn takes(value: Asked(Pair)) {}
+
+// In a body compiled for the target a query is in a place required at compile
+// time, whose value is what is built; the branch of an `if comptime` that it
+// takes is the code there is.
+fn width(comptime T: type, value: T) -> u32 {
+    if comptime is_integer(T) {
+        value as u32
+    } else if comptime is_slice(T) {
+        len(value) as u32
+    } else {
+        compile_error(&b"no width")
+    }
+}
+
+fn calls(bytes: &[u8]) -> u32 {
+    width(u16, 3) + width(&[u8], bytes)
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

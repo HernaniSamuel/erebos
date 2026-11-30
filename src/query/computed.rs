@@ -305,6 +305,13 @@ impl<'h> Queries<'h> {
         self.type_values[value as usize]
     }
 
+    /// What the query `query` answers for the type that the number `value`
+    /// names (ADR 0131, 0145); `None` if it has no answer (`ty::type_query`).
+    pub fn type_query(&mut self, query: hir::TypeQuery, value: u64) -> Option<bool> {
+        let ty = self.type_of_value(value);
+        ty::type_query(self, query, ty)
+    }
+
     /// The number of the type that `form` makes of the types numbered
     /// `operands` (ADR 0125), the array's length being in `form`; or why it
     /// makes none: a part that no memory could hold, or one that failed

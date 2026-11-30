@@ -1,0 +1,154 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_type_queries_failed.ers
+---
+--- errors ---
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_type_queries_failed.ers:9:32]
+  8 │ 
+  9 │ struct BadLength { a: [u8; 4 / ZERO] }
+    ·                                ──┬─
+    ·                                  ╰── this divisor is zero
+ 10 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_type_queries_failed.ers:12:5]
+ 11 │ fn Fails() -> type {
+ 12 │     assert(false);
+    ·     ──────┬──────
+    ·           ╰── assertion failed
+ 13 │     u8
+ 14 │ }
+ 15 │ 
+ 16 │ const Broken: type = Fails();
+    ·       ───┬──         ───┬───
+    ·          │              ╰── called here
+    ·          ╰── while evaluating the constant `Broken`
+ 17 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_type_queries_failed.ers:20:12]
+ 19 │ 
+ 20 │ #[copy(1 / ZERO == 0)]
+    ·            ──┬─
+    ·              ╰── this divisor is zero
+ 21 │ struct BadCopy { a: u8 }
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_type_queries_failed.ers:24:26]
+ 23 │ fn BadMade(comptime N: usize) -> type {
+ 24 │     struct { a: [u8; N / ZERO] }
+    ·                          ──┬─
+    ·                            ╰── this divisor is zero
+ 25 │ }
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `BadMade(1)`, called at typeck_type_queries_failed.ers:33:30
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_type_queries_failed.ers:30:12]
+ 29 │ // pointer, a reference and an array of such a type.
+ 30 │ comptime { assert(!is_struct(BadLength)); }
+    · ────┬───   ──────────────┬──────────────
+    ·     │                    ╰── assertion failed
+    ·     ╰── while evaluating this `comptime` block
+ 31 │ comptime { assert(!is_struct(BadField)); }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_type_queries_failed.ers:31:12]
+ 30 │ comptime { assert(!is_struct(BadLength)); }
+ 31 │ comptime { assert(!is_struct(BadField)); }
+    · ────┬───   ──────────────┬─────────────
+    ·     │                    ╰── assertion failed
+    ·     ╰── while evaluating this `comptime` block
+ 32 │ comptime { assert(!is_struct(BadCopy)); }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_type_queries_failed.ers:32:12]
+ 31 │ comptime { assert(!is_struct(BadField)); }
+ 32 │ comptime { assert(!is_struct(BadCopy)); }
+    · ────┬───   ─────────────┬─────────────
+    ·     │                   ╰── assertion failed
+    ·     ╰── while evaluating this `comptime` block
+ 33 │ comptime { assert(!is_struct(BadMade(1))); }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_type_queries_failed.ers:33:12]
+ 32 │ comptime { assert(!is_struct(BadCopy)); }
+ 33 │ comptime { assert(!is_struct(BadMade(1))); }
+    · ────┬───   ───────────────┬──────────────
+    ·     │                     ╰── assertion failed
+    ·     ╰── while evaluating this `comptime` block
+ 34 │ comptime { assert(!is_pointer(*const BadLength)); }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_type_queries_failed.ers:34:12]
+ 33 │ comptime { assert(!is_struct(BadMade(1))); }
+ 34 │ comptime { assert(!is_pointer(*const BadLength)); }
+    · ────┬───   ──────────────────┬──────────────────
+    ·     │                        ╰── assertion failed
+    ·     ╰── while evaluating this `comptime` block
+ 35 │ comptime { assert(!is_reference(&BadField)); }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_type_queries_failed.ers:35:12]
+ 34 │ comptime { assert(!is_pointer(*const BadLength)); }
+ 35 │ comptime { assert(!is_reference(&BadField)); }
+    · ────┬───   ────────────────┬───────────────
+    ·     │                      ╰── assertion failed
+    ·     ╰── while evaluating this `comptime` block
+ 36 │ comptime { assert(!is_array([BadLength; 2])); }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_type_queries_failed.ers:36:12]
+ 35 │ comptime { assert(!is_reference(&BadField)); }
+ 36 │ comptime { assert(!is_array([BadLength; 2])); }
+    · ────┬───   ────────────────┬────────────────
+    ·     │                      ╰── assertion failed
+    ·     ╰── while evaluating this `comptime` block
+ 37 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_type_queries_failed.ers:44:38]
+ 43 │ comptime { assert(!is_slice(*const [Broken])); }
+ 44 │ comptime { assert(!is_array([u8; 4 / ZERO])); }
+    ·                                      ──┬─
+    ·                                        ╰── this divisor is zero
+ 45 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)

@@ -2,6 +2,7 @@
 //! that keep `type` out of memory and out of the code compiled for the
 //! target, and the diagnostics of both.
 
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 use crate::diag::Diagnostic;
@@ -486,16 +487,16 @@ impl Checker<'_, '_> {
     }
 
     /// `ty::type-at-run-time` for each expression of type `type`, each call
-    /// of a type function, each call of `is_copy` and each comparison of types
+    /// of a type function, each query on a type and each comparison of types
     /// in a body compiled for the target, outside a place required at compile
-    /// time: the operand of `comptime` (ADR 0125, 0131).
+    /// time: the operand of `comptime` (ADR 0125, 0131, 0145).
     pub(super) fn types_at_run_time(&mut self, f: &Fn, body: &Block) {
         if self.compile_time(f) {
             return;
         }
         let hir = self.hir;
         let tables = &self.q.tables[self.instance];
-        let mut found: Vec<(Span, &str)> = Vec::new();
+        let mut found: Vec<(Span, Cow<'static, str>)> = Vec::new();
         let mut skip: HashSet<ExprId> = HashSet::new();
         let lets = &self.type_lets;
         body.walk_checked(tables.taken(), &mut |e| {
@@ -506,23 +507,23 @@ impl Checker<'_, '_> {
                 // A place required at compile time: what is inside it is not
                 // reported, and its own value is, if it is a type.
                 ExprKind::Comptime(_) if tables.expr_ty(e.id) == Ty::Type => {
-                    "a value of type `type`"
+                    Cow::Borrowed("a value of type `type`")
                 }
-                ExprKind::Comptime(_) => "",
+                ExprKind::Comptime(_) => "".into(),
                 // The argument of a `comptime` parameter is a place required
                 // at compile time too (ADR 0126).
-                _ if tables.is_comptime_arg(e.id) => "",
-                _ if lets.contains(&e.id) => "",
+                _ if tables.is_comptime_arg(e.id) => "".into(),
+                _ if lets.contains(&e.id) => "".into(),
                 ExprKind::Binary(_, lhs, _, _) if tables.expr_ty(lhs.id) == Ty::Type => {
-                    "a comparison of types"
+                    "a comparison of types".into()
                 }
-                ExprKind::IsCopy(_) => "a call of `is_copy`",
+                ExprKind::TypeQuery(query, _) => format!("a call of `{}`", query.name()).into(),
                 ExprKind::Call { callee, .. }
                     if tables.expr_ty(e.id) == Ty::Type && hir.fn_(*callee).is_type_fn() =>
                 {
-                    "a call of a type function"
+                    "a call of a type function".into()
                 }
-                _ if tables.expr_ty(e.id) == Ty::Type => "a value of type `type`",
+                _ if tables.expr_ty(e.id) == Ty::Type => "a value of type `type`".into(),
                 _ => return,
             };
             if !what.is_empty() {
@@ -533,7 +534,7 @@ impl Checker<'_, '_> {
             });
         });
         for (span, what) in found {
-            self.q.diags.push(type_at_run_time(span, what));
+            self.q.diags.push(type_at_run_time(span, &what));
         }
     }
 }

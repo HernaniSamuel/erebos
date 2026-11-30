@@ -1,0 +1,33 @@
+// emit: typeck
+// A query on a type is a condition of `if comptime` (ADR 0143, 0145), and
+// `--emit=typeck` names each as it is written. The instance for `bool` asks
+// every query but `is_signed`, and takes the last branch; the one for `i8`
+// takes the first and asks that one.
+fn describe(comptime T: type) -> u8 {
+    if comptime is_integer(T) {
+        if comptime is_signed(T) { 2 } else { 1 }
+    } else if comptime is_slice(T) {
+        3
+    } else if comptime is_pointer(T) {
+        4
+    } else if comptime is_reference(T) {
+        5
+    } else if comptime is_array(T) {
+        6
+    } else if comptime is_struct(T) {
+        7
+    } else if comptime is_enum(T) {
+        8
+    } else if comptime is_copy(T) {
+        9
+    } else {
+        0
+    }
+}
+
+fn uses() -> u8 {
+    describe(bool) + describe(i8)
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }
