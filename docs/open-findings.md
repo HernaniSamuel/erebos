@@ -655,9 +655,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   the `unsafe` blocks of generic functions with whether some instance uses
   each. It also holds the branches of an `if comptime` inside each block that
   no instance has checked (ADR 0143). (M6.4b)
-- `.claude/agents/implementer.md`, `code-reviewer.md` and `plan-reviewer.md`
-  give `src/query.rs` as an example of a very large file. Step 0 of M6.4b
-  split it into the modules of `src/query/`. (M6.4b)
 
 ## Tests
 

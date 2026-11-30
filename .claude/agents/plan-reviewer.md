@@ -35,7 +35,7 @@ stale M0 build.
   If `LSP` returns nothing right after it starts, it is still loading the
   workspace: retry. Read the parts a claim depends on as ranges, not
   whole files of thousands of lines (`docs/reference.md`, `src/ty.rs`,
-  `src/query.rs`). Keep each read to about 150 lines around the symbol,
+  `src/hir/lower.rs`). Keep each read to about 150 lines around the symbol,
   and never sweep a large file in consecutive chunks: each chunk stays in
   your context for every later call. Do not reread what is already in your context and unchanged.
 

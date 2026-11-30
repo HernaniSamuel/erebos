@@ -32,8 +32,8 @@ the workspace: retry.
 Read only what you need: the diff, and around each hunk the code it
 depends on, as a range (`documentSymbol` gives each item's lines), not
 whole files of thousands of lines. Keep each read to about 150 lines
-around the symbol, and never sweep a large file (`src/query.rs`,
-`src/ty.rs`) in consecutive chunks: each chunk stays in your context for
+around the symbol, and never sweep a large file (`src/ty.rs`,
+`src/hir/lower.rs`) in consecutive chunks: each chunk stays in your context for
 every later call. Do not reread what is already in your
 context and unchanged. Reading less never means checking less: every
 changed line, every added or changed `.snap` and every caller of a changed
@@ -72,10 +72,17 @@ function is still read.
    `Decisions` in the plan, and each entry matches the code. A missing,
    wrong or vague entry is **should fix**. Without a plan, list such
    choices in your report, so they reach the commit body.
-7. Gates: run `sh scripts/check.sh` (`cargo fmt --all --check`,
+7. Gates: run `sh scripts/check.sh --quiet` (`cargo fmt --all --check`,
    `cargo clippy --all-targets -- -D warnings` and `cargo test`), in
    the foreground with a timeout of 600000 ms: it takes 4 to 6 minutes,
-   and background commands and `Monitor` are refused in this project.
+   and background commands and `Monitor` are refused in this project. It
+   prints one line per gate and only what failed; the whole output is in
+   `target/check/<gate>.log`. The tool may still move the command to the
+   background after about 180 s. Then do not end your turn, and do not
+   poll with `tail`, `sleep` or `Get-Process`: run
+   `sh scripts/check.sh --wait`, again each time it says the run is still
+   going, until it prints `GATES EXIT`. Do not start a second run
+   meanwhile.
    `tests/architecture.rs` already checks the layer edges, where
    `inkwell` and `miette` are used, wrap flags and the panic count
    (ADR 0063); spend your reading on what it cannot see, above all what

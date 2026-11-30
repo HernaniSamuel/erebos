@@ -21,7 +21,7 @@ exactly that step, well tested, following AGENTS.md and CONTRIBUTING.md.
   `incomingCalls`. Keep Grep for text that is not a symbol (diagnostic
   messages, snapshots, docs). If `LSP` returns nothing right after it
   starts, it is still loading the workspace: retry.
-- Read only what you need. Files like `src/ty.rs`, `src/query.rs` and
+- Read only what you need. Files like `src/ty.rs` and
   `src/hir/lower.rs` run to thousands of lines: locate the part with `LSP`
   (`documentSymbol` lists a file's items with their lines) and read that
   range with `offset` and `limit`. Keep each read to about 150 lines
@@ -48,9 +48,16 @@ exactly that step, well tested, following AGENTS.md and CONTRIBUTING.md.
   versioned; this list is how the reasoning outlives your run. Without a
   plan (a bug fix), put the list in your report, for the commit body.
 - Run the gates until they pass:
-  `cargo fmt --all && cargo clippy --all-targets -- -D warnings && cargo test`,
-  in the foreground with a timeout of 600000 ms: it takes 4 to 6 minutes,
-  and background commands and `Monitor` are refused in this project.
+  `cargo fmt --all && sh scripts/check.sh --quiet`, in the foreground
+  with a timeout of 600000 ms: it takes 4 to 6 minutes, and background
+  commands and `Monitor` are refused in this project. It prints one line
+  per gate and only what failed; read `target/check/<gate>.log` only when
+  that is not enough, and as a search or a range. The tool may still move
+  the command to the background after about 180 s. Then do not end your
+  turn, and do not poll with `tail`, `sleep` or `Get-Process`, since each
+  call rereads your whole context: run `sh scripts/check.sh --wait`, again
+  each time it says the run is still going, until it prints `GATES EXIT`.
+  Do not start a second run meanwhile.
   Your run is checked again when you stop (`scripts/check.sh`); while it
   fails you are sent back. `tests/architecture.rs` (ADR 0063) fails when
   a layer uses a module it may not, or when the count of panics in a
@@ -82,8 +89,13 @@ Keep it to facts: the reviewer works from the diff, not from your report.
 
 ## Review findings
 
-You may be continued with numbered findings from a code review. Fix the
-ones you are given, rerun the gates, and report what you did for each.
+You may be continued with numbered findings from a code review, or be a
+new implementer spawned to fix them in a step another one wrote. A new one
+starts from the findings: read the step in the plan with its `Decisions`,
+and of the uncommitted diff (`git diff HEAD`, or the files the findings
+name) only what the findings touch. You are then responsible for the whole
+diff of the step. In both cases, fix the
+findings you are given, rerun the gates, and report what you did for each.
 If a fix makes or changes a decision, update the step's `Decisions` list
 too, noting that it came from the review. If
 you think a finding is wrong, do not comply silently: say why, and leave
