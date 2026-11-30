@@ -11,7 +11,7 @@ and ends with a program running on QEMU, verified by an automated test.
 | **M3** ✅ | `memory { ... }` blocks generating the linker script; `peripheral` blocks with native MMIO. The UART is declared in the language. |
 | **M4** ✅ | Interrupt handlers, vector tables, inline `asm`, compiler and hardware fences (ADR 0023), in the steps below. |
 | **M5** (M5.1 to M5.11 ✅) | Moves/ownership, then references and borrow checking (ADR 0009); methods (`impl`, `self`, `&self`, `&mut self`, `x.f()`); references returned when tied to the one reference parameter (ADR 0118); `unsafe` for what the checks do not cover (ADR 0119); no recursion in code that runs on the target (ADR 0120); the stack bound (ADR 0121 to 0123). |
-| **M6** (M6.1 to M6.4a ✅) | Types as values and `comptime` parameters: generics in the Zig model, monomorphized (ADR 0027, 0124), in the steps below. |
+| **M6** (M6.1 to M6.4b ✅) | Types as values and `comptime` parameters: generics in the Zig model, monomorphized (ADR 0027, 0124), in the steps below. |
 
 ## M2 steps
 
@@ -214,7 +214,7 @@ updated, and a program on QEMU. The model they share is ADR 0124.
 | **M6.2** ✅ Types made by functions | `struct { ... }` and `enum: u8 { ... }` as expressions in a function returning `type`; the same arguments, the same type; functions of such a type written inside it, `Self`; `#[copy(cond)]` and `is_copy`; pointers to types reaching a failed value (ADR 0048) | a generic ring buffer `Ring(T, N)` used with several element types, and pins in typestate `Pin(comptime state: PinState)` |
 | **M6.3** ✅ `Option` and `Result` in `core` | both become functions of `core` returning enums, with the layout, variants and syntax of ADR 0045; `?` on their instances; `!` as a type argument; `Option(u32)::...` paths | the e2e programs unchanged, the same output, and a driver generic over its error type with an infallible instance `Result(T, !)` |
 | **M6.4a** ✅ Limits of compile-time evaluation | a limit on evaluations nested inside each other, so that none overflows the compiler's stack (ADR 0141); verdicts on chains of instances and of made types that do not depend on the order in which the compiler meets them (ADR 0141, 0142) | chains of makers and nested evaluations within the limits, each result compared with the same computation at compile time; the chains past them as ui tests, with the items in several orders |
-| **M6.4b** Branches at compile time | `if comptime cond` checks only the taken branch; `compile_error` (ADR 0031); queries on types (`is_integer`, `is_copy`, ...) | a generic function with a branch per kind of type, and instances rejected by `compile_error` as ui tests |
+| **M6.4b** ✅ Branches at compile time | `if comptime cond` checks only the taken branch; `compile_error` (ADR 0031); queries on types (`is_integer`, `is_copy`, ...) | a generic function with a branch per kind of type, and instances rejected by `compile_error` as ui tests |
 | **M6.5** Requirements | `where` with `comptime` functions returning `bool`, checked at each instantiation, reported at the call with the requirement's name; the queries on types they need | a driver generic over a bus, with a requirement, and a rejected instance |
 
 Decisions already agreed for the later steps (ADR 0124 holds them; agreed with
@@ -2230,9 +2230,54 @@ Documentation owed:
   (the stack moves the point); ADR 0142 lacks a sentence on the parts of a held
   instance; the number of signatures has no limit (M6.4b). The plan,
   `.claude/plans/M6.4a.md`, keeps the decisions of each step.
-- **Next: M6.4b** (`if comptime`, `compile_error` and queries on types; a limit
-  on the number of signatures, which `if comptime` makes finite trees of) and
-  M6.5 (requirements), the rest of M6 (types as values and `comptime`
-  parameters: generics in the Zig model, monomorphized, ADR 0027).
-  The steps of M6 and their model are under "M6 steps"; what each step must
-  settle is listed under "M6" in the pending decisions.
+- **M6.4b done: branches at compile time.** `if comptime cond` checks and
+  compiles only the branch that the condition selects in each instance, in every
+  function, a non-generic one too (ADR 0143): the condition is evaluated while
+  its body is checked, and the branch not taken gets name resolution only, so it
+  makes no instance, computes no type and has no MIR. A branch ends a chain of
+  instances or of made types (`f(63)` down to `f(0)`; `List(31)` with `Next`),
+  within the limits as they were, and an `unsafe` block with a branch that no
+  instance takes is not `ty::unused-unsafe`. `compile_error(&b"..")` is an
+  error wherever it is checked, with the instance's name in the message, so each
+  rejected instance is one diagnostic (ADR 0144). Eight queries on types
+  (`is_integer`, `is_signed`, `is_pointer`, `is_reference`, `is_array`,
+  `is_slice`, `is_struct`, `is_enum`) join `is_copy` as one form in HIR and one
+  operation in MIR (ADR 0145). Signatures have a limit of their own, 100,000,
+  reported as `ty::too-many-instances` (ADR 0146); the ADR's failing tree takes
+  32 to 33 s to reach it in the debug build and 4.9 s in the release build, which
+  the user accepted. The only new diagnostic codes are `ty::compile-error` and
+  `ty::compile-error-message`. `src/query.rs` was first split into the modules
+  of `src/query/`. A change the ADRs did not ask for: the argument of a
+  `comptime` parameter whose own check failed is no longer evaluated, which
+  ended panics of the compiler (the user's decision of 2026-11-29).
+  The code is in `src/ty/branch.rs`, `src/ty/compile_error.rs`,
+  `src/ty/type_query.rs`, `src/ty/unsafety.rs`, `src/hir/mod.rs` (the walk of
+  the code that was checked) and `src/query/`. The program on QEMU,
+  `tests/e2e/compile_time_branches.ers`, has a generic `put` with a branch per
+  kind of type, a finite chain of instances and one of types through one maker, a
+  driver that skips a call of a parameter of type `!`, and a non-generic function
+  under a constant; each result is printed and compared with the same
+  computation under `comptime`, on both targets at both levels, and the
+  instances that `compile_error` rejects are ui tests. The count of panics in
+  `tests/architecture.rs` did not grow (the split of `src/query.rs` only moved
+  them). The rules are in `docs/reference.md`, under "Types as values and generic
+  functions" ("`if comptime`", "`compile_error`", "Queries on types", "Calls and
+  instances", "Depth, number and chain of instances"), and in "`unsafe`",
+  "Control flow", "When the members are computed" and "Diagnostics". Not in
+  M6.4b: requirements and the queries on the fields and functions of a type
+  (M6.5); and, with no step yet, queries that take a type apart, `match comptime`
+  and `while comptime`, and a message of `compile_error` computed at compile
+  time. Left open, in `docs/open-findings.md`: panics on a variable of type
+  `type` in code that runs at compile time, on an array of references or of
+  linear values written as a type value and on a failed length in the members of
+  a type never made; a made struct too large that only a type in a branch makes,
+  which `build` accepts; a computed type that fails the same way in two
+  instances, reported twice; the time of the limit on signatures; where the
+  wording of ADR 0138 and of ADR 0144 differs from what the compiler does; and
+  two gaps in the tests, what the program on QEMU does not notice of `Next` and
+  what `tests/rejected.rs` no longer injects into. The plan,
+  `.claude/plans/M6.4b.md`, keeps the decisions of each step.
+- **Next: M6.5** (requirements), the rest of M6 (types as values and `comptime`
+  parameters: generics in the Zig model, monomorphized, ADR 0027). The steps of
+  M6 and their model are under "M6 steps"; what each step must settle is listed
+  under "M6" in the pending decisions.

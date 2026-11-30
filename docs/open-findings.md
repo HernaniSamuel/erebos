@@ -645,8 +645,33 @@ M3.1 to M3.3 on 2026-10-28; these remain.
 - A computed type that fails the same way in two instances of a generic
   function is reported twice: the error is inside the type function, so it is
   not one of an instance and is not deduplicated. (M6.4b)
+- The limit of 100,000 signatures (ADR 0146) takes long to reach in the debug
+  build: the failing tree of the ADR's "Context", with `--emit=typeck`, takes
+  32 to 33 s, and 4.9 s in the release build. The time grows with the number of
+  signatures, about 0.33 ms each in the debug build (with the constant lowered
+  for the measurement, 10,000 took 3.3 s, 25,000 8.2 s and 50,000 16.3 s), so no
+  pass whose cost grows faster was seen; it was not profiled. `ui_slow` in
+  `tests/ui.rs` runs that program, and the ui binary takes 33 s where it took
+  20 s. The user decided on 2026-11-30 that the number stands. (M6.4b, step 9)
 
 ## Tests
+
+- `tests/e2e/compile_time_branches.ers` would not notice an `if comptime` in
+  `Next` that pruned nothing: with an ordinary `if` in `Next` alone the program
+  still builds, on both targets at `-O0`, since `walk`'s `if comptime` is what
+  stops the chain of types. An ordinary `if` in `chain` or in `walk` alone is
+  rejected. (M6.4b, step 10, review)
+- `tests/rejected.rs` injects nothing into the body of a function whose header
+  declares an `Option(!)` or a `Result(!, _)` (`Block::no_success`), since the
+  code after a `?` or a `match` on such a value is not built into MIR (ADR 0138)
+  and the checks on values known at compile time skip it. It loses 24 places in
+  14 functions of 3 bases (`codegen_never_payload.ers` from 13 to 7,
+  `mir_never_payload.ers` from 22 to 13, `typeck_never_payload.ers` from 27 to
+  18), though after `o?;` only the injections of `ty::shift-out-of-range`,
+  `ty::division-by-zero` and `ty::index-out-of-bounds` were accepted of the 61
+  statements. Such a value that no header declares, as a local or the result of
+  a call, is still not seen: no base needs it, and the harness would fail on
+  it, not pass. (M6.4b, step 9)
 
 - The exit code 101 of the compiler binary when a layer panics is tested by no
   program: none makes the compiler panic, and a test that ran a test binary
@@ -948,10 +973,8 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   ones: the base program says which are called, and a statement injected there is
   checked. Coverage of `injected_errors_are_rejected` is lower until it does.
   (M6.2-comptime-type-param)
-- Two statements of ADR 0136 hold by construction and no test pins them: a
-  signature is not counted in `ty::too-many-instances` (it lives in tables of its
-  own), and it is shown in no dump (no existing snapshot changed). A test would
-  need a program of about 10,000 instances plus many signatures. No ui case has a
+- One statement of ADR 0136 holds by construction and no test pins it: a
+  signature is shown in no dump (no existing snapshot changed). No ui case has a
   made type's function whose `comptime` parameter type fails (tried by hand, with
   the right chain); the `Option(u8)` argument of
   `typeck_generic_too_many_arguments.ers` cannot show the call past the limit.
@@ -1006,6 +1029,20 @@ M3.1 to M3.3 on 2026-10-28; these remain.
 
 ## Docs
 
+- ADR 0138 says that `fn log(comptime E: type, e: E)` "has no instance with
+  `E = !`", and that the `ty::param-type` is "in its instance". The compiler
+  checks the whole body of `log(!)`, so what it does with `e` is reported too: a
+  `put(E, e)` in it also reports `ty::param-type` in `put(!)`, and what the body
+  of `put(!)` does. `docs/reference.md`, "Variants without a value", says what
+  the compiler does. The ADR is accepted, so its sentence is the user's to
+  amend. (M6.4b, step 10)
+- ADR 0144 says that the code around a `compile_error` call "reports nothing
+  because of it", while an expression of type `!` still gets
+  `ty::never-in-memory` under `&`, `ty::match-type` under a `match` and
+  `ty::mismatched-types` as the right operand beside it. Only a `comptime`
+  operand is excepted, as the user decided on 2026-11-30; the ADRs are
+  unchanged, and `docs/reference.md`, "`compile_error`", says what the compiler
+  does. (M6.4b, step 7)
 - `docs/reference.md`: two paragraphs of the M3.4a text are wrapped wider
   than 75 columns ("A name of nothing after `over`..." and the line
   "against the length first (see ..."), and the bullet "A `step` is the
