@@ -578,7 +578,6 @@ panic fn on_panic() -> ! {
 
 comptime fn LEN() -> u32 {
     let _0: u32;
-    let _1: Transfer; // t
 
     bb0: {
         _0 = const 4_u32;

@@ -1,0 +1,96 @@
+// emit: mir
+// A variable declared in code that is evaluated apart, in a `comptime`
+// operand or in the argument of a `comptime` parameter, is not declared in the
+// code built around it, whose MIR has no local for it (ADR 0143), by a `let`
+// or by a pattern. A variable of type `type` declared there is no variable of
+// the program that runs, which holds none. The body that evaluates the operand
+// or the argument has the variables, without which it could not be built, and
+// gives its value. The variables around such code have their locals.
+fn show(comptime N: usize) -> usize { N }
+
+fn name(comptime T: type) -> usize { size_of(T) }
+
+fn operand() -> usize {
+    let before: usize = comptime { let a: usize = 1; a };
+    let after: usize = comptime {
+        let o: Option(usize) = .Some(2);
+        match o { .Some(let bound: usize) => bound, .None => 0 }
+    };
+    before + after
+}
+
+fn argument() -> usize {
+    let kept: usize = show({
+        let o: Option(usize) = .Some(3);
+        match o { .Some(let bound: usize) => bound, .None => 0 }
+    });
+    kept
+}
+
+// The argument of the inner call is evaluated apart from the argument around
+// it, as that one is from the function.
+fn arguments() -> usize {
+    show({
+        let outer: usize = show({ let inner: usize = 4; inner });
+        outer + 1
+    })
+}
+
+fn types() -> usize {
+    comptime { let t: type = u8; size_of(u8) } + show({ let t: type = u16; 6 })
+}
+
+fn argument_in_operand() -> usize {
+    comptime { show({ let t: type = u8; 7 }) }
+}
+
+fn operand_in_argument() -> usize {
+    show(comptime { let t: type = u8; 8 })
+}
+
+fn type_argument() -> usize {
+    name({ let t: type = u8; t })
+}
+
+// The condition of an ordinary `if`.
+fn ordinary() -> u8 {
+    if (comptime { let t: type = u8; true }) { 1 } else { 2 }
+}
+
+// A `const` operand of `asm` is a `comptime` one.
+fn constant() {
+    unsafe {
+        asm("li a0, {}", const { let t: type = u8; let n: u32 = 9; n }, out("a0") _);
+    }
+}
+
+// So is it in a body that is itself run at compile time, which has its own
+// variables and not those of the operand.
+fn Sized() -> type {
+    let own: usize = comptime { let t: type = u8; 2 };
+    [u8; 2]
+}
+
+fn sized() -> u8 {
+    let a: Sized() = [1, 2];
+    a[1]
+}
+
+const FROM_OPERAND: usize = comptime { let t: type = u8; 10 };
+
+entry fn main() -> ! {
+    operand();
+    argument();
+    arguments();
+    types();
+    argument_in_operand();
+    operand_in_argument();
+    type_argument();
+    ordinary();
+    constant();
+    sized();
+    let n: usize = FROM_OPERAND;
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

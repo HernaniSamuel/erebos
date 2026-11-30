@@ -1,0 +1,59 @@
+// emit: mir
+// A variable declared in a `comptime` operand or in the argument of a
+// `comptime` parameter has no local in the MIR of the code around it (ADR
+// 0143), and its type is still reported when it fails or is too large: here
+// each is in a branch that never runs, so that the type is all that is wrong.
+// The types are one of each kind of failure: too large, a length and a
+// computed type that fail, and a struct that holds itself.
+struct Big {
+    a: [u8; 0xffff_ffff],
+    b: u32,
+}
+
+struct Again {
+    again: Again,
+}
+
+fn Bad(n: usize) -> type {
+    assert(n != 0);
+    u8
+}
+
+fn show(comptime N: usize) -> usize { N }
+
+fn large_in_operand() -> usize {
+    comptime { if false { let a: [u32; 0x8000_0000] = loop {}; } 1 }
+}
+
+fn large_in_argument() -> usize {
+    show({ if false { let b: Big = loop {}; } 2 })
+}
+
+fn length_in_operand() -> usize {
+    comptime { if false { let c: [u8; 1 / 0] = loop {}; } 3 }
+}
+
+fn computed_in_argument() -> usize {
+    show({ if false { let d: Bad(0) = loop {}; } 4 })
+}
+
+fn itself_in_operand() -> usize {
+    comptime { if false { let e: Again = loop {}; } 5 }
+}
+
+// Only the instance has a type that is too large.
+fn large_in_instance(comptime T: type) -> usize {
+    comptime { if false { let f: [T; 0x8000_0000] = loop {}; } 6 }
+}
+
+entry fn main() -> ! {
+    large_in_operand();
+    large_in_argument();
+    length_in_operand();
+    computed_in_argument();
+    itself_in_operand();
+    large_in_instance(u32);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

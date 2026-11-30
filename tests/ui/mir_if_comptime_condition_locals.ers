@@ -1,0 +1,74 @@
+// emit: mir
+// MIR has no condition of an `if comptime`, so no local for a variable
+// declared in one, by a `let` or by a pattern (ADR 0143): in a function that
+// is not generic and in a generic one, in a condition inside another and
+// inside an argument of a `comptime` parameter. A variable of type `type`
+// declared there is none of the function's either, built for the target as it
+// is. The condition is still evaluated with its variables: each branch taken
+// is the one that gives 1. The variables of the branch taken and those around
+// the `if` have their locals.
+fn plain() -> u8 {
+    let before: u8 = 1;
+    if comptime { let a: u32 = 1; a == 1 } {
+        let kept: u8 = before;
+        kept
+    } else {
+        2
+    }
+}
+
+fn pattern() -> u8 {
+    if comptime { let o: Option(u8) = .Some(1); match o { .Some(let bound: u8) => bound == 1, .None => false } } {
+        1
+    } else {
+        2
+    }
+}
+
+fn nested() -> u8 {
+    if comptime {
+        let outer: u8 = 1;
+        outer == if comptime { let inner: u8 = 1; inner == 1 } { let one: u8 = 1; one } else { 2 }
+    } {
+        1
+    } else {
+        2
+    }
+}
+
+fn chain() -> u8 {
+    if comptime { let first: bool = false; first } {
+        2
+    } else if comptime { let second: bool = true; second } {
+        1
+    } else {
+        2
+    }
+}
+
+fn show(comptime N: u8) -> u8 { N }
+
+fn argument() -> u8 {
+    show(if comptime { let c: u8 = 1; c == 1 } { 1 } else { 2 })
+}
+
+fn of_type(comptime T: type) -> u8 {
+    if comptime { let t: type = T; is_integer(t) } { 1 } else { 2 }
+}
+
+fn of_type_plain() -> u8 {
+    if comptime { let t: type = u8; is_integer(t) } { 1 } else { 2 }
+}
+
+entry fn main() -> ! {
+    plain();
+    pattern();
+    nested();
+    chain();
+    argument();
+    of_type(u8);
+    of_type_plain();
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

@@ -1563,6 +1563,28 @@ impl Fn {
             .filter(|(id, _)| !left_out.contains(id))
             .collect()
     }
+
+    /// The variables that the MIR of the body has locals for, those declared
+    /// in the code built (ADR 0143): `checked_locals`, without those declared
+    /// in code that is evaluated in a body of its own, a `comptime` operand,
+    /// the condition of an `if comptime` being one, and the argument of a
+    /// `comptime` parameter. `is_argument` says which expressions are such
+    /// arguments, which type checking records.
+    pub fn built_locals(
+        &self,
+        taken: &TakenBranches,
+        is_argument: impl std::ops::Fn(ExprId) -> bool,
+    ) -> HashSet<LocalId> {
+        let mut built: HashSet<LocalId> = (self.checked_locals(taken).into_iter())
+            .map(|(id, _)| id)
+            .collect();
+        if let Some(body) = &self.body {
+            body.walk_checked(taken, &mut |e| {
+                e.remove_locals_built_apart(is_argument(e.id), taken, &mut built);
+            });
+        }
+        built
+    }
 }
 
 #[derive(Debug)]
@@ -2266,6 +2288,43 @@ impl Expr {
         self.walk_checked(&TakenBranches::default(), f);
     }
 
+    /// The expressions inside this one that are in a branch of an `if
+    /// comptime` that `taken` does not record as taken (ADR 0143): the one
+    /// the value of the condition leaves out, and both with a condition that
+    /// failed or with nothing recorded, which no check reached.
+    pub fn in_branches_not_taken(&self, taken: &TakenBranches) -> HashSet<ExprId> {
+        let mut not_taken = HashSet::new();
+        self.walk(&mut |e| {
+            // One inside a branch not taken is in the set with all it holds,
+            // as the walk comes to it after what holds it.
+            if not_taken.contains(&e.id) {
+                return;
+            }
+            let ExprKind::If {
+                then,
+                else_,
+                comptime: true,
+                ..
+            } = &e.kind
+            else {
+                return;
+            };
+            let condition = taken.condition(e.id).flatten();
+            let mut leave_out = |inner: &Expr| {
+                not_taken.insert(inner.id);
+            };
+            if condition != Some(true) {
+                then.walk(&mut leave_out);
+            }
+            if condition != Some(false)
+                && let Some(else_) = else_
+            {
+                else_.walk(&mut leave_out);
+            }
+        });
+        not_taken
+    }
+
     /// `walk`, of the code that was checked: without what is in the branches
     /// that `taken` leaves out (ADR 0143).
     pub fn walk_checked<'a>(&'a self, taken: &TakenBranches, f: &mut impl FnMut(&'a Expr)) {
@@ -2413,6 +2472,43 @@ impl Expr {
         let mut declared = HashSet::new();
         self.walk_checked(taken, &mut |e| e.declare_own(taken, &mut declared));
         declared
+    }
+
+    /// The variables declared in this expression that the MIR built from it
+    /// alone has locals for: `Fn::built_locals`, of a body that evaluates
+    /// this expression. It keeps its own where it is itself an argument that
+    /// `is_argument` names.
+    pub fn built_declared_locals(
+        &self,
+        taken: &TakenBranches,
+        is_argument: impl std::ops::Fn(ExprId) -> bool,
+    ) -> HashSet<LocalId> {
+        let mut built = self.checked_declared_locals(taken);
+        self.walk_checked(taken, &mut |e| {
+            let argument = e.id != self.id && is_argument(e.id);
+            e.remove_locals_built_apart(argument, taken, &mut built);
+        });
+        built
+    }
+
+    /// Removes from `locals` the variables declared in what is evaluated in
+    /// a body of its own, so that MIR built from the code around it does not
+    /// hold it: all of this expression if it is an `argument` of a `comptime`
+    /// parameter, and otherwise its operand if it is a `comptime` expression.
+    fn remove_locals_built_apart(
+        &self,
+        argument: bool,
+        taken: &TakenBranches,
+        locals: &mut HashSet<LocalId>,
+    ) {
+        let apart = match &self.kind {
+            _ if argument => self,
+            ExprKind::Comptime(operand) => operand,
+            _ => return,
+        };
+        for local in apart.checked_declared_locals(taken) {
+            locals.remove(&local);
+        }
     }
 
     /// Adds to `declared` the variables that this expression declares itself,
@@ -2724,5 +2820,41 @@ panic fn on_panic() -> ! { loop {} }
             assert_eq!(names(&outer.checked_declared_locals(&taken)), of_the_if);
         }
         assert_eq!(names(&outer.declared_locals()), all[2..]);
+
+        // A branch is in the branches not taken unless it is recorded as
+        // taken: with a condition that failed, and with nothing recorded,
+        // both are, where the walk of the checked code goes through both.
+        let branches = |at: &Expr| {
+            let ExprKind::If { then, else_, .. } = &at.kind else {
+                panic!("an `if`");
+            };
+            let mut then_ids = HashSet::new();
+            then.walk(&mut |e| {
+                then_ids.insert(e.id);
+            });
+            let else_ = else_.as_deref().expect("each has an `else`");
+            let else_ids: HashSet<ExprId> = ids(else_).into_iter().collect();
+            (then_ids, else_ids)
+        };
+        let (outer_then, outer_else) = branches(outer);
+        let (chain_then, chain_else) = branches(chain);
+        let both: HashSet<ExprId> = &outer_then | &outer_else;
+        assert_eq!(outer.in_branches_not_taken(&TakenBranches::default()), both);
+        let mut taken = TakenBranches::default();
+        taken.record(outer.id, None);
+        assert_eq!(outer.in_branches_not_taken(&taken), both);
+        taken.record(outer.id, Some(true));
+        assert_eq!(outer.in_branches_not_taken(&taken), outer_else);
+        // The `else` is an `if comptime` with nothing recorded.
+        taken.record(outer.id, Some(false));
+        assert_eq!(
+            outer.in_branches_not_taken(&taken),
+            &outer_then | &(&chain_then | &chain_else)
+        );
+        taken.record(chain.id, Some(true));
+        assert_eq!(
+            outer.in_branches_not_taken(&taken),
+            &outer_then | &chain_else
+        );
     }
 }

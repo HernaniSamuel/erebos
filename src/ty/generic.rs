@@ -264,7 +264,10 @@ impl Checker<'_, '_> {
     /// Reports each use in `arg` of something only known at run time:
     /// `ty::not-comptime`, as the same names are where HIR lowering finds them
     /// in `comptime` (ADR 0029, 0126). A variable declared inside `arg` is its
-    /// own. Returns whether something was reported.
+    /// own. A variable is searched for in all of `arg`; a `return`, a `?`, a
+    /// `break` and a `continue` only where no branch not taken holds them
+    /// (ADR 0143). `arg` was checked, so that each `if comptime` with a branch
+    /// taken has it recorded. Returns whether something was reported.
     fn require_comptime(&mut self, f: &Fn, arg: &Expr) -> bool {
         let own = arg.declared_locals();
         let mut loops: HashSet<ExprId> = HashSet::new();
@@ -273,6 +276,7 @@ impl Checker<'_, '_> {
                 loops.insert(e.id);
             }
         });
+        let not_taken = arg.in_branches_not_taken(self.q.tables[self.instance].taken());
         let mut found: Vec<(Span, String, &str)> = Vec::new();
         arg.walk(&mut |e| match &e.kind {
             ExprKind::Local(local) if !own.contains(local) => found.push((
@@ -280,6 +284,8 @@ impl Checker<'_, '_> {
                 format!("`{}` is only known at run time", f.local(*local).name),
                 "a variable of the running program, used at compile time",
             )),
+            // What follows leaves code, which a branch not taken is not.
+            _ if not_taken.contains(&e.id) => {}
             ExprKind::Return(_) => found.push((
                 e.span,
                 "`return` cannot leave code that runs at compile time".to_owned(),

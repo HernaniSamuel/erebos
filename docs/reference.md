@@ -4627,7 +4627,10 @@ fn f() -> u32 {
   covers the whole expression to its right: `comptime f(1) + y` is
   `comptime (f(1) + y)`; write `(comptime f(1)) + y` to limit it. It passes
   the expected type through. Its value is a value like the call it
-  replaces, not a place, and of a copy type (`ty::non-copy-constant`).
+  replaces, not a place, and of a copy type (`ty::non-copy-constant`). The
+  variables it declares exist only while it is evaluated, so they may have a
+  type that the program that runs cannot hold (`comptime { let t: type = u8;
+  is_integer(t) }`); so do those of the argument of a `comptime` parameter.
 - **`comptime { ... }`** items run their block when the program is
   compiled, typically for checks with `assert`.
 - **`assert(cond)`** and **`assert(cond, msg)`**, built in: at run time a
@@ -5328,11 +5331,13 @@ comptime I: usize)`. Nothing is inferred. An argument of a `comptime`
 parameter is **required at compile time** (ADR 0029): it is evaluated where the
 call is written, may name constants and the `comptime` parameters of the
 function it is in, and naming a variable of the body is `ty::not-comptime`, as
-are `return`, `?`, and a `break` or `continue` that leaves the argument. Its
-type is checked against the parameter's type with the earlier `comptime`
-arguments substituted (`max(u32, x, y)` checks `x` and `y` against `u32`). A
-wrong number of arguments is `ty::wrong-arg-count`, as for any call. At compile
-time, the evaluator makes the same call.
+are `return`, `?`, and a `break` or `continue` that leaves the argument. (A
+branch not taken of an `if comptime` in the argument may hold these four, but
+names no variable: see "`if comptime`".) Its type is checked against the
+parameter's type with the earlier `comptime` arguments substituted
+(`max(u32, x, y)` checks `x` and `y` against `u32`). A wrong number of
+arguments is `ty::wrong-arg-count`, as for any call. At compile time, the
+evaluator makes the same call.
 
 **An argument whose own check failed is not evaluated.** It has failed so if
 checking it reported an error (other than what a constant that its patterns
@@ -5784,8 +5789,13 @@ taken**. It gets what a generic function that is never instantiated gets (ADR
 (the `resolve::` errors, a wrong number of arguments of a built-in function, a
 variable named in a `comptime` expression, `ty::not-comptime`). An `if comptime`
 inside the argument of a `comptime` parameter hides no variable from the rule of
-that argument: one named in either branch is `ty::not-comptime`. Beyond this,
-nothing in the branch exists:
+that argument: one named in either branch is `ty::not-comptime`. The rest of
+that rule does not look at the branch: a `return`, a `?`, and a `break` or
+`continue` that would leave the argument are not reported in it. (In the operand
+of a `comptime` they are reported while names are resolved, as
+`resolve::return-in-comptime` and `resolve::outside-loop`, in either branch.)
+With a condition that failed, no branch is taken, and the same holds of both.
+Beyond this, nothing in the branch exists:
 
 - it is not type checked, and no type, array length, repeat count or `comptime`
   expression written in it is computed;
@@ -5852,8 +5862,11 @@ with its field `comptime: true`, which is `false` in any other `if`.
 the condition, and lists the expressions of the condition and of the branch
 taken, the variables declared in the code checked, and no length, type or
 `comptime` expression body of a branch not taken. `--emit=mir` has no condition
-and no branch: the code of the branch taken is where the `if` is, and a variable
-declared only in the other has no local.
+and no branch: the code of the branch taken is where the `if` is. In every body
+of that dump a variable has a local only if it is declared in the code built:
+one declared in the branch not taken has none, nor has one declared in what is
+evaluated apart, a `comptime` operand (the condition of an `if comptime` is one)
+or the argument of a `comptime` parameter.
 
 ### `compile_error` (ADR 0144)
 
@@ -11173,7 +11186,7 @@ Every error has a stable code, shown with the message.
 | `ty::not-a-type` | a type position naming a constant of a type other than `type`, a function or a static, or a call of a function that does not return `type`; an operand of a pointer, array, slice or reference type, or of `Option` or `Result`, that is not a type; `&volatile e` and `&mut volatile e` with `e` not a type; a call through a path (`Pair(u8, u16)::Count()`, `P::First()`, `Self::First()`) of a function that does not return `type`, or of a variant, in a type position or before `::` in an expression (ADR 0140) |
 | `ty::invalid-align` | `#[align(N)]` on a struct, static or function with `N` not a power of two, too large or below the natural alignment; for a made struct, in its instance, when the struct is laid out and not when it is made (ADR 0129) |
 | `ty::aligned-in-packed` | a packed struct containing a type with `#[align(N)]`, at any depth, such as an enum with such a payload |
-| `ty::not-comptime` | a run-time variable where a compile-time value is required, in a `const` operand of `asm` and in the argument of a `comptime` parameter too; `return`, `?`, and a `break` or `continue` that leaves the argument of a `comptime` parameter; a variable in the arguments of a type function before `::` or of `P::First(x)` (`Ring(u8, n)::new(0)`, ADR 0140) |
+| `ty::not-comptime` | a run-time variable where a compile-time value is required, in a `const` operand of `asm` and in the argument of a `comptime` parameter too; `return`, `?`, and a `break` or `continue` that leaves the argument of a `comptime` parameter, outside the branches not taken of an `if comptime`; a variable in the arguments of a type function before `::` or of `P::First(x)` (`Ring(u8, n)::new(0)`, ADR 0140) |
 | `ty::comptime-parameter-type` | a `comptime` parameter whose type, as it is denoted and however it is written, is not `type`, an integer type, `bool` or an enum without payloads, found at a call that would make an instance, which then makes none; reported at the parameter, with the chain of the call as notes; not reported when the type breaks a rule of position, which has its own code (`ty::unsized`, `ty::reference-position`, ...), nor for a function that no call names (ADR 0126, 0136) |
 | `ty::instantiation-depth` | an instance more than 64 calls from a function that is not generic, by its shortest chain, reported at the last call of that chain, with one note per level of the chain, only for the first such instance on a chain: one made past an instance that is reported is not; an instance that a compile-time evaluation forces keeps its own diagnostics (ADR 0028, 0126, 0142) |
 | `ty::too-many-instances` | a program that makes more than 10,000 instances of generic functions (ADR 0126), or more than 100,000 signatures of them, counted apart (ADR 0146); reported once with no label, naming the function with the most of what passed its limit. Of the two limits, the first one reached is reported, alone |

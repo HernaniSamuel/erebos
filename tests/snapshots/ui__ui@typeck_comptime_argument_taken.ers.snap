@@ -1,0 +1,111 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_comptime_argument_taken.ers
+---
+--- errors ---
+ty::not-comptime
+
+  × `return` cannot leave code that runs at compile time
+    ╭─[typeck_comptime_argument_taken.ers:14:28]
+ 13 │     show({
+ 14 │         if comptime true { return 2; }
+    ·                            ────┬───
+    ·                                ╰── no function to return from
+ 15 │         1
+    ╰────
+  help: the argument of a `comptime` parameter is evaluated where the call is written: it can use
+        constants, literals, the `comptime` parameters of its function and function calls (ADR
+        0029, 0126)
+ty::not-comptime
+
+  × `return` cannot leave code that runs at compile time
+    ╭─[typeck_comptime_argument_taken.ers:20:41]
+ 19 │ fn returns_else() -> usize {
+ 20 │     show(if comptime false { 3 } else { return 2 })
+    ·                                         ────┬───
+    ·                                             ╰── no function to return from
+ 21 │ }
+    ╰────
+  help: the argument of a `comptime` parameter is evaluated where the call is written: it can use
+        constants, literals, the `comptime` parameters of its function and function calls (ADR
+        0029, 0126)
+ty::not-comptime
+
+  × `?` cannot leave code that runs at compile time
+    ╭─[typeck_comptime_argument_taken.ers:25:40]
+ 24 │     let n: usize = show({
+ 25 │         if comptime true { let n: u8 = half()?; }
+    ·                                        ───┬───
+    ·                                           ╰── returns on a failure, with no function to return from
+ 26 │         4
+    ╰────
+  help: the argument of a `comptime` parameter is evaluated where the call is written: it can use
+        constants, literals, the `comptime` parameters of its function and function calls (ADR
+        0029, 0126)
+ty::not-comptime
+
+  × `break` and `continue` cannot leave code that runs at compile time
+    ╭─[typeck_comptime_argument_taken.ers:34:32]
+ 33 │         show({
+ 34 │             if comptime true { break; }
+    ·                                ──┬──
+    ·                                  ╰── no loop to leave
+ 35 │             if comptime false {} else { continue; }
+    ╰────
+  help: the argument of a `comptime` parameter is evaluated where the call is written: it can use
+        constants, literals, the `comptime` parameters of its function and function calls (ADR
+        0029, 0126)
+ty::not-comptime
+
+  × `break` and `continue` cannot leave code that runs at compile time
+    ╭─[typeck_comptime_argument_taken.ers:35:41]
+ 34 │             if comptime true { break; }
+ 35 │             if comptime false {} else { continue; }
+    ·                                         ────┬───
+    ·                                             ╰── no loop to leave
+ 36 │             5
+    ╰────
+  help: the argument of a `comptime` parameter is evaluated where the call is written: it can use
+        constants, literals, the `comptime` parameters of its function and function calls (ADR
+        0029, 0126)
+ty::not-comptime
+
+  × `return` cannot leave code that runs at compile time
+    ╭─[typeck_comptime_argument_taken.ers:43:30]
+ 42 │     show({
+ 43 │         if comptime LEAVES { return 2; }
+    ·                              ────┬───
+    ·                                  ╰── no function to return from
+ 44 │         6
+    ╰────
+  help: the argument of a `comptime` parameter is evaluated where the call is written: it can use
+        constants, literals, the `comptime` parameters of its function and function calls (ADR
+        0029, 0126)
+
+  in `generic(true)`, called at typeck_comptime_argument_taken.ers:69:5
+ty::not-comptime
+
+  × `running` is only known at run time
+    ╭─[typeck_comptime_argument_taken.ers:51:36]
+ 50 │     show({
+ 51 │         if comptime false { return running; }
+    ·                                    ───┬───
+    ·                                       ╰── a variable of the running program, used at compile time
+ 52 │         7
+    ╰────
+  help: the argument of a `comptime` parameter is evaluated where the call is written: it can use
+        constants, literals, the `comptime` parameters of its function and function calls (ADR
+        0029, 0126)
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_comptime_argument_taken.ers:58:23]
+ 57 │     show({
+ 58 │         if comptime { assert(false); true } { return 2; } else { return 3; }
+    ·                     ───────────┬───────────┬
+    ·                                │           ╰── assertion failed
+    ·                                ╰── while evaluating this `comptime` expression
+ 59 │         8
+    ╰────
+  help: this code runs at compile time (ADR 0027)

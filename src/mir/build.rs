@@ -35,10 +35,8 @@ pub fn build_body(q: &mut Queries, instance: InstanceId) -> Option<Body> {
 fn build_instance_body(q: &mut Queries, instance: InstanceId, f: &hir::Fn) -> Option<Body> {
     let ret = q.mir_ty(f.ret);
     // A variable that is not in the code built has no local (ADR 0143).
-    let variables: HashSet<hir::LocalId> = (f.checked_locals(q.tables[instance].taken()))
-        .into_iter()
-        .map(|(id, _)| id)
-        .collect();
+    let tables = &q.tables[instance];
+    let variables = f.built_locals(tables.taken(), |id| tables.is_comptime_arg(id));
     let mut builder = Builder::new(q, instance, ret, &variables);
     if let Some(body) = &f.body {
         let start = builder.new_block();
@@ -92,7 +90,8 @@ fn build_expr_in_instance(q: &mut Queries, instance: InstanceId, expr: &hir::Exp
     let ret = q.mir_ty(ty);
     // It can name no variable of the code around it, and has none (ADR
     // 0143).
-    let declared = expr.checked_declared_locals(q.tables[instance].taken());
+    let tables = &q.tables[instance];
+    let declared = expr.built_declared_locals(tables.taken(), |id| tables.is_comptime_arg(id));
     let mut builder = Builder::new(q, instance, ret, &declared);
     builder.span = expr.span;
     builder.located = false;

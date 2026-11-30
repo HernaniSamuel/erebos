@@ -312,7 +312,9 @@ const Start: type = M1();"
     /// was checked: with a branch not taken, none reports what is in it,
     /// `--emit=typeck` shows none of it, and MIR has no `if`, no code and no
     /// local of it, in a function's body and in that of an expression
-    /// (ADR 0143). The same program with ordinary `if`s has the reports.
+    /// (ADR 0143). The variable of the `comptime` operand has a local in the
+    /// body of the operand alone, and `--emit=typeck` lists it. The same
+    /// program with ordinary `if`s has the reports.
     #[test]
     fn the_passes_over_a_body_look_at_the_checked_code() {
         let source = "#[linear]
@@ -387,7 +389,7 @@ fn f() -> u32 {
             .filter_map(|(_, local)| local.name.clone())
             .collect();
         locals.sort_unstable();
-        assert_eq!(locals, ["k", "operand_shown", "shown"]);
+        assert_eq!(locals, ["k", "shown"]);
         assert!(
             !(body.blocks.iter())
                 .any(|block| matches!(block.terminator, mir::Terminator::If { .. })),

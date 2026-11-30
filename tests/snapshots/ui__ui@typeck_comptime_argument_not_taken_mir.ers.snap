@@ -1,0 +1,226 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_comptime_argument_not_taken_mir.ers
+---
+--- mir ---
+enum Option(u8): u8 { 0 None = 0, 1 Some(0 u8 at 1) = 1 } // size 2, align 1
+
+fn show(1)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 1_usize;
+        return;
+    }
+}
+
+fn show(3)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 3_usize;
+        return;
+    }
+}
+
+fn show(4)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 4_usize;
+        return;
+    }
+}
+
+fn show(5)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 5_usize;
+        return;
+    }
+}
+
+fn show(6)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 6_usize;
+        return;
+    }
+}
+
+fn show(7)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 7_usize;
+        return;
+    }
+}
+
+fn show(8)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 8_usize;
+        return;
+    }
+}
+
+fn half() -> Option(u8) {
+    let _0: Option(u8);
+    let _1: Option(u8);
+
+    bb0: {
+        _1.tag = const 0_u8;
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn returns() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        _1 = call show(1)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn returns_else() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        _1 = call show(3)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn tries() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        _1 = call show(4)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn jumps() -> usize {
+    let _0: usize;
+    let _1: usize; // total
+    let _2: bool;
+    let _3: usize;
+
+    bb0: {
+        _1 = const 0_usize;
+        goto -> bb1;
+    }
+
+    bb1: {
+        _2 = Lt(copy _1, const 10_usize);
+        if copy _2 -> [true: bb2, false: bb3];
+    }
+
+    bb2: {
+        _3 = call show(5)();
+        _1 = Add(copy _1, copy _3);
+        goto -> bb1;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn chain() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        _1 = call show(6)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn nested() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        _1 = call show(7)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn generic(false)() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        _1 = call show(8)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn generic(true)() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        _1 = call show(8)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+    let _1: usize;
+    let _2: usize;
+    let _3: usize;
+    let _4: usize;
+    let _5: usize;
+    let _6: usize;
+    let _7: usize;
+    let _8: usize;
+
+    bb0: {
+        _1 = call returns();
+        _2 = call returns_else();
+        _3 = call tries();
+        _4 = call jumps();
+        _5 = call chain();
+        _6 = call nested();
+        _7 = call generic(false)();
+        _8 = call generic(true)();
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}

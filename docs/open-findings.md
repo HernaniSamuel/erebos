@@ -560,24 +560,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   `K256`. ADR 0141 allows it ("the set of the chains that are reported may depend
   on the order"), but the first label points at code that is not wrong.
   (M6.4a, final review)
-- A variable of type `type` declared in a `comptime` operand or in the
-  argument of a `comptime` parameter, in a function built for the target,
-  panics the compiler, and the program is valid: MIR validation reports Y1
-  ("the local `_1` has type `type`, in a body not marked `comptime`").
-  `Builder::new` in `src/mir/build.rs` gives the body of the function a local
-  for every one of its variables, those declared in code that runs at compile
-  time included (`--emit=mir` shows them, unused). With `--emit=mir`
-  (`--emit=typeck` accepts it):
-
-  ```
-  fn show(comptime n: usize) -> usize { n }
-  fn f() { show({ let t: type = u8; 2 }); }
-  entry fn main() -> ! { loop {} }
-  panic fn on_panic() -> ! { loop {} }
-  ```
-
-  `fn f() -> usize { comptime { let t: type = u8; 2 } }` panics the same way.
-  (M6.4b)
 - An array of references or of linear values written as a type value is not
   reported (`ty::reference-position`, `ty::linear-array`; ADR 0101, 0105,
   0132). Where nothing needs its layout the program is accepted, as with

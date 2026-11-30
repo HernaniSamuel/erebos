@@ -1,0 +1,96 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_comptime_evaluated_locals_errors.ers
+---
+--- errors ---
+ty::too-large
+
+  × `[u8; 4294967295]` is too large
+    ╭─[typeck_comptime_evaluated_locals_errors.ers:9:5]
+  8 │ struct Big {
+  9 │     a: [u8; 0xffff_ffff],
+    ·     ┬
+    ·     ╰── this field does not fit in the address space
+ 10 │     b: u32,
+    ╰────
+  help: objects are limited to 2147483647 bytes on this target
+ty::infinite-size
+
+  × `Again` contains itself
+    ╭─[typeck_comptime_evaluated_locals_errors.ers:13:8]
+ 12 │ 
+ 13 │ struct Again {
+    ·        ──┬──
+    ·          ╰── would have infinite size
+ 14 │     again: Again,
+    ╰────
+  help: contain a pointer instead, such as `*mut Again` (ADR 0021)
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_comptime_evaluated_locals_errors.ers:18:5]
+ 17 │ fn Bad(n: usize) -> type {
+ 18 │     assert(n != 0);
+    ·     ───────┬──────
+    ·            ╰── assertion failed
+ 19 │     u8
+ 20 │ }
+ 21 │ 
+ 22 │ fn show(comptime N: usize) -> usize { N }
+ 23 │ 
+ 24 │ fn large_in_operand() -> usize {
+ 25 │     comptime { if false { let a: [u32; 0x8000_0000] = loop {}; } 1 }
+ 26 │ }
+ 27 │ 
+ 28 │ fn large_in_argument() -> usize {
+ 29 │     show({ if false { let b: Big = loop {}; } 2 })
+ 30 │ }
+ 31 │ 
+ 32 │ fn length_in_operand() -> usize {
+ 33 │     comptime { if false { let c: [u8; 1 / 0] = loop {}; } 3 }
+ 34 │ }
+ 35 │ 
+ 36 │ fn computed_in_argument() -> usize {
+ 37 │     show({ if false { let d: Bad(0) = loop {}; } 4 })
+    ·                              ───┬──┬
+    ·                                 │  ╰── while evaluating this type
+    ·                                 ╰── called here
+ 38 │ }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+ty::too-large
+
+  × `[u32; 2147483648]` is too large
+    ╭─[typeck_comptime_evaluated_locals_errors.ers:25:31]
+ 24 │ fn large_in_operand() -> usize {
+ 25 │     comptime { if false { let a: [u32; 0x8000_0000] = loop {}; } 1 }
+    ·                               ┬
+    ·                               ╰── does not fit in the address space
+ 26 │ }
+    ╰────
+  help: objects are limited to 2147483647 bytes on this target
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_comptime_evaluated_locals_errors.ers:33:43]
+ 32 │ fn length_in_operand() -> usize {
+ 33 │     comptime { if false { let c: [u8; 1 / 0] = loop {}; } 3 }
+    ·                                           ┬
+    ·                                           ╰── this divisor is zero
+ 34 │ }
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+ty::too-large
+
+  × `[u32; 2147483648]` is too large
+    ╭─[typeck_comptime_evaluated_locals_errors.ers:46:31]
+ 45 │ fn large_in_instance(comptime T: type) -> usize {
+ 46 │     comptime { if false { let f: [T; 0x8000_0000] = loop {}; } 6 }
+    ·                               ┬
+    ·                               ╰── does not fit in the address space
+ 47 │ }
+    ╰────
+  help: objects are limited to 2147483647 bytes on this target
+
+  in `large_in_instance(u32)`, called at typeck_comptime_evaluated_locals_errors.ers:55:5

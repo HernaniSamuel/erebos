@@ -37,34 +37,18 @@ fn argument(_1: usize) -> usize {
     let _0: usize;
     let _1: usize; // before
     let _2: usize; // between
-    let _3: usize; // sum
-    let _4: usize; // in_block
-    let _5: usize; // in_unsafe
-    let _6: usize; // in_critical
-    let _7: usize; // in_then
-    let _8: usize; // in_else
-    let _9: bool; // again
-    let _10: usize; // in_while
-    let _11: usize; // in_loop
-    let _12: usize; // in_argument
-    let _13: usize; // in_operand
-    let _14: usize; // whole
-    let _15: usize; // single
-    let _16: usize; // left
-    let _17: usize; // right
-    let _18: usize; // either
-    let _19: usize; // shown
-    let _20: usize; // after
-    let _21: usize;
-    let _22: usize;
+    let _3: usize; // shown
+    let _4: usize; // after
+    let _5: usize;
+    let _6: usize;
 
     bb0: {
         _2 = copy _1;
-        _21 = call show(8191)();
-        _19 = copy _21;
-        _20 = copy _2;
-        _22 = Add(copy _19, copy _20);
-        _0 = copy _22;
+        _5 = call show(8191)();
+        _3 = copy _5;
+        _4 = copy _2;
+        _6 = Add(copy _3, copy _4);
+        _0 = copy _6;
         return;
     }
 }
@@ -73,32 +57,16 @@ fn operand(_1: usize) -> usize {
     let _0: usize;
     let _1: usize; // before
     let _2: usize; // between
-    let _3: usize; // sum
-    let _4: usize; // in_block
-    let _5: usize; // in_unsafe
-    let _6: usize; // in_critical
-    let _7: usize; // in_then
-    let _8: usize; // in_else
-    let _9: bool; // again
-    let _10: usize; // in_while
-    let _11: usize; // in_loop
-    let _12: usize; // in_argument
-    let _13: usize; // in_operand
-    let _14: usize; // whole
-    let _15: usize; // single
-    let _16: usize; // left
-    let _17: usize; // right
-    let _18: usize; // either
-    let _19: usize; // shown
-    let _20: usize; // after
-    let _21: usize;
+    let _3: usize; // shown
+    let _4: usize; // after
+    let _5: usize;
 
     bb0: {
         _2 = copy _1;
-        _19 = const 8191_usize;
-        _20 = copy _2;
-        _21 = Add(copy _19, copy _20);
-        _0 = copy _21;
+        _3 = const 8191_usize;
+        _4 = copy _2;
+        _5 = Add(copy _3, copy _4);
+        _0 = copy _5;
         return;
     }
 }

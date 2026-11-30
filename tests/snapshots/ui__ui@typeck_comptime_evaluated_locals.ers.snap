@@ -1,0 +1,38 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_comptime_evaluated_locals.ers
+---
+--- typeck ---
+fn show(2)() -> usize
+    expr 0 comptime param N 299..300: usize
+fn of_type(u8)() -> u8
+    let t: type
+    let kept: u8
+    expr 1 if comptime true 345..498: u8
+    expr 2 comptime 348..391: bool
+    expr 3 block 357..391: bool
+    expr 4 comptime param T 373..374: type
+    expr 5 is_integer 376..389: bool
+    expr 6 local t 387..388: type
+    expr 7 int 1 417..418: u8
+    expr 8 local kept 428..432: u8
+fn evaluated() -> usize
+    let in_operand: type
+    let in_argument: type
+    expr 12 comptime 532..624: usize
+    expr 13 binary + 541..624: usize
+    expr 14 block 541..573: usize
+    expr 15 type u8 566..568: type
+    expr 16 int 1 570..571: usize
+    expr 17 call 584..624: usize
+    expr 18 block 589..623: usize
+    expr 19 type u16 615..618: type
+    expr 20 int 2 620..621: usize
+entry fn main() -> !
+    expr 21 call 655..666: u8
+    expr 22 type u8 663..665: type
+    expr 23 call 672..683: usize
+    expr 24 loop 689..696: !
+panic fn on_panic() -> !
+    expr 25 loop 727..734: !

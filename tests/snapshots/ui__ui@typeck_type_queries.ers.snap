@@ -22,7 +22,6 @@ peripheral Channel { 0 data: u32 at 0x0 } // extent 4, align 4
 
 fn kinds(!)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 0_u32;
@@ -32,7 +31,6 @@ fn kinds(!)() -> u32 {
 
 fn kinds(&[u8;4])() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 8_u32;
@@ -42,7 +40,6 @@ fn kinds(&[u8;4])() -> u32 {
 
 fn kinds(&[u8])() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 40_u32;
@@ -52,7 +49,6 @@ fn kinds(&[u8])() -> u32 {
 
 fn kinds(&mut [u8])() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 40_u32;
@@ -62,7 +58,6 @@ fn kinds(&mut [u8])() -> u32 {
 
 fn kinds(&mut u8)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 8_u32;
@@ -72,7 +67,6 @@ fn kinds(&mut u8)() -> u32 {
 
 fn kinds(&mut volatile [u8])() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 40_u32;
@@ -82,7 +76,6 @@ fn kinds(&mut volatile [u8])() -> u32 {
 
 fn kinds(&mut volatile u8)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 8_u32;
@@ -92,7 +85,6 @@ fn kinds(&mut volatile u8)() -> u32 {
 
 fn kinds(&u8)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 8_u32;
@@ -102,7 +94,6 @@ fn kinds(&u8)() -> u32 {
 
 fn kinds(&volatile [u8])() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 40_u32;
@@ -112,7 +103,6 @@ fn kinds(&volatile [u8])() -> u32 {
 
 fn kinds(&volatile u8)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 8_u32;
@@ -122,7 +112,6 @@ fn kinds(&volatile u8)() -> u32 {
 
 fn kinds(())() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 0_u32;
@@ -132,7 +121,6 @@ fn kinds(())() -> u32 {
 
 fn kinds(*const Channel)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 4_u32;
@@ -142,7 +130,6 @@ fn kinds(*const Channel)() -> u32 {
 
 fn kinds(*const [u8;4])() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 4_u32;
@@ -152,7 +139,6 @@ fn kinds(*const [u8;4])() -> u32 {
 
 fn kinds(*const [u8])() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 36_u32;
@@ -162,7 +148,6 @@ fn kinds(*const [u8])() -> u32 {
 
 fn kinds(*const u8)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 4_u32;
@@ -172,7 +157,6 @@ fn kinds(*const u8)() -> u32 {
 
 fn kinds(*const volatile [u8])() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 36_u32;
@@ -182,7 +166,6 @@ fn kinds(*const volatile [u8])() -> u32 {
 
 fn kinds(*const volatile u8)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 4_u32;
@@ -192,7 +175,6 @@ fn kinds(*const volatile u8)() -> u32 {
 
 fn kinds(*mut [u8])() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 36_u32;
@@ -202,7 +184,6 @@ fn kinds(*mut [u8])() -> u32 {
 
 fn kinds(*mut u8)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 4_u32;
@@ -212,7 +193,6 @@ fn kinds(*mut u8)() -> u32 {
 
 fn kinds(*mut volatile [u8])() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 36_u32;
@@ -222,7 +202,6 @@ fn kinds(*mut volatile [u8])() -> u32 {
 
 fn kinds(*mut volatile u8)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 4_u32;
@@ -232,7 +211,6 @@ fn kinds(*mut volatile u8)() -> u32 {
 
 fn kinds(Cell(u8))() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 64_u32;
@@ -242,7 +220,6 @@ fn kinds(Cell(u8))() -> u32 {
 
 fn kinds(Channel)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 0_u32;
@@ -252,7 +229,6 @@ fn kinds(Channel)() -> u32 {
 
 fn kinds(Color)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 128_u32;
@@ -262,7 +238,6 @@ fn kinds(Color)() -> u32 {
 
 fn kinds(Flags)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 0_u32;
@@ -272,7 +247,6 @@ fn kinds(Flags)() -> u32 {
 
 fn kinds(Option(u8))() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 128_u32;
@@ -282,7 +256,6 @@ fn kinds(Option(u8))() -> u32 {
 
 fn kinds(Packed)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 64_u32;
@@ -292,7 +265,6 @@ fn kinds(Packed)() -> u32 {
 
 fn kinds(Plain)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 64_u32;
@@ -302,7 +274,6 @@ fn kinds(Plain)() -> u32 {
 
 fn kinds(Result(u8,!))() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 128_u32;
@@ -312,7 +283,6 @@ fn kinds(Result(u8,!))() -> u32 {
 
 fn kinds(Shape)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 128_u32;
@@ -322,7 +292,6 @@ fn kinds(Shape)() -> u32 {
 
 fn kinds(Slot(u8))() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 128_u32;
@@ -332,7 +301,6 @@ fn kinds(Slot(u8))() -> u32 {
 
 fn kinds([u8;0])() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 16_u32;
@@ -342,7 +310,6 @@ fn kinds([u8;0])() -> u32 {
 
 fn kinds([u8;4])() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 16_u32;
@@ -352,7 +319,6 @@ fn kinds([u8;4])() -> u32 {
 
 fn kinds([u8])() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 0_u32;
@@ -362,7 +328,6 @@ fn kinds([u8])() -> u32 {
 
 fn kinds(bool)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 0_u32;
@@ -372,7 +337,6 @@ fn kinds(bool)() -> u32 {
 
 fn kinds(core::PanicInfo)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 64_u32;
@@ -382,7 +346,6 @@ fn kinds(core::PanicInfo)() -> u32 {
 
 fn kinds(core::PanicReason)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 128_u32;
@@ -392,7 +355,6 @@ fn kinds(core::PanicReason)() -> u32 {
 
 fn kinds(i16)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 3_u32;
@@ -402,7 +364,6 @@ fn kinds(i16)() -> u32 {
 
 fn kinds(i32)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 3_u32;
@@ -412,7 +373,6 @@ fn kinds(i32)() -> u32 {
 
 fn kinds(i64)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 3_u32;
@@ -422,7 +382,6 @@ fn kinds(i64)() -> u32 {
 
 fn kinds(i8)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 3_u32;
@@ -432,7 +391,6 @@ fn kinds(i8)() -> u32 {
 
 fn kinds(isize)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 3_u32;
@@ -442,7 +400,6 @@ fn kinds(isize)() -> u32 {
 
 fn kinds(type)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 0_u32;
@@ -452,7 +409,6 @@ fn kinds(type)() -> u32 {
 
 fn kinds(u16)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 1_u32;
@@ -462,7 +418,6 @@ fn kinds(u16)() -> u32 {
 
 fn kinds(u32)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 1_u32;
@@ -472,7 +427,6 @@ fn kinds(u32)() -> u32 {
 
 fn kinds(u64)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 1_u32;
@@ -482,7 +436,6 @@ fn kinds(u64)() -> u32 {
 
 fn kinds(u8)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 1_u32;
@@ -492,7 +445,6 @@ fn kinds(u8)() -> u32 {
 
 fn kinds(usize)() -> u32 {
     let _0: u32;
-    let _1: u32; // all
 
     bb0: {
         _0 = const 1_u32;

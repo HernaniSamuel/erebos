@@ -1,0 +1,75 @@
+// emit: typeck
+// In the branch that an `if comptime` takes, a `return`, a `?`, and a `break`
+// or a `continue` that leaves the argument of a `comptime` parameter are
+// `ty::not-comptime`, as anywhere in it, and in an instance of a generic
+// function with its chain (ADR 0126, 0143). A variable named in a branch not
+// taken is reported too. With a condition that failed, no branch is taken, and
+// what failed it is the one report.
+fn show(comptime N: usize) -> usize { N }
+
+fn half() -> Option(u8) { .None }
+
+fn returns() -> usize {
+    show({
+        if comptime true { return 2; }
+        1
+    })
+}
+
+fn returns_else() -> usize {
+    show(if comptime false { 3 } else { return 2 })
+}
+
+fn tries() -> Option(usize) {
+    let n: usize = show({
+        if comptime true { let n: u8 = half()?; }
+        4
+    });
+    .Some(n)
+}
+
+fn jumps() {
+    loop {
+        show({
+            if comptime true { break; }
+            if comptime false {} else { continue; }
+            5
+        });
+    }
+}
+
+fn generic(comptime LEAVES: bool) -> usize {
+    show({
+        if comptime LEAVES { return 2; }
+        6
+    })
+}
+
+// The variable is reported, and the `return` beside it is not.
+fn variable(running: usize) -> usize {
+    show({
+        if comptime false { return running; }
+        7
+    })
+}
+
+fn failed() -> usize {
+    show({
+        if comptime { assert(false); true } { return 2; } else { return 3; }
+        8
+    })
+}
+
+entry fn main() -> ! {
+    returns();
+    returns_else();
+    tries();
+    jumps();
+    generic(false);
+    generic(true);
+    variable(1);
+    failed();
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

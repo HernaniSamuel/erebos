@@ -1,0 +1,80 @@
+// emit: mir
+// A `return`, a `?`, and a `break` or a `continue` that would leave the
+// argument of a `comptime` parameter are not reported in a branch not taken,
+// of which that argument only searches the variables (ADR 0143). The program
+// is accepted: whichever branch is left out, in a chain and inside an
+// argument of an argument too, and in each instance of a generic function.
+fn show(comptime N: usize) -> usize { N }
+
+fn half() -> Option(u8) { .None }
+
+fn returns() -> usize {
+    show({
+        if comptime false { return 2; }
+        1
+    })
+}
+
+// The `else` is the branch not taken.
+fn returns_else() -> usize {
+    show(if comptime true { 3 } else { return 2 })
+}
+
+fn tries() -> usize {
+    show({
+        if comptime false { let n: u8 = half()?; }
+        4
+    })
+}
+
+fn jumps() -> usize {
+    let mut total: usize = 0;
+    while total < 10 {
+        total += show({
+            if comptime false { break; }
+            if comptime true {} else { continue; }
+            5
+        });
+    }
+    total
+}
+
+fn chain() -> usize {
+    show({
+        if comptime false {
+            return 1;
+        } else if comptime true {
+            6
+        } else {
+            return 2;
+        }
+    })
+}
+
+fn nested() -> usize {
+    show(show({
+        if comptime false { return 2; }
+        7
+    }))
+}
+
+fn generic(comptime LEAVES: bool) -> usize {
+    show({
+        if comptime LEAVES {} else if comptime LEAVES { return 2; }
+        8
+    })
+}
+
+entry fn main() -> ! {
+    returns();
+    returns_else();
+    tries();
+    jumps();
+    chain();
+    nested();
+    generic(false);
+    generic(true);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

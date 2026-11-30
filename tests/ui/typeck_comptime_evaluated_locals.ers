@@ -1,0 +1,29 @@
+// emit: typeck
+// A variable declared in the condition of an `if comptime`, in a `comptime`
+// operand or in the argument of a `comptime` parameter is a variable of code
+// that was checked: `--emit=typeck` lists it, which `--emit=mir` does not
+// (ADR 0143).
+fn show(comptime N: usize) -> usize { N }
+
+fn of_type(comptime T: type) -> u8 {
+    if comptime { let t: type = T; is_integer(t) } {
+        let kept: u8 = 1;
+        kept
+    } else {
+        let left_out: u8 = 2;
+        left_out
+    }
+}
+
+fn evaluated() -> usize {
+    comptime { let in_operand: type = u8; 1 }
+        + show({ let in_argument: type = u16; 2 })
+}
+
+entry fn main() -> ! {
+    of_type(u8);
+    evaluated();
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

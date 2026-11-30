@@ -1,0 +1,274 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/mir_comptime_evaluated_locals.ers
+---
+--- mir ---
+enum Option(usize): u8 { 0 None = 0, 1 Some(0 usize at 4) = 1 } // size 8, align 4
+
+fn show(3)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 3_usize;
+        return;
+    }
+}
+
+fn show(4)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 4_usize;
+        return;
+    }
+}
+
+fn show(5)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 5_usize;
+        return;
+    }
+}
+
+fn show(6)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 6_usize;
+        return;
+    }
+}
+
+fn show(7)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 7_usize;
+        return;
+    }
+}
+
+fn show(8)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 8_usize;
+        return;
+    }
+}
+
+fn name(u8)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 1_usize;
+        return;
+    }
+}
+
+fn operand() -> usize {
+    let _0: usize;
+    let _1: usize; // before
+    let _2: usize; // after
+    let _3: usize;
+
+    bb0: {
+        _1 = const 1_usize;
+        _2 = const 2_usize;
+        _3 = Add(copy _1, copy _2);
+        _0 = copy _3;
+        return;
+    }
+}
+
+fn argument() -> usize {
+    let _0: usize;
+    let _1: usize; // kept
+    let _2: usize;
+
+    bb0: {
+        _2 = call show(3)();
+        _1 = copy _2;
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn arguments() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        _1 = call show(5)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn types() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 7_usize;
+        return;
+    }
+}
+
+fn argument_in_operand() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 7_usize;
+        return;
+    }
+}
+
+fn operand_in_argument() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        _1 = call show(8)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn type_argument() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        _1 = call name(u8)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn ordinary() -> u8 {
+    let _0: u8;
+    let _1: u8;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _1 = const 1_u8;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const 2_u8;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn constant() -> () {
+    let _0: ();
+
+    bb0: {
+        asm("li a0, {0}", const 9_u32, out("x10") _);
+        return;
+    }
+}
+
+comptime fn Sized() -> type {
+    let _0: type;
+    let _1: usize; // own
+
+    bb0: {
+        _1 = const 2_usize;
+        _0 = const type [u8; 2];
+        return;
+    }
+}
+
+fn sized() -> u8 {
+    let _0: u8;
+    let _1: [u8; 2]; // a
+    let _2: [u8; 2];
+    let _3: u8;
+
+    bb0: {
+        _2[0] = const 1_u8;
+        _2[1] = const 2_u8;
+        _1 = copy _2;
+        _3 = copy _1[1];
+        _0 = copy _3;
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+    let _1: usize; // n
+    let _2: usize;
+    let _3: usize;
+    let _4: usize;
+    let _5: usize;
+    let _6: usize;
+    let _7: usize;
+    let _8: usize;
+    let _9: u8;
+    let _10: u8;
+
+    bb0: {
+        _2 = call operand();
+        _3 = call argument();
+        _4 = call arguments();
+        _5 = call types();
+        _6 = call argument_in_operand();
+        _7 = call operand_in_argument();
+        _8 = call type_argument();
+        _9 = call ordinary();
+        call constant();
+        _10 = call sized();
+        _1 = const 10_usize;
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+comptime fn FROM_OPERAND() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 10_usize;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Sized();
+        _0 = copy _1;
+        return;
+    }
+}
