@@ -669,6 +669,7 @@ impl Lowerer<'_> {
             stack: None,
             owner: None,
             comptime_params: Vec::new(),
+            requirements: Vec::new(),
             generic_of: None,
             signature_args: None,
         };
@@ -720,6 +721,7 @@ impl Lowerer<'_> {
             stack: None,
             owner: None,
             comptime_params: Vec::new(),
+            requirements: Vec::new(),
             generic_of: None,
             signature_args: None,
         };
@@ -796,6 +798,7 @@ impl Lowerer<'_> {
                 stack: None,
                 owner: None,
                 comptime_params: Vec::new(),
+                requirements: Vec::new(),
                 generic_of: None,
                 signature_args: None,
             });
@@ -1120,6 +1123,7 @@ impl Lowerer<'_> {
             stack: None,
             owner: None,
             comptime_params: Vec::new(),
+            requirements: Vec::new(),
             generic_of: None,
             signature_args: None,
         }
@@ -1223,6 +1227,7 @@ impl Lowerer<'_> {
             stack: None,
             owner: None,
             comptime_params: Vec::new(),
+            requirements: Vec::new(),
             generic_of: self.generic.as_ref().map(|generic| generic.fn_id),
             signature_args: self.signature_args,
         });
@@ -1504,6 +1509,12 @@ impl Lowerer<'_> {
                 .as_ref()
                 .map_or(Ty::Unit, |ty| self.ty(ty, UnsizedPosition::Return)),
         };
+        // With every parameter declared: a requirement may name any
+        // `comptime` one (ADR 0149).
+        let requirements = decl
+            .where_clause
+            .as_ref()
+            .map_or_else(Vec::new, |clause| self.requirements(clause, generic));
         let body = decl.body.as_ref().map(|body| self.block(body));
         self.made_type_site = None;
         self.scopes.pop();
@@ -1557,9 +1568,34 @@ impl Lowerer<'_> {
             stack,
             owner,
             comptime_params,
+            requirements,
             generic_of: None,
             signature_args: None,
         }
+    }
+
+    /// The bodies that compute the requirements of a function (ADR 0149),
+    /// in order: each a `bool` needed at compile time that is part of the
+    /// function, as the lengths in its signature are. A function that is not
+    /// `generic` has none: `where` is reported, and its expressions are not
+    /// lowered, so that they give no second report.
+    fn requirements(&mut self, clause: &ast::WhereClause, generic: bool) -> Vec<FnId> {
+        if !generic {
+            self.diags.push(
+                Diagnostic::error(
+                    "resolve::where-not-generic",
+                    "only a generic function takes requirements",
+                )
+                .label(clause.keyword, "on a function that is not generic")
+                .help("requirements are about the `comptime` arguments of an instance, and a function with no `comptime` parameter, outside a made type, has one instance: remove `where`, and check a condition on constants with a `comptime { assert(..) }` item (ADR 0149)"),
+            );
+            return Vec::new();
+        }
+        (clause.requirements.iter())
+            .map(|requirement| {
+                self.comptime_value(requirement, "requirement", Ty::Bool, Comptime::Value)
+            })
+            .collect()
     }
 
     /// Declares, as the first parameters of a function written in a made
@@ -1678,6 +1714,7 @@ impl Lowerer<'_> {
             stack: None,
             owner: None,
             comptime_params: Vec::new(),
+            requirements: Vec::new(),
             generic_of: None,
             signature_args: None,
         }

@@ -11090,6 +11090,7 @@ Every error has a stable code, shown with the message.
 | `resolve::duplicate-param` | two parameters with one name; a parameter of a function written inside a made type named as a `comptime` parameter of the function that makes the type (ADR 0130) |
 | `resolve::mut-extern-param` | a `mut` parameter in an `extern fn` |
 | `resolve::generic-fixed-symbol` | a `comptime` parameter on `entry`, an `interrupt fn`, the `panic fn`, an `#[export]` function, an `extern fn` or a `#[naked]` function, which the target, C or assembly call by their symbols (ADR 0126) |
+| `resolve::where-not-generic` | `where` on a function that is not generic: one with no `comptime` parameter that is not written in a made type, an `extern fn` among them; reported at `where` (ADR 0149) |
 | `resolve::made-type-position` | a `struct { }` or `enum: T { }` expression that is not the final expression of the body of a function whose return type is written `type`: one in a nested block, an `if`, a `let`, a `return`, a constant, a function that returns another type or an alias of `type`, or a second one in a function (ADR 0129) |
 | `resolve::made-type-parameter` | a parameter, a receiver included, that is not `comptime` in a function that makes a type (ADR 0129) |
 | `resolve::duplicate-field` | a field declared, or given in a literal, twice; in a literal through a type value (ADR 0130), type checking reports the second |

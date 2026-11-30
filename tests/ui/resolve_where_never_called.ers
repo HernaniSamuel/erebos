@@ -1,0 +1,24 @@
+// emit: mir
+// A generic function that nothing calls gets name resolution only, its
+// requirements too (ADR 0149): a requirement of another type than `bool`,
+// one with a type error and one whose evaluation would fail are not
+// reported, and none has a body in the MIR.
+const ZERO: usize = 0;
+
+fn never_called(comptime N: usize) where N, N + true == 0, N / ZERO == 0 {}
+
+fn Never(comptime T: type) -> type where T + 1 {
+    struct {
+        a: T,
+
+        fn f(&self) where b"no" {}
+    }
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

@@ -1,0 +1,40 @@
+// emit: ast
+// The forms of `where` (ADR 0149): one requirement or several, with a comma
+// after the last or not; after the return type, or after the parameters when
+// there is none; each parsed as the condition of an `if`, so that the `{` of
+// the body ends the last; on a function of an `impl` and of a made type, and
+// on an `extern fn` before its `;`, which only lowering rejects.
+fn one(comptime B: type) -> u16 where is_bus(B) {
+    0
+}
+
+fn several(comptime T: type, comptime N: usize) where is_copy(T), N > 0, {}
+
+fn no_return_type(comptime N: usize) where N > 0 {}
+
+// `M {` is no struct literal here; parentheses allow one, and a block.
+fn ends_at_brace(comptime N: usize, comptime M: usize)
+    where N > M, (Limit { max: 8 }).max > N, ({ N < 8 })
+{
+    work();
+}
+
+fn others(comptime N: usize) where comptime check(N), if N > 0 { true } else { false }, N as u32 > 0 {}
+
+impl S {
+    fn small(&self, comptime N: usize) -> bool where N < 8 {
+        true
+    }
+}
+
+fn Ring(comptime T: type) -> type where is_copy(T) {
+    struct {
+        a: T,
+
+        pub fn sum(&self) -> T where is_integer(T) {
+            self.a
+        }
+    }
+}
+
+extern fn far(x: u32) -> u32 where K > 0;

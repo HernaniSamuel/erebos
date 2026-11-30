@@ -1,6 +1,5 @@
 ---
 source: tests/ui.rs
-assertion_line: 24
 expression: output
 input_file: tests/ui/resolve_type_value_paths.ers
 ---
@@ -227,6 +226,7 @@ Hir {
                 },
             ),
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -422,6 +422,7 @@ Hir {
                     1,
                 ),
             ],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -773,6 +774,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -824,6 +826,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -875,6 +878,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -933,6 +937,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -993,6 +998,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -1051,6 +1057,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -1105,6 +1112,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -1159,6 +1167,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -1204,6 +1213,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: Some(
                 FnId(
                     1,
@@ -1253,6 +1263,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: Some(
                 FnId(
                     1,
@@ -1302,6 +1313,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: Some(
                 FnId(
                     1,
@@ -1351,6 +1363,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: Some(
                 FnId(
                     1,
@@ -1400,6 +1413,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: Some(
                 FnId(
                     1,
@@ -1449,6 +1463,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: Some(
                 FnId(
                     1,
@@ -1500,6 +1515,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -1547,6 +1563,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -1594,6 +1611,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -1641,6 +1659,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -1688,6 +1707,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -1735,6 +1755,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -1782,6 +1803,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },

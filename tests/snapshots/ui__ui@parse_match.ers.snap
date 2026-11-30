@@ -90,6 +90,7 @@ File {
                         span: 492..494,
                     },
                 ),
+                where_clause: None,
                 body: Some(
                     Block {
                         stmts: [],
@@ -503,6 +504,7 @@ File {
                         span: 780..782,
                     },
                 ),
+                where_clause: None,
                 body: Some(
                     Block {
                         stmts: [
@@ -657,6 +659,7 @@ File {
                         span: 905..906,
                     },
                 ),
+                where_clause: None,
                 body: Some(
                     Block {
                         stmts: [],
@@ -697,6 +700,7 @@ File {
                         span: 942..943,
                     },
                 ),
+                where_clause: None,
                 body: Some(
                     Block {
                         stmts: [],

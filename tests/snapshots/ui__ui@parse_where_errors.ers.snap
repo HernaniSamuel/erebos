@@ -1,0 +1,125 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/parse_where_errors.ers
+---
+--- errors ---
+parser::unexpected-token
+
+  × expected a requirement, found `{`
+   ╭─[parse_where_errors.ers:7:34]
+ 6 │ // signature.
+ 7 │ fn none(comptime N: usize) where {}
+   ·                                  ┬
+   ·                                  ╰── expected a requirement
+ 8 │ 
+   ╰────
+  help: `where` takes one or more requirements, each of type `bool`, separated by `,`, as in
+        `where N > 0, is_bus(B)`; a `{` after `where` begins the body, so write a requirement that
+        is a block in parentheses, or remove `where` (ADR 0149)
+parser::unexpected-token
+
+  × expected a requirement, found `{`
+    ╭─[parse_where_errors.ers:9:58]
+  8 │ 
+  9 │ fn none_with_return_type(comptime N: usize) -> u32 where {
+    ·                                                          ┬
+    ·                                                          ╰── expected a requirement
+ 10 │     1
+    ╰────
+  help: `where` takes one or more requirements, each of type `bool`, separated by `,`, as in
+        `where N > 0, is_bus(B)`; a `{` after `where` begins the body, so write a requirement that
+        is a block in parentheses, or remove `where` (ADR 0149)
+parser::unexpected-token
+
+  × expected a requirement, found `;`
+    ╭─[parse_where_errors.ers:13:30]
+ 12 │ 
+ 13 │ extern fn none_extern() where;
+    ·                              ┬
+    ·                              ╰── expected a requirement
+ 14 │ 
+    ╰────
+  help: `where` takes one or more requirements, each of type `bool`, separated by `,`, as in
+        `where N > 0, is_bus(B)`; a `{` after `where` begins the body, so write a requirement that
+        is a block in parentheses, or remove `where` (ADR 0149)
+parser::unexpected-token
+
+  × expected an expression, found `,`
+    ╭─[parse_where_errors.ers:15:40]
+ 14 │ 
+ 15 │ fn comma_first(comptime N: usize) where, N > 0 {}
+    ·                                        ┬
+    ·                                        ╰── expected an expression
+ 16 │ 
+    ╰────
+parser::unexpected-token
+
+  × expected an expression, found `,`
+    ╭─[parse_where_errors.ers:17:46]
+ 16 │ 
+ 17 │ fn two_commas(comptime N: usize) where N > 0,, N < 9 {}
+    ·                                              ┬
+    ·                                              ╰── expected an expression
+ 18 │ 
+    ╰────
+parser::unexpected-token
+
+  × expected `{`, found identifier
+    ╭─[parse_where_errors.ers:19:49]
+ 18 │ 
+ 19 │ fn missing_comma(comptime N: usize) where N > 0 N < 9 {}
+    ·                                                 ┬
+    ·                                                 ╰── expected `{`
+ 20 │ 
+    ╰────
+parser::unexpected-token
+
+  × expected `{`, found `->`
+    ╭─[parse_where_errors.ers:21:54]
+ 20 │ 
+ 21 │ fn before_return_type(comptime N: usize) where N > 0 -> u32 {
+    ·                                                      ─┬
+    ·                                                       ╰── expected `{`
+ 22 │     1
+    ╰────
+parser::unexpected-token
+
+  × expected `{`, found `;`
+    ╭─[parse_where_errors.ers:25:56]
+ 24 │ 
+ 25 │ fn semicolon_before_body(comptime N: usize) where N > 0; {}
+    ·                                                        ┬
+    ·                                                        ╰── expected `{`
+ 26 │ 
+    ╰────
+parser::unexpected-token
+
+  × expected identifier, found `where`
+    ╭─[parse_where_errors.ers:27:9]
+ 26 │ 
+ 27 │ fn name(where: u8) {}
+    ·         ──┬──
+    ·           ╰── expected identifier
+ 28 │ 
+    ╰────
+parser::unexpected-token
+
+  × expected identifier, found `where`
+    ╭─[parse_where_errors.ers:30:9]
+ 29 │ fn variable() {
+ 30 │     let where: u8 = 0;
+    ·         ──┬──
+    ·           ╰── expected identifier
+ 31 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected `{`, found `where`
+    ╭─[parse_where_errors.ers:33:48]
+ 32 │ 
+ 33 │ interrupt fn after_vector() at Vector::SysTick where true {}
+    ·                                                ──┬──
+    ·                                                  ╰── expected `{`
+ 34 │ 
+    ╰────

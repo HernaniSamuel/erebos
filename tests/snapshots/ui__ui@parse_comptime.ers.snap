@@ -166,6 +166,7 @@ File {
                         span: 181..184,
                     },
                 ),
+                where_clause: None,
                 body: Some(
                     Block {
                         stmts: [

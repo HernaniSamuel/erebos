@@ -56,6 +56,7 @@ File {
                         span: 228..231,
                     },
                 ),
+                where_clause: None,
                 body: Some(
                     Block {
                         stmts: [],
@@ -253,6 +254,7 @@ File {
                                         span: 341..345,
                                     },
                                 ),
+                                where_clause: None,
                                 body: Some(
                                     Block {
                                         stmts: [],
@@ -389,6 +391,7 @@ File {
                                 span: 446..451,
                             },
                         ),
+                        where_clause: None,
                         body: Some(
                             Block {
                                 stmts: [],
@@ -465,6 +468,7 @@ File {
                                 span: 513..517,
                             },
                         ),
+                        where_clause: None,
                         body: Some(
                             Block {
                                 stmts: [],
@@ -554,6 +558,7 @@ File {
                         span: 585..589,
                     },
                 ),
+                where_clause: None,
                 body: Some(
                     Block {
                         stmts: [],
@@ -639,6 +644,7 @@ File {
                                                         span: 664..669,
                                                     },
                                                 ),
+                                                where_clause: None,
                                                 body: Some(
                                                     Block {
                                                         stmts: [],
@@ -691,6 +697,7 @@ File {
                                                         span: 731..736,
                                                     },
                                                 ),
+                                                where_clause: None,
                                                 body: Some(
                                                     Block {
                                                         stmts: [],
@@ -788,6 +795,7 @@ File {
                         span: 803..807,
                     },
                 ),
+                where_clause: None,
                 body: Some(
                     Block {
                         stmts: [],
@@ -863,6 +871,7 @@ File {
                                                         span: 879..881,
                                                     },
                                                 ),
+                                                where_clause: None,
                                                 body: Some(
                                                     Block {
                                                         stmts: [],

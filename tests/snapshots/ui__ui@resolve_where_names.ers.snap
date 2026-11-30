@@ -1,0 +1,1931 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/resolve_where_names.ers
+---
+--- hir ---
+Hir {
+    modules: [
+        ModuleDef {
+            name: "",
+            path: "",
+            name_span: None,
+            parent: None,
+            vis: Pub,
+        },
+    ],
+    structs: [
+        StructDef {
+            name: "Port",
+            name_span: 753..757,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            reachable: [
+                ModuleId(
+                    0,
+                ),
+            ],
+            fields: [
+                FieldDef {
+                    name: "n",
+                    span: 764..765,
+                    vis: Private,
+                    ty: Int(
+                        U32,
+                    ),
+                },
+            ],
+            packed: false,
+            align: None,
+            copy: None,
+            linear: None,
+            fns: [
+                FnId(
+                    3,
+                ),
+            ],
+        },
+    ],
+    bit_structs: [],
+    enums: [],
+    made_types: [
+        MadeTypeDef {
+            maker: FnId(
+                4,
+            ),
+            keyword: 954..960,
+            span: 954..1113,
+            module: ModuleId(
+                0,
+            ),
+            reachable: [
+                ModuleId(
+                    0,
+                ),
+            ],
+            kind: Struct {
+                fields: [
+                    FieldDef {
+                        name: "slots",
+                        span: 971..976,
+                        vis: Private,
+                        ty: Array(
+                            Computed(
+                                FnId(
+                                    71,
+                                ),
+                            ),
+                            Comptime(
+                                FnId(
+                                    72,
+                                ),
+                            ),
+                        ),
+                    },
+                ],
+                packed: false,
+                align: None,
+                copy: None,
+                linear: None,
+            },
+            fns: [
+                FnId(
+                    7,
+                ),
+                FnId(
+                    8,
+                ),
+            ],
+            fn_spans: [
+                995..1050,
+                1060..1107,
+            ],
+        },
+    ],
+    fns: [
+        Fn {
+            name: "later_parameters",
+            path: "later_parameters",
+            symbol: Some(
+                "later_parameters",
+            ),
+            name_span: 517..533,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Unit,
+            ret_span: None,
+            param_count: 3,
+            locals: [
+                Local {
+                    name: "N",
+                    ty: Int(
+                        Usize,
+                    ),
+                    mutable: false,
+                    span: 543..544,
+                },
+                Local {
+                    name: "x",
+                    ty: Int(
+                        U8,
+                    ),
+                    mutable: false,
+                    span: 553..554,
+                },
+                Local {
+                    name: "M",
+                    ty: Int(
+                        Usize,
+                    ),
+                    mutable: false,
+                    span: 569..570,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: None,
+                    span: 603..605,
+                },
+            ),
+            span: 514..605,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [
+                LocalId(
+                    0,
+                ),
+                LocalId(
+                    2,
+                ),
+            ],
+            requirements: [
+                FnId(
+                    63,
+                ),
+                FnId(
+                    64,
+                ),
+            ],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "bounded",
+            path: "bounded",
+            symbol: Some(
+                "bounded",
+            ),
+            name_span: 619..626,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: true,
+            ret: Int(
+                Usize,
+            ),
+            ret_span: Some(
+                649..654,
+            ),
+            param_count: 1,
+            locals: [
+                Local {
+                    name: "N",
+                    ty: Int(
+                        Usize,
+                    ),
+                    mutable: false,
+                    span: 636..637,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                9,
+                            ),
+                            kind: ComptimeParam(
+                                0,
+                            ),
+                            span: 677..678,
+                        },
+                    ),
+                    span: 671..680,
+                },
+            ),
+            span: 607..680,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [
+                LocalId(
+                    0,
+                ),
+            ],
+            requirements: [
+                FnId(
+                    65,
+                ),
+            ],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "unchecked",
+            path: "unchecked",
+            symbol: Some(
+                "unchecked",
+            ),
+            name_span: 692..701,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: true,
+            is_comptime_fn: false,
+            ret: Unit,
+            ret_span: None,
+            param_count: 1,
+            locals: [
+                Local {
+                    name: "N",
+                    ty: Int(
+                        Usize,
+                    ),
+                    mutable: false,
+                    span: 711..712,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: None,
+                    span: 742..744,
+                },
+            ),
+            span: 682..744,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [
+                LocalId(
+                    0,
+                ),
+            ],
+            requirements: [
+                FnId(
+                    66,
+                ),
+            ],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "of_type",
+            path: "Port::of_type",
+            symbol: Some(
+                "Port.of_type",
+            ),
+            name_span: 794..801,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Unit,
+            ret_span: None,
+            param_count: 2,
+            locals: [
+                Local {
+                    name: "self",
+                    ty: Ref(
+                        Ref {
+                            mutable: false,
+                            volatile: false,
+                            referent: Struct(
+                                StructTy {
+                                    id: StructId(
+                                        0,
+                                    ),
+                                    name: "Port",
+                                },
+                            ),
+                        },
+                    ),
+                    mutable: false,
+                    span: 802..807,
+                },
+                Local {
+                    name: "T",
+                    ty: Type,
+                    mutable: false,
+                    span: 818..819,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: None,
+                    span: 861..863,
+                },
+            ),
+            span: 791..863,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: Some(
+                FnOwner {
+                    ty: Struct(
+                        StructTy {
+                            id: StructId(
+                                0,
+                            ),
+                            name: "Port",
+                        },
+                    ),
+                    receiver: Some(
+                        Ref,
+                    ),
+                    made: None,
+                },
+            ),
+            comptime_params: [
+                LocalId(
+                    1,
+                ),
+            ],
+            requirements: [
+                FnId(
+                    68,
+                ),
+            ],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "Ring",
+            path: "Ring",
+            symbol: Some(
+                "Ring",
+            ),
+            name_span: 870..874,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Type,
+            ret_span: Some(
+                915..919,
+            ),
+            param_count: 2,
+            locals: [
+                Local {
+                    name: "T",
+                    ty: Type,
+                    mutable: false,
+                    span: 884..885,
+                },
+                Local {
+                    name: "N",
+                    ty: Int(
+                        Usize,
+                    ),
+                    mutable: false,
+                    span: 902..903,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                23,
+                            ),
+                            kind: MadeType(
+                                MadeTypeId(
+                                    0,
+                                ),
+                            ),
+                            span: 954..1113,
+                        },
+                    ),
+                    span: 948..1115,
+                },
+            ),
+            span: 867..1115,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [
+                LocalId(
+                    0,
+                ),
+                LocalId(
+                    1,
+                ),
+            ],
+            requirements: [
+                FnId(
+                    69,
+                ),
+                FnId(
+                    70,
+                ),
+            ],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "main",
+            path: "main",
+            symbol: Some(
+                "main",
+            ),
+            name_span: 1126..1130,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Entry,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Never,
+            ret_span: Some(
+                1136..1137,
+            ),
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                26,
+                            ),
+                            kind: Loop(
+                                Block {
+                                    stmts: [],
+                                    tail: None,
+                                    span: 1149..1151,
+                                },
+                            ),
+                            span: 1144..1151,
+                        },
+                    ),
+                    span: 1138..1153,
+                },
+            ),
+            span: 1117..1153,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "on_panic",
+            path: "on_panic",
+            symbol: Some(
+                "on_panic",
+            ),
+            name_span: 1164..1172,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Panic,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Never,
+            ret_span: Some(
+                1178..1179,
+            ),
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                27,
+                            ),
+                            kind: Loop(
+                                Block {
+                                    stmts: [],
+                                    tail: None,
+                                    span: 1191..1193,
+                                },
+                            ),
+                            span: 1186..1193,
+                        },
+                    ),
+                    span: 1180..1195,
+                },
+            ),
+            span: 1155..1195,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "sum",
+            path: "Ring::sum",
+            symbol: Some(
+                "Ring.sum",
+            ),
+            name_span: 998..1001,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Unit,
+            ret_span: None,
+            param_count: 3,
+            locals: [
+                Local {
+                    name: "T",
+                    ty: Type,
+                    mutable: false,
+                    span: 884..885,
+                },
+                Local {
+                    name: "N",
+                    ty: Int(
+                        Usize,
+                    ),
+                    mutable: false,
+                    span: 902..903,
+                },
+                Local {
+                    name: "self",
+                    ty: Ref(
+                        Ref {
+                            mutable: false,
+                            volatile: false,
+                            referent: Computed(
+                                FnId(
+                                    73,
+                                ),
+                            ),
+                        },
+                    ),
+                    mutable: false,
+                    span: 1002..1007,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: None,
+                    span: 1048..1050,
+                },
+            ),
+            span: 995..1050,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: Some(
+                FnOwner {
+                    ty: Computed(
+                        FnId(
+                            73,
+                        ),
+                    ),
+                    receiver: Some(
+                        Ref,
+                    ),
+                    made: Some(
+                        MadeTypeId(
+                            0,
+                        ),
+                    ),
+                },
+            ),
+            comptime_params: [
+                LocalId(
+                    0,
+                ),
+                LocalId(
+                    1,
+                ),
+            ],
+            requirements: [
+                FnId(
+                    74,
+                ),
+                FnId(
+                    76,
+                ),
+            ],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "nth",
+            path: "Ring::nth",
+            symbol: Some(
+                "Ring.nth",
+            ),
+            name_span: 1063..1066,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Unit,
+            ret_span: None,
+            param_count: 4,
+            locals: [
+                Local {
+                    name: "T",
+                    ty: Type,
+                    mutable: false,
+                    span: 884..885,
+                },
+                Local {
+                    name: "N",
+                    ty: Int(
+                        Usize,
+                    ),
+                    mutable: false,
+                    span: 902..903,
+                },
+                Local {
+                    name: "self",
+                    ty: Ref(
+                        Ref {
+                            mutable: false,
+                            volatile: false,
+                            referent: Computed(
+                                FnId(
+                                    77,
+                                ),
+                            ),
+                        },
+                    ),
+                    mutable: false,
+                    span: 1067..1072,
+                },
+                Local {
+                    name: "I",
+                    ty: Int(
+                        Usize,
+                    ),
+                    mutable: false,
+                    span: 1083..1084,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: None,
+                    span: 1105..1107,
+                },
+            ),
+            span: 1060..1107,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: Some(
+                FnOwner {
+                    ty: Computed(
+                        FnId(
+                            77,
+                        ),
+                    ),
+                    receiver: Some(
+                        Ref,
+                    ),
+                    made: Some(
+                        MadeTypeId(
+                            0,
+                        ),
+                    ),
+                },
+            ),
+            comptime_params: [
+                LocalId(
+                    0,
+                ),
+                LocalId(
+                    1,
+                ),
+                LocalId(
+                    3,
+                ),
+            ],
+            requirements: [
+                FnId(
+                    78,
+                ),
+            ],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "LIMIT",
+            path: "LIMIT",
+            symbol: None,
+            name_span: 495..500,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Int(
+                Usize,
+            ),
+            ret_span: Some(
+                502..507,
+            ),
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                39,
+                            ),
+                            kind: Int(
+                                8,
+                            ),
+                            span: 510..511,
+                        },
+                    ),
+                    span: 510..511,
+                },
+            ),
+            span: 489..512,
+            runtime: false,
+            comptime: Some(
+                Const(
+                    ConstId(
+                        0,
+                    ),
+                ),
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "requirement",
+            path: "requirement",
+            symbol: None,
+            name_span: 585..590,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Bool,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                0,
+                            ),
+                            kind: Binary(
+                                Lt,
+                                Expr {
+                                    id: ExprId(
+                                        1,
+                                    ),
+                                    kind: ComptimeParam(
+                                        0,
+                                    ),
+                                    span: 585..586,
+                                },
+                                Expr {
+                                    id: ExprId(
+                                        2,
+                                    ),
+                                    kind: ComptimeParam(
+                                        1,
+                                    ),
+                                    span: 589..590,
+                                },
+                                587..588,
+                            ),
+                            span: 585..590,
+                        },
+                    ),
+                    span: 585..590,
+                },
+            ),
+            span: 585..590,
+            runtime: false,
+            comptime: Some(
+                Value,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: Some(
+                FnId(
+                    0,
+                ),
+            ),
+            signature_args: None,
+        },
+        Fn {
+            name: "requirement",
+            path: "requirement",
+            symbol: None,
+            name_span: 592..602,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Bool,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                3,
+                            ),
+                            kind: Binary(
+                                Le,
+                                Expr {
+                                    id: ExprId(
+                                        4,
+                                    ),
+                                    kind: ComptimeParam(
+                                        1,
+                                    ),
+                                    span: 592..593,
+                                },
+                                Expr {
+                                    id: ExprId(
+                                        5,
+                                    ),
+                                    kind: Const(
+                                        ConstId(
+                                            0,
+                                        ),
+                                    ),
+                                    span: 597..602,
+                                },
+                                594..596,
+                            ),
+                            span: 592..602,
+                        },
+                    ),
+                    span: 592..602,
+                },
+            ),
+            span: 592..602,
+            runtime: false,
+            comptime: Some(
+                Value,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: Some(
+                FnId(
+                    0,
+                ),
+            ),
+            signature_args: None,
+        },
+        Fn {
+            name: "requirement",
+            path: "requirement",
+            symbol: None,
+            name_span: 661..670,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Bool,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                6,
+                            ),
+                            kind: Binary(
+                                Lt,
+                                Expr {
+                                    id: ExprId(
+                                        7,
+                                    ),
+                                    kind: ComptimeParam(
+                                        0,
+                                    ),
+                                    span: 661..662,
+                                },
+                                Expr {
+                                    id: ExprId(
+                                        8,
+                                    ),
+                                    kind: Const(
+                                        ConstId(
+                                            0,
+                                        ),
+                                    ),
+                                    span: 665..670,
+                                },
+                                663..664,
+                            ),
+                            span: 661..670,
+                        },
+                    ),
+                    span: 661..670,
+                },
+            ),
+            span: 661..670,
+            runtime: false,
+            comptime: Some(
+                Value,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: Some(
+                FnId(
+                    1,
+                ),
+            ),
+            signature_args: None,
+        },
+        Fn {
+            name: "requirement",
+            path: "requirement",
+            symbol: None,
+            name_span: 727..741,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Bool,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                10,
+                            ),
+                            kind: Binary(
+                                Gt,
+                                Expr {
+                                    id: ExprId(
+                                        11,
+                                    ),
+                                    kind: Call {
+                                        callee: FnId(
+                                            1,
+                                        ),
+                                        args: [
+                                            Expr {
+                                                id: ExprId(
+                                                    12,
+                                                ),
+                                                kind: ComptimeParam(
+                                                    0,
+                                                ),
+                                                span: 735..736,
+                                            },
+                                        ],
+                                    },
+                                    span: 727..737,
+                                },
+                                Expr {
+                                    id: ExprId(
+                                        13,
+                                    ),
+                                    kind: Int(
+                                        0,
+                                    ),
+                                    span: 740..741,
+                                },
+                                738..739,
+                            ),
+                            span: 727..741,
+                        },
+                    ),
+                    span: 727..741,
+                },
+            ),
+            span: 727..741,
+            runtime: false,
+            comptime: Some(
+                Value,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: Some(
+                FnId(
+                    2,
+                ),
+            ),
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 858..859,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                17,
+                            ),
+                            kind: ComptimeParam(
+                                0,
+                            ),
+                            span: 858..859,
+                        },
+                    ),
+                    span: 858..859,
+                },
+            ),
+            span: 858..859,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: Some(
+                FnId(
+                    3,
+                ),
+            ),
+            signature_args: None,
+        },
+        Fn {
+            name: "requirement",
+            path: "requirement",
+            symbol: None,
+            name_span: 833..860,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Bool,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                14,
+                            ),
+                            kind: Binary(
+                                Eq,
+                                Expr {
+                                    id: ExprId(
+                                        15,
+                                    ),
+                                    kind: SizeOf(
+                                        Struct(
+                                            StructTy {
+                                                id: StructId(
+                                                    0,
+                                                ),
+                                                name: "Port",
+                                            },
+                                        ),
+                                    ),
+                                    span: 833..846,
+                                },
+                                Expr {
+                                    id: ExprId(
+                                        16,
+                                    ),
+                                    kind: SizeOf(
+                                        Computed(
+                                            FnId(
+                                                67,
+                                            ),
+                                        ),
+                                    ),
+                                    span: 850..860,
+                                },
+                                847..849,
+                            ),
+                            span: 833..860,
+                        },
+                    ),
+                    span: 833..860,
+                },
+            ),
+            span: 833..860,
+            runtime: false,
+            comptime: Some(
+                Value,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: Some(
+                FnId(
+                    3,
+                ),
+            ),
+            signature_args: None,
+        },
+        Fn {
+            name: "requirement",
+            path: "requirement",
+            symbol: None,
+            name_span: 930..940,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Bool,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                18,
+                            ),
+                            kind: TypeQuery(
+                                Copy,
+                                Expr {
+                                    id: ExprId(
+                                        19,
+                                    ),
+                                    kind: ComptimeParam(
+                                        0,
+                                    ),
+                                    span: 938..939,
+                                },
+                            ),
+                            span: 930..940,
+                        },
+                    ),
+                    span: 930..940,
+                },
+            ),
+            span: 930..940,
+            runtime: false,
+            comptime: Some(
+                Value,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: Some(
+                FnId(
+                    4,
+                ),
+            ),
+            signature_args: None,
+        },
+        Fn {
+            name: "requirement",
+            path: "requirement",
+            symbol: None,
+            name_span: 942..947,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Bool,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                20,
+                            ),
+                            kind: Binary(
+                                Gt,
+                                Expr {
+                                    id: ExprId(
+                                        21,
+                                    ),
+                                    kind: ComptimeParam(
+                                        1,
+                                    ),
+                                    span: 942..943,
+                                },
+                                Expr {
+                                    id: ExprId(
+                                        22,
+                                    ),
+                                    kind: Int(
+                                        0,
+                                    ),
+                                    span: 946..947,
+                                },
+                                944..945,
+                            ),
+                            span: 942..947,
+                        },
+                    ),
+                    span: 942..947,
+                },
+            ),
+            span: 942..947,
+            runtime: false,
+            comptime: Some(
+                Value,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: Some(
+                FnId(
+                    4,
+                ),
+            ),
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 979..980,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                24,
+                            ),
+                            kind: ComptimeParam(
+                                0,
+                            ),
+                            span: 979..980,
+                        },
+                    ),
+                    span: 979..980,
+                },
+            ),
+            span: 979..980,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: Some(
+                FnId(
+                    4,
+                ),
+            ),
+            signature_args: None,
+        },
+        Fn {
+            name: "length",
+            path: "length",
+            symbol: None,
+            name_span: 982..983,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Int(
+                Usize,
+            ),
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                25,
+                            ),
+                            kind: ComptimeParam(
+                                1,
+                            ),
+                            span: 982..983,
+                        },
+                    ),
+                    span: 982..983,
+                },
+            ),
+            span: 982..983,
+            runtime: false,
+            comptime: Some(
+                Value,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: Some(
+                FnId(
+                    4,
+                ),
+            ),
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 998..1001,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                28,
+                            ),
+                            kind: MadeType(
+                                MadeTypeId(
+                                    0,
+                                ),
+                            ),
+                            span: 998..1001,
+                        },
+                    ),
+                    span: 998..1001,
+                },
+            ),
+            span: 998..1001,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: Some(
+                FnId(
+                    7,
+                ),
+            ),
+            signature_args: None,
+        },
+        Fn {
+            name: "requirement",
+            path: "requirement",
+            symbol: None,
+            name_span: 1015..1028,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Bool,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                29,
+                            ),
+                            kind: TypeQuery(
+                                Integer,
+                                Expr {
+                                    id: ExprId(
+                                        30,
+                                    ),
+                                    kind: ComptimeParam(
+                                        0,
+                                    ),
+                                    span: 1026..1027,
+                                },
+                            ),
+                            span: 1015..1028,
+                        },
+                    ),
+                    span: 1015..1028,
+                },
+            ),
+            span: 1015..1028,
+            runtime: false,
+            comptime: Some(
+                Value,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: Some(
+                FnId(
+                    7,
+                ),
+            ),
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 1038..1042,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                33,
+                            ),
+                            kind: MadeType(
+                                MadeTypeId(
+                                    0,
+                                ),
+                            ),
+                            span: 1038..1042,
+                        },
+                    ),
+                    span: 1038..1042,
+                },
+            ),
+            span: 1038..1042,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: Some(
+                FnId(
+                    7,
+                ),
+            ),
+            signature_args: None,
+        },
+        Fn {
+            name: "requirement",
+            path: "requirement",
+            symbol: None,
+            name_span: 1030..1047,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Bool,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                31,
+                            ),
+                            kind: Binary(
+                                Gt,
+                                Expr {
+                                    id: ExprId(
+                                        32,
+                                    ),
+                                    kind: SizeOf(
+                                        Computed(
+                                            FnId(
+                                                75,
+                                            ),
+                                        ),
+                                    ),
+                                    span: 1030..1043,
+                                },
+                                Expr {
+                                    id: ExprId(
+                                        34,
+                                    ),
+                                    kind: ComptimeParam(
+                                        1,
+                                    ),
+                                    span: 1046..1047,
+                                },
+                                1044..1045,
+                            ),
+                            span: 1030..1047,
+                        },
+                    ),
+                    span: 1030..1047,
+                },
+            ),
+            span: 1030..1047,
+            runtime: false,
+            comptime: Some(
+                Value,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: Some(
+                FnId(
+                    7,
+                ),
+            ),
+            signature_args: None,
+        },
+        Fn {
+            name: "type",
+            path: "type",
+            symbol: None,
+            name_span: 1063..1066,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Type,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                35,
+                            ),
+                            kind: MadeType(
+                                MadeTypeId(
+                                    0,
+                                ),
+                            ),
+                            span: 1063..1066,
+                        },
+                    ),
+                    span: 1063..1066,
+                },
+            ),
+            span: 1063..1066,
+            runtime: false,
+            comptime: Some(
+                Type,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: Some(
+                FnId(
+                    8,
+                ),
+            ),
+            signature_args: None,
+        },
+        Fn {
+            name: "requirement",
+            path: "requirement",
+            symbol: None,
+            name_span: 1099..1104,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Bool,
+            ret_span: None,
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                36,
+                            ),
+                            kind: Binary(
+                                Lt,
+                                Expr {
+                                    id: ExprId(
+                                        37,
+                                    ),
+                                    kind: ComptimeParam(
+                                        2,
+                                    ),
+                                    span: 1099..1100,
+                                },
+                                Expr {
+                                    id: ExprId(
+                                        38,
+                                    ),
+                                    kind: ComptimeParam(
+                                        1,
+                                    ),
+                                    span: 1103..1104,
+                                },
+                                1101..1102,
+                            ),
+                            span: 1099..1104,
+                        },
+                    ),
+                    span: 1099..1104,
+                },
+            ),
+            span: 1099..1104,
+            runtime: false,
+            comptime: Some(
+                Value,
+            ),
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: Some(
+                FnId(
+                    8,
+                ),
+            ),
+            signature_args: None,
+        },
+    ],
+    consts: [
+        ConstDef {
+            name: "LIMIT",
+            path: "LIMIT",
+            name_span: 495..500,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            ty: Int(
+                Usize,
+            ),
+            init: FnId(
+                9,
+            ),
+        },
+    ],
+    statics: [],
+    comptime_blocks: [],
+    memory: None,
+    peripheral_types: [],
+    peripherals: [],
+    never_in_memory: [],
+    types_in_memory: [],
+    computed_uses: [
+        ComputedUse {
+            span: 858..859,
+            ty: Computed(
+                FnId(
+                    67,
+                ),
+            ),
+            position: Memory(
+                LayoutQuery(
+                    "size_of",
+                ),
+            ),
+            reference: Some(
+                Memory(
+                    LayoutQuery(
+                        "size_of",
+                    ),
+                ),
+            ),
+        },
+        ComputedUse {
+            span: 979..980,
+            ty: Computed(
+                FnId(
+                    71,
+                ),
+            ),
+            position: Memory(
+                Element,
+            ),
+            reference: Some(
+                Memory(
+                    Element,
+                ),
+            ),
+        },
+        ComputedUse {
+            span: 1038..1042,
+            ty: Computed(
+                FnId(
+                    75,
+                ),
+            ),
+            position: Memory(
+                LayoutQuery(
+                    "size_of",
+                ),
+            ),
+            reference: Some(
+                Memory(
+                    LayoutQuery(
+                        "size_of",
+                    ),
+                ),
+            ),
+        },
+    ],
+    unsized_types: [],
+    peripherals_by_value: [],
+    volatile_peripherals: [],
+    applications: [],
+    entry: FnId(
+        5,
+    ),
+    panic: FnId(
+        6,
+    ),
+    expr_count: 40,
+}

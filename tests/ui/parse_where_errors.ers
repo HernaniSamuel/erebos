@@ -1,0 +1,35 @@
+// emit: ast
+// What `where` does not parse (ADR 0149): it takes one requirement or more,
+// so a `{`, which begins the body, or a `;` right after it is reported; a
+// comma separates two requirements, the body follows the last, and `where` is
+// a keyword. It follows the return type and comes before nothing else of a
+// signature.
+fn none(comptime N: usize) where {}
+
+fn none_with_return_type(comptime N: usize) -> u32 where {
+    1
+}
+
+extern fn none_extern() where;
+
+fn comma_first(comptime N: usize) where, N > 0 {}
+
+fn two_commas(comptime N: usize) where N > 0,, N < 9 {}
+
+fn missing_comma(comptime N: usize) where N > 0 N < 9 {}
+
+fn before_return_type(comptime N: usize) where N > 0 -> u32 {
+    1
+}
+
+fn semicolon_before_body(comptime N: usize) where N > 0; {}
+
+fn name(where: u8) {}
+
+fn variable() {
+    let where: u8 = 0;
+}
+
+interrupt fn after_vector() at Vector::SysTick where true {}
+
+fn last() {}

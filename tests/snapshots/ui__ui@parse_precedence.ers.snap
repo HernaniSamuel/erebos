@@ -18,6 +18,7 @@ File {
                 receiver: None,
                 params: [],
                 ret: None,
+                where_clause: None,
                 body: Some(
                     Block {
                         stmts: [

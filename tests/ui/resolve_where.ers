@@ -1,0 +1,60 @@
+// emit: hir
+// What name resolution reports of requirements (ADR 0149). `where` on a
+// function that is not generic is `resolve::where-not-generic`, and what it
+// holds is not looked at, so that `unknown_here` is not reported. In a
+// generic function, a requirement is a `comptime` expression: a run-time
+// parameter is not known to it, `return` and `?` cannot leave it, and its
+// names are resolved even if nothing calls the function.
+const LIMIT: usize = 8;
+
+fn plain(x: u32) where x > 0 {}
+
+extern fn far(x: u32) where LIMIT > 0;
+
+struct Port {
+    n: u32,
+}
+
+impl Port {
+    fn of_declared_type(&self) where unknown_here {}
+}
+
+fn Unit() -> type where unknown_here {
+    struct {
+        a: u8,
+    }
+}
+
+fn run_time_parameter(comptime N: usize, x: usize) where x < N {}
+
+fn run_time_later(comptime N: usize, x: usize) where N < LIMIT, N > x {}
+
+fn Made(comptime T: type) -> type {
+    struct {
+        a: T,
+
+        fn receiver(&self) where self.a == 0 {}
+
+        fn parameter(&self, x: u8) where x > 0 {}
+    }
+}
+
+fn returns(comptime N: usize) where return N > 0 {}
+
+fn question(comptime N: usize) -> Option(u8) where fits(N)? {
+    .None
+}
+
+comptime fn fits(comptime N: usize) -> Option(bool) {
+    .Some(N < LIMIT)
+}
+
+fn never_called(comptime T: type) where is_bus(T), N > 0, T == Missing {}
+
+entry fn main() -> ! where true {
+    loop {}
+}
+
+panic fn on_panic() -> ! where true {
+    loop {}
+}

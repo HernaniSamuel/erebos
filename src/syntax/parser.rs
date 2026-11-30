@@ -10,8 +10,8 @@ use crate::syntax::ast::{
     Let, LogicalOp, MadeType, MadeTypeKind, MemoryDecl, ModDecl, Param, Path, Pattern, PatternKind,
     PeripheralDecl, PeripheralTypeDecl, Placement, PlacementKind, ReadEffect, Receiver,
     ReceiverKind, RegionDecl, RegisterDecl, StaticDecl, Stmt, StrLit, StructDecl, SymTarget, Ty,
-    TyKind, TypeCall, TypeCallThen, UnOp, UseDecl, UseName, VariantDecl, Visibility, WriteAction,
-    WriteEffect,
+    TyKind, TypeCall, TypeCallThen, UnOp, UseDecl, UseName, VariantDecl, Visibility, WhereClause,
+    WriteAction, WriteEffect,
 };
 use crate::syntax::lexer;
 use crate::syntax::token::{Token, TokenKind};
@@ -54,6 +54,9 @@ const BITS_HELP: &str = "a bit field's bits are one bit, as `at 7`, or a range w
 
 /// The help of the errors at a `..` in a struct literal (ADR 0059).
 const REST_HELP: &str = "`..` ends a struct literal and gives the fields it leaves out their defaults; it comes after a `,` when fields come before it, as in `Lcr { dlab: true, .. }` (ADR 0059)";
+
+/// The help of a `where` without a requirement (ADR 0149).
+const WHERE_HELP: &str = "`where` takes one or more requirements, each of type `bool`, separated by `,`, as in `where N > 0, is_bus(B)`; a `{` after `where` begins the body, so write a requirement that is a block in parentheses, or remove `where` (ADR 0149)";
 
 /// The error has already been reported; the caller only needs to recover.
 struct Reported;
@@ -859,6 +862,7 @@ impl Parser<'_> {
             Some(_) => Some(self.ty()?),
             None => None,
         };
+        let where_clause = self.where_clause()?;
         if external {
             let semi = self.expect(TokenKind::Semi)?;
             return Ok(FnDecl {
@@ -869,6 +873,7 @@ impl Parser<'_> {
                 receiver,
                 params,
                 ret,
+                where_clause,
                 span: start.to(semi.span),
                 body: None,
                 is_unsafe: false,
@@ -903,11 +908,39 @@ impl Parser<'_> {
             receiver,
             params,
             ret,
+            where_clause,
             span: start.to(body.span),
             body: Some(body),
             is_unsafe,
             is_comptime_fn,
         })
+    }
+
+    /// `where` and its requirements, if a `where` is next, after the return
+    /// type or the parameters (ADR 0149): each parsed as a condition, so that
+    /// the `{` of the body ends it, with a comma between two and one allowed
+    /// after the last. A `{` or a `;` where a requirement would start is
+    /// what follows the list, never a requirement that is a block.
+    fn where_clause(&mut self) -> PResult<Option<WhereClause>> {
+        let Some(keyword) = self.eat(TokenKind::Where) else {
+            return Ok(None);
+        };
+        let ends = |parser: &Self| parser.at(TokenKind::LBrace) || parser.at(TokenKind::Semi);
+        if ends(self) {
+            // The function parses on at what follows the list.
+            self.error_expected_help("a requirement", WHERE_HELP);
+        }
+        let mut requirements = Vec::new();
+        while !ends(self) {
+            requirements.push(self.condition()?);
+            if self.eat(TokenKind::Comma).is_none() {
+                break;
+            }
+        }
+        Ok(Some(WhereClause {
+            keyword: keyword.span,
+            requirements,
+        }))
     }
 
     fn const_decl(&mut self, attrs: Vec<Attr>, vis: Visibility) -> PResult<ConstDecl> {

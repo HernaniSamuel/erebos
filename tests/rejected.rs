@@ -357,6 +357,12 @@ const CATALOG: &[Snippet] = &[
 fn injected_f(comptime injected_n: usize) {}"
     ),
     s!(
+        "resolve::where-not-generic",
+        Hir,
+        Items,
+        "fn injected_f(injected_n: usize) where true {}"
+    ),
+    s!(
         "resolve::made-type-position",
         Hir,
         Items,

@@ -76,6 +76,7 @@ File {
                     },
                 ],
                 ret: None,
+                where_clause: None,
                 body: Some(
                     Block {
                         stmts: [
@@ -1330,6 +1331,7 @@ File {
                 receiver: None,
                 params: [],
                 ret: None,
+                where_clause: None,
                 body: Some(
                     Block {
                         stmts: [],
@@ -1385,6 +1387,7 @@ File {
                         span: 1369..1372,
                     },
                 ),
+                where_clause: None,
                 body: Some(
                     Block {
                         stmts: [

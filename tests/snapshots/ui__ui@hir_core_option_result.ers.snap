@@ -1,6 +1,5 @@
 ---
 source: tests/ui.rs
-assertion_line: 24
 expression: output
 input_file: tests/ui/hir_core_option_result.ers
 ---
@@ -153,6 +152,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -249,6 +249,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -345,6 +346,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -396,6 +398,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -447,6 +450,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -540,6 +544,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },
@@ -594,6 +599,7 @@ Hir {
             stack: None,
             owner: None,
             comptime_params: [],
+            requirements: [],
             generic_of: None,
             signature_args: None,
         },

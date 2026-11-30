@@ -71,6 +71,9 @@ pub enum TokenKind {
     /// `use`, which brings a name into a module (ADR 0049).
     Use,
     Volatile,
+    /// `where`, which begins the requirements of a generic function
+    /// (ADR 0149).
+    Where,
     While,
 
     // Punctuation
@@ -178,6 +181,7 @@ impl TokenKind {
             "unsafe" => TokenKind::Unsafe,
             "use" => TokenKind::Use,
             "volatile" => TokenKind::Volatile,
+            "where" => TokenKind::Where,
             "while" => TokenKind::While,
             "_" => TokenKind::Underscore,
             _ => return None,
@@ -230,6 +234,7 @@ impl TokenKind {
             TokenKind::Unsafe => "`unsafe`",
             TokenKind::Use => "`use`",
             TokenKind::Volatile => "`volatile`",
+            TokenKind::Where => "`where`",
             TokenKind::While => "`while`",
             TokenKind::LParen => "`(`",
             TokenKind::RParen => "`)`",

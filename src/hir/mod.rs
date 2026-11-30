@@ -1472,6 +1472,10 @@ pub struct Fn {
     /// The parameters written `comptime`, in order (ADR 0126): the locals
     /// whose values an instance is given. A function with one is generic.
     pub comptime_params: Vec<LocalId>,
+    /// The requirements written after `where` (ADR 0149), in order: for each,
+    /// the body that computes it, a `bool`, which is part of this function as
+    /// a length in its signature is. Only a generic function has any.
+    pub requirements: Vec<FnId>,
     /// For a body run at compile time that is part of a generic function
     /// (a type computed from its parameters, a length, a value): that
     /// function. Its instance is that of the function it is part of, and

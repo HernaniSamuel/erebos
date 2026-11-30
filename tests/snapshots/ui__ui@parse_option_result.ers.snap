@@ -524,6 +524,7 @@ File {
                         span: 633..646,
                     },
                 ),
+                where_clause: None,
                 body: None,
                 is_unsafe: false,
                 is_comptime_fn: false,
@@ -611,6 +612,7 @@ File {
                         span: 681..689,
                     },
                 ),
+                where_clause: None,
                 body: Some(
                     Block {
                         stmts: [

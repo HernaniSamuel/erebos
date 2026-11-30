@@ -1,0 +1,181 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/resolve_where.ers
+---
+--- errors ---
+resolve::where-not-generic
+
+  × only a generic function takes requirements
+    ╭─[resolve_where.ers:10:18]
+  9 │ 
+ 10 │ fn plain(x: u32) where x > 0 {}
+    ·                  ──┬──
+    ·                    ╰── on a function that is not generic
+ 11 │ 
+    ╰────
+  help: requirements are about the `comptime` arguments of an instance, and a function with no
+        `comptime` parameter, outside a made type, has one instance: remove `where`, and check a
+        condition on constants with a `comptime { assert(..) }` item (ADR 0149)
+resolve::where-not-generic
+
+  × only a generic function takes requirements
+    ╭─[resolve_where.ers:12:23]
+ 11 │ 
+ 12 │ extern fn far(x: u32) where LIMIT > 0;
+    ·                       ──┬──
+    ·                         ╰── on a function that is not generic
+ 13 │ 
+    ╰────
+  help: requirements are about the `comptime` arguments of an instance, and a function with no
+        `comptime` parameter, outside a made type, has one instance: remove `where`, and check a
+        condition on constants with a `comptime { assert(..) }` item (ADR 0149)
+resolve::where-not-generic
+
+  × only a generic function takes requirements
+    ╭─[resolve_where.ers:19:32]
+ 18 │ impl Port {
+ 19 │     fn of_declared_type(&self) where unknown_here {}
+    ·                                ──┬──
+    ·                                  ╰── on a function that is not generic
+ 20 │ }
+    ╰────
+  help: requirements are about the `comptime` arguments of an instance, and a function with no
+        `comptime` parameter, outside a made type, has one instance: remove `where`, and check a
+        condition on constants with a `comptime { assert(..) }` item (ADR 0149)
+resolve::where-not-generic
+
+  × only a generic function takes requirements
+    ╭─[resolve_where.ers:22:19]
+ 21 │ 
+ 22 │ fn Unit() -> type where unknown_here {
+    ·                   ──┬──
+    ·                     ╰── on a function that is not generic
+ 23 │     struct {
+    ╰────
+  help: requirements are about the `comptime` arguments of an instance, and a function with no
+        `comptime` parameter, outside a made type, has one instance: remove `where`, and check a
+        condition on constants with a `comptime { assert(..) }` item (ADR 0149)
+ty::not-comptime
+
+  × `x` is only known at run time
+    ╭─[resolve_where.ers:28:58]
+ 27 │ 
+ 28 │ fn run_time_parameter(comptime N: usize, x: usize) where x < N {}
+    ·                                                          ┬
+    ·                                                          ╰── a variable of the running program, used at compile time
+ 29 │ 
+    ╰────
+  help: compile-time code can use constants, literals and function calls (ADR 0029)
+ty::not-comptime
+
+  × `x` is only known at run time
+    ╭─[resolve_where.ers:30:69]
+ 29 │ 
+ 30 │ fn run_time_later(comptime N: usize, x: usize) where N < LIMIT, N > x {}
+    ·                                                                     ┬
+    ·                                                                     ╰── a variable of the running program, used at compile time
+ 31 │ 
+    ╰────
+  help: compile-time code can use constants, literals and function calls (ADR 0029)
+ty::not-comptime
+
+  × `self` is only known at run time
+    ╭─[resolve_where.ers:36:34]
+ 35 │ 
+ 36 │         fn receiver(&self) where self.a == 0 {}
+    ·                                  ──┬─
+    ·                                    ╰── a variable of the running program, used at compile time
+ 37 │ 
+    ╰────
+  help: compile-time code can use constants, literals and function calls (ADR 0029)
+ty::not-comptime
+
+  × `x` is only known at run time
+    ╭─[resolve_where.ers:38:42]
+ 37 │ 
+ 38 │         fn parameter(&self, x: u8) where x > 0 {}
+    ·                                          ┬
+    ·                                          ╰── a variable of the running program, used at compile time
+ 39 │     }
+    ╰────
+  help: compile-time code can use constants, literals and function calls (ADR 0029)
+resolve::return-in-comptime
+
+  × `return` cannot leave code that runs at compile time
+    ╭─[resolve_where.ers:42:37]
+ 41 │ 
+ 42 │ fn returns(comptime N: usize) where return N > 0 {}
+    ·                                     ──────┬─────
+    ·                                           ╰── no function to return from
+ 43 │ 
+    ╰────
+  help: compile-time code gives its value as its last expression (ADR 0029)
+resolve::return-in-comptime
+
+  × `?` cannot leave code that runs at compile time
+    ╭─[resolve_where.ers:44:52]
+ 43 │ 
+ 44 │ fn question(comptime N: usize) -> Option(u8) where fits(N)? {
+    ·                                                    ────┬───
+    ·                                                        ╰── returns on a failure, with no function to return from
+ 45 │     .None
+    ╰────
+  help: compile-time code gives its value as its last expression; take the value apart with a
+        `match`, or call a function that uses `?` (ADR 0029, 0046)
+resolve::unknown-function
+
+  × cannot find function `is_bus`
+    ╭─[resolve_where.ers:52:41]
+ 51 │ 
+ 52 │ fn never_called(comptime T: type) where is_bus(T), N > 0, T == Missing {}
+    ·                                         ───┬──
+    ·                                            ╰── not found
+ 53 │ 
+    ╰────
+resolve::unknown-name
+
+  × cannot find `N` in this scope
+    ╭─[resolve_where.ers:52:52]
+ 51 │ 
+ 52 │ fn never_called(comptime T: type) where is_bus(T), N > 0, T == Missing {}
+    ·                                                    ┬
+    ·                                                    ╰── not found
+ 53 │ 
+    ╰────
+resolve::unknown-name
+
+  × cannot find `Missing` in this scope
+    ╭─[resolve_where.ers:52:64]
+ 51 │ 
+ 52 │ fn never_called(comptime T: type) where is_bus(T), N > 0, T == Missing {}
+    ·                                                                ───┬───
+    ·                                                                   ╰── not found
+ 53 │ 
+    ╰────
+resolve::where-not-generic
+
+  × only a generic function takes requirements
+    ╭─[resolve_where.ers:54:22]
+ 53 │ 
+ 54 │ entry fn main() -> ! where true {
+    ·                      ──┬──
+    ·                        ╰── on a function that is not generic
+ 55 │     loop {}
+    ╰────
+  help: requirements are about the `comptime` arguments of an instance, and a function with no
+        `comptime` parameter, outside a made type, has one instance: remove `where`, and check a
+        condition on constants with a `comptime { assert(..) }` item (ADR 0149)
+resolve::where-not-generic
+
+  × only a generic function takes requirements
+    ╭─[resolve_where.ers:58:26]
+ 57 │ 
+ 58 │ panic fn on_panic() -> ! where true {
+    ·                          ──┬──
+    ·                            ╰── on a function that is not generic
+ 59 │     loop {}
+    ╰────
+  help: requirements are about the `comptime` arguments of an instance, and a function with no
+        `comptime` parameter, outside a made type, has one instance: remove `where`, and check a
+        condition on constants with a `comptime { assert(..) }` item (ADR 0149)

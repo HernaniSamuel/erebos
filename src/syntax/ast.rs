@@ -407,6 +407,8 @@ pub struct FnDecl {
     pub params: Vec<Param>,
     /// `None` when the `-> Type` part is omitted.
     pub ret: Option<Ty>,
+    /// `None` without `where`.
+    pub where_clause: Option<WhereClause>,
     /// `None` for an `extern fn`, defined outside the program (ADR 0026).
     pub body: Option<Block>,
     /// `unsafe fn` (ADR 0119): set for a plain function with a body only;
@@ -415,6 +417,16 @@ pub struct FnDecl {
     /// `comptime fn` (ADR 0147): only a plain function with a body is.
     pub is_comptime_fn: bool,
     pub span: Span,
+}
+
+/// `where r1, r2` after the signature of a function (ADR 0149).
+#[derive(Debug)]
+pub struct WhereClause {
+    /// The span of `where`.
+    pub keyword: Span,
+    /// The requirements, in the order written: one or more, none only after
+    /// the parser reported that.
+    pub requirements: Vec<Expr>,
 }
 
 /// Plain functions are called; the program has exactly one entry function

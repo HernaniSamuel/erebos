@@ -1,0 +1,45 @@
+// emit: hir
+// What a requirement may name (ADR 0149): every `comptime` parameter, one
+// written after another or after a run-time parameter too, those that a
+// function of a made type takes from its maker, `Self` in a function of a
+// type, and items. A generic compile-time function, type function and
+// `unsafe fn` take requirements, and so does a function of a made type
+// without `comptime` parameters of its own. Each is kept as a body of its
+// function, in the order written.
+const LIMIT: usize = 8;
+
+fn later_parameters(comptime N: usize, x: u8, comptime M: usize) where N < M, M <= LIMIT {}
+
+comptime fn bounded(comptime N: usize) -> usize where N < LIMIT {
+    N
+}
+
+unsafe fn unchecked(comptime N: usize) where bounded(N) > 0 {}
+
+struct Port {
+    n: u32,
+}
+
+impl Port {
+    fn of_type(&self, comptime T: type) where size_of(Self) == size_of(T) {}
+}
+
+fn Ring(comptime T: type, comptime N: usize) -> type
+    where is_copy(T), N > 0
+{
+    struct {
+        slots: [T; N],
+
+        fn sum(&self) where is_integer(T), size_of(Self) > N {}
+
+        fn nth(&self, comptime I: usize) where I < N {}
+    }
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}
