@@ -1,0 +1,153 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_if_comptime_unsafe_unused.ers
+---
+--- errors ---
+ty::unused-unsafe
+
+  × this `unsafe` block holds no unsafe operation
+    ╭─[typeck_if_comptime_unsafe_unused.ers:13:5]
+ 12 │ fn both(comptime N: usize) -> u32 {
+ 13 │     unsafe { if comptime N > 1 { 1 } else { 2 } }
+    ·     ───┬──
+    ·        ╰── nothing in it needs `unsafe`
+ 14 │ }
+    ╰────
+  help: an `unsafe` block marks where the program relies on its own reasoning: remove it, or move
+        into it what needs it (ADR 0119)
+ty::unused-unsafe
+
+  × this `unsafe` block holds no unsafe operation
+    ╭─[typeck_if_comptime_unsafe_unused.ers:18:5]
+ 17 │ fn chain(comptime N: usize) -> u32 {
+ 18 │     unsafe {
+    ·     ───┬──
+    ·        ╰── nothing in it needs `unsafe`
+ 19 │         if comptime N == 0 {
+    ╰────
+  help: an `unsafe` block marks where the program relies on its own reasoning: remove it, or move
+        into it what needs it (ADR 0119)
+ty::unused-unsafe
+
+  × this `unsafe` block holds no unsafe operation
+    ╭─[typeck_if_comptime_unsafe_unused.ers:30:5]
+ 29 │ fn two_ifs(comptime N: usize) {
+ 30 │     unsafe {
+    ·     ───┬──
+    ·        ╰── nothing in it needs `unsafe`
+ 31 │         if comptime N == 1 {}
+    ╰────
+  help: an `unsafe` block marks where the program relies on its own reasoning: remove it, or move
+        into it what needs it (ADR 0119)
+ty::unused-unsafe
+
+  × this `unsafe` block holds no unsafe operation
+    ╭─[typeck_if_comptime_unsafe_unused.ers:38:5]
+ 37 │ fn deep(comptime N: usize) {
+ 38 │     unsafe {
+    ·     ───┬──
+    ·        ╰── nothing in it needs `unsafe`
+ 39 │         if comptime N > 0 {
+    ╰────
+  help: an `unsafe` block marks where the program relies on its own reasoning: remove it, or move
+        into it what needs it (ADR 0119)
+ty::unused-unsafe
+
+  × this `unsafe` block holds no unsafe operation
+    ╭─[typeck_if_comptime_unsafe_unused.ers:48:5]
+ 47 │ fn plain() {
+ 48 │     unsafe {
+    ·     ───┬──
+    ·        ╰── nothing in it needs `unsafe`
+ 49 │         if comptime ON {}
+    ╰────
+  help: an `unsafe` block marks where the program relies on its own reasoning: remove it, or move
+        into it what needs it (ADR 0119)
+ty::unused-unsafe
+
+  × this `unsafe` block holds no unsafe operation
+    ╭─[typeck_if_comptime_unsafe_unused.ers:54:5]
+ 53 │ fn nested() {
+ 54 │     unsafe {
+    ·     ───┬──
+    ·        ╰── nothing in it needs `unsafe`
+ 55 │         unsafe {
+    ╰────
+  help: an `unsafe` block marks where the program relies on its own reasoning: remove it, or move
+        into it what needs it (ADR 0119)
+ty::unused-unsafe
+
+  × this `unsafe` block holds no unsafe operation
+    ╭─[typeck_if_comptime_unsafe_unused.ers:55:9]
+ 53 │ fn nested() {
+ 54 │     unsafe {
+    ·     ───┬──
+    ·        ╰── inside this `unsafe` block
+ 55 │         unsafe {
+    ·         ───┬──
+    ·            ╰── nothing in it needs `unsafe`
+ 56 │             if comptime ON {}
+    ╰────
+  help: an `unsafe` block marks where the program relies on its own reasoning: remove it, or move
+        into it what needs it (ADR 0119)
+ty::unused-unsafe
+
+  × this `unsafe` block holds no unsafe operation
+    ╭─[typeck_if_comptime_unsafe_unused.ers:63:5]
+ 62 │ fn ordinary() -> u32 {
+ 63 │     unsafe { if (comptime OFF) { 6 } else { 7 } }
+    ·     ───┬──
+    ·        ╰── nothing in it needs `unsafe`
+ 64 │ }
+    ╰────
+  help: an `unsafe` block marks where the program relies on its own reasoning: remove it, or move
+        into it what needs it (ADR 0119)
+ty::unused-unsafe
+
+  × this `unsafe` block holds no unsafe operation
+    ╭─[typeck_if_comptime_unsafe_unused.ers:70:9]
+ 69 │     if comptime ON {
+ 70 │         unsafe {}
+    ·         ───┬──
+    ·            ╰── nothing in it needs `unsafe`
+ 71 │     }
+    ╰────
+  help: an `unsafe` block marks where the program relies on its own reasoning: remove it, or move
+        into it what needs it (ADR 0119)
+ty::unused-unsafe
+
+  × this `unsafe` block holds no unsafe operation
+    ╭─[typeck_if_comptime_unsafe_unused.ers:75:5]
+ 74 │     }
+ 75 │     unsafe {}
+    ·     ───┬──
+    ·        ╰── nothing in it needs `unsafe`
+ 76 │ }
+    ╰────
+  help: an `unsafe` block marks where the program relies on its own reasoning: remove it, or move
+        into it what needs it (ADR 0119)
+ty::unused-unsafe
+
+  × this `unsafe` block holds no unsafe operation
+    ╭─[typeck_if_comptime_unsafe_unused.ers:80:9]
+ 79 │     if comptime N > 1 {
+ 80 │         unsafe {}
+    ·         ───┬──
+    ·            ╰── nothing in it needs `unsafe`
+ 81 │     }
+    ╰────
+  help: an `unsafe` block marks where the program relies on its own reasoning: remove it, or move
+        into it what needs it (ADR 0119)
+ty::unused-unsafe
+
+  × this `unsafe` block holds no unsafe operation
+    ╭─[typeck_if_comptime_unsafe_unused.ers:87:5]
+ 86 │ fn around_a_length() {
+ 87 │     unsafe {
+    ·     ───┬──
+    ·        ╰── nothing in it needs `unsafe`
+ 88 │         let a: [u8; if comptime ON { 1 } else { 2 }] = [0];
+    ╰────
+  help: an `unsafe` block marks where the program relies on its own reasoning: remove it, or move
+        into it what needs it (ADR 0119)

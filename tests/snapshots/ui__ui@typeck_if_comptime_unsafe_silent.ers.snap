@@ -1,0 +1,178 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_if_comptime_unsafe_silent.ers
+---
+--- typeck ---
+fn danger() -> u32
+    expr 0 int 1 327..328: u32
+fn plain() -> u32
+    expr 1 unsafe 533..635: u32
+    expr 2 if comptime false 550..629: u32
+    expr 3 comptime 553..565: bool
+    expr 4 const OFF 562..565: bool
+    expr 6 block 604..629: u32
+    expr 7 int 2 618..619: u32
+fn plain_without_else() -> ()
+    expr 8 unsafe 669..741: ()
+    expr 9 if comptime false 686..735: ()
+    expr 10 comptime 689..701: bool
+    expr 11 const OFF 698..701: bool
+fn generic(1)() -> u32
+    expr 13 unsafe 929..1033: u32
+    expr 14 if comptime false 946..1027: u32
+    expr 15 comptime 949..963: bool
+    expr 16 binary > 958..963: bool
+    expr 17 comptime param N 958..959: usize
+    expr 18 int 9 962..963: usize
+    expr 20 block 1002..1027: u32
+    expr 21 int 4 1016..1017: u32
+fn generic(2)() -> u32
+    expr 13 unsafe 929..1033: u32
+    expr 14 if comptime false 946..1027: u32
+    expr 15 comptime 949..963: bool
+    expr 16 binary > 958..963: bool
+    expr 17 comptime param N 958..959: usize
+    expr 18 int 9 962..963: usize
+    expr 20 block 1002..1027: u32
+    expr 21 int 4 1016..1017: u32
+fn nothing_unsafe_there() -> u32
+    expr 22 unsafe 1198..1240: u32
+    expr 23 if comptime true 1207..1238: u32
+    expr 24 comptime 1210..1221: bool
+    expr 25 const ON 1219..1221: bool
+    expr 26 int 5 1224..1225: u32
+fn inside_a_branch_taken(0)() -> ()
+    expr 29 unsafe 1391..1515: ()
+    expr 30 if comptime false 1408..1509: ()
+    expr 31 comptime 1411..1425: bool
+    expr 32 binary > 1420..1425: bool
+    expr 33 comptime param N 1420..1421: usize
+    expr 34 int 0 1424..1425: usize
+fn inside_a_branch_taken(1)() -> ()
+    expr 29 unsafe 1391..1515: ()
+    expr 30 if comptime true 1408..1509: ()
+    expr 31 comptime 1411..1425: bool
+    expr 32 binary > 1420..1425: bool
+    expr 33 comptime param N 1420..1421: usize
+    expr 34 int 0 1424..1425: usize
+    expr 35 if comptime false 1440..1499: ()
+    expr 36 comptime 1443..1457: bool
+    expr 37 binary > 1452..1457: bool
+    expr 38 comptime param N 1452..1453: usize
+    expr 39 int 9 1456..1457: usize
+fn chain(0)() -> u32
+    expr 41 unsafe 1560..1715: u32
+    expr 42 if comptime true 1577..1709: u32
+    expr 43 comptime 1580..1595: bool
+    expr 44 binary == 1589..1595: bool
+    expr 45 comptime param N 1589..1590: usize
+    expr 46 int 0 1594..1595: usize
+    expr 47 int 7 1610..1611: u32
+fn chain(1)() -> u32
+    expr 41 unsafe 1560..1715: u32
+    expr 42 if comptime false 1577..1709: u32
+    expr 43 comptime 1580..1595: bool
+    expr 44 binary == 1589..1595: bool
+    expr 45 comptime param N 1589..1590: usize
+    expr 46 int 0 1594..1595: usize
+    expr 48 if comptime true 1627..1709: u32
+    expr 49 comptime 1630..1645: bool
+    expr 50 binary == 1639..1645: bool
+    expr 51 comptime param N 1639..1640: usize
+    expr 52 int 1 1644..1645: usize
+    expr 53 int 8 1660..1661: u32
+fn nested() -> ()
+    expr 56 unsafe 1804..1915: ()
+    expr 57 unsafe 1821..1909: ()
+    expr 58 if comptime false 1842..1899: ()
+    expr 59 comptime 1845..1857: bool
+    expr 60 const OFF 1854..1857: bool
+fn in_comptime() -> u32
+    expr 62 unsafe 2009..2160: u32
+    expr 63 comptime 2026..2154: u32
+    expr 64 block 2035..2154: u32
+    expr 65 if comptime false 2049..2144: u32
+    expr 66 comptime 2052..2064: bool
+    expr 67 const OFF 2061..2064: bool
+    expr 69 block 2111..2144: u32
+    expr 70 int 9 2129..2130: u32
+fn in_a_length() -> ()
+    let a: [u8; 1]
+    expr 71 array 2326..2329: [u8; 1]
+    expr 72 int 0 2327..2328: u8
+fn used_by_one(1)() -> u32
+    expr 80 unsafe 2446..2500: u32
+    expr 81 if comptime true 2455..2498: u32
+    expr 82 comptime 2458..2473: bool
+    expr 83 binary == 2467..2473: bool
+    expr 84 comptime param N 2467..2468: usize
+    expr 85 int 1 2472..2473: usize
+    expr 86 call 2476..2484: u32
+fn used_by_one(2)() -> u32
+    expr 80 unsafe 2446..2500: u32
+    expr 81 if comptime false 2455..2498: u32
+    expr 82 comptime 2458..2473: bool
+    expr 83 binary == 2467..2473: bool
+    expr 84 comptime param N 2467..2468: usize
+    expr 85 int 1 2472..2473: usize
+    expr 87 block 2492..2498: u32
+    expr 88 int 10 2494..2496: u32
+fn blocks_not_looked_at() -> ()
+    expr 89 if comptime false 2606..2696: ()
+    expr 90 comptime 2609..2621: bool
+    expr 91 const OFF 2618..2621: bool
+fn generic_blocks_not_looked_at(1)() -> ()
+    expr 95 if comptime false 2757..2849: ()
+    expr 96 comptime 2760..2774: bool
+    expr 97 binary > 2769..2774: bool
+    expr 98 comptime param N 2769..2770: usize
+    expr 99 int 9 2773..2774: usize
+entry fn main() -> !
+    expr 103 call 2880..2887: u32
+    expr 104 call 2893..2913: ()
+    expr 105 const VALUE 2919..2924: u32
+    expr 106 call 2930..2940: u32
+    expr 107 int 1 2938..2939: usize
+    expr 108 call 2946..2956: u32
+    expr 109 int 2 2954..2955: usize
+    expr 110 call 2962..2984: u32
+    expr 111 call 2990..3014: ()
+    expr 112 int 0 3012..3013: usize
+    expr 113 call 3020..3044: ()
+    expr 114 int 1 3042..3043: usize
+    expr 115 call 3050..3058: u32
+    expr 116 int 0 3056..3057: usize
+    expr 117 call 3064..3072: u32
+    expr 118 int 1 3070..3071: usize
+    expr 119 call 3078..3086: ()
+    expr 120 call 3092..3105: u32
+    expr 121 call 3111..3124: ()
+    expr 122 call 3130..3144: u32
+    expr 123 int 1 3142..3143: usize
+    expr 124 call 3150..3164: u32
+    expr 125 int 2 3162..3163: usize
+    expr 126 call 3170..3192: ()
+    expr 127 call 3198..3229: ()
+    expr 128 int 1 3227..3228: usize
+    expr 129 loop 3235..3242: !
+panic fn on_panic() -> !
+    expr 130 loop 3273..3280: !
+comptime fn ON() -> bool
+    expr 131 bool true 349..353: bool
+comptime fn OFF() -> bool
+    expr 132 bool false 373..378: bool
+comptime fn VALUE() -> u32
+    expr 133 unsafe 764..814: u32
+    expr 134 if comptime false 773..812: u32
+    expr 135 comptime 776..788: bool
+    expr 136 const OFF 785..788: bool
+    expr 138 block 807..812: u32
+    expr 139 int 3 809..810: u32
+comptime fn length() -> usize
+    expr 73 unsafe 2279..2322: usize
+    expr 74 if comptime false 2288..2320: usize
+    expr 75 comptime 2291..2303: bool
+    expr 76 const OFF 2300..2303: bool
+    expr 78 block 2315..2320: usize
+    expr 79 int 1 2317..2318: usize

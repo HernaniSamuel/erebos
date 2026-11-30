@@ -1,0 +1,44 @@
+// emit: typeck
+// A condition that failed takes no branch (ADR 0143): a block that holds the
+// `if` is not `ty::unused-unsafe`, and nothing is reported but what made the
+// condition fail. An instance whose condition failed leaves the branches to
+// the others: `all_taken` is reported, since two of its instances take them.
+unsafe fn danger() {}
+
+const ZERO: u32 = 0;
+
+fn plain() {
+    unsafe {
+        if comptime 1 / ZERO == 0 {
+            danger();
+        }
+    }
+}
+
+fn one_not_taken(comptime N: u32) {
+    unsafe {
+        if comptime 10 / N > 1 {
+        } else {
+        }
+    }
+}
+
+fn all_taken(comptime N: u32) {
+    unsafe {
+        if comptime 100 / N > 9 {
+        } else {
+        }
+    }
+}
+
+entry fn main() -> ! {
+    plain();
+    one_not_taken(0);
+    one_not_taken(1);
+    all_taken(0);
+    all_taken(1);
+    all_taken(100);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

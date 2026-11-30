@@ -1,0 +1,113 @@
+// emit: typeck
+// A block that no instance uses is `ty::unused-unsafe` when every branch of
+// an `if comptime` inside it is taken in some instance, and a block in a
+// branch that is taken is looked at as any other (ADR 0143). Each is reported
+// once, and a nested one points at the block around it.
+unsafe fn danger() {}
+
+const ON: bool = true;
+const OFF: bool = false;
+
+// Two branches, each taken by one of the instances.
+fn both(comptime N: usize) -> u32 {
+    unsafe { if comptime N > 1 { 1 } else { 2 } }
+}
+
+// The same of a whole chain, and of two `if`s with a branch each.
+fn chain(comptime N: usize) -> u32 {
+    unsafe {
+        if comptime N == 0 {
+            3
+        } else if comptime N == 1 {
+            4
+        } else {
+            5
+        }
+    }
+}
+
+fn two_ifs(comptime N: usize) {
+    unsafe {
+        if comptime N == 1 {}
+        if comptime N == 2 {}
+    }
+}
+
+// A branch inside another, each taken, but by different instances.
+fn deep(comptime N: usize) {
+    unsafe {
+        if comptime N > 0 {
+            if comptime N > 1 {}
+        }
+    }
+}
+
+// The one instance of a function that is not generic takes the only branch
+// there is.
+fn plain() {
+    unsafe {
+        if comptime ON {}
+    }
+}
+
+fn nested() {
+    unsafe {
+        unsafe {
+            if comptime ON {}
+        }
+    }
+}
+
+// An `if (comptime c)` is an ordinary `if`, whose branches are both checked.
+fn ordinary() -> u32 {
+    unsafe { if (comptime OFF) { 6 } else { 7 } }
+}
+
+// A block in a branch that is taken, and one beside an `if comptime` with a
+// branch that is not, which is not inside it.
+fn in_a_branch_taken() {
+    if comptime ON {
+        unsafe {}
+    }
+    if comptime OFF {
+        unsafe { danger(); }
+    }
+    unsafe {}
+}
+
+fn in_a_branch_one_instance_takes(comptime N: usize) {
+    if comptime N > 1 {
+        unsafe {}
+    }
+}
+
+// A length is a body of its own, checked with no block around it (ADR 0119):
+// nothing in a branch written there could use the block around the length.
+fn around_a_length() {
+    unsafe {
+        let a: [u8; if comptime ON { 1 } else { 2 }] = [0];
+    }
+}
+
+entry fn main() -> ! {
+    both(1);
+    both(2);
+    chain(0);
+    chain(1);
+    chain(2);
+    two_ifs(1);
+    two_ifs(2);
+    deep(0);
+    deep(1);
+    deep(2);
+    plain();
+    nested();
+    ordinary();
+    in_a_branch_taken();
+    in_a_branch_one_instance_takes(1);
+    in_a_branch_one_instance_takes(2);
+    around_a_length();
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

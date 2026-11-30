@@ -1,0 +1,55 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_if_comptime_unsafe_failed.ers
+---
+--- errors ---
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_if_comptime_unsafe_failed.ers:12:25]
+ 11 │     unsafe {
+ 12 │         if comptime 1 / ZERO == 0 {
+    ·                         ──┬─
+    ·                           ╰── this divisor is zero
+ 13 │             danger();
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_if_comptime_unsafe_failed.ers:20:26]
+ 19 │     unsafe {
+ 20 │         if comptime 10 / N > 1 {
+    ·                          ┬
+    ·                          ╰── this divisor is zero
+ 21 │         } else {
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `one_not_taken(0)`, called at typeck_if_comptime_unsafe_failed.ers:36:5
+ty::unused-unsafe
+
+  × this `unsafe` block holds no unsafe operation
+    ╭─[typeck_if_comptime_unsafe_failed.ers:27:5]
+ 26 │ fn all_taken(comptime N: u32) {
+ 27 │     unsafe {
+    ·     ───┬──
+    ·        ╰── nothing in it needs `unsafe`
+ 28 │         if comptime 100 / N > 9 {
+    ╰────
+  help: an `unsafe` block marks where the program relies on its own reasoning: remove it, or move
+        into it what needs it (ADR 0119)
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_if_comptime_unsafe_failed.ers:28:27]
+ 27 │     unsafe {
+ 28 │         if comptime 100 / N > 9 {
+    ·                           ┬
+    ·                           ╰── this divisor is zero
+ 29 │         } else {
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `all_taken(0)`, called at typeck_if_comptime_unsafe_failed.ers:38:5

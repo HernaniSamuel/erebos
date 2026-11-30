@@ -1,11 +1,13 @@
 //! The check of `unsafe` (ADR 0119): an unsafe operation is allowed only
-//! directly inside an `unsafe` block, and every `unsafe` block holds one.
+//! directly inside an `unsafe` block, and every `unsafe` block holds one, or
+//! has code that was not checked, which might (ADR 0143).
 //!
 //! The pass runs on a body once it is typed, and reads the typed body only:
 //! whether an operation is unsafe can depend on a type or on the function a
 //! method call resolves to, and the blocks are the structure of HIR, which
 //! MIR does not keep. Nothing after type checking sees `unsafe`.
 
+use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 
 use crate::diag::Diagnostic;
@@ -141,10 +143,43 @@ struct Open {
     used: bool,
 }
 
-/// The `unsafe` blocks of the generic functions, with whether any instance
-/// checked so far uses each (ADR 0127). A block is added when an instance's
-/// body is visited, so a generic function with no checked instance has none
-/// here and reports nothing.
+/// What the instances that checked an `unsafe` block say of it: those of a
+/// generic function, joined, or the one instance of any other function.
+struct UnsafeBlock {
+    /// Its `unsafe` keyword.
+    keyword: Span,
+    /// The `unsafe` keyword of the block around it, if any.
+    outer: Option<Span>,
+    /// Some instance has an unsafe operation directly inside it.
+    used: bool,
+    /// The branches of the `if comptime`s inside it that no instance has
+    /// checked (ADR 0143): an operation in one might use the block.
+    unchecked: Vec<Span>,
+}
+
+impl UnsafeBlock {
+    /// Adds what `other`, another instance, says of the same block: a branch
+    /// stays unchecked only if neither of the two checked it.
+    fn join(&mut self, other: UnsafeBlock) {
+        self.used |= other.used;
+        self.unchecked
+            .retain(|branch| other.unchecked.contains(branch));
+    }
+
+    /// `ty::unused-unsafe` for the block, once these are all the instances
+    /// that check it: if none uses it and every branch inside it was checked
+    /// by one of them (ADR 0143).
+    fn unused(&self) -> Option<Diagnostic> {
+        (!self.used && self.unchecked.is_empty())
+            .then(|| unused_diagnostic(self.keyword, self.outer))
+    }
+}
+
+/// The `unsafe` blocks of the generic functions, with what the instances
+/// checked so far say of each (ADR 0127, 0143). A block is added when an
+/// instance's body is visited, so a generic function with no checked instance
+/// has none here and reports nothing, nor does a block in a branch that no
+/// instance takes.
 #[derive(Default)]
 pub struct UnsafeBlocks {
     blocks: Vec<JoinedBlock>,
@@ -156,36 +191,30 @@ pub struct UnsafeBlocks {
 struct JoinedBlock {
     /// The generic function the block is in, or is part of.
     owner: FnId,
-    keyword: Span,
-    /// The `unsafe` keyword of the block around it, if any.
-    outer: Option<Span>,
-    /// Some instance has an unsafe operation directly inside it.
-    used: bool,
+    block: UnsafeBlock,
 }
 
 impl UnsafeBlocks {
-    /// Notes that an instance visited the block, and whether it used it.
-    fn record(&mut self, owner: FnId, keyword: Span, outer: Option<Span>, used: bool) {
-        let at = *self.index.entry(keyword).or_insert_with(|| {
-            self.blocks.push(JoinedBlock {
-                owner,
-                keyword,
-                outer,
-                used: false,
-            });
-            self.blocks.len() - 1
-        });
-        self.blocks[at].used |= used;
+    /// Notes that an instance visited a block, and what it saw of it.
+    fn record(&mut self, owner: FnId, seen: UnsafeBlock) {
+        match self.index.entry(seen.keyword) {
+            Entry::Occupied(at) => self.blocks[*at.get()].block.join(seen),
+            Entry::Vacant(at) => {
+                at.insert(self.blocks.len());
+                self.blocks.push(JoinedBlock { owner, block: seen });
+            }
+        }
     }
 
-    /// `ty::unused-unsafe` for each block no instance used, once, with no
-    /// note of an instance (ADR 0127), in the order the blocks were first
-    /// visited. The blocks of the functions in `unknown` are left out: an
-    /// instance of theirs was not checked, so their uses are not all known.
+    /// `ty::unused-unsafe` for each block that is unused when its instances
+    /// are joined, once, with no note of an instance (ADR 0127), in the order
+    /// the blocks were first visited. The blocks of the functions in
+    /// `unknown` are left out: an instance of theirs was not checked, so what
+    /// their instances use and check is not all known.
     pub fn unused(&self, unknown: &HashSet<FnId>) -> Vec<Diagnostic> {
         (self.blocks.iter())
-            .filter(|block| !block.used && !unknown.contains(&block.owner))
-            .map(|block| unused_diagnostic(block.keyword, block.outer))
+            .filter(|joined| !unknown.contains(&joined.owner))
+            .filter_map(|joined| joined.block.unused())
             .collect()
     }
 }
@@ -207,12 +236,13 @@ struct Unsafety<'a, 'h> {
     generic: bool,
 }
 
-/// Checks the typed body of `f`: reports each unsafe operation outside an
-/// `unsafe` block as `ty::unsafe-required` and each `unsafe` block with no
-/// unsafe operation directly inside it as `ty::unused-unsafe`. Every body of
-/// HIR is a root, checked on its own; a `comptime(..)` operand is an
-/// expression of the body it is written in, so it is visited from there
-/// under the blocks around it (ADR 0119).
+/// Checks the typed body of `f`, of the code that was checked: reports each
+/// unsafe operation outside an `unsafe` block as `ty::unsafe-required` and
+/// each `unsafe` block with no unsafe operation directly inside it as
+/// `ty::unused-unsafe`, unless a branch of an `if comptime` inside it was not
+/// checked (ADR 0143). Every body of HIR is a root, checked on its own; a
+/// `comptime(..)` operand is an expression of the body it is written in, so
+/// it is visited from there under the blocks around it (ADR 0119).
 pub(super) fn check(q: &mut Queries, instance: InstanceId, f: &Fn, body: &Block) {
     let mut pass = Unsafety {
         q,
@@ -276,15 +306,7 @@ impl Unsafety<'_, '_> {
                 });
                 self.block(block);
                 if let Some(closed) = self.open.pop() {
-                    if self.generic {
-                        let outer = self.open.last().map(|outer| outer.keyword);
-                        let owner = self.q.generic_function(self.instance);
-                        self.q
-                            .unsafe_blocks
-                            .record(owner, closed.keyword, outer, closed.used);
-                    } else if !closed.used {
-                        self.unused(closed.keyword);
-                    }
+                    self.close(expr.span, closed);
                 }
             }
             ExprKind::Static(id) => self.static_(expr, *id, access),
@@ -557,11 +579,27 @@ impl Unsafety<'_, '_> {
         }
     }
 
-    /// `ty::unused-unsafe` for the block just closed, whose `unsafe` keyword
-    /// is `keyword`: a nested one also points at the block around it.
-    fn unused(&mut self, keyword: Span) {
-        let outer = self.open.last().map(|outer| outer.keyword);
-        self.q.diags.push(unused_diagnostic(keyword, outer));
+    /// What this instance saw of the block just closed, the expression at
+    /// `span`. In a generic function it joins what the others saw; elsewhere
+    /// it is all there will be, and the block is reported now if it is unused.
+    fn close(&mut self, span: Span, closed: Open) {
+        let body = self.q.instance_fn(self.instance);
+        let taken = self.q.tables[self.instance].taken();
+        let seen = UnsafeBlock {
+            keyword: closed.keyword,
+            outer: self.open.last().map(|outer| outer.keyword),
+            used: closed.used,
+            unchecked: (self.q.comptime_branches_within(body, span))
+                .filter(|branch| taken.condition(branch.if_id) != Some(Some(branch.value)))
+                .map(|branch| branch.span)
+                .collect(),
+        };
+        if self.generic {
+            let owner = self.q.generic_function(self.instance);
+            self.q.unsafe_blocks.record(owner, seen);
+        } else if let Some(diag) = seen.unused() {
+            self.q.diags.push(diag);
+        }
     }
 }
 

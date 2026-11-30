@@ -272,13 +272,15 @@ impl Queries<'_> {
     }
 
     /// `ty::unused-unsafe` for the blocks of generic functions that no
-    /// instance uses, now that every instance has been checked (ADR 0127). An
-    /// instance that was never checked has unknown uses, and a block it would
-    /// use would be reported on a guess: an instance held for good is
-    /// reported as `ty::instantiation-depth`, and the blocks of its function
-    /// are left out. When the limit was reached (`ty::too-many-instances`),
-    /// instances were not made either, so no function's uses are known and
-    /// nothing is said of any block.
+    /// instance uses and whose every branch of an `if comptime` inside some
+    /// instance takes, now that every instance has been checked (ADR 0127,
+    /// 0143). An instance that was never checked has unknown uses, and a
+    /// block it would use would be reported on a guess: an instance held for
+    /// good is reported as `ty::instantiation-depth`, and the blocks of its
+    /// function are left out. When the limit was reached
+    /// (`ty::too-many-instances`), instances were not made either, so no
+    /// function's uses are known and nothing is said of any of their blocks.
+    /// A block of any other function was reported as its body was checked.
     fn report_unused_unsafe(&mut self) {
         if self.stopped {
             return;

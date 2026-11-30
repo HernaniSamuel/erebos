@@ -101,6 +101,19 @@ impl Queries<'_> {
             .min_by_key(|branch| branch.hi - branch.lo)
     }
 
+    /// The branches of the `if comptime`s that the body of function `body`
+    /// writes inside `span`, at whatever depth (ADR 0143). Those of a body
+    /// computed at compile time that is written there, as a length is, are
+    /// that body's and not among them.
+    pub fn comptime_branches_within(
+        &self,
+        body: FnId,
+        span: Span,
+    ) -> impl Iterator<Item = &hir::ComptimeBranch> {
+        (self.hir.comptime_branches.iter())
+            .filter(move |branch| branch.fn_id == body && contains(span, branch.span))
+    }
+
     /// Whether the code at `span` is in the code that was checked (ADR 0143):
     /// every branch of an `if comptime` that holds it is the one its `if`
     /// takes, as the check of the body that holds the `if` recorded it. A body

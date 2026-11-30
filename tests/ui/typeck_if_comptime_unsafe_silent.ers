@@ -1,0 +1,150 @@
+// emit: typeck
+// A block that no instance uses is not `ty::unused-unsafe` while a branch of
+// an `if comptime` inside it is taken in no instance, since an operation there
+// might use it; and a block in a branch that no instance takes is not looked
+// at (ADR 0143). The program is accepted.
+unsafe fn danger() -> u32 {
+    1
+}
+
+const ON: bool = true;
+const OFF: bool = false;
+
+// The only use is in a branch not taken, of a function that is not generic:
+// with an `else`, without one, and in a constant.
+fn plain() -> u32 {
+    unsafe {
+        if comptime OFF {
+            danger()
+        } else {
+            2
+        }
+    }
+}
+
+fn plain_without_else() {
+    unsafe {
+        if comptime OFF {
+            danger();
+        }
+    }
+}
+
+const VALUE: u32 = unsafe { if comptime OFF { danger() } else { 3 } };
+
+// The same of a generic function, none of whose instances takes it.
+fn generic(comptime N: usize) -> u32 {
+    unsafe {
+        if comptime N > 9 {
+            danger()
+        } else {
+            4
+        }
+    }
+}
+
+// The `else` holds nothing unsafe. It counts all the same: what a branch holds
+// is not looked at when it is not taken.
+fn nothing_unsafe_there() -> u32 {
+    unsafe { if comptime ON { 5 } else { 6 } }
+}
+
+// The branch that no instance takes may be inside one that is taken, or the
+// last of a chain.
+fn inside_a_branch_taken(comptime N: usize) {
+    unsafe {
+        if comptime N > 0 {
+            if comptime N > 9 {
+                danger();
+            }
+        }
+    }
+}
+
+fn chain(comptime N: usize) -> u32 {
+    unsafe {
+        if comptime N == 0 {
+            7
+        } else if comptime N == 1 {
+            8
+        } else {
+            danger()
+        }
+    }
+}
+
+// A branch inside a nested block is inside the one around it too.
+fn nested() {
+    unsafe {
+        unsafe {
+            if comptime OFF {
+                danger();
+            }
+        }
+    }
+}
+
+// A `comptime` expression is of the body it is written in.
+fn in_comptime() -> u32 {
+    unsafe {
+        comptime {
+            if comptime OFF {
+                danger()
+            } else {
+                9
+            }
+        }
+    }
+}
+
+// A length is a body of its own, whose blocks have the branches written in it.
+fn in_a_length() {
+    let a: [u8; unsafe { if comptime OFF { 2 } else { 1 } }] = [0];
+}
+
+// One instance uses the block, in a branch that it alone takes.
+fn used_by_one(comptime N: usize) -> u32 {
+    unsafe { if comptime N == 1 { danger() } else { 10 } }
+}
+
+// Blocks in branches that no instance takes, nested ones among them.
+fn blocks_not_looked_at() {
+    if comptime OFF {
+        unsafe {}
+        unsafe {
+            unsafe {}
+        }
+    }
+}
+
+fn generic_blocks_not_looked_at(comptime N: usize) {
+    if comptime N > 9 {
+        unsafe {}
+        unsafe {
+            unsafe {}
+        }
+    }
+}
+
+entry fn main() -> ! {
+    plain();
+    plain_without_else();
+    VALUE;
+    generic(1);
+    generic(2);
+    nothing_unsafe_there();
+    inside_a_branch_taken(0);
+    inside_a_branch_taken(1);
+    chain(0);
+    chain(1);
+    nested();
+    in_comptime();
+    in_a_length();
+    used_by_one(1);
+    used_by_one(2);
+    blocks_not_looked_at();
+    generic_blocks_not_looked_at(1);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }
