@@ -39,6 +39,7 @@ mod tests;
 mod values;
 
 pub(crate) use bit_struct::{bit_count, max_value};
+pub use computed::NoAnswer;
 use needs::Needs;
 
 /// Where a piece of constant data comes from.

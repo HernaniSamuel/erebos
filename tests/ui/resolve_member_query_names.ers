@@ -1,0 +1,27 @@
+// emit: hir
+// Each query on the fields of a type is built in (ADR 0148), so no item may
+// take its name (ADR 0049), whatever the item is: a function, a constant, a
+// struct, a module or a `use`.
+fn has_field(t: type) -> bool { true }
+
+const field_type: type = u8;
+
+struct Holder { a: u8 }
+
+mod outer {
+    pub struct has_field { a: u8 }
+
+    pub mod field_type {}
+}
+
+mod inner {
+    pub struct Thing { a: u8 }
+}
+
+mod aliases {
+    use crate::inner::Thing as has_field;
+    use crate::inner::Thing as field_type;
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

@@ -1,0 +1,41 @@
+// emit: mir
+// A query on the fields of a type in MIR (ADR 0148). In a compile-time
+// function, a query of a type known when the body is built, as that of a
+// `comptime` parameter, is the constant it answers, a `bool` or a type; of a
+// variable it is the operation, named as the query and the name are written.
+// A `field_type` that has no answer stays the operation, its type a constant:
+// the body does not fail, and only an evaluation that runs it would report it.
+struct Uart { regs: u32 }
+
+struct Led { on: bool }
+
+comptime fn asked(comptime T: type) -> bool {
+    let known: bool = has_field(T, regs);
+    let known_type: type = field_type(Uart, regs);
+    let t: type = T;
+    let found: bool = has_field(t, regs);
+    let found_type: type = field_type(t, regs);
+    known && found && known_type == found_type
+}
+
+// The guard of ADR 0148, in a body built with `B` known: for a `B` without
+// `regs` the left operand is the constant `false`, the right one is built all
+// the same, with the operation, and the body is used.
+comptime fn is_serial(comptime B: type) -> bool {
+    has_field(B, regs) && field_type(B, regs) == u32
+}
+
+const SERIAL: bool = is_serial(Uart) && asked(Uart);
+
+const NOT_SERIAL: bool = is_serial(Led);
+
+const GUARDED: bool = has_field(Led, regs) && field_type(Led, regs) == u32;
+
+comptime {
+    assert(SERIAL);
+    assert(!NOT_SERIAL);
+    assert(!GUARDED);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

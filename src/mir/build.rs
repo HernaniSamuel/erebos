@@ -6,11 +6,11 @@ use crate::eval::ConstValue;
 use crate::hir;
 use crate::mir::validate;
 use crate::mir::{
-    BasicBlock, BasicBlockData, BinOp, Body, BodyId, Const, DataId, Local, LocalDecl, Operand,
-    PanicCause, PanicInfoAt, PanicSite, Place, PlaceElem, Ptr, Ref, Rvalue, Statement, StaticRef,
-    Terminator, Ty, TypeForm, UnOp,
+    BasicBlock, BasicBlockData, BinOp, Body, BodyId, Const, DataId, Local, LocalDecl, MemberQuery,
+    Operand, PanicCause, PanicInfoAt, PanicSite, Place, PlaceElem, Ptr, Ref, Rvalue, Statement,
+    StaticRef, Terminator, Ty, TypeForm, UnOp,
 };
-use crate::query::{DataSource, InstanceArg, InstanceId, Queries, TYPE_BYTES};
+use crate::query::{DataSource, InstanceArg, InstanceId, NoAnswer, Queries, TYPE_BYTES};
 use crate::span::Span;
 
 use known::Known;
@@ -440,6 +440,52 @@ impl Builder<'_, '_> {
     fn type_operand(&mut self, number: u64) -> Operand {
         let text: &'static str = self.q.type_of_value(number).to_string().leak();
         Operand::Const(Const::Type(number as u32, text))
+    }
+
+    /// The call of `query` on the member `name` of the type that `operand`
+    /// names, a value of type `ty` (ADR 0148): the answer if the type is a
+    /// constant and has one, else the operation, asked when the body runs.
+    /// One that has no answer stays an operation too, so that it is an error
+    /// only if an evaluation runs it, and a guard with `&&` holds in every
+    /// body.
+    fn member_query(
+        &mut self,
+        query: MemberQuery,
+        operand: Operand,
+        name: &str,
+        ty: Ty,
+    ) -> Operand {
+        let module = self.q.hir.fn_(self.fn_id).module;
+        // What stands where no value is: the body is not used, or nothing
+        // gets here.
+        let nothing = Operand::Const(if query.gives_type() {
+            Const::Unit
+        } else {
+            Const::Bool(false)
+        });
+        if let Operand::Const(Const::Type(number, _)) = operand {
+            match self.q.member_query(query, u64::from(number), name, module) {
+                Ok(answer) if query.gives_type() => return self.type_operand(answer),
+                Ok(answer) => return Operand::Const(Const::Bool(answer != 0)),
+                Err(NoAnswer::NoMember(_)) => {}
+                // A failure reported where it is: the body is not used.
+                Err(NoAnswer::Failed) => {
+                    self.failed = true;
+                    return nothing;
+                }
+            }
+        }
+        if self.current.is_none() {
+            // The operand did not finish, and nothing follows.
+            return nothing;
+        }
+        let asked = Rvalue::MemberQuery {
+            query,
+            ty: operand,
+            name: name.to_owned().leak(),
+            module: module.0,
+        };
+        self.temp(ty, asked)
     }
 
     /// The constant that names the type `ty`.
@@ -1211,6 +1257,14 @@ impl Builder<'_, '_> {
                 }
                 _ => Operand::Const(Const::Bool(false)),
             },
+            hir::ExprKind::MemberQuery {
+                query,
+                ty: operand,
+                name,
+            } => {
+                let operand = self.expr(operand);
+                self.member_query(*query, operand, name, ty)
+            }
             // Checking it is an error, reported then, so the body did not
             // check and is not used (ADR 0144).
             hir::ExprKind::CompileError { .. } => {

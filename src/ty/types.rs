@@ -508,9 +508,10 @@ impl Checker<'_, '_> {
     }
 
     /// `ty::type-at-run-time` for each expression of type `type`, each call
-    /// of a type function, each query on a type and each comparison of types
-    /// in a body compiled for the target, outside a place required at compile
-    /// time: the operand of `comptime` (ADR 0125, 0131, 0145).
+    /// of a type function, each query on a type or on a member of one and
+    /// each comparison of types in a body compiled for the target, outside a
+    /// place required at compile time: the operand of `comptime` (ADR 0125,
+    /// 0131, 0145, 0148).
     pub(super) fn types_at_run_time(&mut self, f: &Fn, body: &Block) {
         if self.compile_time(f) {
             return;
@@ -539,6 +540,9 @@ impl Checker<'_, '_> {
                     "a comparison of types".into()
                 }
                 ExprKind::TypeQuery(query, _) => format!("a call of `{}`", query.name()).into(),
+                ExprKind::MemberQuery { query, .. } => {
+                    format!("a call of `{}`", query.name()).into()
+                }
                 ExprKind::Call { callee, .. }
                     if tables.expr_ty(e.id) == Ty::Type && hir.fn_(*callee).is_type_fn() =>
                 {

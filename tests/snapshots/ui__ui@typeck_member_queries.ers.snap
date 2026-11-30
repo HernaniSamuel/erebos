@@ -1,0 +1,2656 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_member_queries.ers
+---
+--- mir ---
+struct Uart { 0 regs: [u32; 4] at 0, 1 count: u8 at 16 } // size 20, align 4
+#[packed] struct Wire { 0 tag: u8 at 0, 1 word: u32 at 1 } // size 5, align 1
+struct Empty {} // size 0, align 1
+struct device::Timer { 0 ticks: u32 at 0, 1 secret: u16 at 4 } // size 8, align 4
+struct count { 0 a: u8 at 0 } // size 1, align 1
+struct Own { 0 a: u8 at 0 } // size 1, align 1
+struct Mirror { 0 a: [u32; 4] at 0, 1 b: Option(u8) at 16, 2 c: *const u8 at 20 } // size 24, align 4
+struct Wrapped { 0 inner: Wire at 0 } // size 5, align 1
+struct Looks { 0 data: [u8; 4] at 0, 1 other: u16 at 4 } // size 6, align 2
+struct Twice { 0 a: u16 at 0, 1 b: u16 at 2 } // size 4, align 2
+struct Cell(u8) { 0 value: u8 at 0, 1 next: *const Cell(u8) at 4, 2 bytes: [u8; 1] at 8 } // size 12, align 4
+struct Node() { 0 next: *const Node() at 0, 1 data: [u8; 2] at 4, 2 last: u16 at 6, 3 later: u8 at 8 } // size 12, align 4
+struct device::Boxed(u8) { 0 open: u8 at 0, 1 hidden: u8 at 1 } // size 2, align 1
+struct Flags: u8 { ready: bool at 0 }
+enum Color: u8 { Red = 0, Green = 1 }
+enum Shape: u8 { 0 Dot(0 u32 at 4) = 0, 1 Blank = 1 } // size 8, align 4
+enum Listed(): u8 { 0 A(0 [u8; 1] at 1) = 0 } // size 2, align 1
+enum Option(u8): u8 { 0 None = 0, 1 Some(0 u8 at 1) = 1 } // size 2, align 1
+
+peripheral Channel { 0 data: u32 at 0x0 } // extent 4, align 4
+
+comptime fn Cell(Cell(u8))() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Cell(Cell(u8)) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Cell(bool)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Cell(bool) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Cell(i16)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Cell(i16) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Cell(u16)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Cell(u16) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Cell(u32)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Cell(u32) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Cell(u8)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Cell(u8) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn Uart.size() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 4_usize;
+        return;
+    }
+}
+
+comptime fn device.Boxed(i8)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made device::Boxed(i8) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn device.Boxed(u8)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made device::Boxed(u8) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Pick(false)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        if const false -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _1 = const type Wire;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const type Empty;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Pick(true)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _1 = const type Wire;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const type Empty;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn counted(Uart)() -> bool {
+    let _0: bool;
+
+    bb0: {
+        _0 = const true;
+        return;
+    }
+}
+
+fn counted(Wire)() -> bool {
+    let _0: bool;
+
+    bb0: {
+        _0 = const false;
+        return;
+    }
+}
+
+fn Own.has_field() -> bool {
+    let _0: bool;
+
+    bb0: {
+        _0 = const false;
+        return;
+    }
+}
+
+fn Own.field_type(_1: Own) -> u8 {
+    let _0: u8;
+    let _1: Own; // self
+    let _2: u8;
+
+    bb0: {
+        _2 = copy _1.0;
+        _0 = copy _2;
+        return;
+    }
+}
+
+comptime fn Copied(Uart)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Copied(Uart) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn typed(Uart)(_1: [u32; 4]) -> u8 {
+    let _0: u8;
+    let _1: [u32; 4]; // r
+    let _2: [u32; 4]; // first
+    let _3: u32; // last
+    let _4: u32;
+    let _5: u8;
+    let _6: u8;
+    let _7: u8;
+
+    bb0: {
+        _2 = copy _1;
+        _4 = copy _2[3];
+        _3 = copy _4;
+        _5 = copy _3 as u8;
+        _6 = copy _5;
+        _7 = Add(copy _6, const 7_u8);
+        _0 = copy _7;
+        return;
+    }
+}
+
+fn uses() -> u8 {
+    let _0: u8;
+    let _1: [u32; 4];
+    let _2: u8;
+
+    bb0: {
+        _1[0] = const 1_u32;
+        _1[1] = const 2_u32;
+        _1[2] = const 3_u32;
+        _1[3] = const 4_u32;
+        _2 = call typed(Uart)(copy _1);
+        _0 = copy _2;
+        return;
+    }
+}
+
+fn Wire.new() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 1_u8;
+        return;
+    }
+}
+
+fn through_path() -> u8 {
+    let _0: u8;
+    let _1: u8;
+
+    bb0: {
+        _1 = call Wire.new();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn is_serial(Cell(u8))() -> bool {
+    let _0: bool;
+    let _1: bool;
+    let _2: type;
+    let _3: type;
+    let _4: bool;
+
+    bb0: {
+        if const false -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = field_type(const type Cell(u8), regs);
+        _3 = copy _2;
+        _4 = Eq(copy _3, const type [u32; 4]);
+        _1 = copy _4;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn is_serial(Flags)() -> bool {
+    let _0: bool;
+    let _1: bool;
+    let _2: type;
+    let _3: type;
+    let _4: bool;
+
+    bb0: {
+        if const false -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = field_type(const type Flags, regs);
+        _3 = copy _2;
+        _4 = Eq(copy _3, const type [u32; 4]);
+        _1 = copy _4;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn is_serial(Uart)() -> bool {
+    let _0: bool;
+    let _1: bool;
+    let _2: bool;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = Eq(const type [u32; 4], const type [u32; 4]);
+        _1 = copy _2;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn is_serial(Wire)() -> bool {
+    let _0: bool;
+    let _1: bool;
+    let _2: type;
+    let _3: type;
+    let _4: bool;
+
+    bb0: {
+        if const false -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = field_type(const type Wire, regs);
+        _3 = copy _2;
+        _4 = Eq(copy _3, const type [u32; 4]);
+        _1 = copy _4;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn is_serial(u8)() -> bool {
+    let _0: bool;
+    let _1: bool;
+    let _2: type;
+    let _3: type;
+    let _4: bool;
+
+    bb0: {
+        if const false -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = field_type(const type u8, regs);
+        _3 = copy _2;
+        _4 = Eq(copy _3, const type [u32; 4]);
+        _1 = copy _4;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn serial(Uart)() -> bool {
+    let _0: bool;
+
+    bb0: {
+        _0 = const true;
+        return;
+    }
+}
+
+fn serial(Wire)() -> bool {
+    let _0: bool;
+
+    bb0: {
+        _0 = const false;
+        return;
+    }
+}
+
+fn serial(bool)() -> bool {
+    let _0: bool;
+
+    bb0: {
+        _0 = const false;
+        return;
+    }
+}
+
+comptime fn Chosen(Uart)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _1 = const type u8;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const type Uart;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Chosen(Wire)() -> type {
+    let _0: type;
+    let _1: type;
+    let _2: type;
+
+    bb0: {
+        if const false -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = field_type(const type Wire, count);
+        _1 = copy _2;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const type Wire;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn instances() -> bool {
+    let _0: bool;
+    let _1: bool;
+    let _2: bool;
+    let _3: bool;
+    let _4: bool;
+    let _5: bool;
+    let _6: bool;
+    let _7: bool;
+
+    bb0: {
+        _1 = call serial(Uart)();
+        if copy _1 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _3 = call serial(Wire)();
+        _4 = Not(copy _3);
+        _2 = copy _4;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _2 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        if copy _2 -> [true: bb4, false: bb5];
+    }
+
+    bb4: {
+        _6 = call serial(bool)();
+        _7 = Not(copy _6);
+        _5 = copy _7;
+        goto -> bb6;
+    }
+
+    bb5: {
+        _5 = const false;
+        goto -> bb6;
+    }
+
+    bb6: {
+        _0 = copy _5;
+        return;
+    }
+}
+
+comptime fn width_of_regs(Uart)() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        _1 = const 16_usize;
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn width_of_regs(u8)() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        _1 = const 0_usize;
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn read_regs(Uart)() -> u32 {
+    let _0: u32;
+    let _1: u8; // found
+    let _2: u32;
+    let _3: u32;
+
+    bb0: {
+        _1 = const 0_u8;
+        _3 = copy _1 as u32;
+        _2 = copy _3;
+        _0 = copy _2;
+        return;
+    }
+}
+
+fn read_regs(Wire)() -> u32 {
+    let _0: u32;
+    let _1: u32;
+
+    bb0: {
+        _1 = const 0_u32;
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn is_byte(u8)() -> bool {
+    let _0: bool;
+    let _1: bool;
+
+    bb0: {
+        _1 = Eq(const type u8, const type u8);
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn count_is_byte(Uart)() -> bool {
+    let _0: bool;
+    let _1: bool;
+    let _2: bool;
+
+    bb0: {
+        _2 = call is_byte(u8)();
+        _1 = copy _2;
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn count_is_byte(Wire)() -> bool {
+    let _0: bool;
+    let _1: bool;
+
+    bb0: {
+        _1 = const false;
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn reads() -> u32 {
+    let _0: u32;
+    let _1: u32;
+    let _2: u32;
+    let _3: u32;
+    let _4: u32;
+
+    bb0: {
+        _1 = call read_regs(Uart)();
+        _2 = copy _1;
+        _3 = call read_regs(Wire)();
+        _4 = Add(copy _2, copy _3);
+        _0 = copy _4;
+        return;
+    }
+}
+
+comptime fn Node() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Node() ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Wide(true)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _1 = const type u16;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const type u8;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Listed() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Listed() ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+comptime fn device.Boxed(u8).sees() -> bool {
+    let _0: bool;
+    let _1: type;
+    let _2: bool;
+    let _3: bool;
+
+    bb0: {
+        _1 = type made device::Boxed(u8) ();
+        _2 = has_field(copy _1, hidden);
+        if copy _2 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _3 = const true;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _3 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _3;
+        return;
+    }
+}
+
+comptime fn device::HERE() -> bool {
+    let _0: bool;
+    let _1: bool;
+    let _2: bool;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = Eq(const type u16, const type u16);
+        _1 = copy _2;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn device::BOXED_HERE() -> bool {
+    let _0: bool;
+    let _1: type;
+    let _2: bool;
+    let _3: bool;
+    let _4: type;
+    let _5: type;
+    let _6: type;
+    let _7: bool;
+
+    bb0: {
+        _1 = call device.Boxed(u8)();
+        _2 = has_field(copy _1, hidden);
+        if copy _2 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _4 = call device.Boxed(i8)();
+        _5 = field_type(copy _4, hidden);
+        _6 = copy _5;
+        _7 = Eq(copy _6, const type i8);
+        _3 = copy _7;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _3 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _3;
+        return;
+    }
+}
+
+comptime fn device::nested::WITHIN() -> bool {
+    let _0: bool;
+    let _1: bool;
+    let _2: type;
+    let _3: bool;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = call device.Boxed(u8)();
+        _3 = has_field(copy _2, hidden);
+        _1 = copy _3;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Serial() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Uart;
+        return;
+    }
+}
+
+comptime fn Again() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Uart;
+        return;
+    }
+}
+
+comptime fn Kind() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type type;
+        return;
+    }
+}
+
+comptime fn regs() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+comptime fn FIRST() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 7_u8;
+        return;
+    }
+}
+
+comptime fn NEW() -> u8 {
+    let _0: u8;
+    let _1: u8;
+
+    bb0: {
+        _1 = call Wire.new();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn GUARDED() -> bool {
+    let _0: bool;
+    let _1: bool;
+    let _2: type;
+    let _3: type;
+    let _4: bool;
+
+    bb0: {
+        if const false -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = field_type(const type u8, regs);
+        _3 = copy _2;
+        _4 = Eq(copy _3, const type u8);
+        _1 = copy _4;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: bool;
+    let _2: bool;
+    let _3: bool;
+    let _4: type;
+    let _5: bool;
+    let _6: type;
+    let _7: bool;
+    let _8: bool;
+    let _9: bool;
+    let _10: bool;
+    let _11: bool;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = Eq(const type u32, const type u32);
+        _1 = copy _2;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        if copy _1 -> [true: bb4, false: bb5];
+    }
+
+    bb4: {
+        _3 = Not(const false);
+        if copy _3 -> [true: bb6, false: bb7];
+    }
+
+    bb5: {
+        panic(assertion failed);
+    }
+
+    bb6: {
+        _4 = call device.Boxed(u8)();
+        _5 = has_field(copy _4, open);
+        if copy _5 -> [true: bb8, false: bb9];
+    }
+
+    bb7: {
+        panic(assertion failed);
+    }
+
+    bb8: {
+        _6 = call device.Boxed(u8)();
+        _7 = has_field(copy _6, hidden);
+        _8 = Not(copy _7);
+        if copy _8 -> [true: bb10, false: bb11];
+    }
+
+    bb9: {
+        panic(assertion failed);
+    }
+
+    bb10: {
+        if const true -> [true: bb12, false: bb13];
+    }
+
+    bb11: {
+        panic(assertion failed);
+    }
+
+    bb12: {
+        _9 = const true;
+        goto -> bb14;
+    }
+
+    bb13: {
+        _9 = const false;
+        goto -> bb14;
+    }
+
+    bb14: {
+        if copy _9 -> [true: bb15, false: bb16];
+    }
+
+    bb15: {
+        _10 = const true;
+        goto -> bb17;
+    }
+
+    bb16: {
+        _10 = const false;
+        goto -> bb17;
+    }
+
+    bb17: {
+        if copy _10 -> [true: bb18, false: bb19];
+    }
+
+    bb18: {
+        _11 = call device.Boxed(u8).sees();
+        if copy _11 -> [true: bb20, false: bb21];
+    }
+
+    bb19: {
+        panic(assertion failed);
+    }
+
+    bb20: {
+        return;
+    }
+
+    bb21: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: bool;
+    let _2: bool;
+    let _3: bool;
+    let _4: bool;
+    let _5: bool;
+    let _6: bool;
+    let _7: bool;
+    let _8: bool;
+    let _9: bool;
+    let _10: bool;
+    let _11: bool;
+    let _12: bool;
+    let _13: bool;
+    let _14: bool;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _1 = const true;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        if copy _1 -> [true: bb4, false: bb5];
+    }
+
+    bb4: {
+        _2 = Eq(const type [u32; 4], const type [u32; 4]);
+        if copy _2 -> [true: bb6, false: bb7];
+    }
+
+    bb5: {
+        panic(assertion failed);
+    }
+
+    bb6: {
+        _4 = Eq(const type u8, const type u8);
+        _3 = copy _4;
+        goto -> bb8;
+    }
+
+    bb7: {
+        _3 = const false;
+        goto -> bb8;
+    }
+
+    bb8: {
+        if copy _3 -> [true: bb9, false: bb10];
+    }
+
+    bb9: {
+        _5 = Not(const false);
+        if copy _5 -> [true: bb11, false: bb12];
+    }
+
+    bb10: {
+        panic(assertion failed);
+    }
+
+    bb11: {
+        _7 = Not(const false);
+        _6 = copy _7;
+        goto -> bb13;
+    }
+
+    bb12: {
+        _6 = const false;
+        goto -> bb13;
+    }
+
+    bb13: {
+        if copy _6 -> [true: bb14, false: bb15];
+    }
+
+    bb14: {
+        _8 = Not(const false);
+        if copy _8 -> [true: bb16, false: bb17];
+    }
+
+    bb15: {
+        panic(assertion failed);
+    }
+
+    bb16: {
+        _9 = Eq(const type u8, const type u8);
+        if copy _9 -> [true: bb18, false: bb19];
+    }
+
+    bb17: {
+        panic(assertion failed);
+    }
+
+    bb18: {
+        _11 = Eq(const type u32, const type u32);
+        _10 = copy _11;
+        goto -> bb20;
+    }
+
+    bb19: {
+        _10 = const false;
+        goto -> bb20;
+    }
+
+    bb20: {
+        if copy _10 -> [true: bb21, false: bb22];
+    }
+
+    bb21: {
+        if const true -> [true: bb23, false: bb24];
+    }
+
+    bb22: {
+        panic(assertion failed);
+    }
+
+    bb23: {
+        _12 = Eq(const type u32, const type u32);
+        if copy _12 -> [true: bb25, false: bb26];
+    }
+
+    bb24: {
+        panic(assertion failed);
+    }
+
+    bb25: {
+        _13 = Eq(const type *const [u8], const type *const [u8]);
+        if copy _13 -> [true: bb27, false: bb28];
+    }
+
+    bb26: {
+        panic(assertion failed);
+    }
+
+    bb27: {
+        _14 = Eq(const type core::PanicReason, const type core::PanicReason);
+        if copy _14 -> [true: bb29, false: bb30];
+    }
+
+    bb28: {
+        panic(assertion failed);
+    }
+
+    bb29: {
+        return;
+    }
+
+    bb30: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: type;
+    let _2: bool;
+    let _3: bool;
+    let _4: type;
+    let _5: bool;
+    let _6: type;
+    let _7: type;
+    let _8: type;
+    let _9: bool;
+    let _10: type;
+    let _11: type;
+    let _12: type;
+    let _13: bool;
+    let _14: type;
+    let _15: type;
+    let _16: type;
+    let _17: type;
+    let _18: type;
+    let _19: bool;
+    let _20: type;
+    let _21: type;
+    let _22: type;
+    let _23: bool;
+    let _24: type;
+    let _25: type;
+    let _26: type;
+    let _27: type;
+    let _28: bool;
+    let _29: type;
+    let _30: type;
+    let _31: type;
+    let _32: type;
+    let _33: bool;
+    let _34: type;
+    let _35: bool;
+    let _36: bool;
+
+    bb0: {
+        _1 = call Cell(u32)();
+        _2 = has_field(copy _1, value);
+        if copy _2 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _4 = call Cell(u32)();
+        _5 = has_field(copy _4, bytes);
+        _3 = copy _5;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _3 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        if copy _3 -> [true: bb4, false: bb5];
+    }
+
+    bb4: {
+        _6 = call Cell(u32)();
+        _7 = field_type(copy _6, value);
+        _8 = copy _7;
+        _9 = Eq(copy _8, const type u32);
+        if copy _9 -> [true: bb6, false: bb7];
+    }
+
+    bb5: {
+        panic(assertion failed);
+    }
+
+    bb6: {
+        _10 = call Cell(bool)();
+        _11 = field_type(copy _10, value);
+        _12 = copy _11;
+        _13 = Eq(copy _12, const type bool);
+        if copy _13 -> [true: bb8, false: bb9];
+    }
+
+    bb7: {
+        panic(assertion failed);
+    }
+
+    bb8: {
+        _14 = call Cell(u32)();
+        _15 = field_type(copy _14, next);
+        _16 = copy _15;
+        _17 = call Cell(u32)();
+        _18 = type *const (copy _17);
+        _19 = Eq(copy _16, copy _18);
+        if copy _19 -> [true: bb10, false: bb11];
+    }
+
+    bb9: {
+        panic(assertion failed);
+    }
+
+    bb10: {
+        _20 = call Cell(u16)();
+        _21 = field_type(copy _20, bytes);
+        _22 = copy _21;
+        _23 = Eq(copy _22, const type [u8; 2]);
+        if copy _23 -> [true: bb12, false: bb13];
+    }
+
+    bb11: {
+        panic(assertion failed);
+    }
+
+    bb12: {
+        _24 = call Cell(Cell(u8))();
+        _25 = field_type(copy _24, value);
+        _26 = copy _25;
+        _27 = call Cell(u8)();
+        _28 = Eq(copy _26, copy _27);
+        if copy _28 -> [true: bb14, false: bb15];
+    }
+
+    bb13: {
+        panic(assertion failed);
+    }
+
+    bb14: {
+        _29 = call Cell(Cell(u8))();
+        _30 = field_type(copy _29, value);
+        _31 = field_type(copy _30, value);
+        _32 = copy _31;
+        _33 = Eq(copy _32, const type u8);
+        if copy _33 -> [true: bb16, false: bb17];
+    }
+
+    bb15: {
+        panic(assertion failed);
+    }
+
+    bb16: {
+        _34 = call Cell(u32)();
+        _35 = has_field(copy _34, other);
+        _36 = Not(copy _35);
+        if copy _36 -> [true: bb18, false: bb19];
+    }
+
+    bb17: {
+        panic(assertion failed);
+    }
+
+    bb18: {
+        return;
+    }
+
+    bb19: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: bool;
+    let _2: bool;
+    let _3: bool;
+    let _4: bool;
+    let _5: bool;
+    let _6: bool;
+    let _7: bool;
+    let _8: bool;
+    let _9: bool;
+    let _10: bool;
+    let _11: bool;
+    let _12: bool;
+    let _13: bool;
+    let _14: bool;
+    let _15: bool;
+    let _16: bool;
+
+    bb0: {
+        _1 = Not(const false);
+        if copy _1 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = Not(const false);
+        if copy _2 -> [true: bb3, false: bb4];
+    }
+
+    bb2: {
+        panic(assertion failed);
+    }
+
+    bb3: {
+        _3 = Not(const false);
+        if copy _3 -> [true: bb5, false: bb6];
+    }
+
+    bb4: {
+        panic(assertion failed);
+    }
+
+    bb5: {
+        _4 = Not(const false);
+        if copy _4 -> [true: bb7, false: bb8];
+    }
+
+    bb6: {
+        panic(assertion failed);
+    }
+
+    bb7: {
+        _5 = Not(const false);
+        if copy _5 -> [true: bb9, false: bb10];
+    }
+
+    bb8: {
+        panic(assertion failed);
+    }
+
+    bb9: {
+        _6 = Not(const false);
+        if copy _6 -> [true: bb11, false: bb12];
+    }
+
+    bb10: {
+        panic(assertion failed);
+    }
+
+    bb11: {
+        _7 = Not(const false);
+        if copy _7 -> [true: bb13, false: bb14];
+    }
+
+    bb12: {
+        panic(assertion failed);
+    }
+
+    bb13: {
+        _8 = Not(const false);
+        if copy _8 -> [true: bb15, false: bb16];
+    }
+
+    bb14: {
+        panic(assertion failed);
+    }
+
+    bb15: {
+        _10 = Not(const false);
+        _9 = copy _10;
+        goto -> bb17;
+    }
+
+    bb16: {
+        _9 = const false;
+        goto -> bb17;
+    }
+
+    bb17: {
+        if copy _9 -> [true: bb18, false: bb19];
+    }
+
+    bb18: {
+        _12 = Not(const false);
+        _11 = copy _12;
+        goto -> bb20;
+    }
+
+    bb19: {
+        _11 = const false;
+        goto -> bb20;
+    }
+
+    bb20: {
+        if copy _11 -> [true: bb21, false: bb22];
+    }
+
+    bb21: {
+        _13 = Not(const false);
+        if copy _13 -> [true: bb23, false: bb24];
+    }
+
+    bb22: {
+        panic(assertion failed);
+    }
+
+    bb23: {
+        _14 = Not(const false);
+        if copy _14 -> [true: bb25, false: bb26];
+    }
+
+    bb24: {
+        panic(assertion failed);
+    }
+
+    bb25: {
+        _15 = Not(const false);
+        if copy _15 -> [true: bb27, false: bb28];
+    }
+
+    bb26: {
+        panic(assertion failed);
+    }
+
+    bb27: {
+        _16 = Not(const false);
+        if copy _16 -> [true: bb29, false: bb30];
+    }
+
+    bb28: {
+        panic(assertion failed);
+    }
+
+    bb29: {
+        return;
+    }
+
+    bb30: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: bool;
+    let _2: bool;
+    let _3: type;
+    let _4: bool;
+    let _5: bool;
+    let _6: type;
+    let _7: bool;
+    let _8: bool;
+    let _9: bool;
+    let _10: bool;
+    let _11: bool;
+    let _12: bool;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = Eq(const type u8, const type u8);
+        _1 = copy _2;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        if copy _1 -> [true: bb4, false: bb5];
+    }
+
+    bb4: {
+        _3 = call Pick(true)();
+        _4 = has_field(copy _3, word);
+        if copy _4 -> [true: bb6, false: bb7];
+    }
+
+    bb5: {
+        panic(assertion failed);
+    }
+
+    bb6: {
+        _6 = call Pick(false)();
+        _7 = has_field(copy _6, word);
+        _8 = Not(copy _7);
+        _5 = copy _8;
+        goto -> bb8;
+    }
+
+    bb7: {
+        _5 = const false;
+        goto -> bb8;
+    }
+
+    bb8: {
+        if copy _5 -> [true: bb9, false: bb10];
+    }
+
+    bb9: {
+        _9 = call counted(Uart)();
+        if copy _9 -> [true: bb11, false: bb12];
+    }
+
+    bb10: {
+        panic(assertion failed);
+    }
+
+    bb11: {
+        _11 = call counted(Wire)();
+        _12 = Not(copy _11);
+        _10 = copy _12;
+        goto -> bb13;
+    }
+
+    bb12: {
+        _10 = const false;
+        goto -> bb13;
+    }
+
+    bb13: {
+        if copy _10 -> [true: bb14, false: bb15];
+    }
+
+    bb14: {
+        return;
+    }
+
+    bb15: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: u32; // tag
+    let _2: type; // word
+    let _3: bool;
+    let _4: bool;
+    let _5: bool;
+    let _6: bool;
+    let _7: bool;
+    let _8: bool;
+
+    bb0: {
+        _1 = const 3_u32;
+        _2 = const type bool;
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _3 = const true;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _3 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        if copy _3 -> [true: bb4, false: bb5];
+    }
+
+    bb4: {
+        if const true -> [true: bb6, false: bb7];
+    }
+
+    bb5: {
+        panic(assertion failed);
+    }
+
+    bb6: {
+        _5 = Eq(const type u32, const type u32);
+        _4 = copy _5;
+        goto -> bb8;
+    }
+
+    bb7: {
+        _4 = const false;
+        goto -> bb8;
+    }
+
+    bb8: {
+        if copy _4 -> [true: bb9, false: bb10];
+    }
+
+    bb9: {
+        _6 = Not(const false);
+        if copy _6 -> [true: bb11, false: bb12];
+    }
+
+    bb10: {
+        panic(assertion failed);
+    }
+
+    bb11: {
+        _8 = Not(const false);
+        _7 = copy _8;
+        goto -> bb13;
+    }
+
+    bb12: {
+        _7 = const false;
+        goto -> bb13;
+    }
+
+    bb13: {
+        if copy _7 -> [true: bb14, false: bb15];
+    }
+
+    bb14: {
+        return;
+    }
+
+    bb15: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: bool; // has_field
+    let _2: type; // field_type
+    let _3: bool;
+    let _4: type;
+    let _5: bool;
+    let _6: bool;
+    let _7: bool;
+    let _8: bool;
+    let _9: bool;
+
+    bb0: {
+        _1 = const true;
+        _2 = const type u8;
+        if copy _1 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _4 = copy _2;
+        _5 = Eq(copy _4, const type u8);
+        _3 = copy _5;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _3 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        if copy _3 -> [true: bb4, false: bb5];
+    }
+
+    bb4: {
+        if const true -> [true: bb6, false: bb7];
+    }
+
+    bb5: {
+        panic(assertion failed);
+    }
+
+    bb6: {
+        _7 = Eq(const type u8, copy _2);
+        _6 = copy _7;
+        goto -> bb8;
+    }
+
+    bb7: {
+        _6 = const false;
+        goto -> bb8;
+    }
+
+    bb8: {
+        if copy _6 -> [true: bb9, false: bb10];
+    }
+
+    bb9: {
+        _8 = call Own.has_field();
+        _9 = Not(copy _8);
+        if copy _9 -> [true: bb11, false: bb12];
+    }
+
+    bb10: {
+        panic(assertion failed);
+    }
+
+    bb11: {
+        return;
+    }
+
+    bb12: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: bool;
+    let _2: bool;
+    let _3: bool;
+    let _4: bool;
+    let _5: type;
+    let _6: type;
+    let _7: type;
+    let _8: bool;
+    let _9: bool;
+
+    bb0: {
+        _1 = Eq(const 1_u8, const 1_u8);
+        if copy _1 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = Eq(const type [u32; 4], const type [u32; 4]);
+        if copy _2 -> [true: bb3, false: bb4];
+    }
+
+    bb2: {
+        panic(assertion failed);
+    }
+
+    bb3: {
+        _3 = Eq(const type Option(u8), const type Option(u8));
+        if copy _3 -> [true: bb5, false: bb6];
+    }
+
+    bb4: {
+        panic(assertion failed);
+    }
+
+    bb5: {
+        _4 = Eq(const type *const u8, const type *const u8);
+        if copy _4 -> [true: bb7, false: bb8];
+    }
+
+    bb6: {
+        panic(assertion failed);
+    }
+
+    bb7: {
+        _5 = call Copied(Uart)();
+        _6 = field_type(copy _5, old);
+        _7 = copy _6;
+        _8 = Eq(copy _7, const type u8);
+        if copy _8 -> [true: bb9, false: bb10];
+    }
+
+    bb8: {
+        panic(assertion failed);
+    }
+
+    bb9: {
+        _9 = Eq(const 16_usize, const 16_usize);
+        if copy _9 -> [true: bb11, false: bb12];
+    }
+
+    bb10: {
+        panic(assertion failed);
+    }
+
+    bb11: {
+        return;
+    }
+
+    bb12: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: bool;
+    let _2: bool;
+    let _3: bool;
+    let _4: bool;
+    let _5: bool;
+    let _6: bool;
+    let _7: bool;
+    let _8: bool;
+    let _9: bool;
+    let _10: bool;
+    let _11: bool;
+    let _12: bool;
+    let _13: type;
+    let _14: type;
+    let _15: bool;
+    let _16: bool;
+    let _17: type;
+    let _18: type;
+    let _19: bool;
+
+    bb0: {
+        _1 = call is_serial(Uart)();
+        if copy _1 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = call is_serial(Wire)();
+        _3 = Not(copy _2);
+        if copy _3 -> [true: bb3, false: bb4];
+    }
+
+    bb2: {
+        panic(assertion failed);
+    }
+
+    bb3: {
+        _5 = call is_serial(u8)();
+        _6 = Not(copy _5);
+        _4 = copy _6;
+        goto -> bb5;
+    }
+
+    bb4: {
+        _4 = const false;
+        goto -> bb5;
+    }
+
+    bb5: {
+        if copy _4 -> [true: bb6, false: bb7];
+    }
+
+    bb6: {
+        _8 = call is_serial(Flags)();
+        _9 = Not(copy _8);
+        _7 = copy _9;
+        goto -> bb8;
+    }
+
+    bb7: {
+        _7 = const false;
+        goto -> bb8;
+    }
+
+    bb8: {
+        if copy _7 -> [true: bb9, false: bb10];
+    }
+
+    bb9: {
+        _10 = call is_serial(Cell(u8))();
+        _11 = Not(copy _10);
+        if copy _11 -> [true: bb11, false: bb12];
+    }
+
+    bb10: {
+        panic(assertion failed);
+    }
+
+    bb11: {
+        _12 = Not(const false);
+        if copy _12 -> [true: bb13, false: bb14];
+    }
+
+    bb12: {
+        panic(assertion failed);
+    }
+
+    bb13: {
+        _13 = call Chosen(Uart)();
+        _14 = copy _13;
+        _15 = Eq(copy _14, const type u8);
+        if copy _15 -> [true: bb15, false: bb16];
+    }
+
+    bb14: {
+        panic(assertion failed);
+    }
+
+    bb15: {
+        _17 = call Chosen(Wire)();
+        _18 = copy _17;
+        _19 = Eq(copy _18, const type Wire);
+        _16 = copy _19;
+        goto -> bb17;
+    }
+
+    bb16: {
+        _16 = const false;
+        goto -> bb17;
+    }
+
+    bb17: {
+        if copy _16 -> [true: bb18, false: bb19];
+    }
+
+    bb18: {
+        return;
+    }
+
+    bb19: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: usize;
+    let _2: bool;
+    let _3: bool;
+    let _4: usize;
+    let _5: bool;
+    let _6: bool;
+    let _7: bool;
+    let _8: bool;
+    let _9: bool;
+
+    bb0: {
+        _1 = call width_of_regs(Uart)();
+        _2 = Eq(copy _1, const 16_usize);
+        if copy _2 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _4 = call width_of_regs(u8)();
+        _5 = Eq(copy _4, const 0_usize);
+        _3 = copy _5;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _3 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        if copy _3 -> [true: bb4, false: bb5];
+    }
+
+    bb4: {
+        _6 = call count_is_byte(Uart)();
+        if copy _6 -> [true: bb6, false: bb7];
+    }
+
+    bb5: {
+        panic(assertion failed);
+    }
+
+    bb6: {
+        _8 = call count_is_byte(Wire)();
+        _9 = Not(copy _8);
+        _7 = copy _9;
+        goto -> bb8;
+    }
+
+    bb7: {
+        _7 = const false;
+        goto -> bb8;
+    }
+
+    bb8: {
+        if copy _7 -> [true: bb9, false: bb10];
+    }
+
+    bb9: {
+        return;
+    }
+
+    bb10: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: type; // t
+    let _2: bool;
+    let _3: bool;
+    let _4: type;
+    let _5: type;
+    let _6: bool;
+    let _7: bool;
+    let _8: bool;
+    let _9: bool;
+    let _10: type;
+    let _11: type;
+    let _12: bool;
+    let _13: type;
+    let _14: bool;
+    let _15: bool;
+    let _16: type;
+    let _17: type;
+    let _18: bool;
+    let _19: bool;
+    let _20: bool;
+
+    bb0: {
+        _1 = const type Uart;
+        _2 = has_field(copy _1, count);
+        if copy _2 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _4 = field_type(copy _1, count);
+        _5 = copy _4;
+        _6 = Eq(copy _5, const type u8);
+        _3 = copy _6;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _3 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        if copy _3 -> [true: bb4, false: bb5];
+    }
+
+    bb4: {
+        _1 = const type Wire;
+        _7 = has_field(copy _1, count);
+        _8 = Not(copy _7);
+        if copy _8 -> [true: bb6, false: bb7];
+    }
+
+    bb5: {
+        panic(assertion failed);
+    }
+
+    bb6: {
+        _10 = field_type(copy _1, tag);
+        _11 = copy _10;
+        _12 = Eq(copy _11, const type u8);
+        _9 = copy _12;
+        goto -> bb8;
+    }
+
+    bb7: {
+        _9 = const false;
+        goto -> bb8;
+    }
+
+    bb8: {
+        if copy _9 -> [true: bb9, false: bb10];
+    }
+
+    bb9: {
+        _13 = call Cell(i16)();
+        _1 = copy _13;
+        _14 = has_field(copy _1, value);
+        if copy _14 -> [true: bb11, false: bb12];
+    }
+
+    bb10: {
+        panic(assertion failed);
+    }
+
+    bb11: {
+        _16 = field_type(copy _1, value);
+        _17 = copy _16;
+        _18 = Eq(copy _17, const type i16);
+        _15 = copy _18;
+        goto -> bb13;
+    }
+
+    bb12: {
+        _15 = const false;
+        goto -> bb13;
+    }
+
+    bb13: {
+        if copy _15 -> [true: bb14, false: bb15];
+    }
+
+    bb14: {
+        _1 = const type u8;
+        _19 = has_field(copy _1, value);
+        _20 = Not(copy _19);
+        if copy _20 -> [true: bb16, false: bb17];
+    }
+
+    bb15: {
+        panic(assertion failed);
+    }
+
+    bb16: {
+        return;
+    }
+
+    bb17: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: bool;
+    let _2: type;
+    let _3: type;
+    let _4: type;
+    let _5: bool;
+    let _6: bool;
+    let _7: bool;
+    let _8: bool;
+
+    bb0: {
+        _1 = Eq(const 12_usize, const 12_usize);
+        if copy _1 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = call Node();
+        _3 = field_type(copy _2, last);
+        _4 = copy _3;
+        _5 = Eq(copy _4, const type u16);
+        if copy _5 -> [true: bb3, false: bb4];
+    }
+
+    bb2: {
+        panic(assertion failed);
+    }
+
+    bb3: {
+        _6 = Eq(const 2_usize, const 2_usize);
+        if copy _6 -> [true: bb5, false: bb6];
+    }
+
+    bb4: {
+        panic(assertion failed);
+    }
+
+    bb5: {
+        _7 = Eq(const 6_usize, const 6_usize);
+        if copy _7 -> [true: bb7, false: bb8];
+    }
+
+    bb6: {
+        panic(assertion failed);
+    }
+
+    bb7: {
+        _8 = Eq(const type u16, const type u16);
+        if copy _8 -> [true: bb9, false: bb10];
+    }
+
+    bb8: {
+        panic(assertion failed);
+    }
+
+    bb9: {
+        return;
+    }
+
+    bb10: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn Color::Red() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+comptime fn Color::Green() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 1_u8;
+        return;
+    }
+}
+
+comptime fn Shape::Dot() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+comptime fn Shape::Blank() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 1_u8;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type [u32; 4];
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u8;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u8;
+        return;
+    }
+}
+
+comptime fn length() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _1 = const 4_usize;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const 1_usize;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Wide(true)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u16;
+        return;
+    }
+}
+
+comptime fn length(Cell(u8))() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 12_usize;
+        return;
+    }
+}
+
+comptime fn length(bool)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 1_usize;
+        return;
+    }
+}
+
+comptime fn length(i16)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 2_usize;
+        return;
+    }
+}
+
+comptime fn length(u16)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 2_usize;
+        return;
+    }
+}
+
+comptime fn length(u32)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 4_usize;
+        return;
+    }
+}
+
+comptime fn length(u8)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 1_usize;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type type;
+        return;
+    }
+}
+
+comptime fn type(Uart)() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u8;
+        return;
+    }
+}
+
+comptime fn type(Uart)() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type [u32; 4];
+        return;
+    }
+}
+
+comptime fn type(Uart)() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u8;
+        return;
+    }
+}
+
+comptime fn type(Uart)() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type [u32; 4];
+        return;
+    }
+}
+
+comptime fn type(Uart)() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u8;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Wire;
+        return;
+    }
+}
+
+comptime fn type(Uart)() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type [u32; 4];
+        return;
+    }
+}
+
+comptime fn type(Uart)() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u8;
+        return;
+    }
+}
+
+comptime fn condition() -> bool {
+    let _0: bool;
+    let _1: type;
+    let _2: bool;
+
+    bb0: {
+        _1 = type made Node() ();
+        _2 = has_field(copy _1, data);
+        _0 = copy _2;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Node() ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn length() -> usize {
+    let _0: usize;
+    let _1: type;
+    let _2: bool;
+    let _3: bool;
+    let _4: type;
+    let _5: bool;
+    let _6: bool;
+    let _7: usize;
+
+    bb0: {
+        _1 = type made Node() ();
+        _2 = has_field(copy _1, data);
+        if copy _2 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _4 = type made Node() ();
+        _5 = has_field(copy _4, none);
+        _6 = Not(copy _5);
+        _3 = copy _6;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _3 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        if copy _3 -> [true: bb4, false: bb5];
+    }
+
+    bb4: {
+        _7 = const 2_usize;
+        goto -> bb6;
+    }
+
+    bb5: {
+        _7 = const 1_usize;
+        goto -> bb6;
+    }
+
+    bb6: {
+        _0 = copy _7;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Wide(true)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn length() -> usize {
+    let _0: usize;
+    let _1: type;
+    let _2: bool;
+    let _3: usize;
+
+    bb0: {
+        _1 = type made Listed() ();
+        _2 = has_field(copy _1, A);
+        if copy _2 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _3 = const 3_usize;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _3 = const 1_usize;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _3;
+        return;
+    }
+}
+
+comptime fn A() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u8;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Wire;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call device.Boxed(u8)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type [u32; 4];
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Node();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Listed();
+        _0 = copy _1;
+        return;
+    }
+}

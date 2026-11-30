@@ -1,0 +1,69 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_member_queries_cycle.ers
+---
+--- errors ---
+ty::cycle
+
+  × this type depends on its own value
+    ╭─[typeck_member_queries_cycle.ers:9:24]
+  8 │ fn Selfish() -> type {
+  9 │     struct { a: u8, b: field_type(Self, a) }
+    ·     ───┬──             ─────────┬─────────
+    ·        │                        ╰── needed while computing itself
+    ·        ╰── through the type `Selfish()`
+ 10 │ }
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+ty::cycle
+
+  × this type depends on its own value
+    ╭─[typeck_member_queries_cycle.ers:14:33]
+ 13 │ fn Named() -> type {
+ 14 │     struct { data: [u8; size_of(field_type(Named(), later))], later: u8 }
+    ·     ───┬──              ─────────────────┬─────────────────┬
+    ·        │                                 │                 ╰── needed while computing itself
+    ·        │                                 ╰── through this value
+    ·        ╰── through the type `Named()`
+ 15 │ }
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+ty::cycle
+
+  × this type depends on its own value
+    ╭─[typeck_member_queries_cycle.ers:19:20]
+ 18 │ // each other's.
+ 19 │ struct Direct { a: field_type(Direct, a) }
+    ·                    ──────────┬──────────
+    ·                              ╰── needed while computing itself
+ 20 │ 
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+ty::cycle
+
+  × this type depends on its own value
+    ╭─[typeck_member_queries_cycle.ers:21:17]
+ 20 │ 
+ 21 │ struct One { a: field_type(Other, b) }
+    ·                 ──────────┬─────────
+    ·                           ╰── needed while computing itself
+ 22 │ 
+ 23 │ struct Other { b: field_type(One, a) }
+    ·                   ─────────┬────────
+    ·                            ╰── through this type
+ 24 │ 
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+ty::cycle
+
+  × this value depends on its own value
+    ╭─[typeck_member_queries_cycle.ers:28:31]
+ 27 │ // `size_of` is.
+ 28 │ struct Unrun { a: u8, b: [u8; if false && field_type(Unrun, b) == u8 { 1 } else { 2 }] }
+    ·                               ───────────────────────────┬───────────────────────────
+    ·                                                          ╰── needed while computing itself
+ 29 │ 
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)

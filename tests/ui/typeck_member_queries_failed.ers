@@ -1,0 +1,82 @@
+// emit: typeck
+// What the queries on fields do with failed values (ADR 0148). Each assertion
+// below that is denied reports, which shows that its query was answered; each
+// of the silent ones would report for one answer or the other if it were
+// evaluated.
+const ZERO: usize = 0;
+
+fn Fails() -> type {
+    assert(false);
+    u8
+}
+
+const Broken: type = Fails();
+
+struct BadField { a: Broken, b: u8 }
+
+struct BadLength { a: [u8; 4 / ZERO], b: u8 }
+
+fn BadMade(comptime N: usize) -> type {
+    struct { a: [u8; N / ZERO], b: u8 }
+}
+
+// Answered: `has_field` reads names only, of a struct with a field of a failed
+// type or length, declared or made, and of that field.
+comptime { assert(!has_field(BadField, a)); }
+comptime { assert(!has_field(BadLength, a)); }
+comptime { assert(!has_field(BadMade(1), a)); }
+
+// And `field_type` of another of its fields has an answer.
+comptime { assert(field_type(BadField, b) != u8); }
+comptime { assert(field_type(BadLength, b) != u8); }
+comptime { assert(field_type(BadMade(2), b) != u8); }
+
+// Silent: a type that is `{error}`.
+comptime { assert(has_field(Broken, a)); }
+comptime { assert(!has_field(Broken, a)); }
+comptime { assert(!has_field(*const Broken, a)); }
+comptime { assert(field_type(Broken, a) == u8); }
+comptime { assert(field_type(Broken, a) != u8); }
+comptime { assert(!has_field([u8; 4 / ZERO], a)); }
+
+// Silent: a field whose type failed.
+comptime { assert(field_type(BadField, a) == u8); }
+comptime { assert(field_type(BadField, a) != u8); }
+comptime { assert(field_type(BadLength, a) != u8); }
+comptime { assert(field_type(BadMade(3), a) != u8); }
+
+// And what is made or asked of a failed answer.
+comptime { assert(has_field(field_type(BadField, a), a)); }
+comptime { assert(field_type(field_type(BadField, a), a) == u8); }
+comptime { assert(*const field_type(BadField, a) != u8); }
+
+// So is what asks them: asked of a variable, which the evaluator answers, a
+// constant and what uses it, a type position and the condition of an `if
+// comptime`, whose branches are not checked.
+comptime {
+    let t: type = Broken;
+    assert(has_field(t, a));
+}
+
+comptime {
+    let t: type = BadField;
+    assert(field_type(t, a) == u8);
+}
+
+const ASKED: bool = has_field(Broken, a);
+
+comptime { assert(ASKED); }
+comptime { assert(!ASKED); }
+
+fn typed(r: field_type(BadField, a), s: field_type(Broken, a)) {}
+
+fn branches() {
+    if comptime has_field(Broken, a) {
+        let wrong: u8 = true;
+    } else {
+        let wrong: bool = 1;
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

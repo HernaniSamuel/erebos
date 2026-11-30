@@ -1,9 +1,26 @@
-//! What the built-in queries on a type answer (ADR 0131, 0145).
+//! What the built-in queries on a type answer (ADR 0131, 0145), and the
+//! types of a call of one on a member of a type (ADR 0148), whose answers
+//! `query` gives.
 
-use crate::hir::{Ty, TypeQuery};
+use crate::hir::{Expr, Fn, MemberQuery, Ty, TypeQuery};
 use crate::query::Queries;
 
+use super::Checker;
 use super::copy::type_is_copy;
+
+impl Checker<'_, '_> {
+    /// The type of a call of `query` on a member of the type `ty`, which
+    /// must be a value of type `type`. Where such a call may be is
+    /// `types_at_run_time`'s to say.
+    pub(super) fn member_query(&mut self, f: &Fn, query: MemberQuery, ty: &Expr) -> Ty {
+        self.check(f, ty, Some(Ty::Type));
+        if query.gives_type() {
+            Ty::Type
+        } else {
+            Ty::Bool
+        }
+    }
+}
 
 /// What the query `query` answers for the type `ty`, which is normalized, as
 /// every type that a value of type `type` names is; `None` if it has no

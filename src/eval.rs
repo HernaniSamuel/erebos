@@ -20,7 +20,7 @@ use crate::mir::{
     BasicBlock, BinOp, Body, BodyId, Const, EnumDef, Local, Operand, PanicCause, Place, PlaceElem,
     Relocation, Rvalue, Statement, StaticId, StaticRef, Terminator, Ty, UnOp,
 };
-use crate::query::{Queries, TYPE_BYTES};
+use crate::query::{NoAnswer, Queries, TYPE_BYTES};
 use crate::span::Span;
 use crate::target;
 
@@ -1401,6 +1401,27 @@ impl Interp<'_, '_> {
                 match self.q.type_query(*query, number) {
                     Some(answer) => Ok(Scalar::Int(u64::from(answer))),
                     None => Err(Failure::Poisoned),
+                }
+            }
+            // What the query answers for the member of the type (ADR 0148).
+            Rvalue::MemberQuery {
+                query,
+                ty,
+                name,
+                module,
+            } => {
+                let number = self.operand(ty, span)?.int();
+                let module = crate::hir::ModuleId(*module);
+                match self.q.member_query(*query, number, name, module) {
+                    Ok(answer) => Ok(Scalar::Int(answer)),
+                    Err(NoAnswer::NoMember(message)) => Err(self.error(
+                        "eval::member-query",
+                        message,
+                        "`has_field` is false here: ask it first, with `&&` or, for a type or \
+                         a `comptime` argument, `if comptime`",
+                        span,
+                    )),
+                    Err(NoAnswer::Failed) => Err(Failure::Poisoned),
                 }
             }
             Rvalue::MakeType(form, operands) => {

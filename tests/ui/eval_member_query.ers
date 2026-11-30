@@ -1,0 +1,111 @@
+// emit: mir
+// `eval::member-query` (ADR 0148): `field_type` of a field for which
+// `has_field` is false is an error of the evaluation that asks it, told with
+// what was being evaluated and the calls on the way.
+struct Uart { regs: u32 }
+
+struct Flags: u8 { ready: bool at 0 }
+
+enum Color: u8 { Red = 0 }
+
+fn Cell(comptime T: type) -> type {
+    struct { value: T }
+}
+
+mod device {
+    pub struct Timer { pub ticks: u32, secret: u16 }
+}
+
+// In a constant: a struct without the field, one where the field is private,
+// and a made one.
+const MISSING: bool = field_type(Uart, ticks) == u32;
+
+const PRIVATE: bool = field_type(device::Timer, secret) == u16;
+
+const MADE: bool = field_type(Cell(u8), other) == u8;
+
+// A type that is no struct has none: an integer, a bit-field struct, an enum,
+// a pointer to a struct.
+const INTEGER: bool = field_type(u32, regs) == u32;
+
+const BITS: bool = field_type(Flags, ready) == bool;
+
+const VARIANT: bool = field_type(Color, Red) == u8;
+
+const POINTER: bool = field_type(*const Uart, regs) == u32;
+
+// Asked of a variable, by the evaluator.
+comptime {
+    let t: type = u8;
+    assert(field_type(t, regs) == u32);
+}
+
+// `||` runs its right operand after a false one, so it guards nothing.
+const EITHER: bool = has_field(u8, regs) || field_type(u8, regs) == u32;
+
+// Nor does `&&` guard what is an evaluation of its own, which is computed
+// whatever is before it: a `comptime` argument and a type position (ADR 0125,
+// 0126).
+comptime fn is_byte(comptime T: type) -> bool {
+    T == u8
+}
+
+const ARGUMENT: bool = has_field(u32, regs) && is_byte(field_type(u32, regs));
+
+const POSITION: bool = has_field(i32, regs) && size_of(field_type(i32, regs)) == 1;
+
+// In a compile-time function called from an instance, whose type is a
+// `comptime` parameter, which the body of the function knows when it is
+// built: it is the evaluation that reports, with the call.
+comptime fn wide(comptime B: type) -> bool {
+    field_type(B, regs) == u32
+}
+
+comptime fn asks(comptime B: type) -> bool {
+    wide(B)
+}
+
+fn probed(comptime B: type) -> bool {
+    comptime { asks(B) }
+}
+
+fn probes() -> bool {
+    probed(u64)
+}
+
+// So where the query is a `comptime` argument, an evaluation of its own in
+// the instance of the compile-time function.
+comptime fn width(comptime B: type) -> usize {
+    size_of_type(field_type(B, regs))
+}
+
+comptime fn size_of_type(comptime T: type) -> usize {
+    size_of(T)
+}
+
+fn generic(comptime B: type) -> usize {
+    comptime { width(B) }
+}
+
+fn uses() -> usize {
+    generic(u16)
+}
+
+// In a type position, which is a body of its own that computes the type: in a
+// variable and in a parameter of an instance.
+fn variable(comptime B: type) {
+    let r: field_type(B, regs) = 0;
+}
+
+fn calls() {
+    variable(bool);
+}
+
+fn parameter(comptime B: type, r: field_type(B, regs)) {}
+
+fn passes() {
+    parameter(i8, 0);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

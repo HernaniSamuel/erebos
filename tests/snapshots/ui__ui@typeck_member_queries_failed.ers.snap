@@ -1,0 +1,132 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_member_queries_failed.ers
+---
+--- errors ---
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_member_queries_failed.ers:9:5]
+  8 │ fn Fails() -> type {
+  9 │     assert(false);
+    ·     ──────┬──────
+    ·           ╰── assertion failed
+ 10 │     u8
+ 11 │ }
+ 12 │ 
+ 13 │ const Broken: type = Fails();
+    ·       ───┬──         ───┬───
+    ·          │              ╰── called here
+    ·          ╰── while evaluating the constant `Broken`
+ 14 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_member_queries_failed.ers:17:32]
+ 16 │ 
+ 17 │ struct BadLength { a: [u8; 4 / ZERO], b: u8 }
+    ·                                ──┬─
+    ·                                  ╰── this divisor is zero
+ 18 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_member_queries_failed.ers:20:26]
+ 19 │ fn BadMade(comptime N: usize) -> type {
+ 20 │     struct { a: [u8; N / ZERO], b: u8 }
+    ·                          ──┬─
+    ·                            ╰── this divisor is zero
+ 21 │ }
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `BadMade(1)`, called at typeck_member_queries_failed.ers:27:30
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_member_queries_failed.ers:25:12]
+ 24 │ // type or length, declared or made, and of that field.
+ 25 │ comptime { assert(!has_field(BadField, a)); }
+    · ────┬───   ───────────────┬───────────────
+    ·     │                     ╰── assertion failed
+    ·     ╰── while evaluating this `comptime` block
+ 26 │ comptime { assert(!has_field(BadLength, a)); }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_member_queries_failed.ers:26:12]
+ 25 │ comptime { assert(!has_field(BadField, a)); }
+ 26 │ comptime { assert(!has_field(BadLength, a)); }
+    · ────┬───   ────────────────┬───────────────
+    ·     │                      ╰── assertion failed
+    ·     ╰── while evaluating this `comptime` block
+ 27 │ comptime { assert(!has_field(BadMade(1), a)); }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_member_queries_failed.ers:27:12]
+ 26 │ comptime { assert(!has_field(BadLength, a)); }
+ 27 │ comptime { assert(!has_field(BadMade(1), a)); }
+    · ────┬───   ────────────────┬────────────────
+    ·     │                      ╰── assertion failed
+    ·     ╰── while evaluating this `comptime` block
+ 28 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_member_queries_failed.ers:30:12]
+ 29 │ // And `field_type` of another of its fields has an answer.
+ 30 │ comptime { assert(field_type(BadField, b) != u8); }
+    · ────┬───   ──────────────────┬──────────────────
+    ·     │                        ╰── assertion failed
+    ·     ╰── while evaluating this `comptime` block
+ 31 │ comptime { assert(field_type(BadLength, b) != u8); }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_member_queries_failed.ers:31:12]
+ 30 │ comptime { assert(field_type(BadField, b) != u8); }
+ 31 │ comptime { assert(field_type(BadLength, b) != u8); }
+    · ────┬───   ───────────────────┬──────────────────
+    ·     │                         ╰── assertion failed
+    ·     ╰── while evaluating this `comptime` block
+ 32 │ comptime { assert(field_type(BadMade(2), b) != u8); }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_member_queries_failed.ers:32:12]
+ 31 │ comptime { assert(field_type(BadLength, b) != u8); }
+ 32 │ comptime { assert(field_type(BadMade(2), b) != u8); }
+    · ────┬───   ───────────────────┬───────────────────
+    ·     │                         ╰── assertion failed
+    ·     ╰── while evaluating this `comptime` block
+ 33 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_member_queries_failed.ers:40:39]
+ 39 │ comptime { assert(field_type(Broken, a) != u8); }
+ 40 │ comptime { assert(!has_field([u8; 4 / ZERO], a)); }
+    ·                                       ──┬─
+    ·                                         ╰── this divisor is zero
+ 41 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)

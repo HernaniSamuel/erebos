@@ -1456,6 +1456,20 @@ impl<'a> Checker<'a> {
                 }
                 self.fit(&format!("`{name}`"), Ty::Bool, dest);
             }
+            Rvalue::MemberQuery { query, ty, .. } => {
+                let name = query.name();
+                if let Some(found) = self.operand(ty)
+                    && found != Ty::Type
+                {
+                    self.violation("T5", format!("`{name}` takes a type, not `{found}`"));
+                }
+                let gives = if query.gives_type() {
+                    Ty::Type
+                } else {
+                    Ty::Bool
+                };
+                self.fit(&format!("`{name}`"), gives, dest);
+            }
             Rvalue::MakeType(form, operands) => {
                 let wanted = match form {
                     super::TypeForm::Made { .. } => 0,
@@ -2539,8 +2553,8 @@ mod tests {
     use super::*;
     use crate::mir::{
         AsmOperand, AsmOptions, AsmReg, BasicBlockData, DataId, DefaultHandler, EnumId, EnumRef,
-        Field, Handler, Layout, LocalDecl, PanicSite, PeripheralLayout, Ref, Register, Static,
-        StaticId, StructRef, TypeQuery, Variant, VectorTable,
+        Field, Handler, Layout, LocalDecl, MemberQuery, PanicSite, PeripheralLayout, Ref, Register,
+        Static, StaticId, StructRef, TypeQuery, Variant, VectorTable,
     };
     use crate::span::{SourceMap, Span};
 
@@ -2871,6 +2885,46 @@ mod tests {
             accepts(rules(&asking(19, Ty::Bool)));
             for (operand, dest) in [(BOOL, Ty::Bool), (U64, Ty::Bool), (19, u32_ty())] {
                 let body = asking(operand, dest);
+                breaks_only(&body, "T5");
+                let found = format!("{:?}", check_body(&body));
+                let name = format!("`{}`", query.name());
+                assert!(found.contains(&name), "{found}");
+            }
+        }
+    }
+
+    /// T5 of each query on a member of a type (ADR 0148): its operand is a
+    /// type, a constant too, as where the query has no answer, and its answer
+    /// a type or a `bool` as the query gives, and a violation names the query.
+    #[test]
+    fn t5_a_member_query_takes_a_type_and_gives_its_answer() {
+        for query in MemberQuery::ALL {
+            // `_18 = query(ty, regs)`, in a body marked `comptime`, whose
+            // `_11` is a `bool` and `_19` of type `type`.
+            let asking = |ty: Operand, dest: Ty| {
+                let mut body = typed();
+                body.comptime = true;
+                body.locals.push(decl(dest));
+                body.locals.push(decl(Ty::Type));
+                let asked = Rvalue::MemberQuery {
+                    query,
+                    ty,
+                    name: "regs",
+                    module: 0,
+                };
+                statement_of(&mut body, Statement::Assign(local(18), asked));
+                body
+            };
+            let (gives, other) = if query.gives_type() {
+                (Ty::Type, Ty::Bool)
+            } else {
+                (Ty::Bool, Ty::Type)
+            };
+            accepts(rules(&asking(copy(19), gives)));
+            let constant = Operand::Const(Const::Type(0, "u8"));
+            accepts(rules(&asking(constant, gives)));
+            for (ty, dest) in [(copy(BOOL), gives), (copy(19), other), (copy(19), u32_ty())] {
+                let body = asking(ty, dest);
                 breaks_only(&body, "T5");
                 let found = format!("{:?}", check_body(&body));
                 let name = format!("`{}`", query.name());

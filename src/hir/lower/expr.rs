@@ -8,7 +8,8 @@ use crate::hir::literal;
 use crate::hir::{
     Asm, AsmOperand, AsmOperandKind, AsmOption, AsmReg, AsmSym, BitStructId, Block, BuiltinEnum,
     Comptime, EnumId, Expr, ExprId, ExprKind, FnId, IntTy, Local, LocalId, MadeTypeId,
-    MadeTypeKind, ModuleId, NeverPosition, Stmt, StructId, Ty, TypeQuery, UnsizedPosition,
+    MadeTypeKind, MemberQuery, ModuleId, NeverPosition, Stmt, StructId, Ty, TypeQuery,
+    UnsizedPosition,
 };
 use crate::span::Span;
 use crate::syntax::ast;
@@ -860,6 +861,59 @@ impl Lowerer<'_> {
         }
     }
 
+    /// The call, written at `span`, of the built-in function that asks
+    /// `query` (ADR 0148). Its second argument is the name of the member,
+    /// read from the syntax tree and never resolved. A placeholder if the
+    /// call is not well formed, reported.
+    pub(super) fn member_query(
+        &mut self,
+        query: MemberQuery,
+        span: Span,
+        args: &[ast::Expr],
+    ) -> ExprKind {
+        let [ty, name] = args else {
+            // The others are read for their own errors, but not the one where
+            // the name goes, which names nothing here.
+            for (_, arg) in args.iter().enumerate().filter(|&(i, _)| i != 1) {
+                self.expr(arg);
+            }
+            let given = if args.len() == 1 { "was" } else { "were" };
+            self.diags.push(
+                Diagnostic::error(
+                    "ty::wrong-arg-count",
+                    format!(
+                        "`{}` takes 2 arguments, but {} {given} given",
+                        query.name(),
+                        args.len()
+                    ),
+                )
+                .label(span, "in this call")
+                .help(member_query_arguments_help(query)),
+            );
+            return ExprKind::Unit;
+        };
+        let ty = self.boxed(ty);
+        let Some(name) = member_name(name) else {
+            self.diags.push(
+                Diagnostic::error(
+                    "resolve::member-name",
+                    "the name of a member is written as one identifier",
+                )
+                .label(name.span, "not a name")
+                .help(format!(
+                    "write the name as it is declared, as in `{}(T, read)`: it is not resolved, and no path, string or constant gives it (ADR 0148)",
+                    query.name()
+                )),
+            );
+            return ExprKind::Unit;
+        };
+        ExprKind::MemberQuery {
+            query,
+            ty,
+            name: name.name.clone(),
+        }
+    }
+
     /// The call `compile_error(arg)` (ADR 0144): its message is read here
     /// from `arg`, if that is a borrowed byte string literal.
     fn compile_error(&mut self, arg: &ast::Expr) -> ExprKind {
@@ -1012,6 +1066,13 @@ impl Lowerer<'_> {
                     (None, None) if name.name == "end" => ExprKind::End(first),
                     (None, None) => ExprKind::Len(first),
                 }
+            }
+            // Built in too (ADR 0148).
+            ast::ExprKind::Call(path, args)
+                if let Some(query) =
+                    plain_name(path).and_then(|name| MemberQuery::from_name(&name.name)) =>
+            {
+                self.member_query(query, expr.span, args)
             }
             // Built in too (ADR 0144).
             ast::ExprKind::Call(path, args)
@@ -1521,6 +1582,32 @@ fn query_arguments_help(query: TypeQuery) -> &'static str {
             "`is_struct(t)` takes one type and says whether it is a struct, other than a bit-field struct (ADR 0145)"
         }
         TypeQuery::Enum => "`is_enum(t)` takes one type and says whether it is an enum (ADR 0145)",
+    }
+}
+
+/// The help of a call of the query `query` on a member with another number
+/// of arguments (ADR 0148).
+fn member_query_arguments_help(query: MemberQuery) -> &'static str {
+    match query {
+        MemberQuery::HasField => {
+            "`has_field(t, name)` takes a type and a name, and says whether the type is a struct with a field of that name visible here (ADR 0148)"
+        }
+        MemberQuery::FieldType => {
+            "`field_type(t, name)` takes a type and a name, and gives the type of that field of the type (ADR 0148)"
+        }
+    }
+}
+
+/// The identifier that `arg` is, if it is one name written alone, as the
+/// field of `offset_of` is (ADR 0148): not a longer path, and not in
+/// parentheses, which widen the span past the path's.
+fn member_name(arg: &ast::Expr) -> Option<&ast::Ident> {
+    match &arg.kind {
+        // `self`, `Self`, `crate` and `super` are keywords, no identifiers.
+        ast::ExprKind::Name(path) if arg.span == path.span => path
+            .as_single()
+            .filter(|name| !matches!(name.name.as_str(), "self" | "Self" | "crate" | "super")),
+        _ => None,
     }
 }
 

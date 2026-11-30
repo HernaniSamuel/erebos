@@ -1,0 +1,249 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/mir_member_queries.ers
+---
+--- mir ---
+struct Uart { 0 regs: u32 at 0 } // size 4, align 4
+struct Led { 0 on: bool at 0 } // size 1, align 1
+
+comptime fn asked(Uart)() -> bool {
+    let _0: bool;
+    let _1: bool; // known
+    let _2: type; // known_type
+    let _3: type; // t
+    let _4: bool; // found
+    let _5: type; // found_type
+    let _6: bool;
+    let _7: type;
+    let _8: bool;
+    let _9: bool;
+    let _10: bool;
+
+    bb0: {
+        _1 = const true;
+        _2 = const type u32;
+        _3 = const type Uart;
+        _6 = has_field(copy _3, regs);
+        _4 = copy _6;
+        _7 = field_type(copy _3, regs);
+        _5 = copy _7;
+        if copy _1 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _8 = copy _4;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _8 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        if copy _8 -> [true: bb4, false: bb5];
+    }
+
+    bb4: {
+        _10 = Eq(copy _2, copy _5);
+        _9 = copy _10;
+        goto -> bb6;
+    }
+
+    bb5: {
+        _9 = const false;
+        goto -> bb6;
+    }
+
+    bb6: {
+        _0 = copy _9;
+        return;
+    }
+}
+
+comptime fn is_serial(Led)() -> bool {
+    let _0: bool;
+    let _1: bool;
+    let _2: type;
+    let _3: type;
+    let _4: bool;
+
+    bb0: {
+        if const false -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = field_type(const type Led, regs);
+        _3 = copy _2;
+        _4 = Eq(copy _3, const type u32);
+        _1 = copy _4;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn is_serial(Uart)() -> bool {
+    let _0: bool;
+    let _1: bool;
+    let _2: bool;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = Eq(const type u32, const type u32);
+        _1 = copy _2;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+comptime fn SERIAL() -> bool {
+    let _0: bool;
+    let _1: bool;
+    let _2: bool;
+    let _3: bool;
+
+    bb0: {
+        _1 = call is_serial(Uart)();
+        if copy _1 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _3 = call asked(Uart)();
+        _2 = copy _3;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _2 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _2;
+        return;
+    }
+}
+
+comptime fn NOT_SERIAL() -> bool {
+    let _0: bool;
+    let _1: bool;
+
+    bb0: {
+        _1 = call is_serial(Led)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn GUARDED() -> bool {
+    let _0: bool;
+    let _1: bool;
+    let _2: type;
+    let _3: type;
+    let _4: bool;
+
+    bb0: {
+        if const false -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = field_type(const type Led, regs);
+        _3 = copy _2;
+        _4 = Eq(copy _3, const type u32);
+        _1 = copy _4;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: bool;
+    let _2: bool;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _1 = Not(const false);
+        if copy _1 -> [true: bb3, false: bb4];
+    }
+
+    bb2: {
+        panic(assertion failed);
+    }
+
+    bb3: {
+        _2 = Not(const false);
+        if copy _2 -> [true: bb5, false: bb6];
+    }
+
+    bb4: {
+        panic(assertion failed);
+    }
+
+    bb5: {
+        return;
+    }
+
+    bb6: {
+        panic(assertion failed);
+    }
+}

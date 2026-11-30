@@ -25,7 +25,7 @@ use std::sync::OnceLock;
 pub use crate::int::IntTy;
 pub use crate::layout::{Layout, PeripheralLayout};
 pub use crate::memory::{MemoryMap, Region};
-pub use crate::ops::{BinOp, TypeQuery, UnOp};
+pub use crate::ops::{BinOp, MemberQuery, TypeQuery, UnOp};
 use crate::span::Span;
 use crate::target;
 
@@ -602,6 +602,7 @@ impl Body {
                         Rvalue::Use(operand)
                         | Rvalue::Unary(_, operand)
                         | Rvalue::TypeQuery(_, operand)
+                        | Rvalue::MemberQuery { ty: operand, .. }
                         | Rvalue::Cast(operand, _) => f(operand),
                         Rvalue::Binary(_, lhs, rhs) => {
                             f(lhs);
@@ -1583,6 +1584,7 @@ impl Statement {
                 Rvalue::Use(operand)
                 | Rvalue::Unary(_, operand)
                 | Rvalue::TypeQuery(_, operand)
+                | Rvalue::MemberQuery { ty: operand, .. }
                 | Rvalue::Cast(operand, _) => f(operand),
                 Rvalue::Binary(_, lhs, rhs) => {
                     f(lhs);
@@ -1855,6 +1857,19 @@ pub enum Rvalue {
     /// names, a `bool` (ADR 0131, 0145): only in a body marked `comptime`
     /// (rule Y1), where the operand is not a constant already.
     TypeQuery(TypeQuery, Operand),
+    /// What the query answers for the member `name` of the type that `ty`,
+    /// of type `type`, names: a `bool`, or a value of type `type` (ADR
+    /// 0148). Only in a body marked `comptime`, where the answer is not a
+    /// constant already: the operand is a constant only where the query has
+    /// no answer, which is then an error if an evaluation runs it. `module`
+    /// is the number of the module the call is written in, which says what
+    /// it sees.
+    MemberQuery {
+        query: MemberQuery,
+        ty: Operand,
+        name: &'static str,
+        module: u32,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2057,6 +2072,10 @@ impl fmt::Display for Rvalue {
             Rvalue::SliceAddress(place) => write!(f, "address({place})"),
             Rvalue::SliceLen(place) => write!(f, "len({place})"),
             Rvalue::TypeQuery(query, operand) => write!(f, "{}({operand})", query.name()),
+            // The module is not shown: it is that of the body (ADR 0148).
+            Rvalue::MemberQuery {
+                query, ty, name, ..
+            } => write!(f, "{}({ty}, {name})", query.name()),
             Rvalue::MakeType(form, operands) => {
                 let operands: Vec<String> = operands.iter().map(Operand::to_string).collect();
                 let form = match form {

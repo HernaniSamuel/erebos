@@ -1,6 +1,6 @@
-//! Operators, and the built-in queries on types. Shared vocabulary for every
-//! layer, like integer types: the meaning of `+` does not change between AST,
-//! HIR and MIR.
+//! Operators, and the built-in queries on types and their members. Shared
+//! vocabulary for every layer, like integer types: the meaning of `+` does not
+//! change between AST, HIR and MIR.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UnOp {
@@ -81,6 +81,45 @@ impl TypeQuery {
         TypeQuery::ALL
             .into_iter()
             .find(|query| query.name() == name)
+    }
+}
+
+/// A built-in query on a member of a type, `has_field(t, name)` or another
+/// (ADR 0148): one form in HIR and one operation in MIR, with the query and
+/// the name as parts of each.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MemberQuery {
+    HasField,
+    FieldType,
+}
+
+impl MemberQuery {
+    /// Every query, each once.
+    pub const ALL: [MemberQuery; 2] = [MemberQuery::HasField, MemberQuery::FieldType];
+
+    /// The built-in function that asks it, as source, dumps and diagnostics
+    /// write it.
+    pub fn name(self) -> &'static str {
+        match self {
+            MemberQuery::HasField => "has_field",
+            MemberQuery::FieldType => "field_type",
+        }
+    }
+
+    /// The query that the built-in function `name` asks, if it asks one.
+    pub fn from_name(name: &str) -> Option<MemberQuery> {
+        MemberQuery::ALL
+            .into_iter()
+            .find(|query| query.name() == name)
+    }
+
+    /// Whether its answer is a type, and may then be written where a type
+    /// is; every other answers with a `bool`.
+    pub fn gives_type(self) -> bool {
+        match self {
+            MemberQuery::HasField => false,
+            MemberQuery::FieldType => true,
+        }
     }
 }
 

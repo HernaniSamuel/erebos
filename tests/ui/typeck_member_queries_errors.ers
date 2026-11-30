@@ -1,0 +1,47 @@
+// emit: typeck
+// Where a query on the fields of a type may be written, and what it takes (ADR
+// 0148). In a body compiled for the target it is where something is required
+// at compile time, or `ty::type-at-run-time`, which names the query.
+struct Uart { regs: u32 }
+
+fn has() -> bool { has_field(Uart, regs) }
+
+fn stated() {
+    field_type(Uart, regs);
+}
+
+fn kept() {
+    let t: type = field_type(Uart, regs);
+}
+
+fn compared() -> bool { field_type(Uart, regs) == u32 }
+
+// So in an instance, and in the condition of an ordinary `if`, which
+// `if (comptime c)` is: its operand is a place required at compile time.
+fn generic(comptime T: type) -> bool { has_field(T, regs) }
+
+fn uses() -> bool { generic(Uart) }
+
+fn ordinary() {
+    if has_field(Uart, regs) {}
+    if (comptime has_field(Uart, regs)) {}
+}
+
+// The first argument is a type.
+fn not_a_type() {
+    comptime { has_field(5, regs); };
+    comptime { has_field(true, regs); };
+    comptime { field_type(b"abc", regs); };
+}
+
+// And the answer is what the query gives.
+fn not_a_bool() {
+    let x: u8 = comptime { has_field(Uart, regs) };
+}
+
+const NOT_A_NUMBER: u32 = field_type(Uart, regs);
+
+const NOT_A_TYPE: type = has_field(Uart, regs);
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

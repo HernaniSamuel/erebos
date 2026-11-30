@@ -505,6 +505,8 @@ fn expr_label(q: &Queries, instance: InstanceId, f: &Fn, expr: &Expr) -> String 
         ExprKind::Len(_) => "len".to_owned(),
         ExprKind::End(_) => "end".to_owned(),
         ExprKind::TypeQuery(query, _) => query.name().to_owned(),
+        // With the name it asks about, as written (ADR 0148).
+        ExprKind::MemberQuery { query, name, .. } => format!("{} {name}", query.name()),
         ExprKind::Slice(..) => "slice".to_owned(),
         ExprKind::CompileError { .. } => "compile_error".to_owned(),
         ExprKind::Loop(_) => "loop".to_owned(),

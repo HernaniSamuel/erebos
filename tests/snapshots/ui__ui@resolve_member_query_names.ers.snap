@@ -1,0 +1,73 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/resolve_member_query_names.ers
+---
+--- errors ---
+resolve::reserved-name
+
+  × `has_field` is a reserved name
+   ╭─[resolve_member_query_names.ers:5:4]
+ 4 │ // struct, a module or a `use`.
+ 5 │ fn has_field(t: type) -> bool { true }
+   ·    ────┬────
+   ·        ╰── a built-in function has this name
+ 6 │ 
+   ╰────
+  help: `has_field(t, name)` is built in (ADR 0148)
+resolve::reserved-name
+
+  × `field_type` is a reserved name
+   ╭─[resolve_member_query_names.ers:7:7]
+ 6 │ 
+ 7 │ const field_type: type = u8;
+   ·       ─────┬────
+   ·            ╰── a built-in function has this name
+ 8 │ 
+   ╰────
+  help: `field_type(t, name)` is built in (ADR 0148)
+resolve::reserved-name
+
+  × `has_field` is a reserved name
+    ╭─[resolve_member_query_names.ers:12:16]
+ 11 │ mod outer {
+ 12 │     pub struct has_field { a: u8 }
+    ·                ────┬────
+    ·                    ╰── a built-in function has this name
+ 13 │ 
+    ╰────
+  help: `has_field(t, name)` is built in (ADR 0148)
+resolve::reserved-name
+
+  × `field_type` is a reserved name
+    ╭─[resolve_member_query_names.ers:14:13]
+ 13 │ 
+ 14 │     pub mod field_type {}
+    ·             ─────┬────
+    ·                  ╰── a built-in function has this name
+ 15 │ }
+    ╰────
+  help: `field_type(t, name)` is built in (ADR 0148)
+resolve::reserved-name
+
+  × `has_field` is a reserved name
+    ╭─[resolve_member_query_names.ers:22:32]
+ 21 │ mod aliases {
+ 22 │     use crate::inner::Thing as has_field;
+    ·                                ────┬────
+    ·                                    ╰── a built-in function has this name
+ 23 │     use crate::inner::Thing as field_type;
+    ╰────
+  help: `has_field(t, name)` is built in (ADR 0148)
+resolve::reserved-name
+
+  × `field_type` is a reserved name
+    ╭─[resolve_member_query_names.ers:23:32]
+ 22 │     use crate::inner::Thing as has_field;
+ 23 │     use crate::inner::Thing as field_type;
+    ·                                ─────┬────
+    ·                                     ╰── a built-in function has this name
+ 24 │ }
+    ╰────
+  help: `field_type(t, name)` is built in (ADR 0148)

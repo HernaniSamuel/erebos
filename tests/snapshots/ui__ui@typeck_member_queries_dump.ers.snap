@@ -1,0 +1,41 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_member_queries_dump.ers
+---
+--- typeck ---
+struct Uart { regs: u32 at 0 } size 4, align 4
+fn describe(Uart)() -> u8
+    expr 0 if comptime true 253..354: u8
+    expr 1 comptime 256..313: bool
+    expr 2 logical && 265..313: bool
+    expr 3 has_field regs 265..283: bool
+    expr 4 comptime param T 275..276: type
+    expr 5 binary == 287..313: bool
+    expr 6 field_type regs 287..306: type
+    expr 7 comptime param T 298..299: type
+    expr 8 type u32 310..313: type
+    expr 9 int 1 324..325: u8
+fn describe(bool)() -> u8
+    expr 0 if comptime false 253..354: u8
+    expr 1 comptime 256..313: bool
+    expr 2 logical && 265..313: bool
+    expr 3 has_field regs 265..283: bool
+    expr 4 comptime param T 275..276: type
+    expr 5 binary == 287..313: bool
+    expr 6 field_type regs 287..306: type
+    expr 7 comptime param T 298..299: type
+    expr 8 type u32 310..313: type
+    expr 10 block 337..354: u8
+    expr 11 int 0 347..348: u8
+fn uses() -> u8
+    expr 12 binary + 380..411: u8
+    expr 13 call 380..394: u8
+    expr 14 type Uart 389..393: type
+    expr 15 call 397..411: u8
+    expr 16 type bool 406..410: type
+entry fn main() -> !
+    expr 17 loop 438..445: !
+panic fn on_panic() -> !
+    expr 18 loop 475..482: !

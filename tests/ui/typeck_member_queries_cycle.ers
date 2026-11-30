@@ -1,0 +1,37 @@
+// emit: typeck
+// `field_type` needs the type of a field, so in the members of a type, asking
+// one of the type itself is a `ty::cycle`, as any member that needs the
+// members it is part of (ADR 0129, 0148). `has_field` of the type itself is
+// none (`typeck_member_queries`).
+
+// A made type, by `Self`.
+fn Selfish() -> type {
+    struct { a: u8, b: field_type(Self, a) }
+}
+
+// By the call that makes it, in a length.
+fn Named() -> type {
+    struct { data: [u8; size_of(field_type(Named(), later))], later: u8 }
+}
+
+// A declared struct, whose field asks for its own type, and two that ask for
+// each other's.
+struct Direct { a: field_type(Direct, a) }
+
+struct One { a: field_type(Other, b) }
+
+struct Other { b: field_type(One, a) }
+
+// The answer for a type that is known when MIR is built is found then, so the
+// cycle is told in a right operand that no evaluation would run too, as one of
+// `size_of` is.
+struct Unrun { a: u8, b: [u8; if false && field_type(Unrun, b) == u8 { 1 } else { 2 }] }
+
+comptime { assert(size_of(Selfish()) == 2); }
+
+comptime { assert(size_of(Named()) == 2); }
+
+comptime { assert(size_of(Direct) == 1); }
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

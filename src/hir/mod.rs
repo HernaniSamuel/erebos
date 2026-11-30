@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 pub use crate::int::IntTy;
-pub use crate::ops::{BinOp, LogicalOp, TypeQuery, UnOp};
+pub use crate::ops::{BinOp, LogicalOp, MemberQuery, TypeQuery, UnOp};
 use crate::span::Span;
 pub use crate::syntax::ast::{
     AccessMode, AsmOption, AsmOptionKind, ReadEffect, ReceiverKind, StrLit, WriteAction,
@@ -497,7 +497,14 @@ impl Hir {
     /// would be, a `pub` one wherever the struct is reachable (ADR 0050).
     /// The definition comes from `Queries::struct_def`.
     pub fn field_visible(&self, def: &StructDef, index: usize, module: ModuleId) -> bool {
-        match def.fields[index].vis {
+        self.field_visible_as(def, def.fields[index].vis, module)
+    }
+
+    /// `field_visible` for a field of `def` written with `vis`: what is
+    /// asked of a made struct whose members are not computed, whose names and
+    /// visibilities are those of its expression (ADR 0148).
+    pub fn field_visible_as(&self, def: &StructDef, vis: Visibility, module: ModuleId) -> bool {
+        match vis {
             Visibility::Private => is_within(&self.modules, module, def.module),
             Visibility::Pub => def.reachable_from(module),
         }
@@ -1946,6 +1953,15 @@ pub enum ExprKind {
     /// (ADR 0145), built in: what the query answers for the type `t`, a
     /// `bool` known at compile time.
     TypeQuery(TypeQuery, Box<Expr>),
+    /// `has_field(t, name)` or another query on a member of the type `t`
+    /// (ADR 0148), built in: known at compile time. `name` is the identifier
+    /// as written, which is not resolved: only the type says what it names,
+    /// as seen from the module of the function whose body this is.
+    MemberQuery {
+        query: MemberQuery,
+        ty: Box<Expr>,
+        name: String,
+    },
     /// `slice(p, n)`, built in (ADR 0031): a slice of `n` elements from `p`.
     Slice(Box<Expr>, Box<Expr>),
     /// `compile_error(msg)`, built in (ADR 0144): checking it is an error,
@@ -2391,6 +2407,7 @@ impl Expr {
             | ExprKind::Len(e)
             | ExprKind::End(e)
             | ExprKind::TypeQuery(_, e)
+            | ExprKind::MemberQuery { ty: e, .. }
             | ExprKind::Comptime(e)
             | ExprKind::PtrTy { pointee: e, .. }
             | ExprKind::Try(e, _) => e.walk_checked(taken, f),

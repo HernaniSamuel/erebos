@@ -1,0 +1,326 @@
+// emit: mir
+// `has_field` and `field_type` asked of each kind of type (ADR 0148). An
+// answer that is wrong fails its assertion, so the program is accepted only if
+// every one is right.
+struct Uart { pub regs: [u32; 4], count: u8 }
+
+#[packed]
+struct Wire { pub tag: u8, pub word: u32 }
+
+struct Empty {}
+
+struct Flags: u8 { pub ready: bool at 0 }
+
+enum Color: u8 { Red = 0, Green = 1 }
+
+enum Shape: u8 { Dot(u32) = 0, Blank = 1 }
+
+peripheral Channel {
+    read write data: u32 at 0,
+}
+
+fn Cell(comptime T: type) -> type {
+    struct { pub value: T, pub next: *const Self, bytes: [u8; size_of(T)] }
+}
+
+// A function of a type is no field of it.
+impl Uart {
+    fn size() -> usize { 4 }
+}
+
+// A private field is visible in its module and those inside it (ADR 0050),
+// and a made struct's are judged from the module of its function.
+mod device {
+    pub struct Timer { pub ticks: u32, secret: u16 }
+
+    // A function of a made type sees from the module of its maker, whoever
+    // calls it.
+    pub fn Boxed(comptime T: type) -> type {
+        struct {
+            pub open: T,
+            hidden: T,
+
+            pub comptime fn sees() -> bool {
+                has_field(Self, hidden) && has_field(Timer, secret)
+            }
+        }
+    }
+
+    pub const HERE: bool = has_field(Timer, secret) && field_type(Timer, secret) == u16;
+
+    pub const BOXED_HERE: bool = has_field(Boxed(u8), hidden)
+        && field_type(Boxed(i8), hidden) == i8;
+
+    pub mod nested {
+        pub const WITHIN: bool = has_field(super::Timer, secret)
+            && has_field(super::Boxed(u8), hidden);
+    }
+}
+
+comptime {
+    assert(has_field(device::Timer, ticks) && field_type(device::Timer, ticks) == u32);
+    assert(!has_field(device::Timer, secret));
+    assert(has_field(device::Boxed(u8), open));
+    assert(!has_field(device::Boxed(u8), hidden));
+    assert(device::HERE && device::BOXED_HERE && device::nested::WITHIN);
+    assert(device::Boxed(u8)::sees());
+}
+
+// A declared struct, a `#[packed]` one and one of `core`.
+comptime {
+    assert(has_field(Uart, regs) && has_field(Uart, count));
+    assert(field_type(Uart, regs) == [u32; 4] && field_type(Uart, count) == u8);
+    assert(!has_field(Uart, size) && !has_field(Uart, data));
+    assert(!has_field(Empty, regs));
+    assert(field_type(Wire, tag) == u8 && field_type(Wire, word) == u32);
+    assert(has_field(core::PanicInfo, line));
+    assert(field_type(core::PanicInfo, line) == u32);
+    assert(field_type(core::PanicInfo, file) == *const [u8]);
+    assert(field_type(core::PanicInfo, reason) == core::PanicReason);
+}
+
+// A made struct: the types its members computed in the instance.
+comptime {
+    assert(has_field(Cell(u32), value) && has_field(Cell(u32), bytes));
+    assert(field_type(Cell(u32), value) == u32);
+    assert(field_type(Cell(bool), value) == bool);
+    assert(field_type(Cell(u32), next) == *const Cell(u32));
+    assert(field_type(Cell(u16), bytes) == [u8; 2]);
+    assert(field_type(Cell(Cell(u8)), value) == Cell(u8));
+    assert(field_type(field_type(Cell(Cell(u8)), value), value) == u8);
+    assert(!has_field(Cell(u32), other));
+}
+
+// A bit-field struct, a peripheral type, enums, an integer, `type` and the
+// other kinds of type have no field of a struct.
+comptime {
+    assert(!has_field(Flags, ready));
+    assert(!has_field(Channel, data));
+    assert(!has_field(Color, Red));
+    assert(!has_field(Shape, Dot));
+    assert(!has_field(Option(u8), value));
+    assert(!has_field(u32, value));
+    assert(!has_field(type, value));
+    assert(!has_field(bool, value) && !has_field((), value) && !has_field(!, value));
+    assert(!has_field(*const Uart, regs));
+    assert(!has_field(&Uart, regs));
+    assert(!has_field([Uart; 2], regs));
+    assert(!has_field([u8], regs));
+}
+
+// Through an alias, an alias of an alias, a computed type and a `comptime`
+// parameter, whose type may be written with an alias of `type`.
+const Serial: type = Uart;
+const Again: type = Serial;
+const Kind: type = type;
+
+fn Pick(comptime B: bool) -> type {
+    if B { Wire } else { Empty }
+}
+
+fn counted(comptime T: Kind) -> bool {
+    comptime { has_field(T, count) }
+}
+
+comptime {
+    assert(has_field(Again, regs) && field_type(Serial, count) == u8);
+    assert(has_field(Pick(true), word) && !has_field(Pick(false), word));
+    assert(counted(Again) && !counted(Wire));
+}
+
+// The name is not resolved: a variable, a constant and an item of that name
+// change nothing, nor does a variable or a function of a type named as a
+// query is, whose call is the built-in.
+const regs: u8 = 0;
+
+struct count { a: u8 }
+
+struct Own { a: u8 }
+
+impl Own {
+    fn has_field() -> bool { false }
+    fn field_type(self) -> u8 { self.a }
+}
+
+comptime {
+    let tag: u32 = 3;
+    let word: type = bool;
+    assert(has_field(Uart, regs) && has_field(Uart, count));
+    assert(has_field(Wire, tag) && field_type(Wire, word) == u32);
+    assert(!has_field(Uart, word) && !has_field(Uart, tag));
+}
+
+comptime {
+    let has_field: bool = has_field(Own, a);
+    let field_type: type = field_type(Own, a);
+    assert(has_field && field_type == u8);
+    assert(has_field(Own, a) && field_type(Own, a) == field_type);
+    assert(!Own::has_field());
+}
+
+// A query that gives a type is written where a type is, in a constant, a
+// parameter, a variable of code compiled for the target, a type argument, a
+// pointer, a path and a field of a struct, declared or made.
+const FIRST: field_type(Uart, count) = 7;
+
+struct Mirror {
+    a: field_type(Uart, regs),
+    b: Option(field_type(Wire, tag)),
+    c: *const field_type(Uart, count),
+}
+
+fn Copied(comptime T: type) -> type {
+    struct { old: field_type(T, count) }
+}
+
+fn typed(comptime T: type, r: field_type(T, regs)) -> field_type(T, count) {
+    let first: field_type(T, regs) = r;
+    let last: u32 = first[3];
+    (last as field_type(T, count)) + comptime FIRST
+}
+
+fn uses() -> u8 {
+    typed(Uart, [1, 2, 3, 4])
+}
+
+impl Wire {
+    fn new() -> u8 { 1 }
+}
+
+struct Wrapped { inner: Wire }
+
+const NEW: u8 = field_type(Wrapped, inner)::new();
+
+fn through_path() -> u8 {
+    field_type(Wrapped, inner)::new()
+}
+
+comptime {
+    assert(NEW == 1);
+    assert(field_type(Mirror, a) == [u32; 4]);
+    assert(field_type(Mirror, b) == Option(u8));
+    assert(field_type(Mirror, c) == *const u8);
+    assert(field_type(Copied(Uart), old) == u8);
+    assert(size_of(field_type(Uart, regs)) == 16);
+}
+
+// A guard: `&&` does not evaluate its right operand after a false one, so a
+// `field_type` of a field that is not there is no error, in a compile-time
+// function whose type is a `comptime` parameter, which its body knows when it
+// is built, in a constant and in a `comptime` block of an instance.
+comptime fn is_serial(comptime B: type) -> bool {
+    has_field(B, regs) && field_type(B, regs) == [u32; 4]
+}
+
+fn serial(comptime B: type) -> bool {
+    comptime { has_field(B, regs) && field_type(B, regs) == [u32; 4] }
+}
+
+fn Chosen(comptime B: type) -> type {
+    if has_field(B, count) { field_type(B, count) } else { B }
+}
+
+const GUARDED: bool = has_field(u8, regs) && field_type(u8, regs) == u8;
+
+comptime {
+    assert(is_serial(Uart));
+    assert(!is_serial(Wire) && !is_serial(u8) && !is_serial(Flags));
+    assert(!is_serial(Cell(u8)));
+    assert(!GUARDED);
+    assert(Chosen(Uart) == u8 && Chosen(Wire) == Wire);
+}
+
+fn instances() -> bool {
+    serial(Uart) && !serial(Wire) && !serial(bool)
+}
+
+// A `field_type` in a type position or in a `comptime` argument is an
+// evaluation of its own, which a `&&` before it does not guard
+// (`eval_member_query`). An `if comptime` does: nothing of the branch it does
+// not take is evaluated (ADR 0143).
+comptime fn width_of_regs(comptime B: type) -> usize {
+    if comptime has_field(B, regs) { size_of(field_type(B, regs)) } else { 0 }
+}
+
+fn read_regs(comptime B: type) -> u32 {
+    if comptime has_field(B, count) {
+        let found: field_type(B, count) = 0;
+        found as u32
+    } else {
+        0
+    }
+}
+
+comptime fn is_byte(comptime T: type) -> bool {
+    T == u8
+}
+
+comptime fn count_is_byte(comptime B: type) -> bool {
+    if comptime has_field(B, count) { is_byte(field_type(B, count)) } else { false }
+}
+
+comptime {
+    assert(width_of_regs(Uart) == 16 && width_of_regs(u8) == 0);
+    assert(count_is_byte(Uart) && !count_is_byte(Wire));
+}
+
+fn reads() -> u32 {
+    read_regs(Uart) + read_regs(Wire)
+}
+
+// Asked of a variable, which the evaluator answers.
+comptime {
+    let mut t: type = Uart;
+    assert(has_field(t, count) && field_type(t, count) == u8);
+    t = Wire;
+    assert(!has_field(t, count) && field_type(t, tag) == u8);
+    t = Cell(i16);
+    assert(has_field(t, value) && field_type(t, value) == i16);
+    t = u8;
+    assert(!has_field(t, value));
+}
+
+// `has_field` reads names only, so no members are computed for it, and the
+// members of a made type may ask it of the type itself, with no cycle: a
+// length, a `#[copy]` condition, a type and the length of a variant's value,
+// with `Self`, by the call that makes the type, of a field that is the one
+// being computed and of one that comes after. A declared struct may too.
+fn Node() -> type {
+    #[copy(has_field(Self, data))]
+    struct {
+        next: *const Self,
+        data: [u8; if has_field(Self, data) && !has_field(Self, none) { 2 } else { 1 }],
+        last: Wide(has_field(Node(), later)),
+        later: u8,
+    }
+}
+
+fn Wide(comptime B: bool) -> type {
+    if B { u16 } else { u8 }
+}
+
+fn Listed() -> type {
+    enum: u8 { A([u8; if has_field(Self, A) { 3 } else { 1 }]) = 0 }
+}
+
+struct Looks {
+    data: [u8; if has_field(Looks, data) { 4 } else { 1 }],
+    other: Wide(has_field(Looks, data)),
+}
+
+// And `field_type` of another field of a declared struct is no cycle.
+struct Twice {
+    a: field_type(Twice, b),
+    b: u16,
+}
+
+comptime {
+    assert(size_of(Node()) == 12);
+    assert(field_type(Node(), last) == u16);
+    assert(size_of(Listed()) == 2);
+    assert(size_of(Looks) == 6);
+    assert(field_type(Twice, a) == u16);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

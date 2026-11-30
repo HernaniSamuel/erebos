@@ -461,6 +461,12 @@ fn injected_f(comptime injected_n: usize) {}"
         "struct llvm { a: u8 }\nimpl llvm {\n    fn injected_f() {}\n}"
     ),
     s!(
+        "resolve::member-name",
+        Hir,
+        Items,
+        "const INJ_C: bool = has_field(u8, crate::injected_f);"
+    ),
+    s!(
         "resolve::impl-type",
         Hir,
         Items,
@@ -1386,6 +1392,12 @@ fn injected_odd(injected_n: u32) -> bool {
         Mir,
         Statements,
         "let injected_a: u32 = comptime {\n    assert(false);\n    1\n};"
+    ),
+    s!(
+        "eval::member-query",
+        Mir,
+        Items,
+        "const INJ_C: bool = field_type(u8, injected_f) == u8;"
     ),
     s!(
         "eval::panic",

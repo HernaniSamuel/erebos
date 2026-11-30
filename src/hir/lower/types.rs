@@ -2,9 +2,9 @@
 
 use crate::diag::Diagnostic;
 use crate::hir::{
-    self, BuiltinEnum, Comptime, ComputedUse, ExprKind, IntTy, NeverInMemory, NeverPosition,
-    PeripheralByValue, ReferencePosition, ReferenceType, Ty, TypeInMemory, UnsizedPosition,
-    UnsizedType, VolatilePeripheral,
+    self, BuiltinEnum, Comptime, ComputedUse, ExprKind, IntTy, MemberQuery, NeverInMemory,
+    NeverPosition, PeripheralByValue, ReferencePosition, ReferenceType, Ty, TypeInMemory,
+    UnsizedPosition, UnsizedType, VolatilePeripheral,
 };
 use crate::span::Span;
 use crate::syntax::ast;
@@ -546,6 +546,18 @@ impl Lowerer<'_> {
         if let Some(builtin) = plain_name(path).and_then(|name| BuiltinEnum::from_name(&name.name))
         {
             return Ok(builtin);
+        }
+        // A query that gives a type, as `field_type(T, regs)` (ADR 0148),
+        // is built in whatever else has the name.
+        if let Some(query) = plain_name(path)
+            .and_then(|name| MemberQuery::from_name(&name.name))
+            .filter(|query| query.gives_type())
+        {
+            let body = self.computed_body(span, "type", Ty::Type, Comptime::Type, |this| {
+                let kind = this.member_query(query, span, args);
+                this.new_expr(kind, span)
+            });
+            return Err(Ty::Computed(body));
         }
         if let Some(ty) = self.type_value_call(span, path, args) {
             return Err(ty);

@@ -6,10 +6,10 @@ use crate::diag::{Diagnostic, Diagnostics};
 use crate::hir::{
     self, BitStructDef, BitStructId, BitStructTy, BuiltinEnum, ComptimeBranch, ComputedUse,
     ConstId, CoreStart, EnumDef, EnumId, EnumTy, ExprId, ExprKind, FileDef, Fn, FnId, FnKind, Hir,
-    IntTy, Local, LocalId, MadeTypeDef, ModuleDef, ModuleId, NeverInMemory, PeripheralByValue,
-    PeripheralId, PeripheralTy, PeripheralTypeDef, PeripheralTypeId, ReferenceType, StaticDef,
-    StaticId, StructDef, StructId, StructTy, Ty, TypeInMemory, TypeQuery, UnsizedType, Visibility,
-    VolatilePeripheral,
+    IntTy, Local, LocalId, MadeTypeDef, MemberQuery, ModuleDef, ModuleId, NeverInMemory,
+    PeripheralByValue, PeripheralId, PeripheralTy, PeripheralTypeDef, PeripheralTypeId,
+    ReferenceType, StaticDef, StaticId, StructDef, StructId, StructTy, Ty, TypeInMemory, TypeQuery,
+    UnsizedType, Visibility, VolatilePeripheral,
 };
 use crate::span::Span;
 use crate::syntax::ast;
@@ -1549,7 +1549,17 @@ fn builtin_fn(name: &str) -> Option<&'static str> {
         "slice" => Some("`slice(p, n)` is built in (ADR 0031)"),
         "end" => Some("`end(e)` is built in (ADR 0102)"),
         "compile_error" => Some("`compile_error(msg)` is built in (ADR 0144)"),
-        _ => TypeQuery::from_name(name).map(query_is_built_in),
+        _ => TypeQuery::from_name(name)
+            .map(query_is_built_in)
+            .or_else(|| MemberQuery::from_name(name).map(member_query_is_built_in)),
+    }
+}
+
+/// The help of `builtin_fn` for the function that asks `query` of a member.
+fn member_query_is_built_in(query: MemberQuery) -> &'static str {
+    match query {
+        MemberQuery::HasField => "`has_field(t, name)` is built in (ADR 0148)",
+        MemberQuery::FieldType => "`field_type(t, name)` is built in (ADR 0148)",
     }
 }
 

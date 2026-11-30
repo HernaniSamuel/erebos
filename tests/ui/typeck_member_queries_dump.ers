@@ -1,0 +1,20 @@
+// emit: typeck
+// A query on the fields of a type in `--emit=typeck` (ADR 0148): each is
+// named as it is written, with the name it asks about, and its type
+// argument is below it.
+struct Uart { regs: u32 }
+
+fn describe(comptime T: type) -> u8 {
+    if comptime has_field(T, regs) && field_type(T, regs) == u32 {
+        1
+    } else {
+        0
+    }
+}
+
+fn uses() -> u8 {
+    describe(Uart) + describe(bool)
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

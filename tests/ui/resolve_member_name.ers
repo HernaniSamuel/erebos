@@ -1,0 +1,71 @@
+// emit: hir
+// The name of a member is one identifier, written as such (ADR 0148): any
+// other argument in its place is `resolve::member-name`, at the argument,
+// which is not resolved. Another number of arguments is
+// `ty::wrong-arg-count`.
+struct Uart { regs: u32 }
+
+mod names {
+    pub const regs: u8 = 0;
+}
+
+comptime {
+    // A path of two segments, of one that is a keyword, and `self`.
+    assert(has_field(Uart, names::regs));
+    assert(has_field(Uart, Uart::regs));
+    assert(has_field(Uart, crate::regs));
+    assert(has_field(Uart, Self));
+    assert(has_field(Uart, self));
+}
+
+comptime {
+    // A literal: a byte string, a string of an unknown name, an integer.
+    assert(has_field(Uart, b"regs"));
+    assert(has_field(Uart, &b"regs"));
+    assert(has_field(Uart, 0));
+}
+
+comptime {
+    // A name in parentheses, and expressions, whose names are not looked up.
+    assert(has_field(Uart, (regs)));
+    assert(has_field(Uart, ((regs))));
+    assert(has_field(Uart, nothing + 1));
+    assert(has_field(Uart, nothing()));
+    assert(has_field(Uart, nothing.regs));
+    assert(has_field(Uart, comptime regs));
+}
+
+// Where a type is written too, and before `::`.
+const A: field_type(Uart, (regs)) = 0;
+
+const B: Option(field_type(Uart, names::regs)) = .None;
+
+const C: u32 = field_type(Uart, 1)::max();
+
+// The names of the type are looked up, and the name of the member is not,
+// whichever the argument that is wrong.
+comptime {
+    assert(has_field(Unknown, regs));
+}
+
+// Another number of arguments; the one where the name goes is not read.
+comptime {
+    assert(has_field());
+    assert(has_field(Uart));
+    assert(has_field(Uart, regs, 2));
+    assert(has_field(unknown, nothing, other));
+}
+
+fn counts(r: field_type(Uart)) {}
+
+// A query that gives no type is not written where one is.
+const D: has_field(Uart, regs) = true;
+
+// The type is looked up as any expression of its is: a variable of the
+// running program is not one.
+fn running(x: u8) {
+    comptime { has_field(x, regs) };
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

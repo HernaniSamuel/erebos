@@ -1,0 +1,213 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/eval_member_query.ers
+---
+--- errors ---
+eval::member-query
+
+  × `Uart` has no field `ticks` visible here
+    ╭─[eval_member_query.ers:21:23]
+ 20 │ // and a made one.
+ 21 │ const MISSING: bool = field_type(Uart, ticks) == u32;
+    ·       ───┬───         ───────────┬───────────
+    ·          │                       ╰── `has_field` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·          ╰── while evaluating the constant `MISSING`
+ 22 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `device::Timer` has no field `secret` visible here
+    ╭─[eval_member_query.ers:23:23]
+ 22 │ 
+ 23 │ const PRIVATE: bool = field_type(device::Timer, secret) == u16;
+    ·       ───┬───         ────────────────┬────────────────
+    ·          │                            ╰── `has_field` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·          ╰── while evaluating the constant `PRIVATE`
+ 24 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `Cell(u8)` has no field `other` visible here
+    ╭─[eval_member_query.ers:25:20]
+ 24 │ 
+ 25 │ const MADE: bool = field_type(Cell(u8), other) == u8;
+    ·       ──┬─         ─────────────┬─────────────
+    ·         │                       ╰── `has_field` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·         ╰── while evaluating the constant `MADE`
+ 26 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `u32` has no field `regs` visible here
+    ╭─[eval_member_query.ers:29:23]
+ 28 │ // a pointer to a struct.
+ 29 │ const INTEGER: bool = field_type(u32, regs) == u32;
+    ·       ───┬───         ──────────┬──────────
+    ·          │                      ╰── `has_field` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·          ╰── while evaluating the constant `INTEGER`
+ 30 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `Flags` has no field `ready` visible here
+    ╭─[eval_member_query.ers:31:20]
+ 30 │ 
+ 31 │ const BITS: bool = field_type(Flags, ready) == bool;
+    ·       ──┬─         ────────────┬───────────
+    ·         │                      ╰── `has_field` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·         ╰── while evaluating the constant `BITS`
+ 32 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `Color` has no field `Red` visible here
+    ╭─[eval_member_query.ers:33:23]
+ 32 │ 
+ 33 │ const VARIANT: bool = field_type(Color, Red) == u8;
+    ·       ───┬───         ───────────┬──────────
+    ·          │                       ╰── `has_field` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·          ╰── while evaluating the constant `VARIANT`
+ 34 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `*const Uart` has no field `regs` visible here
+    ╭─[eval_member_query.ers:35:23]
+ 34 │ 
+ 35 │ const POINTER: bool = field_type(*const Uart, regs) == u32;
+    ·       ───┬───         ──────────────┬──────────────
+    ·          │                          ╰── `has_field` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·          ╰── while evaluating the constant `POINTER`
+ 36 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `u8` has no field `regs` visible here
+    ╭─[eval_member_query.ers:40:12]
+ 37 │ // Asked of a variable, by the evaluator.
+ 38 │ comptime {
+    · ────┬───
+    ·     ╰── while evaluating this `comptime` block
+ 39 │     let t: type = u8;
+ 40 │     assert(field_type(t, regs) == u32);
+    ·            ─────────┬─────────
+    ·                     ╰── `has_field` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+ 41 │ }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `u8` has no field `regs` visible here
+    ╭─[eval_member_query.ers:44:45]
+ 43 │ // `||` runs its right operand after a false one, so it guards nothing.
+ 44 │ const EITHER: bool = has_field(u8, regs) || field_type(u8, regs) == u32;
+    ·       ───┬──                                ──────────┬─────────
+    ·          │                                            ╰── `has_field` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·          ╰── while evaluating the constant `EITHER`
+ 45 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `u32` has no field `regs` visible here
+    ╭─[eval_member_query.ers:53:56]
+ 52 │ 
+ 53 │ const ARGUMENT: bool = has_field(u32, regs) && is_byte(field_type(u32, regs));
+    ·                                                        ──────────┬──────────┬
+    ·                                                                  │          ╰── while evaluating this `comptime` expression
+    ·                                                                  ╰── `has_field` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+ 54 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `i32` has no field `regs` visible here
+    ╭─[eval_member_query.ers:55:56]
+ 54 │ 
+ 55 │ const POSITION: bool = has_field(i32, regs) && size_of(field_type(i32, regs)) == 1;
+    ·                                                        ──────────┬──────────┬
+    ·                                                                  │          ╰── while evaluating this type
+    ·                                                                  ╰── `has_field` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+ 56 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `u64` has no field `regs` visible here
+    ╭─[eval_member_query.ers:61:5]
+ 60 │ comptime fn wide(comptime B: type) -> bool {
+ 61 │     field_type(B, regs) == u32
+    ·     ─────────┬─────────
+    ·              ╰── `has_field` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+ 62 │ }
+ 63 │ 
+ 64 │ comptime fn asks(comptime B: type) -> bool {
+ 65 │     wide(B)
+    ·     ───┬───
+    ·        ╰── called here
+ 66 │ }
+ 67 │ 
+ 68 │ fn probed(comptime B: type) -> bool {
+ 69 │     comptime { asks(B) }
+    ·              ─────┬─────┬
+    ·                   │     ╰── called here
+    ·                   ╰── while evaluating this `comptime` expression
+ 70 │ }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+
+  in `wide(u64)`, called at eval_member_query.ers:65:5
+  in `asks(u64)`, called at eval_member_query.ers:69:16
+  in `probed(u64)`, called at eval_member_query.ers:73:5
+eval::member-query
+
+  × `u16` has no field `regs` visible here
+    ╭─[eval_member_query.ers:79:18]
+ 78 │ comptime fn width(comptime B: type) -> usize {
+ 79 │     size_of_type(field_type(B, regs))
+    ·                  ─────────┬─────────┬
+    ·                           │         ╰── while evaluating this `comptime` expression
+    ·                           ╰── `has_field` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+ 80 │ }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+
+  in `width(u16)`, called at eval_member_query.ers:87:16
+  in `generic(u16)`, called at eval_member_query.ers:91:5
+eval::member-query
+
+  × `bool` has no field `regs` visible here
+    ╭─[eval_member_query.ers:97:12]
+ 96 │ fn variable(comptime B: type) {
+ 97 │     let r: field_type(B, regs) = 0;
+    ·            ─────────┬─────────┬
+    ·                     │         ╰── while evaluating this type
+    ·                     ╰── `has_field` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+ 98 │ }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+
+  in `variable(bool)`, called at eval_member_query.ers:101:5
+eval::member-query
+
+  × `i8` has no field `regs` visible here
+     ╭─[eval_member_query.ers:104:35]
+ 103 │ 
+ 104 │ fn parameter(comptime B: type, r: field_type(B, regs)) {}
+     ·                                   ─────────┬─────────┬
+     ·                                            │         ╰── while evaluating this type
+     ·                                            ╰── `has_field` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+ 105 │ 
+     ╰────
+  help: this code runs at compile time (ADR 0027)
+
+  in `parameter(i8)`, called at eval_member_query.ers:107:5

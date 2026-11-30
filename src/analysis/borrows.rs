@@ -482,6 +482,7 @@ impl<'b> Flow<'b> {
                         Rvalue::Use(operand)
                         | Rvalue::Unary(_, operand)
                         | Rvalue::TypeQuery(_, operand)
+                        | Rvalue::MemberQuery { ty: operand, .. }
                         | Rvalue::Cast(operand, _) => self.operand(&mut stmt, operand),
                         Rvalue::MakeType(_, operands) => {
                             for operand in operands {

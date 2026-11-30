@@ -1549,6 +1549,7 @@ impl Checker<'_, '_> {
                 self.check(f, operand, Some(Ty::Type));
                 Ty::Bool
             }
+            ExprKind::MemberQuery { query, ty, .. } => self.member_query(f, *query, ty),
             ExprKind::Slice(pointer, len) => self.make_slice(f, pointer, len),
             ExprKind::CompileError { message, argument } => {
                 self.compile_error(expr.span, message.as_deref(), *argument)

@@ -1,0 +1,332 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/resolve_member_name.ers
+---
+--- errors ---
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_member_name.ers:14:28]
+ 13 │     // A path of two segments, of one that is a keyword, and `self`.
+ 14 │     assert(has_field(Uart, names::regs));
+    ·                            ─────┬─────
+    ·                                 ╰── not a name
+ 15 │     assert(has_field(Uart, Uart::regs));
+    ╰────
+  help: write the name as it is declared, as in `has_field(T, read)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_member_name.ers:15:28]
+ 14 │     assert(has_field(Uart, names::regs));
+ 15 │     assert(has_field(Uart, Uart::regs));
+    ·                            ─────┬────
+    ·                                 ╰── not a name
+ 16 │     assert(has_field(Uart, crate::regs));
+    ╰────
+  help: write the name as it is declared, as in `has_field(T, read)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_member_name.ers:16:28]
+ 15 │     assert(has_field(Uart, Uart::regs));
+ 16 │     assert(has_field(Uart, crate::regs));
+    ·                            ─────┬─────
+    ·                                 ╰── not a name
+ 17 │     assert(has_field(Uart, Self));
+    ╰────
+  help: write the name as it is declared, as in `has_field(T, read)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_member_name.ers:17:28]
+ 16 │     assert(has_field(Uart, crate::regs));
+ 17 │     assert(has_field(Uart, Self));
+    ·                            ──┬─
+    ·                              ╰── not a name
+ 18 │     assert(has_field(Uart, self));
+    ╰────
+  help: write the name as it is declared, as in `has_field(T, read)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_member_name.ers:18:28]
+ 17 │     assert(has_field(Uart, Self));
+ 18 │     assert(has_field(Uart, self));
+    ·                            ──┬─
+    ·                              ╰── not a name
+ 19 │ }
+    ╰────
+  help: write the name as it is declared, as in `has_field(T, read)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_member_name.ers:23:28]
+ 22 │     // A literal: a byte string, a string of an unknown name, an integer.
+ 23 │     assert(has_field(Uart, b"regs"));
+    ·                            ───┬───
+    ·                               ╰── not a name
+ 24 │     assert(has_field(Uart, &b"regs"));
+    ╰────
+  help: write the name as it is declared, as in `has_field(T, read)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_member_name.ers:24:28]
+ 23 │     assert(has_field(Uart, b"regs"));
+ 24 │     assert(has_field(Uart, &b"regs"));
+    ·                            ────┬───
+    ·                                ╰── not a name
+ 25 │     assert(has_field(Uart, 0));
+    ╰────
+  help: write the name as it is declared, as in `has_field(T, read)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_member_name.ers:25:28]
+ 24 │     assert(has_field(Uart, &b"regs"));
+ 25 │     assert(has_field(Uart, 0));
+    ·                            ┬
+    ·                            ╰── not a name
+ 26 │ }
+    ╰────
+  help: write the name as it is declared, as in `has_field(T, read)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_member_name.ers:30:28]
+ 29 │     // A name in parentheses, and expressions, whose names are not looked up.
+ 30 │     assert(has_field(Uart, (regs)));
+    ·                            ───┬──
+    ·                               ╰── not a name
+ 31 │     assert(has_field(Uart, ((regs))));
+    ╰────
+  help: write the name as it is declared, as in `has_field(T, read)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_member_name.ers:31:28]
+ 30 │     assert(has_field(Uart, (regs)));
+ 31 │     assert(has_field(Uart, ((regs))));
+    ·                            ────┬───
+    ·                                ╰── not a name
+ 32 │     assert(has_field(Uart, nothing + 1));
+    ╰────
+  help: write the name as it is declared, as in `has_field(T, read)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_member_name.ers:32:28]
+ 31 │     assert(has_field(Uart, ((regs))));
+ 32 │     assert(has_field(Uart, nothing + 1));
+    ·                            ─────┬─────
+    ·                                 ╰── not a name
+ 33 │     assert(has_field(Uart, nothing()));
+    ╰────
+  help: write the name as it is declared, as in `has_field(T, read)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_member_name.ers:33:28]
+ 32 │     assert(has_field(Uart, nothing + 1));
+ 33 │     assert(has_field(Uart, nothing()));
+    ·                            ────┬────
+    ·                                ╰── not a name
+ 34 │     assert(has_field(Uart, nothing.regs));
+    ╰────
+  help: write the name as it is declared, as in `has_field(T, read)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_member_name.ers:34:28]
+ 33 │     assert(has_field(Uart, nothing()));
+ 34 │     assert(has_field(Uart, nothing.regs));
+    ·                            ──────┬─────
+    ·                                  ╰── not a name
+ 35 │     assert(has_field(Uart, comptime regs));
+    ╰────
+  help: write the name as it is declared, as in `has_field(T, read)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_member_name.ers:35:28]
+ 34 │     assert(has_field(Uart, nothing.regs));
+ 35 │     assert(has_field(Uart, comptime regs));
+    ·                            ──────┬──────
+    ·                                  ╰── not a name
+ 36 │ }
+    ╰────
+  help: write the name as it is declared, as in `has_field(T, read)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_member_name.ers:39:27]
+ 38 │ // Where a type is written too, and before `::`.
+ 39 │ const A: field_type(Uart, (regs)) = 0;
+    ·                           ───┬──
+    ·                              ╰── not a name
+ 40 │ 
+    ╰────
+  help: write the name as it is declared, as in `field_type(T, read)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_member_name.ers:41:34]
+ 40 │ 
+ 41 │ const B: Option(field_type(Uart, names::regs)) = .None;
+    ·                                  ─────┬─────
+    ·                                       ╰── not a name
+ 42 │ 
+    ╰────
+  help: write the name as it is declared, as in `field_type(T, read)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_member_name.ers:43:33]
+ 42 │ 
+ 43 │ const C: u32 = field_type(Uart, 1)::max();
+    ·                                 ┬
+    ·                                 ╰── not a name
+ 44 │ 
+    ╰────
+  help: write the name as it is declared, as in `field_type(T, read)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::unknown-name
+
+  × cannot find `Unknown` in this scope
+    ╭─[resolve_member_name.ers:48:22]
+ 47 │ comptime {
+ 48 │     assert(has_field(Unknown, regs));
+    ·                      ───┬───
+    ·                         ╰── not found
+ 49 │ }
+    ╰────
+ty::wrong-arg-count
+
+  × `has_field` takes 2 arguments, but 0 were given
+    ╭─[resolve_member_name.ers:53:12]
+ 52 │ comptime {
+ 53 │     assert(has_field());
+    ·            ─────┬─────
+    ·                 ╰── in this call
+ 54 │     assert(has_field(Uart));
+    ╰────
+  help: `has_field(t, name)` takes a type and a name, and says whether the type is a struct with a
+        field of that name visible here (ADR 0148)
+ty::wrong-arg-count
+
+  × `has_field` takes 2 arguments, but 1 was given
+    ╭─[resolve_member_name.ers:54:12]
+ 53 │     assert(has_field());
+ 54 │     assert(has_field(Uart));
+    ·            ───────┬───────
+    ·                   ╰── in this call
+ 55 │     assert(has_field(Uart, regs, 2));
+    ╰────
+  help: `has_field(t, name)` takes a type and a name, and says whether the type is a struct with a
+        field of that name visible here (ADR 0148)
+ty::wrong-arg-count
+
+  × `has_field` takes 2 arguments, but 3 were given
+    ╭─[resolve_member_name.ers:55:12]
+ 54 │     assert(has_field(Uart));
+ 55 │     assert(has_field(Uart, regs, 2));
+    ·            ────────────┬───────────
+    ·                        ╰── in this call
+ 56 │     assert(has_field(unknown, nothing, other));
+    ╰────
+  help: `has_field(t, name)` takes a type and a name, and says whether the type is a struct with a
+        field of that name visible here (ADR 0148)
+ty::wrong-arg-count
+
+  × `has_field` takes 2 arguments, but 3 were given
+    ╭─[resolve_member_name.ers:56:12]
+ 55 │     assert(has_field(Uart, regs, 2));
+ 56 │     assert(has_field(unknown, nothing, other));
+    ·            ─────────────────┬────────────────
+    ·                             ╰── in this call
+ 57 │ }
+    ╰────
+  help: `has_field(t, name)` takes a type and a name, and says whether the type is a struct with a
+        field of that name visible here (ADR 0148)
+resolve::unknown-name
+
+  × cannot find `unknown` in this scope
+    ╭─[resolve_member_name.ers:56:22]
+ 55 │     assert(has_field(Uart, regs, 2));
+ 56 │     assert(has_field(unknown, nothing, other));
+    ·                      ───┬───
+    ·                         ╰── not found
+ 57 │ }
+    ╰────
+resolve::unknown-name
+
+  × cannot find `other` in this scope
+    ╭─[resolve_member_name.ers:56:40]
+ 55 │     assert(has_field(Uart, regs, 2));
+ 56 │     assert(has_field(unknown, nothing, other));
+    ·                                        ──┬──
+    ·                                          ╰── not found
+ 57 │ }
+    ╰────
+ty::wrong-arg-count
+
+  × `field_type` takes 2 arguments, but 1 was given
+    ╭─[resolve_member_name.ers:59:14]
+ 58 │ 
+ 59 │ fn counts(r: field_type(Uart)) {}
+    ·              ────────┬───────
+    ·                      ╰── in this call
+ 60 │ 
+    ╰────
+  help: `field_type(t, name)` takes a type and a name, and gives the type of that field of the
+        type (ADR 0148)
+resolve::unknown-type
+
+  × unknown type `has_field`
+    ╭─[resolve_member_name.ers:62:10]
+ 61 │ // A query that gives no type is not written where one is.
+ 62 │ const D: has_field(Uart, regs) = true;
+    ·          ────┬────
+    ·              ╰── not a type
+ 63 │ 
+    ╰────
+resolve::unknown-type
+
+  × unknown type `regs`
+    ╭─[resolve_member_name.ers:62:26]
+ 61 │ // A query that gives no type is not written where one is.
+ 62 │ const D: has_field(Uart, regs) = true;
+    ·                          ──┬─
+    ·                            ╰── not a type
+ 63 │ 
+    ╰────
+ty::not-comptime
+
+  × `x` is only known at run time
+    ╭─[resolve_member_name.ers:67:26]
+ 66 │ fn running(x: u8) {
+ 67 │     comptime { has_field(x, regs) };
+    ·                          ┬
+    ·                          ╰── a variable of the running program, used at compile time
+ 68 │ }
+    ╰────
+  help: compile-time code can use constants, literals and function calls (ADR 0029)

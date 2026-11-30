@@ -525,6 +525,7 @@ fn operands_of<'a>(
         | ExprKind::Len(e)
         | ExprKind::End(e)
         | ExprKind::TypeQuery(_, e)
+        | ExprKind::MemberQuery { ty: e, .. }
         | ExprKind::Comptime(e)
         | ExprKind::PtrTy { pointee: e, .. }
         | ExprKind::Try(e, _)
