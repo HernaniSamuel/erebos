@@ -387,6 +387,7 @@ File {
                     },
                 ),
                 is_unsafe: false,
+                is_comptime_fn: false,
                 span: 389..614,
             },
         ),

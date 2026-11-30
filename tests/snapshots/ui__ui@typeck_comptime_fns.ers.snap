@@ -1,0 +1,216 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_comptime_fns.ers
+---
+--- typeck ---
+struct Ring { len: usize at 0 } size 4, align 4
+struct Flag { set: bool at 0 } size 1, align 1
+#[align(4)] struct Aligned { a: u8 at 0 } size 4, align 4
+enum Mode: u8 { Idle = 8 }
+comptime fn four() -> usize
+    expr 2 int 4 431..432: usize
+comptime fn byte() -> u8
+    expr 3 int 8 467..468: u8
+comptime fn yes() -> bool
+    expr 4 bool true 504..508: bool
+comptime fn is_small(u64)() -> bool
+    let u: type
+    expr 5 comptime param T 671..672: type
+    expr 6 logical && 678..726: bool
+    expr 7 logical && 678..703: bool
+    expr 8 is_integer 678..691: bool
+    expr 9 local u 689..690: type
+    expr 10 binary != 695..703: bool
+    expr 11 comptime param T 695..696: type
+    expr 12 type u64 700..703: type
+    expr 13 binary < 707..726: bool
+    expr 14 size_of(_) 707..717: usize
+    expr 16 call 720..726: usize
+comptime fn is_small(u8)() -> bool
+    let u: type
+    expr 5 comptime param T 671..672: type
+    expr 6 logical && 678..726: bool
+    expr 7 logical && 678..703: bool
+    expr 8 is_integer 678..691: bool
+    expr 9 local u 689..690: type
+    expr 10 binary != 695..703: bool
+    expr 11 comptime param T 695..696: type
+    expr 12 type u64 700..703: type
+    expr 13 binary < 707..726: bool
+    expr 14 size_of(_) 707..717: usize
+    expr 16 call 720..726: usize
+comptime fn Ring::new() -> Ring
+    expr 17 struct Ring 932..952: Ring
+    expr 18 call 944..950: usize
+comptime fn Ring::mask(self: &Ring) -> usize
+    expr 19 binary - 1007..1019: usize
+    expr 20 field len 1007..1015: usize
+    expr 21 local self 1007..1011: &Ring, dereferenced
+    expr 22 int 1 1018..1019: usize
+comptime fn ring_mask() -> usize
+    expr 23 binary + 1068..1097: usize
+    expr 24 method Ring::mask (&self) 1068..1086: usize
+    expr 25 call 1068..1079: Ring
+    expr 26 call 1089..1097: usize
+    expr 27 int 0 1095..1096: usize
+fn plain(n: usize) -> usize
+    expr 28 local n 1135..1136: usize
+comptime fn Buffer(8)() -> type
+    expr 29 made type 1289..1621: type
+struct Buffer(8) { data: [u8; 8] at 0 } size 8, align 1
+fn Word() -> type
+    expr 31 if 1649..1684: type
+    expr 32 binary == 1652..1663: bool
+    expr 33 call 1652..1658: usize
+    expr 34 int 4 1662..1663: usize
+    expr 35 type u32 1666..1669: type
+    expr 36 block 1677..1684: type
+    expr 37 type u16 1679..1682: type
+comptime fn doubled_of(Buffer(8))() -> usize
+    expr 38 call Buffer::doubled 1744..1756: usize
+fn takes(4)() -> usize
+    expr 40 comptime param N 1803..1804: usize
+fn Wrapper(u8)() -> type
+    expr 41 made type 1927..1980: type
+struct Wrapper(u8) { a: u8 at 0 } size 1, align 1
+fn aligned() -> ()
+extern fn outside() -> ()
+fn places(x: [u8; 4]) -> usize
+    let a: usize
+    let b: usize
+    let c: usize
+    let d: usize
+    let e: [u8; 4]
+    let f: u32
+    let g: usize
+    let h: usize
+    let i: usize
+    expr 50 comptime 2639..2654: usize
+    expr 51 call 2648..2654: usize
+    expr 52 comptime 2675..2702: usize
+    expr 53 method Ring::mask (&self) 2684..2702: usize
+    expr 54 call 2684..2695: Ring
+    expr 55 call 2770..2783: usize
+    expr 56 call 2776..2782: usize
+    expr 57 if comptime true 2846..2880: usize
+    expr 58 comptime 2849..2863: bool
+    expr 59 call 2858..2863: bool
+    expr 60 int 1 2866..2867: usize
+    expr 63 repeat 2944..2955: [u8; 4]
+    expr 64 int 0 2945..2946: u8
+    expr 67 unsafe 2996..3086: ()
+    expr 68 asm 3013..3079: ()
+    expr 69 comptime 3041..3047: usize
+    expr 70 call 3041..3047: usize
+    expr 71 int 0 3179..3180: u32
+    expr 73 call Buffer::capacity 3201..3222: usize
+    expr 76 comptime 3310..3339: usize
+    expr 77 call Buffer::doubled 3319..3339: usize
+    expr 80 comptime 3360..3390: usize
+    expr 81 call 3369..3390: usize
+    expr 82 call 3380..3389: type
+    expr 83 int 8 3387..3388: usize
+    expr 84 binary + 3396..3460: usize
+    expr 85 binary + 3396..3447: usize
+    expr 86 binary + 3396..3431: usize
+    expr 87 binary + 3396..3421: usize
+    expr 88 binary + 3396..3417: usize
+    expr 89 binary + 3396..3413: usize
+    expr 90 binary + 3396..3409: usize
+    expr 91 binary + 3396..3405: usize
+    expr 92 binary + 3396..3401: usize
+    expr 93 local a 3396..3397: usize
+    expr 94 local b 3400..3401: usize
+    expr 95 local c 3404..3405: usize
+    expr 96 local d 3408..3409: usize
+    expr 97 local g 3412..3413: usize
+    expr 98 local h 3416..3417: usize
+    expr 99 local i 3420..3421: usize
+    expr 100 len 3424..3431: usize
+    expr 101 & 3428..3430: &[u8; 4]
+    expr 102 local e 3429..3430: [u8; 4]
+    expr 103 as usize 3434..3447: usize
+    expr 104 index 3434..3438: u8
+    expr 105 local x 3434..3435: [u8; 4]
+    expr 106 int 0 3436..3437: usize
+    expr 107 as usize 3450..3460: usize
+    expr 108 local f 3450..3451: u32
+entry fn main() -> !
+    expr 109 call 3491..3505: usize
+    expr 110 repeat 3498..3504: [u8; 4]
+    expr 111 int 0 3499..3500: u8
+    expr 112 loop 3511..3518: !
+panic fn die() -> !
+    expr 113 loop 3548..3555: !
+fn Buffer(8)::capacity() -> usize
+    expr 115 comptime 1371..1390: usize
+    expr 116 binary * 1380..1390: usize
+    expr 117 call 1380..1386: usize
+    expr 118 comptime param N 1389..1390: usize
+comptime fn Buffer(8)::doubled() -> usize
+    expr 120 binary * 1600..1605: usize
+    expr 121 comptime param N 1600..1601: usize
+    expr 122 int 2 1604..1605: usize
+comptime fn CONSTANT() -> usize
+    expr 123 binary + 1832..1852: usize
+    expr 124 call 1832..1838: usize
+    expr 125 call 1841..1852: usize
+comptime fn Small() -> type
+    expr 126 call 2071..2082: type
+    expr 127 type u8 2079..2081: type
+comptime fn SMALL() -> Wrapper(u8)
+    expr 129 struct Wrapper(u8) 2106..2125: Wrapper(u8)
+    expr 131 call 2117..2123: u8
+comptime fn SET() -> Flag
+    expr 132 struct Flag 2193..2212: Flag
+    expr 133 call 2205..2210: bool
+comptime fn STATIC() -> u8
+    expr 134 call 1875..1881: u8
+comptime fn ALIGNED() -> u8
+    expr 136 int 0 2301..2302: u8
+comptime fn comptime() -> ()
+    expr 137 assert 2436..2483: ()
+    expr 138 logical && 2443..2482: bool
+    expr 139 logical && 2443..2464: bool
+    expr 140 call 2443..2448: bool
+    expr 141 call 2452..2464: bool
+    expr 142 type u8 2461..2463: type
+    expr 143 not 2468..2482: bool
+    expr 144 call 2469..2482: bool
+    expr 145 type u64 2478..2481: type
+comptime fn Mode::Idle() -> u8
+    expr 146 call 2410..2416: u8
+comptime fn condition() -> bool
+    expr 0 call 2135..2140: bool
+comptime fn length() -> usize
+    expr 1 call 2223..2229: usize
+comptime fn condition(u8)() -> bool
+    expr 42 call 1934..1945: bool
+    expr 43 comptime param T 1943..1944: type
+comptime fn length() -> usize
+    expr 45 call 2313..2319: usize
+comptime fn length() -> usize
+    expr 46 binary * 2347..2358: usize
+    expr 47 call 2347..2353: usize
+    expr 48 int 16 2356..2358: usize
+comptime fn length() -> usize
+    expr 49 call 2506..2512: usize
+comptime fn length() -> usize
+    expr 65 call 2948..2954: usize
+comptime fn length() -> usize
+    expr 66 call 2934..2940: usize
+comptime fn type() -> type
+    expr 72 call 3170..3176: type
+comptime fn type() -> type
+    expr 75 call 3201..3210: type
+    expr 74 int 8 3208..3209: usize
+comptime fn type() -> type
+    expr 79 call 3319..3328: type
+    expr 78 int 8 3326..3327: usize
+comptime fn type() -> type
+    expr 128 const Small 2098..2103: type
+comptime fn type() -> type
+    expr 130 const Small 2106..2111: type
+comptime fn length() -> usize
+    expr 135 call 2271..2277: usize

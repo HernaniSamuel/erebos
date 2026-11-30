@@ -294,6 +294,7 @@ impl Checker<'_, '_> {
     /// Each argument is checked against its parameter's type.
     pub(super) fn call(&mut self, f: &Fn, expr: &Expr, callee: hir::FnId, args: &[Expr]) -> Ty {
         let target = self.hir.fn_(callee);
+        self.comptime_call(f, expr, target);
         if target.is_generic() {
             // `Self::f(..)`, the only way a function of a made type is named
             // before paths through type values (ADR 0130): of the type of the

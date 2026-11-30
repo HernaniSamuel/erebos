@@ -412,6 +412,8 @@ pub struct FnDecl {
     /// `unsafe fn` (ADR 0119): set for a plain function with a body only;
     /// `unsafe` before any other function is reported and not recorded.
     pub is_unsafe: bool,
+    /// `comptime fn` (ADR 0147): only a plain function with a body is.
+    pub is_comptime_fn: bool,
     pub span: Span,
 }
 

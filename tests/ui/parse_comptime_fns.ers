@@ -1,0 +1,53 @@
+// emit: ast
+// Where `comptime fn` may be written (ADR 0147): in a module, in an `impl`
+// block and in a made struct and enum, `pub` before it. A `comptime` before
+// a brace is a block, as before.
+comptime fn log2(n: u32) -> u32 {
+    if n <= 1 { 0 } else { 1 + log2(n / 2) }
+}
+
+mod math {
+    pub comptime fn is_even(comptime N: u32) -> bool {
+        N % 2 == 0
+    }
+}
+
+struct Ring { len: usize }
+
+impl Ring {
+    comptime fn mask(self) -> usize {
+        self.len - 1
+    }
+
+    pub comptime fn empty() -> Ring {
+        Ring { len: 0 }
+    }
+}
+
+fn Buffer(comptime N: usize) -> type {
+    struct {
+        data: [u8; N],
+
+        comptime fn size(&self) -> usize {
+            N
+        }
+
+        pub comptime fn half() -> usize {
+            N / 2
+        }
+    }
+}
+
+fn Kind(comptime N: u8) -> type {
+    enum: u8 {
+        Only = N,
+
+        pub comptime fn value() -> u8 {
+            N
+        }
+    }
+}
+
+comptime {
+    assert(log2(8) == 3);
+}

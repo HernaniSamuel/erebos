@@ -1,0 +1,414 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_comptime_fns_errors.ers
+---
+--- errors ---
+ty::comptime-fn-at-run-time
+
+  × `Ring::new` is a compile-time function, called at run time
+    ╭─[typeck_comptime_fns_errors.ers:41:9]
+ 31 │ impl Ring {
+ 32 │     comptime fn new() -> Ring {
+    ·                 ─┬─
+    ·                  ╰── declared `comptime fn` here
+ 33 │         Ring { len: 4 }
+ 34 │     }
+ 35 │ 
+ 36 │     comptime fn mask(&self) -> usize {
+ 37 │         self.len - 1
+ 38 │     }
+ 39 │ 
+ 40 │     fn through_self(&self) -> usize {
+ 41 │         Self::new().len
+    ·         ─────┬─────
+    ·              ╰── this call would run on the target
+ 42 │     }
+    ╰────
+  help: a compile-time function is never compiled for the target: write `comptime` before the
+        call, as in `comptime f(..)`, if its arguments are known at compile time; a function that
+        the program calls at run time is declared without `comptime` (ADR 0147)
+ty::comptime-fn-at-run-time
+
+  × `four` is a compile-time function, called at run time
+    ╭─[typeck_comptime_fns_errors.ers:9:13]
+  8 │ // and a non-generic one is checked whether or not something calls it.
+  9 │ comptime fn four() -> usize {
+    ·             ──┬─
+    ·               ╰── declared `comptime fn` here
+ 10 │     4
+    ╰────
+    ╭─[typeck_comptime_fns_errors.ers:66:20]
+ 65 │ fn calls(n: u32, ring: Ring, made: MADE) -> u32 {
+ 66 │     let a: usize = four();
+    ·                    ───┬──
+    ·                       ╰── this call would run on the target
+ 67 │     nothing();
+    ╰────
+  help: a compile-time function is never compiled for the target: write `comptime` before the
+        call, as in `comptime f(..)`, if its arguments are known at compile time; a function that
+        the program calls at run time is declared without `comptime` (ADR 0147)
+ty::comptime-fn-at-run-time
+
+  × `nothing` is a compile-time function, called at run time
+    ╭─[typeck_comptime_fns_errors.ers:13:13]
+ 12 │ 
+ 13 │ comptime fn nothing() {}
+    ·             ───┬───
+    ·                ╰── declared `comptime fn` here
+ 14 │ 
+    ╰────
+    ╭─[typeck_comptime_fns_errors.ers:67:5]
+ 66 │     let a: usize = four();
+ 67 │     nothing();
+    ·     ────┬────
+    ·         ╰── this call would run on the target
+ 68 │     // A compile-time function is not evaluated because its arguments are
+    ╰────
+  help: a compile-time function is never compiled for the target: write `comptime` before the
+        call, as in `comptime f(..)`, if its arguments are known at compile time; a function that
+        the program calls at run time is declared without `comptime` (ADR 0147)
+ty::comptime-fn-at-run-time
+
+  × `same` is a compile-time function, called at run time
+    ╭─[typeck_comptime_fns_errors.ers:19:13]
+ 18 │ 
+ 19 │ comptime fn same(comptime N: u32) -> u32 {
+    ·             ──┬─
+    ·               ╰── declared `comptime fn` here
+ 20 │     N
+    ╰────
+    ╭─[typeck_comptime_fns_errors.ers:70:18]
+ 69 │     // known; the argument of a `comptime` parameter is.
+ 70 │     let b: u32 = same(7);
+    ·                  ───┬───
+    ·                     ╰── this call would run on the target
+ 71 │     // One diagnostic for each call, nested ones too.
+    ╰────
+  help: a compile-time function is never compiled for the target: write `comptime` before the
+        call, as in `comptime f(..)`, if its arguments are known at compile time; a function that
+        the program calls at run time is declared without `comptime` (ADR 0147)
+ty::comptime-fn-at-run-time
+
+  × `double` is a compile-time function, called at run time
+    ╭─[typeck_comptime_fns_errors.ers:23:13]
+ 22 │ 
+ 23 │ comptime fn double(n: u32) -> u32 {
+    ·             ───┬──
+    ·                ╰── declared `comptime fn` here
+ 24 │     n * 2
+    ╰────
+    ╭─[typeck_comptime_fns_errors.ers:72:18]
+ 71 │     // One diagnostic for each call, nested ones too.
+ 72 │     let c: u32 = double(double(n));
+    ·                  ────────┬────────
+    ·                          ╰── this call would run on the target
+ 73 │     let d: Ring = Ring::new();
+    ╰────
+  help: a compile-time function is never compiled for the target: write `comptime` before the
+        call, as in `comptime f(..)`, if its arguments are known at compile time; a function that
+        the program calls at run time is declared without `comptime` (ADR 0147)
+ty::comptime-fn-at-run-time
+
+  × `double` is a compile-time function, called at run time
+    ╭─[typeck_comptime_fns_errors.ers:23:13]
+ 22 │ 
+ 23 │ comptime fn double(n: u32) -> u32 {
+    ·             ───┬──
+    ·                ╰── declared `comptime fn` here
+ 24 │     n * 2
+    ╰────
+    ╭─[typeck_comptime_fns_errors.ers:72:25]
+ 71 │     // One diagnostic for each call, nested ones too.
+ 72 │     let c: u32 = double(double(n));
+    ·                         ────┬────
+    ·                             ╰── this call would run on the target
+ 73 │     let d: Ring = Ring::new();
+    ╰────
+  help: a compile-time function is never compiled for the target: write `comptime` before the
+        call, as in `comptime f(..)`, if its arguments are known at compile time; a function that
+        the program calls at run time is declared without `comptime` (ADR 0147)
+ty::comptime-fn-at-run-time
+
+  × `Ring::new` is a compile-time function, called at run time
+    ╭─[typeck_comptime_fns_errors.ers:32:17]
+ 31 │ impl Ring {
+ 32 │     comptime fn new() -> Ring {
+    ·                 ─┬─
+    ·                  ╰── declared `comptime fn` here
+ 33 │         Ring { len: 4 }
+    ╰────
+    ╭─[typeck_comptime_fns_errors.ers:73:19]
+ 72 │     let c: u32 = double(double(n));
+ 73 │     let d: Ring = Ring::new();
+    ·                   ─────┬─────
+    ·                        ╰── this call would run on the target
+ 74 │     let e: usize = ring.mask();
+    ╰────
+  help: a compile-time function is never compiled for the target: write `comptime` before the
+        call, as in `comptime f(..)`, if its arguments are known at compile time; a function that
+        the program calls at run time is declared without `comptime` (ADR 0147)
+ty::comptime-fn-at-run-time
+
+  × `Ring::mask` is a compile-time function, called at run time
+    ╭─[typeck_comptime_fns_errors.ers:36:17]
+ 35 │ 
+ 36 │     comptime fn mask(&self) -> usize {
+    ·                 ──┬─
+    ·                   ╰── declared `comptime fn` here
+ 37 │         self.len - 1
+    ╰────
+    ╭─[typeck_comptime_fns_errors.ers:74:20]
+ 73 │     let d: Ring = Ring::new();
+ 74 │     let e: usize = ring.mask();
+    ·                    ─────┬─────
+    ·                         ╰── this call would run on the target
+ 75 │     let f: usize = MADE::size();
+    ╰────
+  help: a compile-time function is never compiled for the target: write `comptime` before the
+        call, as in `comptime f(..)`, if its arguments are known at compile time; a function that
+        the program calls at run time is declared without `comptime` (ADR 0147)
+ty::comptime-fn-at-run-time
+
+  × `Made::size` is a compile-time function, called at run time
+    ╭─[typeck_comptime_fns_errors.ers:75:20]
+ 48 │ 
+ 49 │         pub comptime fn size() -> usize {
+    ·                         ──┬─
+    ·                           ╰── declared `comptime fn` here
+ 50 │             1
+ 51 │         }
+ 52 │ 
+ 53 │         pub comptime fn get(self) -> u8 {
+ 54 │             self.a
+ 55 │         }
+ 56 │     }
+ 57 │ }
+ 58 │ 
+ 59 │ const MADE: type = Made();
+ 60 │ 
+ 61 │ comptime fn Byte() -> type {
+ 62 │     u8
+ 63 │ }
+ 64 │ 
+ 65 │ fn calls(n: u32, ring: Ring, made: MADE) -> u32 {
+ 66 │     let a: usize = four();
+ 67 │     nothing();
+ 68 │     // A compile-time function is not evaluated because its arguments are
+ 69 │     // known; the argument of a `comptime` parameter is.
+ 70 │     let b: u32 = same(7);
+ 71 │     // One diagnostic for each call, nested ones too.
+ 72 │     let c: u32 = double(double(n));
+ 73 │     let d: Ring = Ring::new();
+ 74 │     let e: usize = ring.mask();
+ 75 │     let f: usize = MADE::size();
+    ·                    ──────┬─────
+    ·                          ╰── this call would run on the target
+ 76 │     let g: u8 = made.get();
+    ╰────
+  help: a compile-time function is never compiled for the target: write `comptime` before the
+        call, as in `comptime f(..)`, if its arguments are known at compile time; a function that
+        the program calls at run time is declared without `comptime` (ADR 0147)
+ty::comptime-fn-at-run-time
+
+  × `Made::get` is a compile-time function, called at run time
+    ╭─[typeck_comptime_fns_errors.ers:76:17]
+ 52 │ 
+ 53 │         pub comptime fn get(self) -> u8 {
+    ·                         ─┬─
+    ·                          ╰── declared `comptime fn` here
+ 54 │             self.a
+ 55 │         }
+ 56 │     }
+ 57 │ }
+ 58 │ 
+ 59 │ const MADE: type = Made();
+ 60 │ 
+ 61 │ comptime fn Byte() -> type {
+ 62 │     u8
+ 63 │ }
+ 64 │ 
+ 65 │ fn calls(n: u32, ring: Ring, made: MADE) -> u32 {
+ 66 │     let a: usize = four();
+ 67 │     nothing();
+ 68 │     // A compile-time function is not evaluated because its arguments are
+ 69 │     // known; the argument of a `comptime` parameter is.
+ 70 │     let b: u32 = same(7);
+ 71 │     // One diagnostic for each call, nested ones too.
+ 72 │     let c: u32 = double(double(n));
+ 73 │     let d: Ring = Ring::new();
+ 74 │     let e: usize = ring.mask();
+ 75 │     let f: usize = MADE::size();
+ 76 │     let g: u8 = made.get();
+    ·                 ─────┬────
+    ·                      ╰── this call would run on the target
+ 77 │     let h: usize = Made()::size();
+    ╰────
+  help: a compile-time function is never compiled for the target: write `comptime` before the
+        call, as in `comptime f(..)`, if its arguments are known at compile time; a function that
+        the program calls at run time is declared without `comptime` (ADR 0147)
+ty::comptime-fn-at-run-time
+
+  × `Made::size` is a compile-time function, called at run time
+    ╭─[typeck_comptime_fns_errors.ers:77:20]
+ 48 │ 
+ 49 │         pub comptime fn size() -> usize {
+    ·                         ──┬─
+    ·                           ╰── declared `comptime fn` here
+ 50 │             1
+ 51 │         }
+ 52 │ 
+ 53 │         pub comptime fn get(self) -> u8 {
+ 54 │             self.a
+ 55 │         }
+ 56 │     }
+ 57 │ }
+ 58 │ 
+ 59 │ const MADE: type = Made();
+ 60 │ 
+ 61 │ comptime fn Byte() -> type {
+ 62 │     u8
+ 63 │ }
+ 64 │ 
+ 65 │ fn calls(n: u32, ring: Ring, made: MADE) -> u32 {
+ 66 │     let a: usize = four();
+ 67 │     nothing();
+ 68 │     // A compile-time function is not evaluated because its arguments are
+ 69 │     // known; the argument of a `comptime` parameter is.
+ 70 │     let b: u32 = same(7);
+ 71 │     // One diagnostic for each call, nested ones too.
+ 72 │     let c: u32 = double(double(n));
+ 73 │     let d: Ring = Ring::new();
+ 74 │     let e: usize = ring.mask();
+ 75 │     let f: usize = MADE::size();
+ 76 │     let g: u8 = made.get();
+ 77 │     let h: usize = Made()::size();
+    ·                    ───────┬──────
+    ·                           ╰── this call would run on the target
+ 78 │     let i: usize = if comptime true { four() } else { 0 };
+    ╰────
+  help: a compile-time function is never compiled for the target: write `comptime` before the
+        call, as in `comptime f(..)`, if its arguments are known at compile time; a function that
+        the program calls at run time is declared without `comptime` (ADR 0147)
+ty::comptime-fn-at-run-time
+
+  × `four` is a compile-time function, called at run time
+    ╭─[typeck_comptime_fns_errors.ers:9:13]
+  8 │ // and a non-generic one is checked whether or not something calls it.
+  9 │ comptime fn four() -> usize {
+    ·             ──┬─
+    ·               ╰── declared `comptime fn` here
+ 10 │     4
+    ╰────
+    ╭─[typeck_comptime_fns_errors.ers:78:39]
+ 77 │     let h: usize = Made()::size();
+ 78 │     let i: usize = if comptime true { four() } else { 0 };
+    ·                                       ───┬──
+    ·                                          ╰── this call would run on the target
+ 79 │     if n > 100 {
+    ╰────
+  help: a compile-time function is never compiled for the target: write `comptime` before the
+        call, as in `comptime f(..)`, if its arguments are known at compile time; a function that
+        the program calls at run time is declared without `comptime` (ADR 0147)
+ty::comptime-fn-at-run-time
+
+  × `never` is a compile-time function, called at run time
+    ╭─[typeck_comptime_fns_errors.ers:15:13]
+ 14 │ 
+ 15 │ comptime fn never() -> ! {
+    ·             ──┬──
+    ·               ╰── declared `comptime fn` here
+ 16 │     loop {}
+    ╰────
+    ╭─[typeck_comptime_fns_errors.ers:80:9]
+ 79 │     if n > 100 {
+ 80 │         never();
+    ·         ───┬───
+    ·            ╰── this call would run on the target
+ 81 │     }
+    ╰────
+  help: a compile-time function is never compiled for the target: write `comptime` before the
+        call, as in `comptime f(..)`, if its arguments are known at compile time; a function that
+        the program calls at run time is declared without `comptime` (ADR 0147)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_comptime_fns_errors.ers:87:5]
+ 86 │ fn type_value() {
+ 87 │     Byte();
+    ·     ───┬──
+    ·        ╰── a call of a type function
+ 88 │ }
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_comptime_fns_errors.ers:91:5]
+ 90 │ fn type_call() -> bool {
+ 91 │     Byte() == u8
+    ·     ──────┬─────
+    ·           ╰── a comparison of types
+ 92 │ }
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::asm-sym
+
+  × `sym` cannot name a compile-time function
+     ╭─[typeck_comptime_fns_errors.ers:100:25]
+  99 │     unsafe {
+ 100 │         asm("call {a}", a = sym four, clobber_abi("C"));
+     ·                         ──────┬─────
+     ·                               ╰── a compile-time function, which has no symbol
+ 101 │         asm("call {a}", a = sym same, clobber_abi("C"));
+     ╰────
+  help: a function declared `comptime fn`, or one that returns `type`, is never compiled for the
+        target, so the program has no symbol of it to give the template (ADR 0079, 0147)
+ty::asm-sym
+
+  × `sym` cannot name a compile-time function
+     ╭─[typeck_comptime_fns_errors.ers:101:25]
+ 100 │         asm("call {a}", a = sym four, clobber_abi("C"));
+ 101 │         asm("call {a}", a = sym same, clobber_abi("C"));
+     ·                         ──────┬─────
+     ·                               ╰── a compile-time function, which has no symbol
+ 102 │         // So cannot it name a type function, declared `comptime fn` or not.
+     ╰────
+  help: a function declared `comptime fn`, or one that returns `type`, is never compiled for the
+        target, so the program has no symbol of it to give the template (ADR 0079, 0147)
+ty::asm-sym
+
+  × `sym` cannot name a compile-time function
+     ╭─[typeck_comptime_fns_errors.ers:103:25]
+ 102 │         // So cannot it name a type function, declared `comptime fn` or not.
+ 103 │         asm("call {a}", a = sym Byte, clobber_abi("C"));
+     ·                         ──────┬─────
+     ·                               ╰── a compile-time function, which has no symbol
+ 104 │         asm("call {a}", a = sym Plain, clobber_abi("C"));
+     ╰────
+  help: a function declared `comptime fn`, or one that returns `type`, is never compiled for the
+        target, so the program has no symbol of it to give the template (ADR 0079, 0147)
+ty::asm-sym
+
+  × `sym` cannot name a compile-time function
+     ╭─[typeck_comptime_fns_errors.ers:104:25]
+ 103 │         asm("call {a}", a = sym Byte, clobber_abi("C"));
+ 104 │         asm("call {a}", a = sym Plain, clobber_abi("C"));
+     ·                         ──────┬──────
+     ·                               ╰── a compile-time function, which has no symbol
+ 105 │     }
+     ╰────
+  help: a function declared `comptime fn`, or one that returns `type`, is never compiled for the
+        target, so the program has no symbol of it to give the template (ADR 0079, 0147)
+ty::mismatched-types
+
+  × mismatched types
+     ╭─[typeck_comptime_fns_errors.ers:110:5]
+ 109 │ comptime fn unused() -> u32 {
+ 110 │     true
+     ·     ──┬─
+     ·       ╰── expected `u32`, found `bool`
+ 111 │ }
+     ╰────

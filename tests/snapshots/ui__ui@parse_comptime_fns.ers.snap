@@ -1,0 +1,979 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/parse_comptime_fns.ers
+---
+--- ast ---
+File {
+    items: [
+        Fn(
+            FnDecl {
+                attrs: [],
+                vis: Private,
+                kind: Plain,
+                name: Ident {
+                    name: "log2",
+                    span: 212..216,
+                },
+                receiver: None,
+                params: [
+                    Param {
+                        comptime: None,
+                        mutable: false,
+                        name: Ident {
+                            name: "n",
+                            span: 217..218,
+                        },
+                        ty: Ty {
+                            kind: Named(
+                                Path {
+                                    segments: [
+                                        Ident {
+                                            name: "u32",
+                                            span: 220..223,
+                                        },
+                                    ],
+                                    span: 220..223,
+                                },
+                            ),
+                            span: 220..223,
+                        },
+                    },
+                ],
+                ret: Some(
+                    Ty {
+                        kind: Named(
+                            Path {
+                                segments: [
+                                    Ident {
+                                        name: "u32",
+                                        span: 228..231,
+                                    },
+                                ],
+                                span: 228..231,
+                            },
+                        ),
+                        span: 228..231,
+                    },
+                ),
+                body: Some(
+                    Block {
+                        stmts: [],
+                        tail: Some(
+                            Expr {
+                                kind: If {
+                                    comptime: false,
+                                    cond: Expr {
+                                        kind: Binary(
+                                            Le,
+                                            Expr {
+                                                kind: Name(
+                                                    Path {
+                                                        segments: [
+                                                            Ident {
+                                                                name: "n",
+                                                                span: 241..242,
+                                                            },
+                                                        ],
+                                                        span: 241..242,
+                                                    },
+                                                ),
+                                                span: 241..242,
+                                            },
+                                            Expr {
+                                                kind: Int(
+                                                    Some(
+                                                        1,
+                                                    ),
+                                                ),
+                                                span: 246..247,
+                                            },
+                                            243..245,
+                                        ),
+                                        span: 241..247,
+                                    },
+                                    then: Block {
+                                        stmts: [],
+                                        tail: Some(
+                                            Expr {
+                                                kind: Int(
+                                                    Some(
+                                                        0,
+                                                    ),
+                                                ),
+                                                span: 250..251,
+                                            },
+                                        ),
+                                        span: 248..253,
+                                    },
+                                    else_: Some(
+                                        Expr {
+                                            kind: Block(
+                                                Block {
+                                                    stmts: [],
+                                                    tail: Some(
+                                                        Expr {
+                                                            kind: Binary(
+                                                                Add,
+                                                                Expr {
+                                                                    kind: Int(
+                                                                        Some(
+                                                                            1,
+                                                                        ),
+                                                                    ),
+                                                                    span: 261..262,
+                                                                },
+                                                                Expr {
+                                                                    kind: Call(
+                                                                        Path {
+                                                                            segments: [
+                                                                                Ident {
+                                                                                    name: "log2",
+                                                                                    span: 265..269,
+                                                                                },
+                                                                            ],
+                                                                            span: 265..269,
+                                                                        },
+                                                                        [
+                                                                            Expr {
+                                                                                kind: Binary(
+                                                                                    Div,
+                                                                                    Expr {
+                                                                                        kind: Name(
+                                                                                            Path {
+                                                                                                segments: [
+                                                                                                    Ident {
+                                                                                                        name: "n",
+                                                                                                        span: 270..271,
+                                                                                                    },
+                                                                                                ],
+                                                                                                span: 270..271,
+                                                                                            },
+                                                                                        ),
+                                                                                        span: 270..271,
+                                                                                    },
+                                                                                    Expr {
+                                                                                        kind: Int(
+                                                                                            Some(
+                                                                                                2,
+                                                                                            ),
+                                                                                        ),
+                                                                                        span: 274..275,
+                                                                                    },
+                                                                                    272..273,
+                                                                                ),
+                                                                                span: 270..275,
+                                                                            },
+                                                                        ],
+                                                                    ),
+                                                                    span: 265..276,
+                                                                },
+                                                                263..264,
+                                                            ),
+                                                            span: 261..276,
+                                                        },
+                                                    ),
+                                                    span: 259..278,
+                                                },
+                                            ),
+                                            span: 259..278,
+                                        },
+                                    ),
+                                },
+                                span: 238..278,
+                            },
+                        ),
+                        span: 232..280,
+                    },
+                ),
+                is_unsafe: false,
+                is_comptime_fn: true,
+                span: 200..280,
+            },
+        ),
+        Mod(
+            ModDecl {
+                attrs: [],
+                vis: Private,
+                name: Ident {
+                    name: "math",
+                    span: 286..290,
+                },
+                items: Some(
+                    [
+                        Fn(
+                            FnDecl {
+                                attrs: [],
+                                vis: Pub,
+                                kind: Plain,
+                                name: Ident {
+                                    name: "is_even",
+                                    span: 313..320,
+                                },
+                                receiver: None,
+                                params: [
+                                    Param {
+                                        comptime: Some(
+                                            321..329,
+                                        ),
+                                        mutable: false,
+                                        name: Ident {
+                                            name: "N",
+                                            span: 330..331,
+                                        },
+                                        ty: Ty {
+                                            kind: Named(
+                                                Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "u32",
+                                                            span: 333..336,
+                                                        },
+                                                    ],
+                                                    span: 333..336,
+                                                },
+                                            ),
+                                            span: 333..336,
+                                        },
+                                    },
+                                ],
+                                ret: Some(
+                                    Ty {
+                                        kind: Named(
+                                            Path {
+                                                segments: [
+                                                    Ident {
+                                                        name: "bool",
+                                                        span: 341..345,
+                                                    },
+                                                ],
+                                                span: 341..345,
+                                            },
+                                        ),
+                                        span: 341..345,
+                                    },
+                                ),
+                                body: Some(
+                                    Block {
+                                        stmts: [],
+                                        tail: Some(
+                                            Expr {
+                                                kind: Binary(
+                                                    Eq,
+                                                    Expr {
+                                                        kind: Binary(
+                                                            Rem,
+                                                            Expr {
+                                                                kind: Name(
+                                                                    Path {
+                                                                        segments: [
+                                                                            Ident {
+                                                                                name: "N",
+                                                                                span: 356..357,
+                                                                            },
+                                                                        ],
+                                                                        span: 356..357,
+                                                                    },
+                                                                ),
+                                                                span: 356..357,
+                                                            },
+                                                            Expr {
+                                                                kind: Int(
+                                                                    Some(
+                                                                        2,
+                                                                    ),
+                                                                ),
+                                                                span: 360..361,
+                                                            },
+                                                            358..359,
+                                                        ),
+                                                        span: 356..361,
+                                                    },
+                                                    Expr {
+                                                        kind: Int(
+                                                            Some(
+                                                                0,
+                                                            ),
+                                                        ),
+                                                        span: 365..366,
+                                                    },
+                                                    362..364,
+                                                ),
+                                                span: 356..366,
+                                            },
+                                        ),
+                                        span: 346..372,
+                                    },
+                                ),
+                                is_unsafe: false,
+                                is_comptime_fn: true,
+                                span: 301..372,
+                            },
+                        ),
+                    ],
+                ),
+                span: 282..374,
+            },
+        ),
+        Struct(
+            StructDecl {
+                attrs: [],
+                vis: Private,
+                name: Ident {
+                    name: "Ring",
+                    span: 383..387,
+                },
+                fields: [
+                    FieldDecl {
+                        vis: Private,
+                        name: Ident {
+                            name: "len",
+                            span: 390..393,
+                        },
+                        ty: Ty {
+                            kind: Named(
+                                Path {
+                                    segments: [
+                                        Ident {
+                                            name: "usize",
+                                            span: 395..400,
+                                        },
+                                    ],
+                                    span: 395..400,
+                                },
+                            ),
+                            span: 395..400,
+                        },
+                    },
+                ],
+                span: 376..402,
+            },
+        ),
+        Impl(
+            ImplDecl {
+                attrs: [],
+                vis: Private,
+                name: Ident {
+                    name: "Ring",
+                    span: 409..413,
+                },
+                fns: [
+                    FnDecl {
+                        attrs: [],
+                        vis: Private,
+                        kind: Plain,
+                        name: Ident {
+                            name: "mask",
+                            span: 432..436,
+                        },
+                        receiver: Some(
+                            Receiver {
+                                kind: Value,
+                                span: 437..441,
+                            },
+                        ),
+                        params: [],
+                        ret: Some(
+                            Ty {
+                                kind: Named(
+                                    Path {
+                                        segments: [
+                                            Ident {
+                                                name: "usize",
+                                                span: 446..451,
+                                            },
+                                        ],
+                                        span: 446..451,
+                                    },
+                                ),
+                                span: 446..451,
+                            },
+                        ),
+                        body: Some(
+                            Block {
+                                stmts: [],
+                                tail: Some(
+                                    Expr {
+                                        kind: Binary(
+                                            Sub,
+                                            Expr {
+                                                kind: Field(
+                                                    Expr {
+                                                        kind: Name(
+                                                            Path {
+                                                                segments: [
+                                                                    Ident {
+                                                                        name: "self",
+                                                                        span: 462..466,
+                                                                    },
+                                                                ],
+                                                                span: 462..466,
+                                                            },
+                                                        ),
+                                                        span: 462..466,
+                                                    },
+                                                    Ident {
+                                                        name: "len",
+                                                        span: 467..470,
+                                                    },
+                                                ),
+                                                span: 462..470,
+                                            },
+                                            Expr {
+                                                kind: Int(
+                                                    Some(
+                                                        1,
+                                                    ),
+                                                ),
+                                                span: 473..474,
+                                            },
+                                            471..472,
+                                        ),
+                                        span: 462..474,
+                                    },
+                                ),
+                                span: 452..480,
+                            },
+                        ),
+                        is_unsafe: false,
+                        is_comptime_fn: true,
+                        span: 420..480,
+                    },
+                    FnDecl {
+                        attrs: [],
+                        vis: Pub,
+                        kind: Plain,
+                        name: Ident {
+                            name: "empty",
+                            span: 502..507,
+                        },
+                        receiver: None,
+                        params: [],
+                        ret: Some(
+                            Ty {
+                                kind: Named(
+                                    Path {
+                                        segments: [
+                                            Ident {
+                                                name: "Ring",
+                                                span: 513..517,
+                                            },
+                                        ],
+                                        span: 513..517,
+                                    },
+                                ),
+                                span: 513..517,
+                            },
+                        ),
+                        body: Some(
+                            Block {
+                                stmts: [],
+                                tail: Some(
+                                    Expr {
+                                        kind: StructLit(
+                                            Path {
+                                                segments: [
+                                                    Ident {
+                                                        name: "Ring",
+                                                        span: 528..532,
+                                                    },
+                                                ],
+                                                span: 528..532,
+                                            },
+                                            [
+                                                FieldInit {
+                                                    name: Ident {
+                                                        name: "len",
+                                                        span: 535..538,
+                                                    },
+                                                    value: Expr {
+                                                        kind: Int(
+                                                            Some(
+                                                                0,
+                                                            ),
+                                                        ),
+                                                        span: 540..541,
+                                                    },
+                                                },
+                                            ],
+                                            None,
+                                        ),
+                                        span: 528..543,
+                                    },
+                                ),
+                                span: 518..549,
+                            },
+                        ),
+                        is_unsafe: false,
+                        is_comptime_fn: true,
+                        span: 490..549,
+                    },
+                ],
+                span: 404..551,
+            },
+        ),
+        Fn(
+            FnDecl {
+                attrs: [],
+                vis: Private,
+                kind: Plain,
+                name: Ident {
+                    name: "Buffer",
+                    span: 556..562,
+                },
+                receiver: None,
+                params: [
+                    Param {
+                        comptime: Some(
+                            563..571,
+                        ),
+                        mutable: false,
+                        name: Ident {
+                            name: "N",
+                            span: 572..573,
+                        },
+                        ty: Ty {
+                            kind: Named(
+                                Path {
+                                    segments: [
+                                        Ident {
+                                            name: "usize",
+                                            span: 575..580,
+                                        },
+                                    ],
+                                    span: 575..580,
+                                },
+                            ),
+                            span: 575..580,
+                        },
+                    },
+                ],
+                ret: Some(
+                    Ty {
+                        kind: Type,
+                        span: 585..589,
+                    },
+                ),
+                body: Some(
+                    Block {
+                        stmts: [],
+                        tail: Some(
+                            Expr {
+                                kind: MadeType(
+                                    MadeType {
+                                        attrs: [],
+                                        keyword: 596..602,
+                                        kind: Struct(
+                                            [
+                                                FieldDecl {
+                                                    vis: Private,
+                                                    name: Ident {
+                                                        name: "data",
+                                                        span: 613..617,
+                                                    },
+                                                    ty: Ty {
+                                                        kind: Array {
+                                                            elem: Ty {
+                                                                kind: Named(
+                                                                    Path {
+                                                                        segments: [
+                                                                            Ident {
+                                                                                name: "u8",
+                                                                                span: 620..622,
+                                                                            },
+                                                                        ],
+                                                                        span: 620..622,
+                                                                    },
+                                                                ),
+                                                                span: 620..622,
+                                                            },
+                                                            len: Expr {
+                                                                kind: Name(
+                                                                    Path {
+                                                                        segments: [
+                                                                            Ident {
+                                                                                name: "N",
+                                                                                span: 624..625,
+                                                                            },
+                                                                        ],
+                                                                        span: 624..625,
+                                                                    },
+                                                                ),
+                                                                span: 624..625,
+                                                            },
+                                                        },
+                                                        span: 619..626,
+                                                    },
+                                                },
+                                            ],
+                                        ),
+                                        fns: [
+                                            FnDecl {
+                                                attrs: [],
+                                                vis: Private,
+                                                kind: Plain,
+                                                name: Ident {
+                                                    name: "size",
+                                                    span: 649..653,
+                                                },
+                                                receiver: Some(
+                                                    Receiver {
+                                                        kind: Ref,
+                                                        span: 654..659,
+                                                    },
+                                                ),
+                                                params: [],
+                                                ret: Some(
+                                                    Ty {
+                                                        kind: Named(
+                                                            Path {
+                                                                segments: [
+                                                                    Ident {
+                                                                        name: "usize",
+                                                                        span: 664..669,
+                                                                    },
+                                                                ],
+                                                                span: 664..669,
+                                                            },
+                                                        ),
+                                                        span: 664..669,
+                                                    },
+                                                ),
+                                                body: Some(
+                                                    Block {
+                                                        stmts: [],
+                                                        tail: Some(
+                                                            Expr {
+                                                                kind: Name(
+                                                                    Path {
+                                                                        segments: [
+                                                                            Ident {
+                                                                                name: "N",
+                                                                                span: 684..685,
+                                                                            },
+                                                                        ],
+                                                                        span: 684..685,
+                                                                    },
+                                                                ),
+                                                                span: 684..685,
+                                                            },
+                                                        ),
+                                                        span: 670..695,
+                                                    },
+                                                ),
+                                                is_unsafe: false,
+                                                is_comptime_fn: true,
+                                                span: 637..695,
+                                            },
+                                            FnDecl {
+                                                attrs: [],
+                                                vis: Pub,
+                                                kind: Plain,
+                                                name: Ident {
+                                                    name: "half",
+                                                    span: 721..725,
+                                                },
+                                                receiver: None,
+                                                params: [],
+                                                ret: Some(
+                                                    Ty {
+                                                        kind: Named(
+                                                            Path {
+                                                                segments: [
+                                                                    Ident {
+                                                                        name: "usize",
+                                                                        span: 731..736,
+                                                                    },
+                                                                ],
+                                                                span: 731..736,
+                                                            },
+                                                        ),
+                                                        span: 731..736,
+                                                    },
+                                                ),
+                                                body: Some(
+                                                    Block {
+                                                        stmts: [],
+                                                        tail: Some(
+                                                            Expr {
+                                                                kind: Binary(
+                                                                    Div,
+                                                                    Expr {
+                                                                        kind: Name(
+                                                                            Path {
+                                                                                segments: [
+                                                                                    Ident {
+                                                                                        name: "N",
+                                                                                        span: 751..752,
+                                                                                    },
+                                                                                ],
+                                                                                span: 751..752,
+                                                                            },
+                                                                        ),
+                                                                        span: 751..752,
+                                                                    },
+                                                                    Expr {
+                                                                        kind: Int(
+                                                                            Some(
+                                                                                2,
+                                                                            ),
+                                                                        ),
+                                                                        span: 755..756,
+                                                                    },
+                                                                    753..754,
+                                                                ),
+                                                                span: 751..756,
+                                                            },
+                                                        ),
+                                                        span: 737..766,
+                                                    },
+                                                ),
+                                                is_unsafe: false,
+                                                is_comptime_fn: true,
+                                                span: 709..766,
+                                            },
+                                        ],
+                                    },
+                                ),
+                                span: 596..772,
+                            },
+                        ),
+                        span: 590..774,
+                    },
+                ),
+                is_unsafe: false,
+                is_comptime_fn: false,
+                span: 553..774,
+            },
+        ),
+        Fn(
+            FnDecl {
+                attrs: [],
+                vis: Private,
+                kind: Plain,
+                name: Ident {
+                    name: "Kind",
+                    span: 779..783,
+                },
+                receiver: None,
+                params: [
+                    Param {
+                        comptime: Some(
+                            784..792,
+                        ),
+                        mutable: false,
+                        name: Ident {
+                            name: "N",
+                            span: 793..794,
+                        },
+                        ty: Ty {
+                            kind: Named(
+                                Path {
+                                    segments: [
+                                        Ident {
+                                            name: "u8",
+                                            span: 796..798,
+                                        },
+                                    ],
+                                    span: 796..798,
+                                },
+                            ),
+                            span: 796..798,
+                        },
+                    },
+                ],
+                ret: Some(
+                    Ty {
+                        kind: Type,
+                        span: 803..807,
+                    },
+                ),
+                body: Some(
+                    Block {
+                        stmts: [],
+                        tail: Some(
+                            Expr {
+                                kind: MadeType(
+                                    MadeType {
+                                        attrs: [],
+                                        keyword: 814..818,
+                                        kind: Enum {
+                                            ty: Ty {
+                                                kind: Named(
+                                                    Path {
+                                                        segments: [
+                                                            Ident {
+                                                                name: "u8",
+                                                                span: 820..822,
+                                                            },
+                                                        ],
+                                                        span: 820..822,
+                                                    },
+                                                ),
+                                                span: 820..822,
+                                            },
+                                            variants: [
+                                                VariantDecl {
+                                                    name: Ident {
+                                                        name: "Only",
+                                                        span: 833..837,
+                                                    },
+                                                    payload: [],
+                                                    value: Expr {
+                                                        kind: Name(
+                                                            Path {
+                                                                segments: [
+                                                                    Ident {
+                                                                        name: "N",
+                                                                        span: 840..841,
+                                                                    },
+                                                                ],
+                                                                span: 840..841,
+                                                            },
+                                                        ),
+                                                        span: 840..841,
+                                                    },
+                                                },
+                                            ],
+                                        },
+                                        fns: [
+                                            FnDecl {
+                                                attrs: [],
+                                                vis: Pub,
+                                                kind: Plain,
+                                                name: Ident {
+                                                    name: "value",
+                                                    span: 868..873,
+                                                },
+                                                receiver: None,
+                                                params: [],
+                                                ret: Some(
+                                                    Ty {
+                                                        kind: Named(
+                                                            Path {
+                                                                segments: [
+                                                                    Ident {
+                                                                        name: "u8",
+                                                                        span: 879..881,
+                                                                    },
+                                                                ],
+                                                                span: 879..881,
+                                                            },
+                                                        ),
+                                                        span: 879..881,
+                                                    },
+                                                ),
+                                                body: Some(
+                                                    Block {
+                                                        stmts: [],
+                                                        tail: Some(
+                                                            Expr {
+                                                                kind: Name(
+                                                                    Path {
+                                                                        segments: [
+                                                                            Ident {
+                                                                                name: "N",
+                                                                                span: 896..897,
+                                                                            },
+                                                                        ],
+                                                                        span: 896..897,
+                                                                    },
+                                                                ),
+                                                                span: 896..897,
+                                                            },
+                                                        ),
+                                                        span: 882..907,
+                                                    },
+                                                ),
+                                                is_unsafe: false,
+                                                is_comptime_fn: true,
+                                                span: 856..907,
+                                            },
+                                        ],
+                                    },
+                                ),
+                                span: 814..913,
+                            },
+                        ),
+                        span: 808..915,
+                    },
+                ),
+                is_unsafe: false,
+                is_comptime_fn: false,
+                span: 776..915,
+            },
+        ),
+        Comptime(
+            ComptimeDecl {
+                attrs: [],
+                block: Block {
+                    stmts: [
+                        Expr {
+                            expr: Expr {
+                                kind: Call(
+                                    Path {
+                                        segments: [
+                                            Ident {
+                                                name: "assert",
+                                                span: 932..938,
+                                            },
+                                        ],
+                                        span: 932..938,
+                                    },
+                                    [
+                                        Expr {
+                                            kind: Binary(
+                                                Eq,
+                                                Expr {
+                                                    kind: Call(
+                                                        Path {
+                                                            segments: [
+                                                                Ident {
+                                                                    name: "log2",
+                                                                    span: 939..943,
+                                                                },
+                                                            ],
+                                                            span: 939..943,
+                                                        },
+                                                        [
+                                                            Expr {
+                                                                kind: Int(
+                                                                    Some(
+                                                                        8,
+                                                                    ),
+                                                                ),
+                                                                span: 944..945,
+                                                            },
+                                                        ],
+                                                    ),
+                                                    span: 939..946,
+                                                },
+                                                Expr {
+                                                    kind: Int(
+                                                        Some(
+                                                            3,
+                                                        ),
+                                                    ),
+                                                    span: 950..951,
+                                                },
+                                                947..949,
+                                            ),
+                                            span: 939..951,
+                                        },
+                                    ],
+                                ),
+                                span: 932..952,
+                            },
+                            semi: Some(
+                                952..953,
+                            ),
+                        },
+                    ],
+                    tail: None,
+                    span: 926..955,
+                },
+                span: 917..955,
+            },
+        ),
+    ],
+}

@@ -1,0 +1,156 @@
+// emit: typeck
+// A call of a compile-time function in each place required at compile time
+// and in each compile-time body (ADR 0147). A function that returns `type`,
+// declared `comptime fn` or not, stays a type function, called in a type
+// position and in a path through a call in code compiled for the target. A
+// query on types needs no `comptime` in the body of a compile-time function.
+comptime fn four() -> usize {
+    4
+}
+
+comptime fn byte() -> u8 {
+    8
+}
+
+comptime fn yes() -> bool {
+    true
+}
+
+// A query and a comparison of types, without `comptime`, and a variable of
+// type `type`.
+comptime fn is_small(comptime T: type) -> bool {
+    let u: type = T;
+    is_integer(u) && T != u64 && size_of(T) < four()
+}
+
+// A compile-time function may call another, an ordinary one, and be called
+// through a receiver and a path in one.
+struct Ring {
+    len: usize,
+}
+
+impl Ring {
+    comptime fn new() -> Ring {
+        Ring { len: four() }
+    }
+
+    comptime fn mask(&self) -> usize {
+        self.len - 1
+    }
+}
+
+comptime fn ring_mask() -> usize {
+    Ring::new().mask() + plain(0)
+}
+
+fn plain(n: usize) -> usize {
+    n
+}
+
+// A type function declared with the keyword (ADR 0147), which calls a
+// compile-time function.
+comptime fn Buffer(comptime N: usize) -> type {
+    struct {
+        data: [u8; N],
+
+        pub fn capacity() -> usize {
+            comptime four() * N
+        }
+
+        // A compile-time function of a made type, called through the type in
+        // another compile-time function and under `comptime`.
+        pub comptime fn doubled() -> usize {
+            N * 2
+        }
+    }
+}
+
+fn Word() -> type {
+    if four() == 4 { u32 } else { u16 }
+}
+
+comptime fn doubled_of(comptime T: type) -> usize {
+    T::doubled()
+}
+
+fn takes(comptime N: usize) -> usize {
+    N
+}
+
+const CONSTANT: usize = four() + ring_mask();
+
+static STATIC: u8 = byte();
+
+fn Wrapper(comptime T: type) -> type {
+    #[copy(is_small(T))]
+    struct {
+        a: T,
+    }
+}
+
+// A constant is of a copy type, so these evaluate the conditions.
+const Small: type = Wrapper(u8);
+
+const SMALL: Small = Small { a: byte() };
+
+#[copy(yes())]
+struct Flag {
+    set: bool,
+}
+
+const SET: Flag = Flag { set: yes() };
+
+#[align(four())]
+struct Aligned {
+    a: u8,
+}
+
+#[align(four())]
+static ALIGNED: u8 = 0;
+
+#[align(four())]
+fn aligned() {}
+
+#[stack(four() * 16)]
+extern fn outside();
+
+enum Mode: u8 {
+    Idle = byte(),
+}
+
+comptime {
+    assert(yes() && is_small(u8) && !is_small(u64));
+}
+
+fn places(x: [u8; four()]) -> usize {
+    // A `comptime` expression, of a call and of one through a type and a
+    // method call.
+    let a: usize = comptime four();
+    let b: usize = comptime Ring::new().mask();
+    // The argument of a `comptime` parameter.
+    let c: usize = takes(four());
+    // The condition of an `if comptime`.
+    let d: usize = if comptime yes() { 1 } else { 2 };
+    // A length and a repeat count.
+    let e: [u8; four()] = [0; four()];
+    // A `const` operand of `asm`.
+    unsafe {
+        asm("li t0, {n}", n = const four(), out("t0") _, options(nostack));
+    }
+    // A type function in a type position and in a path through a call.
+    let f: Word() = 0;
+    let g: usize = Buffer(8)::capacity();
+    // The compile-time function of a made type, through the type.
+    let h: usize = comptime Buffer(8)::doubled();
+    let i: usize = comptime doubled_of(Buffer(8));
+    a + b + c + d + g + h + i + len(&e) + x[0] as usize + f as usize
+}
+
+entry fn main() -> ! {
+    places([0; 4]);
+    loop {}
+}
+
+panic fn die() -> ! {
+    loop {}
+}

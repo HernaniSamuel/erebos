@@ -1,0 +1,52 @@
+// emit: ast
+// What may not follow or precede the `comptime` of a compile-time function
+// (ADR 0147): it is written right before `fn`, and no other function takes
+// it. After each error the parser goes on at the function without the
+// `comptime`.
+comptime unsafe fn a() {}
+
+unsafe comptime fn b() {}
+
+pub unsafe comptime fn c() {}
+
+comptime extern fn d();
+
+comptime entry fn f() -> ! {
+    loop {}
+}
+
+comptime panic fn g() -> ! {
+    loop {}
+}
+
+comptime interrupt fn h() at Vector::SysTick {}
+
+comptime pub fn i() {}
+
+pub comptime unsafe fn j() {}
+
+comptime const K: u8 = 1;
+
+struct S {}
+
+impl S {
+    comptime unsafe fn a(&self) {}
+
+    unsafe comptime fn b(&self) {}
+
+    comptime extern fn c();
+
+    fn last(&self) {}
+}
+
+fn Made() -> type {
+    struct {
+        a: u8,
+
+        comptime unsafe fn a(&self) {}
+
+        unsafe comptime fn b(&self) {}
+
+        fn last(&self) {}
+    }
+}

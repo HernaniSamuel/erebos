@@ -719,6 +719,33 @@ fn injected_use(injected_h: InjHolder) {}"
         "struct InjType { a: type }
 fn injected_use(injected_t: InjType) {}"
     ),
+    // Items too: a statement could land in a compile-time body, where the
+    // calls are allowed.
+    s!(
+        "ty::comptime-fn-at-run-time",
+        Mir,
+        Items,
+        "comptime fn injected_ct(injected_n: u32) -> u32 {
+    injected_n
+}
+fn injected_run() -> u32 {
+    injected_ct(1)
+}"
+    ),
+    s!(
+        "ty::comptime-fn-at-run-time",
+        Mir,
+        Items,
+        "struct InjC { a: u8 }
+impl InjC {
+    comptime fn injected_get(&self) -> u8 {
+        self.a
+    }
+}
+fn injected_run(injected_c: &InjC) -> u8 {
+    injected_c.injected_get()
+}"
+    ),
     // An item, not a statement: a statement could land in a type function,
     // where a `type` local is allowed.
     s!(

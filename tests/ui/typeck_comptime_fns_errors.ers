@@ -1,0 +1,124 @@
+// emit: typeck
+// A call of a compile-time function in code compiled for the target, outside
+// a place required at compile time, is `ty::comptime-fn-at-run-time`
+// (ADR 0147): written as a call, as a path through a type, through `Self`, a
+// declared type or a type value, and as a method call, whatever it returns,
+// generic or not. A function that returns `type` keeps the rules of ADR 0125.
+// A `sym` operand cannot name a function never compiled for the target,
+// and a non-generic one is checked whether or not something calls it.
+comptime fn four() -> usize {
+    4
+}
+
+comptime fn nothing() {}
+
+comptime fn never() -> ! {
+    loop {}
+}
+
+comptime fn same(comptime N: u32) -> u32 {
+    N
+}
+
+comptime fn double(n: u32) -> u32 {
+    n * 2
+}
+
+struct Ring {
+    len: usize,
+}
+
+impl Ring {
+    comptime fn new() -> Ring {
+        Ring { len: 4 }
+    }
+
+    comptime fn mask(&self) -> usize {
+        self.len - 1
+    }
+
+    fn through_self(&self) -> usize {
+        Self::new().len
+    }
+}
+
+fn Made() -> type {
+    struct {
+        a: u8,
+
+        pub comptime fn size() -> usize {
+            1
+        }
+
+        pub comptime fn get(self) -> u8 {
+            self.a
+        }
+    }
+}
+
+const MADE: type = Made();
+
+comptime fn Byte() -> type {
+    u8
+}
+
+fn calls(n: u32, ring: Ring, made: MADE) -> u32 {
+    let a: usize = four();
+    nothing();
+    // A compile-time function is not evaluated because its arguments are
+    // known; the argument of a `comptime` parameter is.
+    let b: u32 = same(7);
+    // One diagnostic for each call, nested ones too.
+    let c: u32 = double(double(n));
+    let d: Ring = Ring::new();
+    let e: usize = ring.mask();
+    let f: usize = MADE::size();
+    let g: u8 = made.get();
+    let h: usize = Made()::size();
+    let i: usize = if comptime true { four() } else { 0 };
+    if n > 100 {
+        never();
+    }
+    a as u32 + b + c + e as u32 + f as u32 + g as u32 + h as u32 + i as u32 + d.len as u32
+}
+
+// A type function declared with the keyword keeps the code of ADR 0125.
+fn type_value() {
+    Byte();
+}
+
+fn type_call() -> bool {
+    Byte() == u8
+}
+
+fn Plain() -> type {
+    u8
+}
+
+fn symbols() {
+    unsafe {
+        asm("call {a}", a = sym four, clobber_abi("C"));
+        asm("call {a}", a = sym same, clobber_abi("C"));
+        // So cannot it name a type function, declared `comptime fn` or not.
+        asm("call {a}", a = sym Byte, clobber_abi("C"));
+        asm("call {a}", a = sym Plain, clobber_abi("C"));
+    }
+}
+
+// Nothing calls it; it is checked all the same.
+comptime fn unused() -> u32 {
+    true
+}
+
+// A generic one is checked in its instances only.
+comptime fn unused_generic(comptime T: type) -> T {
+    true
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn die() -> ! {
+    loop {}
+}

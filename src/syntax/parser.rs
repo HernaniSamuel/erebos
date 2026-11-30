@@ -111,6 +111,42 @@ impl Parser<'_> {
             }
     }
 
+    /// At `comptime fn`, a compile-time function (ADR 0147). `comptime`
+    /// before anything else where an item starts is a block.
+    fn at_comptime_fn(&self) -> bool {
+        self.at(TokenKind::Comptime) && self.peek_second() == TokenKind::Fn
+    }
+
+    /// At `unsafe comptime fn`, which does not exist (ADR 0147).
+    fn at_unsafe_comptime_fn(&self) -> bool {
+        self.at(TokenKind::Unsafe)
+            && self.peek_second() == TokenKind::Comptime
+            && self.peek_nth(2) == TokenKind::Fn
+    }
+
+    /// Reports the `comptime fn` after the `unsafe` here (ADR 0147). The
+    /// `unsafe` is consumed, so that recovery parses the function as without
+    /// it.
+    fn unsafe_comptime_fn(&mut self) -> Reported {
+        self.bump();
+        let span = self.peek().span;
+        self.report_unexpected_help(
+            "`fn`",
+            span,
+            "there is no `unsafe comptime fn`: the evaluator checks every access that a compile-time body makes, so a caller has nothing to promise; remove `unsafe`, and write `unsafe { }` blocks in the body where they are needed (ADR 0147)",
+        )
+    }
+
+    /// Reports what follows a `comptime`, already consumed, where an item
+    /// starts, and is neither `fn` nor a block that may be there: `what` is
+    /// what may be (ADR 0147).
+    fn after_comptime(&mut self, what: &str) -> Reported {
+        self.error_expected_help(
+            what,
+            "where an item starts, `comptime` begins a `comptime` block, `comptime { ... }`, in a module, or a compile-time function, `comptime fn`: it is written right before `fn`, and no `unsafe`, `extern`, `entry`, `panic` or `interrupt` function is a compile-time one (ADR 0147)",
+        )
+    }
+
     /// At `static` or `extern static`.
     fn at_static(&self) -> bool {
         self.at(TokenKind::Static)
@@ -393,6 +429,7 @@ impl Parser<'_> {
             TokenKind::Unsafe if self.at_unsafe_fn() => {
                 Ok(Item::Fn(self.fn_decl(attrs, vis, false)?))
             }
+            TokenKind::Unsafe if self.at_unsafe_comptime_fn() => Err(self.unsafe_comptime_fn()),
             TokenKind::Unsafe => {
                 // Reported; the item after it parses as without `unsafe`.
                 let unsafe_ = self.bump();
@@ -408,8 +445,14 @@ impl Parser<'_> {
             TokenKind::Const => Ok(Item::Const(self.const_decl(attrs, vis)?)),
             TokenKind::Mod => Ok(Item::Mod(self.mod_decl(attrs, vis)?)),
             TokenKind::Use => Ok(Item::Use(self.use_decl(attrs, vis)?)),
+            TokenKind::Comptime if self.at_comptime_fn() => {
+                Ok(Item::Fn(self.fn_decl(attrs, vis, false)?))
+            }
             TokenKind::Comptime => {
                 let start = self.bump().span;
+                if !self.at(TokenKind::LBrace) {
+                    return Err(self.after_comptime("`fn` or `{`"));
+                }
                 let block = self.block()?;
                 Ok(Item::Comptime(ComptimeDecl {
                     attrs,
@@ -437,7 +480,8 @@ impl Parser<'_> {
                 "a `memory` block",
                 "a `memory` block describes the memory of the whole program and has no name for other modules to use; remove `pub` (ADR 0057)",
             ),
-            TokenKind::Comptime => (
+            // `pub comptime fn` is a function with a name (ADR 0147).
+            TokenKind::Comptime if self.peek_second() == TokenKind::LBrace => (
                 "a `comptime` block",
                 "a `comptime` block has no name for other modules to use; remove `pub` (ADR 0050)",
             ),
@@ -714,9 +758,18 @@ impl Parser<'_> {
         let first = self.peek().span;
         let (attrs, vis) = self.attrs_and_vis()?;
         if self.at(TokenKind::Fn)
+            || self.at_comptime_fn()
             || (self.at(TokenKind::Unsafe) && self.peek_second() == TokenKind::Fn)
         {
             return Ok(Some(self.fn_decl(attrs, vis, true)?));
+        }
+        if self.at_unsafe_comptime_fn() {
+            return Err(self.unsafe_comptime_fn());
+        }
+        // A `comptime` that is no block is not reported as one (ADR 0147).
+        if self.at(TokenKind::Comptime) && self.peek_second() != TokenKind::LBrace {
+            self.bump();
+            return Err(self.after_comptime("`fn`"));
         }
         if self.at(TokenKind::Unsafe) {
             // Reported; what follows is then reported as what it is.
@@ -765,6 +818,12 @@ impl Parser<'_> {
 
     fn fn_decl(&mut self, attrs: Vec<Attr>, vis: Visibility, in_impl: bool) -> PResult<FnDecl> {
         let start = self.peek().span;
+        // `comptime fn` only: the caller looked at what follows `comptime`
+        // (ADR 0147).
+        let is_comptime_fn = self.at_comptime_fn();
+        if is_comptime_fn {
+            self.bump();
+        }
         // `unsafe fn` only: before `extern fn`, `entry fn`, `panic fn` and
         // `interrupt fn` it is reported, and the function parses as without
         // it (ADR 0119).
@@ -813,6 +872,7 @@ impl Parser<'_> {
                 span: start.to(semi.span),
                 body: None,
                 is_unsafe: false,
+                is_comptime_fn: false,
             });
         }
         // `at` follows the signature of an `interrupt fn`, where it is
@@ -846,6 +906,7 @@ impl Parser<'_> {
             span: start.to(body.span),
             body: Some(body),
             is_unsafe,
+            is_comptime_fn,
         })
     }
 

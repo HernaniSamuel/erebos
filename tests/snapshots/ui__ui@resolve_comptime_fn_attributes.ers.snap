@@ -1,0 +1,159 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/resolve_comptime_fn_attributes.ers
+---
+--- errors ---
+resolve::misplaced-attribute
+
+  × `#[export]` does not apply to a compile-time function
+   ╭─[resolve_comptime_fn_attributes.ers:8:1]
+ 7 │ // reported as it is on any function.
+ 8 │ #[export]
+   · ────┬────
+   ·     ╰── not allowed on a compile-time function
+ 9 │ comptime fn exported() -> u32 {
+   ╰────
+  help: a compile-time function is never compiled for the target: it has no code and no symbol for
+        the attribute to be about; remove the attribute, or declare a function without `comptime`
+        if the program calls it at run time (ADR 0147)
+resolve::misplaced-attribute
+
+  × `#[naked]` does not apply to a compile-time function
+    ╭─[resolve_comptime_fn_attributes.ers:13:1]
+ 12 │ 
+ 13 │ #[naked]
+    · ────┬───
+    ·     ╰── not allowed on a compile-time function
+ 14 │ comptime fn naked() -> u32 {
+    ╰────
+  help: a compile-time function is never compiled for the target: it has no code and no symbol for
+        the attribute to be about; remove the attribute, or declare a function without `comptime`
+        if the program calls it at run time (ADR 0147)
+resolve::misplaced-attribute
+
+  × `#[align]` does not apply to a compile-time function
+    ╭─[resolve_comptime_fn_attributes.ers:18:1]
+ 17 │ 
+ 18 │ #[align(8)]
+    · ─────┬─────
+    ·      ╰── not allowed on a compile-time function
+ 19 │ comptime fn aligned() -> u32 {
+    ╰────
+  help: a compile-time function is never compiled for the target: it has no code and no symbol for
+        the attribute to be about; remove the attribute, or declare a function without `comptime`
+        if the program calls it at run time (ADR 0147)
+resolve::misplaced-attribute
+
+  × `#[stack]` does not apply to a compile-time function
+    ╭─[resolve_comptime_fn_attributes.ers:23:1]
+ 22 │ 
+ 23 │ #[stack(64)]
+    · ──────┬─────
+    ·       ╰── not allowed on a compile-time function
+ 24 │ comptime fn with_stack() -> u32 {
+    ╰────
+  help: a compile-time function is never compiled for the target: it has no code and no symbol for
+        the attribute to be about; remove the attribute, or declare a function without `comptime`
+        if the program calls it at run time (ADR 0147)
+resolve::misplaced-attribute
+
+  × `#[export]` does not apply to a compile-time function
+    ╭─[resolve_comptime_fn_attributes.ers:28:1]
+ 27 │ 
+ 28 │ #[export]
+    · ────┬────
+    ·     ╰── not allowed on a compile-time function
+ 29 │ #[naked]
+    ╰────
+  help: a compile-time function is never compiled for the target: it has no code and no symbol for
+        the attribute to be about; remove the attribute, or declare a function without `comptime`
+        if the program calls it at run time (ADR 0147)
+resolve::misplaced-attribute
+
+  × `#[naked]` does not apply to a compile-time function
+    ╭─[resolve_comptime_fn_attributes.ers:29:1]
+ 28 │ #[export]
+ 29 │ #[naked]
+    · ────┬───
+    ·     ╰── not allowed on a compile-time function
+ 30 │ comptime fn generic(comptime N: u32) -> u32 {
+    ╰────
+  help: a compile-time function is never compiled for the target: it has no code and no symbol for
+        the attribute to be about; remove the attribute, or declare a function without `comptime`
+        if the program calls it at run time (ADR 0147)
+resolve::misplaced-attribute
+
+  × `#[stack]` does not apply to a compile-time function
+    ╭─[resolve_comptime_fn_attributes.ers:34:1]
+ 33 │ 
+ 34 │ #[stack(8)]
+    · ─────┬─────
+    ·      ╰── not allowed on a compile-time function
+ 35 │ comptime fn Byte() -> type {
+    ╰────
+  help: a compile-time function is never compiled for the target: it has no code and no symbol for
+        the attribute to be about; remove the attribute, or declare a function without `comptime`
+        if the program calls it at run time (ADR 0147)
+resolve::misplaced-attribute
+
+  × `#[packed]` applies only to structs
+    ╭─[resolve_comptime_fn_attributes.ers:39:1]
+ 38 │ 
+ 39 │ #[packed]
+    · ────┬────
+    ·     ╰── not allowed on a function
+ 40 │ comptime fn packed() -> u32 {
+    ╰────
+resolve::misplaced-attribute
+
+  × `#[export]` does not apply to a compile-time function
+    ╭─[resolve_comptime_fn_attributes.ers:47:5]
+ 46 │ impl S {
+ 47 │     #[export]
+    ·     ────┬────
+    ·         ╰── not allowed on a compile-time function
+ 48 │     comptime fn exported() -> u32 {
+    ╰────
+  help: a compile-time function is never compiled for the target: it has no code and no symbol for
+        the attribute to be about; remove the attribute, or declare a function without `comptime`
+        if the program calls it at run time (ADR 0147)
+resolve::misplaced-attribute
+
+  × `#[align]` does not apply to a compile-time function
+    ╭─[resolve_comptime_fn_attributes.ers:52:5]
+ 51 │ 
+ 52 │     #[align(8)]
+    ·     ─────┬─────
+    ·          ╰── not allowed on a compile-time function
+ 53 │     comptime fn aligned(&self) -> u32 {
+    ╰────
+  help: a compile-time function is never compiled for the target: it has no code and no symbol for
+        the attribute to be about; remove the attribute, or declare a function without `comptime`
+        if the program calls it at run time (ADR 0147)
+resolve::misplaced-attribute
+
+  × `#[export]` does not apply to a compile-time function
+    ╭─[resolve_comptime_fn_attributes.ers:62:9]
+ 61 │ 
+ 62 │         #[export]
+    ·         ────┬────
+    ·             ╰── not allowed on a compile-time function
+ 63 │         comptime fn exported() -> u32 {
+    ╰────
+  help: a compile-time function is never compiled for the target: it has no code and no symbol for
+        the attribute to be about; remove the attribute, or declare a function without `comptime`
+        if the program calls it at run time (ADR 0147)
+resolve::misplaced-attribute
+
+  × `#[stack]` does not apply to a compile-time function
+    ╭─[resolve_comptime_fn_attributes.ers:67:9]
+ 66 │ 
+ 67 │         #[stack(8)]
+    ·         ─────┬─────
+    ·              ╰── not allowed on a compile-time function
+ 68 │         comptime fn with_stack() -> u32 {
+    ╰────
+  help: a compile-time function is never compiled for the target: it has no code and no symbol for
+        the attribute to be about; remove the attribute, or declare a function without `comptime`
+        if the program calls it at run time (ADR 0147)

@@ -430,28 +430,27 @@ impl Lowerer<'_> {
     /// function with a body; an `extern fn` takes none of them (ADR 0051,
     /// 0087), only `#[stack(N)]`, which every function takes (ADR 0122). The
     /// entry, the panic function and the interrupt handlers are not naked
-    /// (ADR 0079, 0084). Returns whether it is exported, whether it is naked,
-    /// its alignment and its stack.
-    fn fn_attrs(
-        &mut self,
-        attrs: &[ast::Attr],
-        external: bool,
-        kind: &ast::FnKind,
-        of_type: bool,
-        made: bool,
-    ) -> FnAttrs {
+    /// (ADR 0079, 0084). A compile-time function takes none of the four, which
+    /// are about code in the program (ADR 0147). Returns whether it is
+    /// exported, whether it is naked, its alignment and its stack.
+    fn fn_attrs(&mut self, decl: &ast::FnDecl, of_type: bool, made: bool) -> FnAttrs {
+        let external = decl.body.is_none();
+        let kind = &decl.kind;
         let mut export = None;
         let mut naked = None;
         let mut align: Option<(ArrayLen, Span)> = None;
         let mut align_attr: Option<Span> = None;
         let mut stack: Option<(ArrayLen, Span)> = None;
         let mut stack_attr: Option<Span> = None;
-        for attr in attrs {
+        for attr in &decl.attrs {
             if external && attr.name.name != "stack" {
                 self.no_attrs(std::slice::from_ref(attr), "an `extern fn`");
                 continue;
             }
             match attr.name.name.as_str() {
+                "export" | "naked" | "align" | "stack" if decl.is_comptime_fn => {
+                    self.comptime_fn_attr(attr);
+                }
                 "stack" => {
                     match &attr.arg {
                         Some(arg) => stack = Some((self.array_len(arg), arg.span)),
@@ -513,6 +512,20 @@ impl Lowerer<'_> {
             align,
             stack,
         }
+    }
+
+    /// `#[export]`, `#[naked]`, `#[align(N)]` or `#[stack(N)]` on a
+    /// compile-time function, which has no code and no symbol (ADR 0147).
+    fn comptime_fn_attr(&mut self, attr: &ast::Attr) {
+        let name = &attr.name.name;
+        self.diags.push(
+            Diagnostic::error(
+                "resolve::misplaced-attribute",
+                format!("`#[{name}]` does not apply to a compile-time function"),
+            )
+            .label(attr.span, "not allowed on a compile-time function")
+            .help("a compile-time function is never compiled for the target: it has no code and no symbol for the attribute to be about; remove the attribute, or declare a function without `comptime` if the program calls it at run time (ADR 0147)"),
+        );
     }
 
     /// `#[export]` or `#[naked]` on a function written inside a made type: it
@@ -639,6 +652,7 @@ impl Lowerer<'_> {
             vis: Visibility::Private,
             kind: FnKind::Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: ty,
             ret_span: Some(decl.ty.span),
             param_count: 0,
@@ -689,6 +703,7 @@ impl Lowerer<'_> {
             vis: Visibility::Private,
             kind: FnKind::Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: ty,
             ret_span: Some(decl.ty.span),
             param_count: 0,
@@ -764,6 +779,7 @@ impl Lowerer<'_> {
                 vis: Visibility::Private,
                 kind: FnKind::Plain,
                 is_unsafe: false,
+                is_comptime_fn: false,
                 ret: Ty::Int(ty.int),
                 ret_span: Some(decl.ty.span),
                 param_count: 0,
@@ -1091,6 +1107,7 @@ impl Lowerer<'_> {
             vis: Visibility::Private,
             kind: FnKind::Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Ty::Unit,
             ret_span: None,
             param_count: 0,
@@ -1189,6 +1206,7 @@ impl Lowerer<'_> {
             vis: Visibility::Private,
             kind: FnKind::Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret,
             ret_span: None,
             param_count: 0,
@@ -1364,13 +1382,7 @@ impl Lowerer<'_> {
             naked,
             align,
             stack,
-        } = self.fn_attrs(
-            &decl.attrs,
-            external,
-            &decl.kind,
-            def.is_some() || made.is_some(),
-            made.is_some(),
-        );
+        } = self.fn_attrs(decl, def.is_some() || made.is_some(), made.is_some());
         let vector = match &decl.kind {
             ast::FnKind::Interrupt(at) => self.handler_vector(at),
             _ => None,
@@ -1532,6 +1544,7 @@ impl Lowerer<'_> {
             vis: visibility(decl.vis),
             kind,
             is_unsafe: decl.is_unsafe,
+            is_comptime_fn: decl.is_comptime_fn,
             ret,
             ret_span: decl.ret.as_ref().map(|ty| ty.span),
             param_count: decl.params.len() + usize::from(decl.receiver.is_some()) + outer.len(),
@@ -1648,6 +1661,7 @@ impl Lowerer<'_> {
             vis: visibility(decl.vis),
             kind: FnKind::Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Ty::Unit,
             ret_span: None,
             param_count: 0,

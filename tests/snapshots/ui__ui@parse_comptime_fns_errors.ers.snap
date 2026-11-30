@@ -1,0 +1,224 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/parse_comptime_fns_errors.ers
+---
+--- errors ---
+parser::unexpected-token
+
+  × expected `fn` or `{`, found `unsafe`
+   ╭─[parse_comptime_fns_errors.ers:6:10]
+ 5 │ // `comptime`.
+ 6 │ comptime unsafe fn a() {}
+   ·          ───┬──
+   ·             ╰── expected `fn` or `{`
+ 7 │ 
+   ╰────
+  help: where an item starts, `comptime` begins a `comptime` block, `comptime { ... }`, in a
+        module, or a compile-time function, `comptime fn`: it is written right before `fn`, and no
+        `unsafe`, `extern`, `entry`, `panic` or `interrupt` function is a compile-time one (ADR
+        0147)
+parser::unexpected-token
+
+  × expected `fn`, found `comptime`
+   ╭─[parse_comptime_fns_errors.ers:8:8]
+ 7 │ 
+ 8 │ unsafe comptime fn b() {}
+   ·        ────┬───
+   ·            ╰── expected `fn`
+ 9 │ 
+   ╰────
+  help: there is no `unsafe comptime fn`: the evaluator checks every access that a compile-time
+        body makes, so a caller has nothing to promise; remove `unsafe`, and write `unsafe { }`
+        blocks in the body where they are needed (ADR 0147)
+parser::unexpected-token
+
+  × expected `fn`, found `comptime`
+    ╭─[parse_comptime_fns_errors.ers:10:12]
+  9 │ 
+ 10 │ pub unsafe comptime fn c() {}
+    ·            ────┬───
+    ·                ╰── expected `fn`
+ 11 │ 
+    ╰────
+  help: there is no `unsafe comptime fn`: the evaluator checks every access that a compile-time
+        body makes, so a caller has nothing to promise; remove `unsafe`, and write `unsafe { }`
+        blocks in the body where they are needed (ADR 0147)
+parser::unexpected-token
+
+  × expected `fn` or `{`, found `extern`
+    ╭─[parse_comptime_fns_errors.ers:12:10]
+ 11 │ 
+ 12 │ comptime extern fn d();
+    ·          ───┬──
+    ·             ╰── expected `fn` or `{`
+ 13 │ 
+    ╰────
+  help: where an item starts, `comptime` begins a `comptime` block, `comptime { ... }`, in a
+        module, or a compile-time function, `comptime fn`: it is written right before `fn`, and no
+        `unsafe`, `extern`, `entry`, `panic` or `interrupt` function is a compile-time one (ADR
+        0147)
+parser::unexpected-token
+
+  × expected `fn` or `{`, found `entry`
+    ╭─[parse_comptime_fns_errors.ers:14:10]
+ 13 │ 
+ 14 │ comptime entry fn f() -> ! {
+    ·          ──┬──
+    ·            ╰── expected `fn` or `{`
+ 15 │     loop {}
+    ╰────
+  help: where an item starts, `comptime` begins a `comptime` block, `comptime { ... }`, in a
+        module, or a compile-time function, `comptime fn`: it is written right before `fn`, and no
+        `unsafe`, `extern`, `entry`, `panic` or `interrupt` function is a compile-time one (ADR
+        0147)
+parser::unexpected-token
+
+  × expected `fn` or `{`, found `panic`
+    ╭─[parse_comptime_fns_errors.ers:18:10]
+ 17 │ 
+ 18 │ comptime panic fn g() -> ! {
+    ·          ──┬──
+    ·            ╰── expected `fn` or `{`
+ 19 │     loop {}
+    ╰────
+  help: where an item starts, `comptime` begins a `comptime` block, `comptime { ... }`, in a
+        module, or a compile-time function, `comptime fn`: it is written right before `fn`, and no
+        `unsafe`, `extern`, `entry`, `panic` or `interrupt` function is a compile-time one (ADR
+        0147)
+parser::unexpected-token
+
+  × expected `fn` or `{`, found `interrupt`
+    ╭─[parse_comptime_fns_errors.ers:22:10]
+ 21 │ 
+ 22 │ comptime interrupt fn h() at Vector::SysTick {}
+    ·          ────┬────
+    ·              ╰── expected `fn` or `{`
+ 23 │ 
+    ╰────
+  help: where an item starts, `comptime` begins a `comptime` block, `comptime { ... }`, in a
+        module, or a compile-time function, `comptime fn`: it is written right before `fn`, and no
+        `unsafe`, `extern`, `entry`, `panic` or `interrupt` function is a compile-time one (ADR
+        0147)
+parser::unexpected-token
+
+  × expected `fn` or `{`, found `pub`
+    ╭─[parse_comptime_fns_errors.ers:24:10]
+ 23 │ 
+ 24 │ comptime pub fn i() {}
+    ·          ─┬─
+    ·           ╰── expected `fn` or `{`
+ 25 │ 
+    ╰────
+  help: where an item starts, `comptime` begins a `comptime` block, `comptime { ... }`, in a
+        module, or a compile-time function, `comptime fn`: it is written right before `fn`, and no
+        `unsafe`, `extern`, `entry`, `panic` or `interrupt` function is a compile-time one (ADR
+        0147)
+parser::unexpected-token
+
+  × expected `fn` or `{`, found `unsafe`
+    ╭─[parse_comptime_fns_errors.ers:26:14]
+ 25 │ 
+ 26 │ pub comptime unsafe fn j() {}
+    ·              ───┬──
+    ·                 ╰── expected `fn` or `{`
+ 27 │ 
+    ╰────
+  help: where an item starts, `comptime` begins a `comptime` block, `comptime { ... }`, in a
+        module, or a compile-time function, `comptime fn`: it is written right before `fn`, and no
+        `unsafe`, `extern`, `entry`, `panic` or `interrupt` function is a compile-time one (ADR
+        0147)
+parser::unexpected-token
+
+  × expected `fn` or `{`, found `const`
+    ╭─[parse_comptime_fns_errors.ers:28:10]
+ 27 │ 
+ 28 │ comptime const K: u8 = 1;
+    ·          ──┬──
+    ·            ╰── expected `fn` or `{`
+ 29 │ 
+    ╰────
+  help: where an item starts, `comptime` begins a `comptime` block, `comptime { ... }`, in a
+        module, or a compile-time function, `comptime fn`: it is written right before `fn`, and no
+        `unsafe`, `extern`, `entry`, `panic` or `interrupt` function is a compile-time one (ADR
+        0147)
+parser::unexpected-token
+
+  × expected `fn`, found `unsafe`
+    ╭─[parse_comptime_fns_errors.ers:33:14]
+ 32 │ impl S {
+ 33 │     comptime unsafe fn a(&self) {}
+    ·              ───┬──
+    ·                 ╰── expected `fn`
+ 34 │ 
+    ╰────
+  help: where an item starts, `comptime` begins a `comptime` block, `comptime { ... }`, in a
+        module, or a compile-time function, `comptime fn`: it is written right before `fn`, and no
+        `unsafe`, `extern`, `entry`, `panic` or `interrupt` function is a compile-time one (ADR
+        0147)
+parser::unexpected-token
+
+  × expected `fn`, found `comptime`
+    ╭─[parse_comptime_fns_errors.ers:35:12]
+ 34 │ 
+ 35 │     unsafe comptime fn b(&self) {}
+    ·            ────┬───
+    ·                ╰── expected `fn`
+ 36 │ 
+    ╰────
+  help: there is no `unsafe comptime fn`: the evaluator checks every access that a compile-time
+        body makes, so a caller has nothing to promise; remove `unsafe`, and write `unsafe { }`
+        blocks in the body where they are needed (ADR 0147)
+parser::unexpected-token
+
+  × expected `fn`, found `extern`
+    ╭─[parse_comptime_fns_errors.ers:37:14]
+ 36 │ 
+ 37 │     comptime extern fn c();
+    ·              ───┬──
+    ·                 ╰── expected `fn`
+ 38 │ 
+    ╰────
+  help: where an item starts, `comptime` begins a `comptime` block, `comptime { ... }`, in a
+        module, or a compile-time function, `comptime fn`: it is written right before `fn`, and no
+        `unsafe`, `extern`, `entry`, `panic` or `interrupt` function is a compile-time one (ADR
+        0147)
+parser::impl-item
+
+  × an `extern fn` cannot be declared inside an `impl`
+    ╭─[parse_comptime_fns_errors.ers:37:14]
+ 36 │ 
+ 37 │     comptime extern fn c();
+    ·              ───┬──
+    ·                 ╰── inside an `impl`
+ 38 │ 
+    ╰────
+  help: an `impl` block holds only functions with a body, `fn` and `pub fn`; declare other items
+        outside it, in the module (ADR 0113)
+parser::unexpected-token
+
+  × expected `fn`, found `unsafe`
+    ╭─[parse_comptime_fns_errors.ers:46:18]
+ 45 │ 
+ 46 │         comptime unsafe fn a(&self) {}
+    ·                  ───┬──
+    ·                     ╰── expected `fn`
+ 47 │ 
+    ╰────
+  help: where an item starts, `comptime` begins a `comptime` block, `comptime { ... }`, in a
+        module, or a compile-time function, `comptime fn`: it is written right before `fn`, and no
+        `unsafe`, `extern`, `entry`, `panic` or `interrupt` function is a compile-time one (ADR
+        0147)
+parser::unexpected-token
+
+  × expected `fn`, found `comptime`
+    ╭─[parse_comptime_fns_errors.ers:48:16]
+ 47 │ 
+ 48 │         unsafe comptime fn b(&self) {}
+    ·                ────┬───
+    ·                    ╰── expected `fn`
+ 49 │ 
+    ╰────
+  help: there is no `unsafe comptime fn`: the evaluator checks every access that a compile-time
+        body makes, so a caller has nothing to promise; remove `unsafe`, and write `unsafe { }`
+        blocks in the body where they are needed (ADR 0147)

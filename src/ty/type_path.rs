@@ -78,6 +78,7 @@ impl Checker<'_, '_> {
             return Ty::Error;
         }
         self.q.tables[self.instance].methods.insert(expr.id, callee);
+        self.comptime_call(f, expr, target);
         if target.is_generic() {
             // A function of a made type takes its type's arguments first, which
             // the type gives (ADR 0130).

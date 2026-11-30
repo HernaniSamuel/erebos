@@ -887,6 +887,7 @@ File {
                     },
                 ),
                 is_unsafe: false,
+                is_comptime_fn: false,
                 span: 381..824,
             },
         ),
@@ -962,6 +963,7 @@ File {
                             },
                         ),
                         is_unsafe: false,
+                        is_comptime_fn: false,
                         span: 846..897,
                     },
                     FnDecl {
@@ -1080,6 +1082,7 @@ File {
                             },
                         ),
                         is_unsafe: false,
+                        is_comptime_fn: false,
                         span: 907..987,
                     },
                 ],

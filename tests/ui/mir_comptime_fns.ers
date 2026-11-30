@@ -1,0 +1,45 @@
+// emit: mir
+// A compile-time function and each of its instances are bodies marked
+// `comptime`, which take their parameters (ADR 0147): a plain one, one that
+// recurses, an instance of a generic one, a method, and one declared
+// `comptime fn` that returns `type`.
+comptime fn log2(n: u32) -> u32 {
+    if n <= 1 { 0 } else { 1 + log2(n / 2) }
+}
+
+comptime fn width(comptime T: type, count: usize) -> usize {
+    size_of(T) * count
+}
+
+#[copy]
+struct Ring {
+    len: u32,
+}
+
+impl Ring {
+    comptime fn mask(&self) -> u32 {
+        self.len - 1
+    }
+}
+
+comptime fn Index() -> type {
+    u32
+}
+
+const RING: Ring = Ring { len: 8 };
+
+fn run() -> u32 {
+    let a: Index() = comptime log2(32);
+    let b: u32 = comptime RING.mask();
+    let c: usize = comptime width(u32, 4);
+    a + b + c as u32
+}
+
+entry fn main() -> ! {
+    run();
+    loop {}
+}
+
+panic fn die() -> ! {
+    loop {}
+}

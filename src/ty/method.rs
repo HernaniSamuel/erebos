@@ -109,6 +109,7 @@ impl Checker<'_, '_> {
             return Ty::Error;
         }
         self.q.tables[self.instance].methods.insert(expr.id, callee);
+        self.comptime_call(f, expr, target);
         self.receiver(f, receiver, &place, through, kind);
         if target.is_generic() {
             // A function of a made type takes its type's arguments first

@@ -1,0 +1,44 @@
+// emit: llvm-ir
+// A program that calls compile-time functions at compile time has no symbol
+// of any of them, nor of an instance: only `run`, `main` and `die`, and what
+// `core` has, are compiled for the target (ADR 0147).
+comptime fn log2(n: u32) -> u32 {
+    if n <= 1 { 0 } else { 1 + log2(n / 2) }
+}
+
+comptime fn width(comptime T: type, count: usize) -> usize {
+    size_of(T) * count
+}
+
+#[copy]
+struct Ring {
+    len: u32,
+}
+
+impl Ring {
+    comptime fn mask(&self) -> u32 {
+        self.len - 1
+    }
+}
+
+comptime fn Index() -> type {
+    u32
+}
+
+const RING: Ring = Ring { len: 8 };
+
+fn run() -> u32 {
+    let a: Index() = comptime log2(32);
+    let b: u32 = comptime RING.mask();
+    let c: usize = comptime width(u32, 4);
+    a + b + c as u32
+}
+
+entry fn main() -> ! {
+    run();
+    loop {}
+}
+
+panic fn die() -> ! {
+    loop {}
+}

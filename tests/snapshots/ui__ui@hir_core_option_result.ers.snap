@@ -73,6 +73,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Applied(
                 Applied {
                     builtin: Result,
@@ -168,6 +169,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Applied(
                 Applied {
                     builtin: Result,
@@ -263,6 +265,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Applied(
                 Applied {
                     builtin: Result,
@@ -358,6 +361,7 @@ Hir {
             vis: Private,
             kind: Entry,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Never,
             ret_span: Some(
                 550..551,
@@ -408,6 +412,7 @@ Hir {
             vis: Private,
             kind: Panic,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Never,
             ret_span: Some(
                 587..588,
@@ -456,6 +461,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Type,
             ret_span: Some(
                 495..499,
@@ -548,6 +554,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Int(
                 U8,
             ),

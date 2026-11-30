@@ -115,6 +115,7 @@ File {
                             },
                         ),
                         is_unsafe: false,
+                        is_comptime_fn: false,
                         span: 470..520,
                     },
                     FnDecl {
@@ -180,6 +181,7 @@ File {
                             },
                         ),
                         is_unsafe: false,
+                        is_comptime_fn: false,
                         span: 526..575,
                     },
                     FnDecl {
@@ -337,6 +339,7 @@ File {
                             },
                         ),
                         is_unsafe: false,
+                        is_comptime_fn: false,
                         span: 585..680,
                     },
                     FnDecl {
@@ -402,6 +405,7 @@ File {
                             },
                         ),
                         is_unsafe: false,
+                        is_comptime_fn: false,
                         span: 690..741,
                     },
                     FnDecl {
@@ -519,6 +523,7 @@ File {
                             },
                         ),
                         is_unsafe: false,
+                        is_comptime_fn: false,
                         span: 768..830,
                     },
                     FnDecl {
@@ -585,6 +590,7 @@ File {
                             },
                         ),
                         is_unsafe: false,
+                        is_comptime_fn: false,
                         span: 849..914,
                     },
                     FnDecl {
@@ -700,6 +706,7 @@ File {
                             },
                         ),
                         is_unsafe: false,
+                        is_comptime_fn: false,
                         span: 920..997,
                     },
                 ],
@@ -837,6 +844,7 @@ File {
                             },
                         ),
                         is_unsafe: false,
+                        is_comptime_fn: false,
                         span: 1076..1122,
                     },
                     FnDecl {
@@ -958,6 +966,7 @@ File {
                             },
                         ),
                         is_unsafe: false,
+                        is_comptime_fn: false,
                         span: 1128..1255,
                     },
                 ],
@@ -1000,6 +1009,7 @@ File {
                     },
                 ),
                 is_unsafe: false,
+                is_comptime_fn: false,
                 span: 1259..1295,
             },
         ),
@@ -1039,6 +1049,7 @@ File {
                     },
                 ),
                 is_unsafe: false,
+                is_comptime_fn: false,
                 span: 1297..1337,
             },
         ),

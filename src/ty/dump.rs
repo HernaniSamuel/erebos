@@ -308,7 +308,7 @@ fn dump_fn(q: &mut Queries, out: &mut String, instance: InstanceId, f: &Fn) {
             .map(|(_, p)| format!("{}: {}", p.name, q.normalize(p.ty)))
             .collect();
         let external = if f.body.is_none() { "extern " } else { "" };
-        let external = if f.comptime.is_some() {
+        let external = if f.comptime.is_some() || f.is_comptime_fn {
             "comptime "
         } else {
             external

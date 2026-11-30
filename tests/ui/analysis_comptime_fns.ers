@@ -1,0 +1,38 @@
+// emit: stack
+// A compile-time function may recurse, alone, with another and in its
+// instances: it is no node of the call graph of the code that runs on the
+// target, nor a root of it (ADR 0120, 0147). It is called from a constant and
+// from a `comptime` expression of a function that runs on the target. The
+// report of the stack bound (ADR 0123) names none of them.
+comptime fn log2(n: u32) -> u32 {
+    if n <= 1 { 0 } else { 1 + log2(n / 2) }
+}
+
+comptime fn is_even(n: u32) -> bool {
+    if n == 0 { true } else { is_odd(n - 1) }
+}
+
+comptime fn is_odd(n: u32) -> bool {
+    if n == 0 { false } else { is_even(n - 1) }
+}
+
+comptime fn count(comptime T: type, n: u32) -> u32 {
+    if n == 0 { 0 } else { 1 + count(T, n - 1) }
+}
+
+const BITS: u32 = log2(1024) + count(u8, 3);
+
+fn run(x: u32) -> u32 {
+    let even: bool = comptime is_even(6);
+    let bits: u32 = comptime log2(64) + count(u16, 2);
+    if even { x + bits + BITS } else { x }
+}
+
+entry fn main() -> ! {
+    run(1);
+    loop {}
+}
+
+panic fn die() -> ! {
+    loop {}
+}

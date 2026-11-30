@@ -1437,6 +1437,9 @@ pub struct Fn {
     /// `unsafe fn` (ADR 0119): a call to it is an unsafe operation. Only a
     /// plain function with a body is; its body is not an `unsafe` block.
     pub is_unsafe: bool,
+    /// Declared `comptime fn` (ADR 0147): it runs only in the evaluator, as
+    /// its instances do.
+    pub is_comptime_fn: bool,
     pub ret: Ty,
     /// Span of the written return type; `None` when it was omitted.
     pub ret_span: Option<Span>,
@@ -1502,9 +1505,10 @@ impl Fn {
     }
 
     /// Whether the body runs only at compile time: a constant's, a static's,
-    /// a `comptime` block's, a value's, or a type function's (ADR 0125).
+    /// a `comptime` block's, a value's, a type function's (ADR 0125), or
+    /// that of a function declared `comptime fn` (ADR 0147).
     pub fn is_compile_time(&self) -> bool {
-        self.comptime.is_some() || self.is_type_fn()
+        self.comptime.is_some() || self.is_comptime_fn || self.is_type_fn()
     }
 
     /// Whether the function has `comptime` parameters: it is checked and

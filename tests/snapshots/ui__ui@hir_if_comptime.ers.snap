@@ -31,6 +31,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Unit,
             ret_span: None,
             param_count: 0,
@@ -293,6 +294,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Unit,
             ret_span: None,
             param_count: 1,
@@ -489,6 +491,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Unit,
             ret_span: None,
             param_count: 1,
@@ -669,6 +672,7 @@ Hir {
             vis: Private,
             kind: Entry,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Never,
             ret_span: Some(
                 947..948,
@@ -719,6 +723,7 @@ Hir {
             vis: Private,
             kind: Panic,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Never,
             ret_span: Some(
                 989..990,
@@ -767,6 +772,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Bool,
             ret_span: Some(
                 216..220,
@@ -817,6 +823,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Bool,
             ret_span: Some(
                 238..242,

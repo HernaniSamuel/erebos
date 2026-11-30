@@ -244,6 +244,15 @@ impl Checker<'_, '_> {
                         .help("`sym` names a function, an `extern fn`, a static or an `extern static`, and the template gets its symbol (ADR 0079)"),
                 );
             }
+            // One declared `comptime fn`, or a type function, generic or not,
+            // is never compiled for the target (ADR 0147).
+            AsmOperandKind::Sym(AsmSym::Fn(id)) if self.hir.fn_(*id).is_compile_time() => {
+                self.q.diags.push(
+                    Diagnostic::error("ty::asm-sym", "`sym` cannot name a compile-time function")
+                        .label(operand.span, "a compile-time function, which has no symbol")
+                        .help("a function declared `comptime fn`, or one that returns `type`, is never compiled for the target, so the program has no symbol of it to give the template (ADR 0079, 0147)"),
+                );
+            }
             // No instance is named (ADR 0126).
             AsmOperandKind::Sym(AsmSym::Fn(id)) if self.hir.fn_(*id).is_generic() => {
                 self.q.diags.push(

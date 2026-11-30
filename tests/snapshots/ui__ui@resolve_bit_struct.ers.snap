@@ -327,6 +327,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: BitStruct(
                 BitStructTy {
                     id: BitStructId(
@@ -459,6 +460,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: BitStruct(
                 BitStructTy {
                     id: BitStructId(
@@ -614,6 +616,7 @@ Hir {
             vis: Private,
             kind: Entry,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Never,
             ret_span: Some(
                 1808..1809,
@@ -664,6 +667,7 @@ Hir {
             vis: Private,
             kind: Panic,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Never,
             ret_span: Some(
                 1845..1846,
@@ -712,6 +716,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Int(
                 U32,
             ),
@@ -764,6 +769,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Int(
                 U32,
             ),
@@ -816,6 +822,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Bool,
             ret_span: Some(
                 648..652,
@@ -866,6 +873,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Int(
                 U8,
             ),
@@ -919,6 +927,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Int(
                 U8,
             ),
@@ -972,6 +981,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Int(
                 U8,
             ),
@@ -1025,6 +1035,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Int(
                 U8,
             ),
@@ -1078,6 +1089,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Enum(
                 EnumTy {
                     id: EnumId(
@@ -1138,6 +1150,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Int(
                 U32,
             ),
@@ -1191,6 +1204,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Bool,
             ret_span: None,
             param_count: 0,
@@ -1240,6 +1254,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Int(
                 U32,
             ),
@@ -1312,6 +1327,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Int(
                 U32,
             ),
@@ -1384,6 +1400,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Bool,
             ret_span: None,
             param_count: 0,
@@ -1435,6 +1452,7 @@ Hir {
             vis: Private,
             kind: Plain,
             is_unsafe: false,
+            is_comptime_fn: false,
             ret: Int(
                 U32,
             ),

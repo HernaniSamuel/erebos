@@ -450,6 +450,27 @@ impl Checker<'_, '_> {
         f.is_compile_time() || self.comptime_depth > 0
     }
 
+    /// `ty::comptime-fn-at-run-time` for the call `expr` of `target`, a
+    /// function declared `comptime fn`, in code compiled for the target
+    /// outside a place required at compile time: where a query on types may
+    /// not be called either (ADR 0147). A function whose declared return type
+    /// is `type` is a type function, with or without the keyword, and keeps
+    /// the rules of ADR 0125.
+    pub(super) fn comptime_call(&mut self, f: &Fn, expr: &Expr, target: &Fn) {
+        if !target.is_comptime_fn || target.is_type_fn() || self.compile_time(f) {
+            return;
+        }
+        self.q.diags.push(
+            Diagnostic::error(
+                "ty::comptime-fn-at-run-time",
+                format!("`{}` is a compile-time function, called at run time", target.path),
+            )
+            .label(expr.span, "this call would run on the target")
+            .label(target.name_span, "declared `comptime fn` here")
+            .help("a compile-time function is never compiled for the target: write `comptime` before the call, as in `comptime f(..)`, if its arguments are known at compile time; a function that the program calls at run time is declared without `comptime` (ADR 0147)"),
+        );
+    }
+
     /// `ty::type-at-run-time` for a `let` of type `type` in code compiled for
     /// the target, at the variable (ADR 0125). Its initializer is then not
     /// reported again.
