@@ -1039,15 +1039,16 @@ ADRs:
     Finite chains through one maker come with `if comptime` in M6.4b. M6.4 was
     split in two on 2026-11-23, M6.2 having grown too large; ADRs and findings
     written before say M6.4. Its plan is `.claude/plans/M6.4a.md`.
-  - M6.5: requirements on type arguments (ADR 0027). The direction discussed,
-    which ADR 0124 keeps: a requirement is a `comptime` function returning
-    `bool`, named in the signature (as `where is_bus(B)`) and checked at each
-    instantiation, so that a failure is reported at the call with the
-    requirement's name, as C++20 concepts do. It needs comptime queries on
-    types (which functions and fields a type has, their types). No trait
-    system: the body is still checked only when instantiated, dynamic
-    dispatch is a struct of function pointers, and properties such as what
-    may be shared with interrupt handlers (M4, M5) are not requirements.
+  - M6.5: settled by ADR 0147 (compile-time functions, `comptime fn`: never
+    compiled for the target, may recurse, a call at run time is
+    `ty::comptime-fn-at-run-time`), 0148 (seven queries on the fields and
+    functions of a type, a name written as an identifier, visibility from where
+    the query is written, `eval::member-query`) and 0149 (requirements: `where`
+    with a list of `comptime` expressions of type `bool`, evaluated once per
+    list of `comptime` arguments before the instance is made, the first false
+    one reported at each call as `ty::requirement-not-met`). No trait system:
+    the body is still checked only when instantiated. Its plan is
+    `.claude/plans/M6.5.md`.
 
 Documentation owed:
 

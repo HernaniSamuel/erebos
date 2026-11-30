@@ -78,7 +78,7 @@ Do not write one for local implementation details that the code already explains
 | 0046 | [The `?` operator](0046-the-question-mark-operator.md) | Accepted, amended by 0138 |
 | 0047 | [Zero-sized payloads have an offset](0047-zero-sized-payloads-have-an-offset.md) | Accepted |
 | 0048 | [Types with a failed length or alignment are erroneous](0048-types-with-a-failed-length-or-alignment-are-erroneous.md) | Accepted, amended by 0055, 0058, 0059, 0064, 0131 |
-| 0049 | [Modules and paths](0049-modules-and-paths.md) | Accepted, amended by 0113, 0130, 0131, 0144, 0145 |
+| 0049 | [Modules and paths](0049-modules-and-paths.md) | Accepted, amended by 0113, 0130, 0131, 0144, 0145, 0148 |
 | 0050 | [Visibility](0050-visibility.md) | Accepted, amended by 0054, 0059, 0113 |
 | 0051 | [Symbol names](0051-symbol-names.md) | Accepted, amended by 0113 |
 | 0052 | [The `core` module](0052-the-core-module.md) | Accepted, amended by 0056, 0080, 0083, 0084, 0086, 0139 |
@@ -149,13 +149,13 @@ Do not write one for local implementation details that the code already explains
 | 0117 | [What stays a raw pointer](0117-what-stays-a-raw-pointer.md) | Accepted, amended by 0118 |
 | 0118 | [Returning references](0118-returning-references.md) | Accepted, amended by 0119 |
 | 0119 | [`unsafe`](0119-unsafe.md) | Accepted, amended by 0127 |
-| 0120 | [No recursion in code that runs on the target](0120-no-recursion.md) | Accepted, amended by 0126 |
+| 0120 | [No recursion in code that runs on the target](0120-no-recursion.md) | Accepted, amended by 0126, 0147, 0149 |
 | 0121 | [A second panic stops](0121-a-second-panic-stops.md) | Accepted |
 | 0122 | [`#[stack(N)]`: stack the compiler cannot measure](0122-stack-attribute.md) | Accepted |
 | 0123 | [The stack bound](0123-the-stack-bound.md) | Accepted |
 | 0124 | [Generics in the Zig model: the plan for M6](0124-generics-in-the-zig-model.md) | Accepted |
 | 0125 | [Types as values](0125-types-as-values.md) | Accepted, amended by 0128, 0139, 0140 |
-| 0126 | [`comptime` parameters and instances](0126-comptime-parameters-and-instances.md) | Accepted, amended by 0129, 0130, 0136, 0139, 0141, 0142, 0143, 0146 |
+| 0126 | [`comptime` parameters and instances](0126-comptime-parameters-and-instances.md) | Accepted, amended by 0129, 0130, 0136, 0139, 0141, 0142, 0143, 0146, 0147, 0149 |
 | 0127 | [`unsafe` in generic bodies](0127-unsafe-in-generic-bodies.md) | Accepted, amended by 0143 |
 | 0128 | [Depth of the types built at compile time](0128-depth-of-the-types-built-at-compile-time.md) | Accepted, amended by 0129, 0133 |
 | 0129 | [Types made by functions](0129-types-made-by-functions.md) | Accepted, amended by 0139, 0141, 0142 |
@@ -165,7 +165,7 @@ Do not write one for local implementation details that the code already explains
 | 0133 | [Size of the types built at compile time](0133-size-of-the-types-built-at-compile-time.md) | Accepted |
 | 0134 | [Pointers to types that reach a failed value stay erroneous](0134-pointers-to-failed-types-stay-erroneous.md) | Accepted |
 | 0135 | [`comptime` expressions in run-time bodies exempt nothing from ADR 0120](0135-comptime-expressions-exempt-nothing-from-recursion.md) | Accepted |
-| 0136 | [Types of the parameters of a generic function](0136-types-of-the-parameters-of-a-generic-function.md) | Accepted, amended by 0141, 0146 |
+| 0136 | [Types of the parameters of a generic function](0136-types-of-the-parameters-of-a-generic-function.md) | Accepted, amended by 0141, 0146, 0149 |
 | 0137 | [Paths through type values need `type` written](0137-paths-through-type-values-need-type-written.md) | Accepted |
 | 0138 | [`!` as a payload type: variants without a value](0138-never-as-a-payload-type.md) | Accepted |
 | 0139 | [`Option` and `Result` defined in `core`](0139-option-and-result-in-core.md) | Accepted |
@@ -176,3 +176,6 @@ Do not write one for local implementation details that the code already explains
 | 0144 | [`compile_error`](0144-compile-error.md) | Accepted |
 | 0145 | [Queries on types](0145-queries-on-types.md) | Accepted |
 | 0146 | [Number of signatures](0146-number-of-signatures.md) | Accepted |
+| 0147 | [Compile-time functions: `comptime fn`](0147-compile-time-functions.md) | Accepted |
+| 0148 | [Queries on the fields and functions of a type](0148-queries-on-fields-and-functions.md) | Accepted |
+| 0149 | [Requirements on the arguments of a generic function: `where`](0149-requirements.md) | Accepted |

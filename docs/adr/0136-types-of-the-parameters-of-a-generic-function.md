@@ -1,6 +1,6 @@
 # 0136. Types of the parameters of a generic function
 
-- Status: Accepted; amended by 0141 (the question its Consequences leave open), 0146 (the number of signatures is limited)
+- Status: Accepted; amended by 0141 (the question its Consequences leave open), 0146 (the number of signatures is limited), 0149 (the order of a call; the signature with all the `comptime` arguments)
 - Date: 2026-11-23
 - Amends: 0126 (when the type of each parameter is computed; the order in which
   a call checks its arguments; the signature as a level of a chain; what the

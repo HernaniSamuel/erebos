@@ -1,6 +1,6 @@
 # 0120. No recursion in code that runs on the target
 
-- Status: Accepted; amended by 0126 (type functions and their instances are compile-time bodies)
+- Status: Accepted; amended by 0126 (type functions and their instances are compile-time bodies), 0147 (compile-time functions and their instances are compile-time bodies), 0149 (requirements are compile-time bodies)
 - Date: 2026-11-16
 
 ## Context
