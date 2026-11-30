@@ -1868,6 +1868,10 @@ struct Block {
     /// (ADR 0126): a statement added to one that nothing instantiates is never
     /// checked.
     generic: bool,
+    /// It is the body of a function that takes a value which is never a
+    /// success (`takes_no_success`): where the code after it stops running is
+    /// not seen, so the whole body is left out.
+    no_success: bool,
 }
 
 /// The words of the header of a block.
@@ -1895,6 +1899,14 @@ fn diverges(code: &str, never: &[&str]) -> bool {
         || code
             .split(|k: char| !k.is_alphanumeric() && k != '_')
             .any(|w| matches!(w, "return" | "break" | "continue" | "loop") || never.contains(&w))
+}
+
+/// Whether the header of a function declares a value that is never a success,
+/// of type `Option(!)` or `Result(!, _)`: `?` of it always returns, and a
+/// `match` on it may run no arm, so code after either may not be built into
+/// MIR, where the checks of values known at compile time are (ADR 0138).
+fn takes_no_success(header: &str) -> bool {
+    header.contains(": Option(!)") || header.contains(": Result(!,")
 }
 
 /// Whether the header of a block names something that may be known at
@@ -1996,6 +2008,7 @@ fn statement_boundaries(text: &str) -> Vec<usize> {
                     generic: function
                         && (header_words(&header).any(|w| w == "comptime")
                             || stack.iter().any(|b| b.function)),
+                    no_success: function && takes_no_success(&header),
                 });
                 code.push(c);
                 header.clear();
@@ -2021,8 +2034,9 @@ fn statement_boundaries(text: &str) -> Vec<usize> {
         }
         let diverging = diverges(&code, &never);
         let usable = stack.iter().any(|b| b.function)
-            && !(stack.iter())
-                .any(|b| b.maybe_unchecked || b.branch || b.dead || b.naked || b.generic);
+            && !(stack.iter()).any(|b| {
+                b.maybe_unchecked || b.branch || b.dead || b.naked || b.generic || b.no_success
+            });
         if line.ends_with('\n') && usable {
             match last {
                 Some(('{', true)) => points.push(offset + line.len()),
@@ -2509,6 +2523,41 @@ fn stop() -> ! {
     // in the `if` on a constant, nor after the call to `stop`, which never
     // returns. The opening of `stop` is a place too.
     assert_eq!(lines, vec![4, 5, 6, 7, 15, 16, 24]);
+}
+
+/// `?` of a value that is never a success always returns, and a `match` on one
+/// may run no arm. The code after is type checked and not built into MIR (ADR
+/// 0138), so a wrong statement there that only the MIR checks of ADR 0032
+/// reject is accepted: no place is in a function that takes such a value. One
+/// that takes a value whose failure alone is impossible keeps its places.
+#[test]
+fn a_function_that_takes_no_success_has_no_statement_boundaries() {
+    let text = "fn tries(o: Option(!)) -> Option(u32) {
+    o?;
+    .Some(1)
+}
+
+fn matches_it(r: Result(!, !)) -> u32 {
+    let x: u32 = match r {
+        .Ok(_) => 1,
+    };
+    x + 1
+}
+
+fn succeeds(r: Result(u32, !)) -> u32 {
+    let v: u32 = match r {
+        .Ok(let found: u32) => found,
+    };
+    v
+}
+";
+    let points = statement_boundaries(text);
+    let lines: Vec<usize> = points
+        .iter()
+        .map(|p| text[..*p].matches('\n').count() + 1)
+        .collect();
+    // The opening of `succeeds`, and after its `let`.
+    assert_eq!(lines, vec![14, 17]);
 }
 
 /// The body of a naked function is one `asm` and nothing else, so no place

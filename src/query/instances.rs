@@ -523,7 +523,8 @@ impl Queries<'_> {
     /// The instance of `callee` with the arguments `args`, made if it is new,
     /// by a call at `at` in the code of instance `caller` (ADR 0126). The
     /// call is an edge of the graph that depths and chains come from. `None`
-    /// when the limit on instances is reached, which is reported.
+    /// when the instance is new and the limit on instances, which is then
+    /// reported, or that on signatures was reached.
     pub fn call_instance(
         &mut self,
         caller: InstanceId,
@@ -569,13 +570,15 @@ impl Queries<'_> {
     /// instance `caller`: the signature is made if it is new, the call is an
     /// edge to it, `args` are the context of `f`, and what `f` reports is
     /// found in the signature, as what an instance reports is found in it.
-    /// Not limited as instances are: a signature is made by a call whose
-    /// arguments were checked, and holds nothing that is compiled.
     ///
     /// `ty` is the span of the type as written. When the signature is new, the
     /// rules on where a type may be written are applied to that type, after
     /// `f` has computed it (ADR 0136). The result says whether they reported
     /// something, now or when the signature was made.
+    ///
+    /// Signatures have a limit of their own (ADR 0146). `None` when the
+    /// signature is new and the limit on signatures, which is then reported,
+    /// or that on instances was reached: it is not made, and `f` is not run.
     pub fn in_signature<T>(
         &mut self,
         caller: InstanceId,
@@ -584,7 +587,7 @@ impl Queries<'_> {
         ty: Option<Span>,
         at: Span,
         f: impl FnOnce(&mut Self) -> T,
-    ) -> (T, bool) {
+    ) -> Option<(T, bool)> {
         let from = self.chain_node(caller);
         let signature = Signature {
             fn_id: callee,
@@ -593,6 +596,13 @@ impl Queries<'_> {
         let (id, new) = match self.signature_ids.get(&signature) {
             Some(&id) => (id, false),
             None => {
+                if self.stopped {
+                    return None;
+                }
+                if self.signatures.len() >= self.max_signatures {
+                    self.report_too_many_signatures();
+                    return None;
+                }
                 let depth = from.map_or(0, |from| self.node_provisional(from)) + 1;
                 let id = SignatureId(self.signatures.len() as u32);
                 self.signatures.push(signature.clone());
@@ -623,7 +633,7 @@ impl Queries<'_> {
             })
         });
         self.annotate_node(before, Node::Signature(id), callee);
-        (result, self.signature_reported[id.0 as usize])
+        Some((result, self.signature_reported[id.0 as usize]))
     }
 
     /// The generic function that instance `id` is of, or is part of.

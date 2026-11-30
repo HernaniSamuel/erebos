@@ -1123,4 +1123,176 @@ const B: usize = size_of(Never());
             ]
         );
     }
+
+    /// Type checks `source` with the limit on signatures lowered to `limit`:
+    /// the queries, and the code and message of each diagnostic.
+    fn limited(source: &str, limit: usize) -> (Queries<'static>, Vec<(&'static str, String)>) {
+        let source: &'static str = Box::leak(format!("{source}\n{ENTRY}").into_boxed_str());
+        let hir = Box::leak(Box::new(
+            crate::driver::hir_of(source).expect("the program is well formed"),
+        ));
+        let mut queries = Queries::new(hir, DEFAULT);
+        queries.max_signatures = limit;
+        queries.check_all();
+        let found = (std::mem::take(&mut queries.diags).into_vec().into_iter())
+            .map(|diag| (diag.code, diag.message))
+            .collect();
+        (queries, found)
+    }
+
+    /// The diagnostic of the limit on signatures, lowered to `limit`.
+    fn too_many_signatures(limit: usize, most: &str, count: usize) -> (&'static str, String) {
+        (
+            "ty::too-many-instances",
+            format!(
+                "the program makes more than {limit} signatures of generic functions; \
+                 `{most}` has the most, {count}"
+            ),
+        )
+    }
+
+    /// A function `f` of two `comptime` parameters, and one that calls it
+    /// with each number under `firsts` as the first argument, then does
+    /// `rest`. It makes one signature more than it has first arguments (ADR
+    /// 0146).
+    fn pairs(firsts: usize, rest: &str) -> String {
+        let calls: String = (0..firsts)
+            .map(|first| format!("    f({first}, 0);\n"))
+            .collect();
+        format!("fn f(comptime a: usize, comptime b: usize) {{}}\nfn calls() {{\n{calls}{rest}}}")
+    }
+
+    /// A signature is counted once, for each list of arguments that comes
+    /// before a `comptime` parameter, whatever the number of calls and
+    /// whether the parameter's type needs computing: as many as the limit are
+    /// accepted, and one more is not made. From then on no instance is made,
+    /// not even one whose signatures all exist (ADR 0146).
+    #[test]
+    fn the_limit_on_signatures_counts_each_list_of_arguments_once() {
+        let more = "    f(0, 1);\n    f(0, 0);\n";
+        let (queries, found) = limited(&pairs(4, more), 5);
+        assert_eq!(found, []);
+        assert_eq!((queries.signatures.len(), queries.made), (5, 5));
+
+        let (queries, found) = limited(&pairs(5, more), 5);
+        assert_eq!(found, [too_many_signatures(5, "f", 5)]);
+        // `f(0, 0)` to `f(3, 0)`, and not `f(0, 1)`.
+        assert_eq!((queries.signatures.len(), queries.made), (5, 4));
+    }
+
+    /// A function of one `comptime` parameter has one signature, however many
+    /// its instances (ADR 0146).
+    #[test]
+    fn many_instances_of_one_comptime_parameter_make_one_signature() {
+        let calls: String = (0..50).map(|n| format!("g({n}); ")).collect();
+        let source = format!("fn g(comptime n: usize) {{}}\nfn calls() {{ {calls}}}");
+        let (queries, found) = limited(&source, 1);
+        assert_eq!(found, []);
+        assert_eq!((queries.signatures.len(), queries.made), (1, 50));
+    }
+
+    /// With the real limits, as many instances as a program may make, of a
+    /// function of two `comptime` parameters that all differ in the first,
+    /// are accepted: signatures have a limit of their own (ADR 0146).
+    #[test]
+    fn signatures_are_counted_apart_from_instances() {
+        queried(&pairs(MAX_INSTANCES, ""), false, |q| {
+            assert_eq!(q.signatures.len(), MAX_INSTANCES + 1);
+            assert_eq!(q.made, MAX_INSTANCES);
+        });
+    }
+
+    /// Of the two limits, the first one reached is reported, alone. After the
+    /// limit on instances no signature is made, so the call that would pass
+    /// the limit on signatures says nothing (ADR 0146).
+    #[test]
+    fn after_the_limit_on_instances_no_signature_is_made() {
+        // The signatures of every call that makes an instance and of the one
+        // that is refused: the next call's would be one more than the limit.
+        let limit = MAX_INSTANCES + 2;
+        let (queries, found) = limited(&pairs(MAX_INSTANCES + 2, ""), limit);
+        let instances = format!(
+            "the program makes more than {MAX_INSTANCES} instances of generic functions; \
+             `f` has the most, {MAX_INSTANCES}"
+        );
+        assert_eq!(found, [("ty::too-many-instances", instances)]);
+        assert_eq!(queries.signatures.len(), limit);
+    }
+
+    /// A signature that is not made has no type computed, so its argument is
+    /// checked against `{error}` and not evaluated, and nothing but the limit
+    /// is reported (ADR 0146). One more in the limit and the same call
+    /// computes the type, here `Checked(2)`, and evaluates the argument.
+    #[test]
+    fn a_signature_past_the_limit_computes_no_type() {
+        const SOURCE: &str = "fn Checked(comptime n: usize) -> type { u8 }
+fn f(comptime n: usize, comptime x: Checked(n)) {}
+fn calls() {
+    f(0, 0);
+    f(1, 0);
+    f(2, { assert(false); 0 });
+    f(0, 1);
+}";
+        let computed = |q: &Queries<'_>| {
+            (0..q.fn_instances.len())
+                .any(|index| q.instance_symbol(InstanceId(index as u32)) == "Checked(2)")
+        };
+        let (queries, found) = limited(SOURCE, 4);
+        assert_eq!(found, [too_many_signatures(4, "f", 3)]);
+        assert!(!computed(&queries));
+
+        let (queries, found) = limited(SOURCE, 5);
+        let codes: Vec<&str> = found.iter().map(|&(code, _)| code).collect();
+        assert_eq!(codes, ["eval::assertion-failed"]);
+        assert!(computed(&queries));
+    }
+
+    /// The report names the function with the most signatures, whichever call
+    /// reaches the limit, and the first in the program if several have as many
+    /// (ADR 0146).
+    #[test]
+    fn the_limit_on_signatures_names_the_function_with_the_most() {
+        let calling = |calls: &str| {
+            format!(
+                "fn first(comptime a: usize, comptime b: usize) {{}}
+fn second(comptime a: usize, comptime b: usize) {{}}
+fn calls() {{ {calls} }}"
+            )
+        };
+        // Two each, and the one refused is the third of `second`.
+        let source = calling("second(0, 0); first(0, 0); second(1, 0);");
+        assert_eq!(limited(&source, 4).1, [too_many_signatures(4, "first", 2)]);
+        // The one with the most is neither the first nor the one refused.
+        let source = calling("second(0, 0); second(1, 0); first(0, 0);");
+        assert_eq!(limited(&source, 3).1, [too_many_signatures(3, "second", 3)]);
+    }
+
+    /// A tree of failing signatures that the limit ends has the same verdict,
+    /// and here the same messages, with its items in two orders (ADR 0146):
+    /// the error of a leaf, which is reached first, and the limit. The orders
+    /// enter the tree at its root first and at a node inside it first.
+    #[test]
+    fn the_order_of_items_changes_no_verdict_at_the_limit_on_signatures() {
+        let mut items = [
+            "fn Both(comptime A: type, comptime B: type) -> type { u8 }",
+            "fn F(
+    comptime N: u64,
+    comptime x: Both(
+        if comptime N >> 5 != 0 { [u8; 1 / 0] } else { F(2 * N, 0) },
+        if comptime N >> 5 != 0 { u8 } else { F(2 * N + 1, 0) },
+    ),
+) -> type { u8 }",
+            "const FROM_ROOT: type = F(1, 0);",
+            "const FROM_INSIDE: type = F(7, 0);",
+        ];
+        let verdict = |items: &[&str]| limited(&items.join("\n"), 20).1;
+        let forwards = verdict(&items);
+        items.reverse();
+        let backwards = verdict(&items);
+        let division = ("ty::division-by-zero", "division by zero".to_owned());
+        // `Both` has the one signature of its first parameter: each of its
+        // first arguments fails.
+        assert_eq!(forwards, [division, too_many_signatures(20, "F", 19)]);
+        assert_eq!(forwards, backwards);
+    }
 }

@@ -1,0 +1,66 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/slow/typeck_signature_tree.ers
+---
+--- errors ---
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_signature_tree.ers:15:45]
+ 14 │     comptime x: Both(
+ 15 │         if comptime N >> 40 != 0 { [u8; 1 / 0] } else { F(2 * N, 0) },
+    ·                                             ┬
+    ·                                             ╰── this divisor is zero
+ 16 │         if comptime N >> 40 != 0 { u8 } else { F(2 * N + 1, 0) },
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:15:57
+  in `F`, called at typeck_signature_tree.ers:22:17
+ty::too-many-instances
+
+  × the program makes more than 100000 signatures of generic functions; `F` has the most, 99999
+  help: a generic function whose parameter's type calls it with new arguments in two places makes
+        a tree of signatures whose size doubles with the depth, as `fn F(comptime N: u64, comptime
+        x: Both(F(N * 2, 0), F(N * 2 + 1, 0))) -> type` does; the number of signatures is limited
+        so that compiling ends (ADR 0146)

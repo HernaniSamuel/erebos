@@ -32,6 +32,24 @@ fn ui() {
     });
 }
 
+/// The programs of `tests/ui/slow/`, which take long to compile, snapshotted
+/// as the others are, in a test of its own so that it runs beside `ui`. Only
+/// this test compiles them: whatever else reads `tests/ui` takes the files
+/// directly in it and the `main.ers` of its directories, and `slow/` has
+/// none.
+#[test]
+fn ui_slow() {
+    insta::glob!("ui/slow/*.ers", |path| {
+        // The suffix is set here since `glob!` gives none while one file
+        // matches, and a second file would then rename the first's snapshot.
+        let file = path.file_name().unwrap();
+        let mut settings = insta::Settings::clone_current();
+        settings.set_snapshot_suffix(file.to_string_lossy());
+        let output = compile(path);
+        settings.bind(|| insta::assert_snapshot!(output));
+    });
+}
+
 /// The dumps or diagnostics of the program whose root file is `path`, at
 /// the stage and levels its headers ask for.
 fn compile(path: &Path) -> String {
@@ -123,6 +141,27 @@ fn the_order_of_items_changes_nothing_compile_error_rejects() {
     for instance in ["`size(8)`: too large", "`size(16)`: too large"] {
         assert_eq!(a.matches(instance).count(), 1, "{a}");
     }
+    assert_eq!(a, b);
+}
+
+/// Moving items changes no verdict of a rejected tree of signatures (ADR
+/// 0146): `typeck_signature_tree_order_a.ers` and `_b.ers` hold the same
+/// items in two orders, so that one enters the tree at its root first and the
+/// other at a node inside it. The verdict is the code and the message of each
+/// diagnostic; the chains are of the first call in the program, which is not
+/// the same one. The unit tests of `query` do the same at the limit.
+#[test]
+fn the_order_of_items_changes_no_verdict_of_a_rejected_tree_of_signatures() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ui");
+    let verdict = |name: &str| {
+        let output = compile(&dir.join(format!("typeck_signature_tree_order_{name}.ers")));
+        (output.lines())
+            .filter(|line| line.starts_with("ty::") || line.starts_with("  × "))
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    let (a, b) = (verdict("a"), verdict("b"));
+    assert_eq!(a, ["ty::division-by-zero", "  × division by zero"]);
     assert_eq!(a, b);
 }
 

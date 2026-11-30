@@ -223,10 +223,11 @@ impl Queries<'_> {
     }
 
     /// A call that makes no instance has an error reported: of an argument, of
-    /// a parameter's type, or of the limit on instances (ADR 0136); or an
-    /// evaluation was refused for the nesting of evaluations (ADR 0141). It is
-    /// asked when nothing is left to check, which is when every error exists.
-    /// The call may be left with no instance before its error is reported: a
+    /// a parameter's type, or of the limit on instances or on signatures (ADR
+    /// 0136, 0146); or an evaluation was refused for the nesting of
+    /// evaluations (ADR 0141). It is asked when nothing is left to check,
+    /// which is when every error exists. The call may be left with no
+    /// instance before its error is reported: a
     /// body checked while `check_all` computes the types, before the rules on
     /// a type as written, may give up an argument over what one of those
     /// reports, as a copy struct with a field that is not; and so may any body
@@ -277,7 +278,7 @@ impl Queries<'_> {
     /// 0143). An instance that was never checked has unknown uses, and a
     /// block it would use would be reported on a guess: an instance held for
     /// good is reported as `ty::instantiation-depth`, and the blocks of its
-    /// function are left out. When the limit was reached
+    /// function are left out. When a limit was reached
     /// (`ty::too-many-instances`), instances were not made either, so no
     /// function's uses are known and nothing is said of any of their blocks.
     /// A block of any other function was reported as its body was checked.

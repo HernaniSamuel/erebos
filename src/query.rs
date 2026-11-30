@@ -291,6 +291,10 @@ pub enum ReportScope {
 /// The most instances of generic functions a program may make (ADR 0126).
 const MAX_INSTANCES: usize = 10_000;
 
+/// The most signatures of generic functions a program may make, counted apart
+/// from the instances (ADR 0146).
+const MAX_SIGNATURES: usize = 100_000;
+
 /// The greatest height an evaluation may have: how many evaluations may need
 /// each other, one after the other (ADR 0141).
 const MAX_NESTING: usize = 256;
@@ -443,6 +447,9 @@ pub struct Queries<'h> {
     /// type that each signature computes, so that its parameter is not also
     /// `ty::comptime-parameter-type` (ADR 0136).
     signature_reported: Vec<bool>,
+    /// The limit on signatures (ADR 0146): `MAX_SIGNATURES`, which only a
+    /// test lowers.
+    max_signatures: usize,
     /// Every call of a checked body that names an instance of a generic
     /// function, or the signature of a `comptime` parameter, and every call
     /// that a signature's type holds.
@@ -451,8 +458,9 @@ pub struct Queries<'h> {
     /// function.
     made: usize,
     made_of: HashMap<FnId, usize>,
-    /// The limit on instances was reached: nothing more is made, checked or
-    /// released.
+    /// The limit on instances or that on signatures was reached, and
+    /// reported: no instance and no signature is made, and no instance is
+    /// checked or released (ADR 0126, 0146).
     stopped: bool,
     /// Whether a call of a generic function in a checked body made no
     /// instance, which has an error reported once `check_all` has ended.
@@ -627,6 +635,7 @@ impl<'h> Queries<'h> {
             signature_ids: HashMap::new(),
             signature_provisional: Vec::new(),
             signature_reported: Vec::new(),
+            max_signatures: MAX_SIGNATURES,
             edges: Vec::new(),
             made: 0,
             made_of: HashMap::new(),

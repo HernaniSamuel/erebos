@@ -23,12 +23,7 @@ impl Queries<'_> {
     /// the checking and the release of instances (ADR 0126).
     pub(super) fn report_too_many_instances(&mut self) {
         self.stopped = true;
-        let most = (self.made_of.iter())
-            .max_by_key(|&(f, count)| (*count, std::cmp::Reverse(f.0)))
-            .map(|(&f, &count)| (f, count));
-        let named = most.map_or(String::new(), |(f, count)| {
-            format!("; `{}` has the most, {count}", self.hir.fn_(f).path)
-        });
+        let named = self.has_the_most(self.made_of.iter().map(|(&f, &count)| (f, count)));
         self.diags.push(
             Diagnostic::error(
                 "ty::too-many-instances",
@@ -36,6 +31,36 @@ impl Queries<'_> {
             )
             .help("a generic function that calls itself with new arguments in two places makes a tree of instances whose size doubles with the depth, as `fn f(comptime N: u64) { f(N * 2); f(N * 2 + 1); }` does; the number of instances is limited so that compiling ends (ADR 0126)"),
         );
+    }
+
+    /// `ty::too-many-instances` for signatures, once: a program that makes
+    /// more than `max_signatures` of them. It names the function with the
+    /// most, and stops what the limit on instances stops (ADR 0146).
+    pub(super) fn report_too_many_signatures(&mut self) {
+        self.stopped = true;
+        let mut signatures_of: HashMap<FnId, usize> = HashMap::new();
+        for signature in &self.signatures {
+            *signatures_of.entry(signature.fn_id).or_default() += 1;
+        }
+        let named = self.has_the_most(signatures_of.into_iter());
+        let limit = self.max_signatures;
+        self.diags.push(
+            Diagnostic::error(
+                "ty::too-many-instances",
+                format!("the program makes more than {limit} signatures of generic functions{named}"),
+            )
+            .help("a generic function whose parameter's type calls it with new arguments in two places makes a tree of signatures whose size doubles with the depth, as `fn F(comptime N: u64, comptime x: Both(F(N * 2, 0), F(N * 2 + 1, 0))) -> type` does; the number of signatures is limited so that compiling ends (ADR 0146)"),
+        );
+    }
+
+    /// How the message of a limit names, of the functions in `counts` with
+    /// what each has, the one that has the most: the first of them in the
+    /// program, if several have as many.
+    fn has_the_most(&self, counts: impl Iterator<Item = (FnId, usize)>) -> String {
+        let most = counts.max_by_key(|&(f, count)| (count, std::cmp::Reverse(f.0)));
+        most.map_or(String::new(), |(f, count)| {
+            format!("; `{}` has the most, {count}", self.hir.fn_(f).path)
+        })
     }
 
     /// The shortest path to each instance of a generic function from a

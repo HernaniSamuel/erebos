@@ -133,14 +133,18 @@ impl Checker<'_, '_> {
                 // now or did for an earlier call: what it computes reports,
                 // and so do the rules on where a type may be written, even
                 // for a type that needs no computing (ADR 0136).
-                self.q.in_signature(
+                let signature = self.q.in_signature(
                     self.instance,
                     callee,
                     values.clone(),
                     self.hir.comptime_param_types.get(&param.span).copied(),
                     expr.span,
                     |q| q.normalize(param.ty),
-                )
+                );
+                // A signature past a limit is not made, and its type is not
+                // computed: the argument fails as for a type that failed
+                // (ADR 0146).
+                signature.unwrap_or((Ty::Error, false))
             };
             if declared != Ty::Error && !comptime_type_allowed(declared) {
                 // A type that broke a rule of position has said so already.

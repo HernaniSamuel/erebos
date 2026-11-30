@@ -68,8 +68,14 @@ instead of applying it; agents are held to it when they finish
   another target than riscv32 (ADR 0073). A directory `tests/ui/<name>/`
   with a `main.ers` is a program of several files: `main.ers` is its root
   file, with the headers, and its module files sit beside it and below
-  (ADR 0049); it is snapshotted as `<name>`. Review new snapshots with
-  `cargo insta review`. `typeck_generic_order_a.ers` and `_b.ers` are a pair,
+  (ADR 0049); it is snapshotted as `<name>`. A program that takes long to
+  compile goes in `tests/ui/slow/`, which holds no `main.ers`: only the test
+  `ui_slow` of `tests/ui.rs` compiles it, while a file or a `main.ers`
+  elsewhere in `tests/ui` is also read by other tests. It must be one that the
+  compiler rejects, since the wrap-flag check of `tests/architecture.rs` and
+  `tests/rejected.rs` use only programs that compile; it is no seed of
+  `tests/fuzz.rs` either. Review new snapshots with `cargo insta review`.
+  `typeck_generic_order_a.ers` and `_b.ers` are a pair,
   the same items in two orders, whose output `tests/ui.rs` also requires to be
   the same but for the file name and the lines of the calls (ADR 0126); a test
   of that kind compares two programs, not one with its snapshot.
