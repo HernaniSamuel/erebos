@@ -11,7 +11,7 @@ and ends with a program running on QEMU, verified by an automated test.
 | **M3** ✅ | `memory { ... }` blocks generating the linker script; `peripheral` blocks with native MMIO. The UART is declared in the language. |
 | **M4** ✅ | Interrupt handlers, vector tables, inline `asm`, compiler and hardware fences (ADR 0023), in the steps below. |
 | **M5** (M5.1 to M5.11 ✅) | Moves/ownership, then references and borrow checking (ADR 0009); methods (`impl`, `self`, `&self`, `&mut self`, `x.f()`); references returned when tied to the one reference parameter (ADR 0118); `unsafe` for what the checks do not cover (ADR 0119); no recursion in code that runs on the target (ADR 0120); the stack bound (ADR 0121 to 0123). |
-| **M6** (M6.1 to M6.4b ✅) | Types as values and `comptime` parameters: generics in the Zig model, monomorphized (ADR 0027, 0124), in the steps below. |
+| **M6** (M6.1 to M6.5 ✅) | Types as values and `comptime` parameters: generics in the Zig model, monomorphized (ADR 0027, 0124), in the steps below. |
 
 ## M2 steps
 
@@ -215,7 +215,7 @@ updated, and a program on QEMU. The model they share is ADR 0124.
 | **M6.3** ✅ `Option` and `Result` in `core` | both become functions of `core` returning enums, with the layout, variants and syntax of ADR 0045; `?` on their instances; `!` as a type argument; `Option(u32)::...` paths | the e2e programs unchanged, the same output, and a driver generic over its error type with an infallible instance `Result(T, !)` |
 | **M6.4a** ✅ Limits of compile-time evaluation | a limit on evaluations nested inside each other, so that none overflows the compiler's stack (ADR 0141); verdicts on chains of instances and of made types that do not depend on the order in which the compiler meets them (ADR 0141, 0142) | chains of makers and nested evaluations within the limits, each result compared with the same computation at compile time; the chains past them as ui tests, with the items in several orders |
 | **M6.4b** ✅ Branches at compile time | `if comptime cond` checks only the taken branch; `compile_error` (ADR 0031); queries on types (`is_integer`, `is_copy`, ...) | a generic function with a branch per kind of type, and instances rejected by `compile_error` as ui tests |
-| **M6.5** Requirements | `where` with `comptime` functions returning `bool`, checked at each instantiation, reported at the call with the requirement's name; the queries on types they need | a driver generic over a bus, with a requirement, and a rejected instance |
+| **M6.5** ✅ Requirements | `where` with `comptime` functions returning `bool`, checked at each instantiation, reported at the call with the requirement's name; the queries on types they need | a driver generic over a bus, with a requirement, and a rejected instance |
 
 Decisions already agreed for the later steps (ADR 0124 holds them; agreed with
 the user on 2026-11-17):
@@ -1047,8 +1047,9 @@ ADRs:
     with a list of `comptime` expressions of type `bool`, evaluated once per
     list of `comptime` arguments before the instance is made, the first false
     one reported at each call as `ty::requirement-not-met`). No trait system:
-    the body is still checked only when instantiated. Its plan is
-    `.claude/plans/M6.5.md`.
+    the body is still checked only when instantiated. 0150, found while
+    building it, lets a recursion that only compile time runs, which 0120 and
+    0149 allow, pass the stack bound. Its plan is `.claude/plans/M6.5.md`.
 
 Documentation owed:
 
@@ -2278,7 +2279,54 @@ Documentation owed:
   two gaps in the tests, what the program on QEMU does not notice of `Next` and
   what `tests/rejected.rs` no longer injects into. The plan,
   `.claude/plans/M6.4b.md`, keeps the decisions of each step.
-- **Next: M6.5** (requirements), the rest of M6 (types as values and `comptime`
-  parameters: generics in the Zig model, monomorphized, ADR 0027). The steps of
-  M6 and their model are under "M6 steps"; what each step must settle is listed
-  under "M6" in the pending decisions.
+- **M6.5 done: requirements.** `comptime fn` declares a compile-time function
+  (ADR 0147): never compiled for the target, it may recurse, its body asks
+  queries on types without `comptime`, and a call of it at run time, outside a
+  place required at compile time, is `ty::comptime-fn-at-run-time`. Seven
+  queries ask the fields and functions of a type (ADR 0148): `has_field`,
+  `field_type`, `has_fn`, `is_generic_fn`, `fn_params`, `fn_param` and
+  `fn_return`, with the name written as an identifier and visibility judged
+  where the query is written; one that has no answer is `eval::member-query`
+  only in an evaluation that runs it, and none makes an instance. `where`, a
+  new keyword, gives a generic function its requirements (ADR 0149): `comptime`
+  expressions of type `bool`, evaluated in order, up to the first false one,
+  once for each list of `comptime` arguments, in the signature with all of
+  them, before the instance is found or made; a false one is
+  `ty::requirement-not-met` at each call, with its text and place. A `fix` the
+  step needed (ADR 0150): the stack bound took for granted that ADR 0120
+  rejects every cycle of calls, so a recursive function that only compile time
+  ran failed the build with `analysis::stack-cycle`; such a cycle is now an
+  error only when a part of the bound reaches it, and the report says `depth
+  unbounded` of the others. The other new diagnostic codes are
+  `resolve::member-name` and `resolve::where-not-generic`. The code is in
+  `src/ty/requirement.rs`, `src/ty/type_query.rs`, `src/query/functions.rs`,
+  `src/query/computed.rs`, `src/query/instances.rs`, `src/hir/lower/` and
+  `src/analysis/stack.rs`. The program on QEMU, `tests/e2e/requirements.ers`,
+  has a driver generic over a bus whose requirement `is_bus`, a compile-time
+  function, asks every query on fields and functions, used with two buses; made
+  types with requirements, one with a function that only a bus that counts
+  accesses has; and a compile-time function that recurses. Each result is
+  printed and compared with the same computation under `comptime`, on both
+  targets at both levels, and the rejected instances are ui tests
+  (`typeck_requirement_bus.ers`, `typeck_requirement_ring.ers`). The count of
+  panics in `tests/architecture.rs` did not grow. The rules are in
+  `docs/reference.md`, under "Types as values and generic functions"
+  ("Compile-time functions: `comptime fn`", "Queries on fields and functions",
+  "Requirements: `where`", "Calls and instances", "Depth, number and chain of
+  instances"), and in "No recursion", "The stack bound" and "Diagnostics". Not
+  in M6.5, and with no step yet: function types and a pattern of a signature in
+  a query, queries on the registers of a peripheral type and the fields of a
+  bit-field struct, queries that take a type apart, `match comptime` and `while
+  comptime`, a computed message of `compile_error`, names given as byte strings
+  and `comptime` parameters of other kinds. Requirements are not checked
+  against a body and choose between no functions (ADR 0149, as ADR 0124 has
+  it). Left open, in `docs/open-findings.md`: a recursion from signature to
+  signature, which gives one `ty::instantiation-depth` for each instance past
+  the depth, against ADR 0142; two cases where a diagnostic's chain or place
+  follows the symbol of a body or the order of the calls; and where the words
+  of ADR 0127, 0028 and 0149 differ from what the compiler does. The plan,
+  `.claude/plans/M6.5.md`, keeps the decisions of each step.
+- **M6 done.** Types are values and `comptime` parameters make generics, in the
+  Zig model, monomorphized (ADR 0027, 0124): the steps are under "M6 steps".
+  No later milestone is defined yet: what is agreed as useful and not
+  scheduled is under "Deferred ideas", with a suggested order.

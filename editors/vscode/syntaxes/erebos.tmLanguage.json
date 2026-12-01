@@ -203,7 +203,7 @@
         },
         {
           "name": "keyword.other.erebos",
-          "match": "\\b(comptime|asm|entry|extern|interrupt|panic|pub|use|crate|super|volatile|let|as)\\b"
+          "match": "\\b(comptime|asm|entry|extern|interrupt|panic|pub|use|crate|super|volatile|let|as|where)\\b"
         },
         {
           "name": "storage.modifier.erebos",
@@ -226,7 +226,7 @@
         },
         {
           "name": "support.function.builtin.erebos",
-          "match": "\\b(assert|len|slice|end|compile_error|is_copy|is_integer|is_signed|is_pointer|is_reference|is_array|is_slice|is_struct|is_enum)\\b(?=\\s*\\()"
+          "match": "\\b(assert|len|slice|end|compile_error|is_copy|is_integer|is_signed|is_pointer|is_reference|is_array|is_slice|is_struct|is_enum|has_field|field_type|has_fn|is_generic_fn|fn_params|fn_param|fn_return)\\b(?=\\s*\\()"
         },
         {
           "name": "storage.type.erebos",

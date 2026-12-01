@@ -503,13 +503,13 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   all of them. Fixing it means a rule for computed types, with the positions
   that take a peripheral type (a pointee, a cluster's array), and what lowering
   records for it. The user decided on 2026-11-23 to leave it. (M6.2-comptime-type-param)
-- `src/query/instances.rs`: `reaches` answers `ReportScope::Parameter` in an
+- `src/query/instances.rs`: `reaches` answers `ReportScope::InSignature` in an
   early return and again in a match arm that nothing reaches (a comment or an
   `unreachable!` would say so); `PerNode<T>` (`src/query.rs`) is a small
   generic with two `Index` impls where plain data would do, and `chain_node`
   has redundant parentheses in its `return`; `known_body_key` now reaches the
   `debug_assert!` on the length of the context through `body_args`, a change
-  that only debug builds see. `src/hir/mod.rs`: `comptime_param_types` is
+  that only debug builds see. `src/hir/mod.rs`: `param_type_spans` is
   written with the full path `std::collections::HashMap`.
   (M6.2-comptime-type-param)
 - `written_needs_computing` (`src/hir/lower/expr.rs`) takes `Int(None)`, a
@@ -688,6 +688,42 @@ M3.1 to M3.3 on 2026-10-28; these remain.
 
   The user decided on 2026-12-01 to record it, to be handled between steps, and
   not to hold M6.5 for it. (M6.5)
+- `Queries::generic_symbol_named` finds the body where an evaluation failed by
+  its symbol, which a body computed at compile time (a requirement, a length)
+  shares with an instance of a generic function of the same name and
+  arguments. The failure then gets that instance's chain. Below, the failed
+  `assert` of the requirement of `f(0)` is reported ``in `requirement(0)` ``,
+  called in `a`, where ``in `f` ``, called in `g`, is right. A length in `f(0)`
+  and a user's `fn length(comptime N: usize)` do the same, and did before M6.5.
+
+  ```
+  fn requirement(comptime N: usize) {}
+  fn a() { requirement(0); }
+  fn f(comptime N: usize) where ({ assert(N > 0); true }) {}
+  fn g() { f(0); }
+  entry fn main() -> ! { loop {} }
+  panic fn on_panic() -> ! { loop {} }
+  ```
+
+  (M6.5)
+- Where the types of two `comptime` parameters write one array of linear
+  elements, which of the two gets the one `ty::linear-array` follows the order
+  of the calls: below it is at `x`, and with the bodies of `a` and `b` swapped
+  in the source it is at `y`. Requirements no longer have this; parameters'
+  types had it before M6.5.
+
+  ```
+  #[linear] struct L { a: u8 }
+  fn W(comptime n: usize) -> type { u8 }
+  fn f(comptime N: usize, comptime x: W(size_of([L; 2]))) {}
+  fn h(comptime N: usize, comptime y: W(size_of([L; 2]))) {}
+  fn a() { f(0, 0); }
+  fn b() { h(0, 0); }
+  entry fn main() -> ! { loop {} }
+  panic fn on_panic() -> ! { loop {} }
+  ```
+
+  (M6.5)
 
 ## Tests
 
@@ -1098,6 +1134,22 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   operand is excepted, as the user decided on 2026-11-30; the ADRs are
   unchanged, and `docs/reference.md`, "`compile_error`", says what the compiler
   does. (M6.4b, step 7)
+- ADR 0149, "A cycle", says that a requirement that needs its own verdict is
+  `ty::cycle` "found in the signature and reported there once, with its chain".
+  So it is when the verdict is the first of the cycle to be asked for. A cycle
+  first entered from outside the signature, as through a compile-time function
+  that is checked before any call asks for the verdict, is reported as any
+  other `ty::cycle` (ADR 0028), with no chain. The user confirmed on
+  2026-12-01 that it stays so, with no new ADR; `docs/reference.md`,
+  "Requirements", says what the compiler does. (M6.5, step 4)
+- ADR 0028 says that a generic function never instantiated gets name resolution
+  "and nothing more", ADR 0127 that one with no instance "has no checked body
+  and reports nothing", ADR 0130 that a function of a made type that no call
+  names "is never checked", and ADR 0149 that a generic function that no call
+  names gets name resolution only. A type that a query computes of such a
+  function of a made type is checked, `unsafe` included, with no instance, as
+  ADR 0148 requires. `docs/reference.md` says so; the ADRs are accepted, so
+  their sentences are the user's to amend. (M6.5, step 5)
 - `docs/reference.md`: two paragraphs of the M3.4a text are wrapped wider
   than 75 columns ("A name of nothing after `over`..." and the line
   "against the length first (see ..."), and the bullet "A `step` is the
@@ -1278,10 +1330,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   `.claude/agents/code-reviewer.md` has no item for ADR 0119's two review
   rules (now in `CONTRIBUTING.md`); that change is the user's too. (M5.9,
   final review)
-- `docs/reference.md`, "No recursion", "What is checked": it says a recursive
-  function that only C or assembly calls is an error, but not the exception
-  of ADR 0120 ("What runs on the target"): if compile time also reaches it,
-  it is accepted, one of the openings left to M5.11. (M5.10, step 5)
 - `docs/roadmap.md`, the M5.10 status bullet: "62 e2e programs use them" is
   not what the count measures; step 1 migrated 62 programs, 21 of which had
   a digit loop that did not recurse. The recount of step 4 (43 programs with

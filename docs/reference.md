@@ -1,4 +1,4 @@
-# Erebos language reference (M6.4b)
+# Erebos language reference (M6.5)
 
 This describes the language as the compiler implements it today. The
 reasoning behind each rule lives in the ADRs (`docs/adr/`), cited as
@@ -88,10 +88,11 @@ block.
 - **Keywords:** `align_of as asm break comptime const continue crate critical
   else entry enum extern false fn if impl interrupt let loop match mod mut
   offset_of panic pub return self Self size_of static struct super true type
-  unsafe use volatile while`. `self` and `Self` name the receiver and the type
-  of an `impl` (see "Functions of a type and methods"); `impl` starts an item.
-  `type` is the type of types (ADR 0125). `unsafe` starts a block or marks a
-  function (see "`unsafe`").
+  unsafe use volatile where while`. `self` and `Self` name the receiver and the
+  type of an `impl` (see "Functions of a type and methods"); `impl` starts an
+  item. `type` is the type of types (ADR 0125). `unsafe` starts a block or marks
+  a function (see "`unsafe`"). `where` begins the requirements of a generic
+  function (see "Requirements").
   `raw` is a keyword only right after `&`. `memory`, and the words inside a `memory`
   block (`region`, `origin`, `size`, `code`, `data`, `stack`, `in`), are no
   keywords: they are recognized only in their place (see "Memory maps"),
@@ -125,12 +126,14 @@ block.
   variant of the expected enum (`.Run`, see "Enums"); after an
   expression, it reaches a field (`p.x`).
 - **`?`** is the postfix operator of "The `?` operator".
-- **Built-in functions:** `assert`, `len`, `slice`, `end`, `compile_error`
-  and the nine queries on types (`is_copy`, `is_integer`, `is_signed`,
+- **Built-in functions:** `assert`, `len`, `slice`, `end`, `compile_error`,
+  the nine queries on types (`is_copy`, `is_integer`, `is_signed`,
   `is_pointer`, `is_reference`, `is_array`, `is_slice`, `is_struct` and
-  `is_enum`) are reserved names: no item, module or `use` may have one of them,
-  in any module. A call to one of these names is always the built-in;
-  variables may still be named so (ADR 0031, 0102, 0131, 0144, 0145).
+  `is_enum`) and the seven queries on fields and functions (`has_field`,
+  `field_type`, `has_fn`, `is_generic_fn`, `fn_params`, `fn_param` and
+  `fn_return`) are reserved names: no item, module or `use` may have one of
+  them, in any module. A call to one of these names is always the built-in;
+  variables may still be named so (ADR 0031, 0102, 0131, 0144, 0145, 0148).
 - **Integer literals** (ADR 0016): `42`, `0x2A`, `0o52`, `0b10_1010`; `_`
   separates digits. A decimal literal with a leading zero (`017`) is an
   error. Values must fit in 64 bits. There are no suffixes (`1u8`).
@@ -254,6 +257,10 @@ fn add(a: u32, mut b: u32) -> u32 {
   arguments is an instance, type checked and compiled as an ordinary function
   (`max(u32, a, b)`, see "Types as values and generic functions"). A function
   whose return type is `type` is a type function, run only at compile time.
+- `comptime fn` declares a compile-time function, which only code run at
+  compile time calls (see "Compile-time functions").
+- A generic function may say what its `comptime` arguments must satisfy, with
+  `where` (see "Requirements").
 - The return type may be a reference, `-> &T`, tied by the signature to the
   function's one reference parameter, or to read-only static data when it has
   none (see "Returning a reference").
@@ -2129,9 +2136,9 @@ author says otherwise.
   `ty::type-at-run-time`; `is_copy(5)` is `ty::mismatched-types`. `is_copy` is a
   reserved name, like `len` (`resolve::reserved-name`). It may be called in a
   `#[copy(..)]` condition, a constant, a `comptime` expression, an argument of
-  a `comptime` parameter and the body of a type function. It is one of the
-  queries on types (see "Queries on types"), and the one whose answer is more
-  than what the type is.
+  a `comptime` parameter, a requirement and the body of a type function or a
+  compile-time function. It is one of the queries on types (see "Queries on
+  types"), and the one whose answer is more than what the type is.
 
 ### What moves
 
@@ -4150,11 +4157,12 @@ by functions").
   `parser::local-impl`, as `mod` and `use` are. `core` may have `impl` blocks
   for its own types, under the same rules.
 - Between its braces are **functions with a body** only: `fn` and `pub fn`,
-  with the attributes `#[align(N)]`, `#[naked]` and `#[stack(N)]`. Any other item, an `extern
-  fn`, an `entry fn`, a `panic fn` or an `interrupt fn` is `parser::impl-item`;
-  `#[export]` on a function of a type is `resolve::misplaced-attribute` (C
-  calls a function of a type through a plain `#[export]` function that calls
-  it).
+  with the attributes `#[align(N)]`, `#[naked]` and `#[stack(N)]`, and
+  `comptime fn`, which takes none of those (see "Compile-time functions"). Any
+  other item, an `extern fn`, an `entry fn`, a `panic fn` or an `interrupt fn`
+  is `parser::impl-item`; `#[export]` on a function of a type is
+  `resolve::misplaced-attribute` (C calls a function of a type through a plain
+  `#[export]` function that calls it).
 - The functions of the type are **not items of the module**: the module's
   namespace does not hold them, and a single name never names one. Each type
   has a namespace of its functions, shared, for an enum, with its variants
@@ -4652,7 +4660,10 @@ fn f() -> u32 {
   with `comptime` parameters, at compile time as at run time, calls the
   instance for those arguments (see "Types as values and generic functions").
   So is the condition of an `if comptime`, which, as such an argument, is
-  evaluated while its body is checked (ADR 0143, see "`if comptime`").
+  evaluated while its body is checked (ADR 0143, see "`if comptime`"). So is
+  each requirement of a `where` (ADR 0149, see "Requirements").
+- A function declared `comptime fn` is called only in these places and in
+  compile-time bodies (ADR 0147, see "Compile-time functions").
 
 What runs at compile time follows the target exactly (32-bit `usize`,
 wrapping arithmetic, the layouts above), and cannot:
@@ -4891,14 +4902,16 @@ assert(n < 4, &buf[0..len]);
   message is still evaluated, and dropped, before it is called: what runs
   before the panic function does not depend on its signature.
 
-## Types as values and generic functions (ADR 0124 to 0127, 0143 to 0146)
+## Types as values and generic functions (ADR 0124 to 0127, 0143 to 0149)
 
 `type` is the type of types. A type is written as an expression wherever a value
 is expected, a function may return one, and a function with `comptime`
 parameters is **generic**: each distinct set of arguments is an **instance**,
 type checked and compiled as an ordinary function, and arguments are never
 inferred (ADR 0008). This is the Zig model: there is no trait system, no
-generic declaration form and no `impl` with parameters.
+generic declaration form and no `impl` with parameters. A generic function may
+state what its arguments must satisfy with `where`, checked at each call (see
+"Requirements").
 
 ```
 const Word: type = u32;                         // a type alias
@@ -5075,8 +5088,8 @@ Where a value of type `type` may be (`ty::type-at-run-time` otherwise):
   of type `type`, a call of a type function, a comparison of types and any other
   expression of type `type` are `ty::type-at-run-time`, except in a type
   position and in a place required at compile time. Compile-time bodies (a
-  constant's, a `comptime` block's, a type function's, an array length's) hold
-  them freely.
+  constant's, a `comptime` block's, a type function's, a compile-time
+  function's, a requirement's, an array length's) hold them freely.
 
 `==` and `!=` compare two types and give a `bool`: `T == u8`, `Byte == u8`,
 `[u8; 4] == [u8; 2 + 2]`. The comparison needs both values, so inside a body
@@ -5164,10 +5177,10 @@ the same whatever the order in which the compiler meets the items.
 An **evaluation** is the computation of one value at compile time (of a
 constant, a static, a variant's value, a `comptime` expression or block, that of
 the condition of an `if comptime` among them, the argument of a `comptime`
-parameter, an array length, a repeat count, the argument of an attribute, the
-bits or the default of a bit field, the condition of a `#[copy]`, or a type
-computed at compile time), or the computation of the members of one made
-type. It is told apart by the place where it is written and
+parameter, a requirement, an array length, a repeat count, the argument of an
+attribute, the bits or the default of a bit field, the condition of a
+`#[copy]`, or a type computed at compile time), or the computation of the
+members of one made type. It is told apart by the place where it is written and
 the instance it is in: `Ring(u8, 4)` written in two places is two evaluations of
 a type, while the members of `Ring(u8, 4)` are one. A value that needs no
 computing is none: a literal, a parameter that stands alone as a type or a
@@ -5304,7 +5317,8 @@ impl Buf {
   "Functions of a made type") all use the type computed first. The type of any
   other parameter is computed in the instance, with every `comptime` argument
   bound, as the return type is. A generic function that no call names computes
-  none of its parameters' types.
+  none of its parameters' types, except those that a query computes of a
+  function of a made type (see "Queries on fields and functions").
 - In the body, a `comptime` parameter is a **constant of its instance**: it is
   read as a value, used in types, array lengths, repeat counts and `comptime`
   expressions, and is no place. `N = 3` is `ty::not-assignable`, `&mut N` is
@@ -5356,10 +5370,13 @@ the types of the variables that it declares itself and of no other variable of
 the function, whose type may fail, or need an endless chain of types, without
 stopping it.
 
-**The order of checking** (ADR 0136). A call checks its arguments in two passes:
-first the arguments of the `comptime` parameters, left to right, each checked
-against its type and evaluated; then the instance is found or made, and the
-other arguments are checked, left to right, against the instance's signature.
+**The order of checking** (ADR 0136, 0149). A call checks its arguments in two
+passes: first the arguments of the `comptime` parameters, left to right, each
+checked against its type and evaluated; then the instance is found or made, and
+the other arguments are checked, left to right, against the instance's
+signature. Between the two passes, the requirements of the function are
+checked, if it has any, and the instance is found or made only if all of them
+hold (see "Requirements").
 A `comptime` argument is thus checked before the run-time arguments to its left,
 so `fn pick(a: [u8; K], comptime n: u8)` checks `n` first, and `a` against the
 instance's type. This is the order of checking only: an accepted program does
@@ -5377,7 +5394,8 @@ or of a `comptime` parameter, a call (of a type function, also through a path as
 `Result(..)`, whatever their arguments), `Self` in a made type, a `comptime`
 expression, or an array length that is not an integer literal: `u8`, `&Point`,
 `[u8; 4]` and `*const Mode` need none. The same holds when no instance is made
-because of `ty::too-many-instances`. So a wrong argument of a type that needs
+because of `ty::too-many-instances`, or because a requirement is false or
+fails. So a wrong argument of a type that needs
 no computing is reported with a failed `comptime` argument, and one of a
 computed type is reported once the `comptime` argument is fixed. A call that
 makes no instance always has a report that says why.
@@ -5399,15 +5417,21 @@ makes no instance always has a report that says why.
   and take no place in the C ABI.
 - **Every instance made is compiled for the target**, used at run time or not,
   as every function that is not generic is (ADR 0028), unless it is an instance
-  of a type function, which is a compile-time body.
+  of a type function or of a compile-time function, which is a compile-time
+  body.
 - **A generic function that is never instantiated** gets name resolution only
-  (ADR 0028): the `resolve::` errors of its signature and body are reported
-  (`resolve::unknown-name`, `resolve::generic-fixed-symbol`, ...), and nothing
-  else, not a type error and not what is recorded over the types it writes
-  (`!` or `type` in memory, an unsized element, a reference in a position of
-  "Where a reference may be"). Every check that needs types runs in each
-  instance, with the arguments substituted. The branch not taken of an `if
-  comptime` gets the same, in every function (see "`if comptime`").
+  (ADR 0028): the `resolve::` errors of its signature, its requirements and its
+  body are reported (`resolve::unknown-name`,
+  `resolve::generic-fixed-symbol`, ...), and `ty::not-comptime` in them, and
+  nothing else, not a type error and not what is recorded over the types it
+  writes (`!` or `type` in memory, an unsized element, a reference in a position
+  of "Where a reference may be"). Every check that needs types runs in each
+  instance, with the arguments substituted. The one exception is a function of a
+  made type with no `comptime` parameter of its own: the types of it that a
+  query computes (`fn_param`, `fn_return`) are type checked, and may report any
+  error of a type, though no instance is made (see "Queries on fields and
+  functions"). The branch not taken of an `if comptime` gets name resolution
+  only too, in every function (see "`if comptime`").
 - An argument may make a signature that breaks a rule: `fn id(comptime T: type,
   x: T) -> T` as `id(type, u8)` has a parameter `x` of type `type` that is not
   `comptime`, which is `ty::type-at-run-time` in that instance. `id` is not a
@@ -5473,7 +5497,10 @@ verdict and no output.
   evaluations that make instances (`comptime f(N + 1)`) would make about 200 of
   them. Which instances these are does not depend on the order: depth and chain
   do not. A signature on the chain is never reported, so an instance made by a
-  signature past the limit is the one reported.
+  signature past the limit is the one reported. A recursion that goes from
+  signature to signature is the exception, a known departure from ADR 0142: each
+  of its instances past the depth has no reported instance before it on its
+  chain, so each is reported (an entry of `docs/open-findings.md`).
 - A held instance that a compile-time evaluation calls is **forced**: its body is
   checked when the evaluator needs it and keeps its own diagnostics, and it may
   make instances, held or not by the same rule. If it is still held when nothing
@@ -5500,13 +5527,15 @@ verdict and no output.
   is what ends a finite but exponential tree of signatures whose calls fail, and
   so make no instance to count, which an `if comptime` makes possible: a
   function whose parameter's type calls it twice, with a branch that ends each
-  path. A signature is counted when it is made, the first time a call needs it:
+  path. A signature is counted when it is made, the first time it is needed:
   one for each function and distinct list of arguments that comes **before** one
   of its `comptime` parameters, whether that parameter's type needs computing or
   not, and whatever the number of calls. So `fn f(comptime N: usize, comptime M:
   usize)` has the signature of `N`, with the empty list, and one for each
-  distinct `N`, that of `M`; the list of all the arguments is the instance, not
-  a signature. The signature that would be one more than the limit is not made:
+  distinct `N`, that of `M`. The signature with **all** the arguments is made,
+  and counted once for each distinct list, only where something needs it: the
+  requirements of the function, or a query on the types of a function of a made
+  type (below). The signature that would be one more than the limit is not made:
   its type is not computed, the argument is checked against `{error}` and not
   evaluated, the later parameters get no signature and the call makes no
   instance. It is reported once, with no label, as ``the program makes more than
@@ -5539,6 +5568,13 @@ verdict and no output.
     type is computed now or was for an earlier call. A call written in a type
     that a signature computes, or in an array length inside it, is an edge from
     the signature to the instance it names, at that call's site.
+  - The signature with **all** the `comptime` arguments is where the
+    requirements of the function are evaluated (see "Requirements") and where a
+    query computes a type of a function of a made type (see "Queries on fields
+    and functions"). Each call of a function with requirements is an edge to
+    it, at the call's site, whether the verdict was reached before or not, and
+    so is each such query, at the query's. What is said of signatures here and
+    below holds for it, except for the name in its note.
   - A signature counts one level of depth, and the instance that the same call
     makes is at that same depth: a call in a `comptime` parameter's type makes
     instances exactly as deep as the same call in the instance's body.
@@ -5552,7 +5588,9 @@ verdict and no output.
     instance that the same call makes have paths of the same call sites, and no
     two of them hold the same call (a call in a `comptime` parameter's type
     belongs to that parameter's signature alone), so the order of checking
-    breaks no tie between them.
+    breaks no tie between them. The signature with all the arguments of a
+    function of a made type has the type's arguments in its name, ``in
+    `Ring(Point, 4)::sum`, called at ..``.
   - A chain of instances is stopped by the limits above. A chain made only of
     signatures makes no instance for them to count, and is stopped by the
     limit on the nesting of evaluations, `eval::nesting-depth` (see "How deep
@@ -5683,9 +5721,10 @@ Each instance is a body of its own in the graphs of "No recursion" and "The
 stack bound": `max(u8)` and `max(u16)` are two nodes, an instance that calls
 itself is `analysis::recursion` as any function is, and instances that call each
 other with different arguments are a chain, finite by the depth above. A type
-function and its instances are compile-time bodies, like a constant's: marked
-`comptime`, never a root, never compiled for the target; an ordinary function
-that only type functions and other compile-time bodies call may recurse. An
+function, a compile-time function, their instances and a requirement are
+compile-time bodies, like a constant's: marked `comptime`, never a root, never
+compiled for the target; an ordinary function that only such bodies and other
+compile-time bodies call may recurse. An
 argument of a `comptime` parameter is evaluated as a `comptime` expression is,
 and like one it exempts nothing: a function that only such arguments call is
 still a root if it is compiled for the target (see "No recursion").
@@ -5717,9 +5756,13 @@ fn first(comptime P: type, p: P) -> u8 {
   The error is reported after every instance has been checked, so it comes last
   in the work of type checking, and sorted by position like the others.
 - A generic function that is never instantiated has no checked body and reports
-  nothing. A block is not reported either when the uses of its function are not
-  all known: when a `ty::instantiation-depth` leaves an instance of the function
-  never checked, and, when `ty::too-many-instances`, of either limit, stopped
+  nothing, but for the types of a function of a made type that a query
+  computes: they are checked, so that an operation in one needs its block
+  (`ty::unsafe-required`) and a block in one that nothing checked uses is
+  `ty::unused-unsafe` (ADR 0148, see "Queries on fields and functions"). A block
+  is not reported either when the uses of its function are not all known: when
+  a `ty::instantiation-depth` leaves an instance of the function never
+  checked, and, when `ty::too-many-instances`, of either limit, stopped
   the instances, for every generic function (the program is rejected by the
   other error all the same). An instance that was checked and failed counts: an
   operation in error marks its block used, so a failed instance adds no
@@ -5872,11 +5915,13 @@ or the argument of a `comptime` parameter.
 
 `compile_error(msg)` is a built-in function, and **checking a call of it is an
 error**, `ty::compile-error`, in every body that is checked: not in a generic
-function that is never instantiated, nor in a branch not taken of an `if
-comptime`, and always in code that is checked, whether or not it could run (after
-a `return`, in a `match` arm, in the right operand of `&&`). A function that is
-not generic is checked whether or not anything calls it. Under `if comptime` it
-rejects the instances that reach it, in the function's own words.
+function that is never instantiated (but for the types of a function of a made
+type that a query computes, which are checked, see "Queries on fields and
+functions"), nor in a branch not taken of an `if comptime`, and always in code
+that is checked, whether or not it could run (after a `return`, in a `match`
+arm, in the right operand of `&&`). A function that is not generic is checked
+whether or not anything calls it. Under `if comptime` it rejects the instances
+that reach it, in the function's own words.
 
 **The message** is a borrowed byte string literal, `&b"..."`, in parentheses or
 not. Any other argument is `ty::compile-error-message`, at the argument, in
@@ -5911,7 +5956,7 @@ There is one exception: a `comptime` operand whose check reported a
 | Where the call is checked | Message |
 |---|---|
 | in an instance of a generic function, or in a body computed inside one | ``` `put(Point)`: `put` takes an integer or a `bool` ``` |
-| in a signature | the same with the function without arguments, `` `put` `` |
+| in a signature | the same with the function without arguments, `` `put` ``; in the signature with all the arguments of a function of a made type, with the type's, `` `Ring(Point, 4)::sum` `` |
 | anywhere else | the message alone |
 
 The instance is named as the notes of its chain name it (`Ring(u8, 4)::push` for
@@ -5928,7 +5973,8 @@ instance that makes it. The rules of "What an instance reports" give:
 - one instance reached from two callers: one, with the chain that comes first;
 - two calls of `compile_error` in one instance: two;
 - two signatures of one function that reach one `compile_error`: one, since a
-  signature is named without arguments.
+  signature is named without arguments; two such signatures of a function of a
+  made type, for two types, are two, since their names differ.
 
 `compile_error` is a reserved name: an item, module or `use` with it is
 `resolve::reserved-name`, while a variable or a function of a type may have it,
@@ -5968,19 +6014,470 @@ a kind of type, which no comparison of types states.
   type `type`, so a call is a compile-time expression: in a body compiled for the
   target it is written in a place required at compile time (the condition of an
   `if comptime`, a `comptime` expression, an argument of a `comptime` parameter),
-  otherwise it is `ty::type-at-run-time`. It may also be called in a constant, a
-  `#[copy(..)]` condition and the body of a type function. An argument that is
-  not of type `type` is `ty::mismatched-types`, and another number of arguments
+  otherwise it is `ty::type-at-run-time`. It may also be called anywhere in a
+  compile-time body: a constant, a `#[copy(..)]` condition, the body of a type
+  function or a compile-time function, a requirement. An argument that is not of
+  type `type` is `ty::mismatched-types`, and another number of arguments
   `ty::wrong-arg-count`.
 - Each name is reserved: an item, module or `use` with it is
   `resolve::reserved-name`, while a variable or a function of a type may have it,
   and a call of the name alone is always the built-in.
-- No query gives a part of a type (an element, a pointee, a length): generic
-  code over arrays takes them as `comptime` parameters.
+- None of these gives a part of a type, and no query gives an element, a pointee
+  or a length: generic code over arrays takes them as `comptime` parameters. The
+  types of a field and of the parts of a signature are asked with the queries on
+  fields and functions (see below).
 - Dumps print a query by its name: `is_integer` in `--emit=typeck`,
   `is_integer(_1)` in `--emit=mir`. Where the type is known when the MIR is
   built, as that of a `comptime` parameter, the MIR holds the answer as a
   constant.
+
+### Compile-time functions: `comptime fn` (ADR 0147)
+
+`comptime fn` declares a **compile-time function**, which only code that runs at
+compile time calls:
+
+```
+comptime fn log2(n: u32) -> usize {
+    if n <= 1 { 0 } else { 1 + log2(n / 2) }
+}
+
+fn f() -> usize {
+    let bits: [u8; log2(64)] = [0; log2(64)];  // lengths: at compile time
+    comptime log2(1024)
+}
+```
+
+**The form.**
+
+- `comptime` is written right before `fn`, after `pub` if there is one (`pub
+  comptime fn`), wherever a function with a body may be: in a module, in an
+  `impl` block and in a struct or enum expression of a made type.
+- Where an item starts, `comptime` begins a `comptime` block or a function, and
+  the next token decides: before anything but `fn` or `{` (`comptime unsafe
+  fn`, `comptime extern fn`, `comptime entry fn`) it is
+  `parser::unexpected-token`. In an `impl` or a made type, anything but `fn`
+  after it is the same error, except `{`: a `comptime` block there is
+  `parser::impl-item`.
+- There is no `unsafe comptime fn` (`parser::unexpected-token`): the evaluator
+  checks every access that a compile-time body makes, so no caller has a
+  promise to keep. `unsafe { }` blocks in its body are as in any body.
+  (`unsafe comptime { }` stays `parser::misplaced-unsafe`.)
+- `#[export]`, `#[naked]`, `#[align(N)]` and `#[stack(N)]` are about code in the
+  program, and on one they are `resolve::misplaced-attribute`.
+- Everything else of a function holds: parameters, `comptime` ones too (so it
+  may be generic, with requirements), receivers, a return type of any type and
+  `Self`. As in every function, a parameter of type `type` is `comptime`.
+- A function whose declared return type is `type` is a type function without
+  the keyword. `comptime fn F() -> type` is the same function, and nothing
+  reports the keyword as redundant. The rules below on calls are for a
+  `comptime fn` that is no type function. The declared return type decides: one
+  declared `-> T` is a compile-time function even in an instance where `T` is
+  `type`.
+
+**What it is.** A compile-time function, and each of its instances, is a
+**compile-time body**, as a type function is:
+
+- It is never compiled for the target: it has no code and no symbol in the
+  object file, and it is marked `comptime` in MIR. It is never a root or a node
+  of the graphs of "No recursion" and "The stack bound", so it may recurse
+  (`log2` above), within the evaluator's limits on calls and steps (see
+  "Compile-time execution"). Its symbol still counts for
+  `resolve::duplicate-symbol` (see "Symbols").
+- In its body, a query on types, or on fields and functions, may be called
+  anywhere without `comptime`, and a variable may hold a type.
+- It is checked as any function is: one that is not generic whether or not
+  anything calls it, a generic one in its instances only.
+- It runs in the evaluator, with its rules: a volatile access, an `asm` and a
+  call of an `extern fn` are errors when an evaluation reaches them.
+
+**Where it may be called.** A call is a compile-time expression. It may be
+written
+
+- in a compile-time body: another compile-time function, a type function, the
+  initializer of a constant or a static, a `#[copy(..)]` condition, a
+  requirement, a `comptime` block;
+- in any place required at compile time (see "Compile-time execution"): a
+  `comptime` expression, the argument of a `comptime` parameter, the condition
+  of an `if comptime`, an array length, a repeat count, the argument of an
+  attribute, a variant's value and the others. The rule is the one that says
+  where a query on types may be called.
+
+Anywhere else it is **`ty::comptime-fn-at-run-time`**, at the call, written
+`f(..)`, `T::f(..)` or `x.f(..)`, with a help to write `comptime` before it.
+Each such call is reported: `double(double(n))` is two errors. A call is not
+evaluated at compile time just because its function is a compile-time one:
+where code is evaluated shows where it is written. A `sym` operand that names a
+compile-time function, or a type function, is `ty::asm-sym`: it has no symbol.
+
+`--emit=typeck` and `--emit=mir` show one as `comptime fn`, and `--emit=ast`
+and `--emit=hir` show its mark.
+
+### Queries on fields and functions (ADR 0148)
+
+Seven more built-in functions ask which fields and functions a type has, mainly
+for requirements. `t` is an expression of type `type`, `name` is a name written
+as such, and `i` is an expression of type `usize`.
+
+| Query | Gives |
+|---|---|
+| `has_field(t, name)` | `bool`: `t` is a struct with a field `name` visible here |
+| `field_type(t, name)` | `type`: the type of that field |
+| `has_fn(t, name)` | `bool`: `t` has a function `name` visible here |
+| `is_generic_fn(t, name)` | `bool`: that function has `comptime` parameters of its own |
+| `fn_params(t, name)` | `usize`: the number of its parameters |
+| `fn_param(t, name, i)` | `type`: the type of its parameter number `i`, from 0 |
+| `fn_return(t, name)` | `type`: its return type |
+
+```
+comptime fn is_bus(comptime B: type) -> bool {
+    has_fn(B, read)
+        && !is_generic_fn(B, read)
+        && fn_params(B, read) == 2
+        && fn_param(B, read, 0) == &mut B
+        && fn_param(B, read, 1) == u8
+        && fn_return(B, read) == u8
+}
+```
+
+- **The name** is one identifier, as the field of `offset_of(T, field)` is. It
+  is not resolved: a variable, constant or item with that name changes nothing.
+  Any other argument in its place (a path of two segments, a literal, a name in
+  parentheses, `self` or `Self`, any other expression) is
+  `resolve::member-name`, at the argument, and nothing more is reported of it.
+  No byte string and no constant gives a name.
+- **Fields.** `has_field(t, f)` is true when `t` denotes a type for which
+  `is_struct` is true (a struct, declared or made, one of `core` too) with a
+  field `f` visible where the call is written. It is false for every other
+  type, a bit-field struct and a peripheral type among them, and for a field
+  that is private there. `field_type(t, f)` is the type that the declaration
+  writes, and for a made struct the one that its members computed in that
+  instance.
+- **Functions.** `has_fn(t, f)` is true for a struct, an enum, a bit-field
+  struct or a peripheral type, declared or made, with a function `f` visible
+  where the call is written; a variant is no function, nor is a field, and a
+  compile-time function is one. It is false for every other type. It reads the
+  name and the visibility only, so it is true for a function whose requirement
+  is false for `t`, which no call can use.
+- **Signatures.** `fn_params(t, f)` counts the parameters written in the
+  function's own list, the receiver included (2 for `fn read(&mut self, at: u8)
+  -> u8`). `fn_param(t, f, i)` is the type of parameter `i` of that list, with
+  `Self` and the type's arguments substituted: parameter 0 of that `read` is
+  `&mut B` when `t` is `B`. `fn_return(t, f)` is the return type, `()` when
+  none is written. The parameters that a function of a made type takes from its
+  type (see "Functions of a made type") are not counted anywhere.
+- **A function with `comptime` parameters of its own** has no single signature,
+  since its types may name them: `has_fn` is true for it, `is_generic_fn` tells
+  it apart, and `fn_params`, `fn_param` and `fn_return` of it are an error.
+- **Visibility** is judged from the module the call is written in (see
+  "Visibility"): in a function of a made type, the module of its maker. A
+  requirement and a generic function written in two modules may see different
+  fields; what the body of an instance uses is checked there, as always.
+
+**No instance.** A query makes no instance of the function it asks about and
+checks none of its requirements. For a function of a declared type the types
+are those of its one signature. For a function of a made type, whose types are
+computed with the type's arguments, `fn_param` and `fn_return` compute the one
+type asked for in the function's **signature with all its `comptime`
+arguments** (see "Requirements"), whether the function has requirements or not
+and whether the type needs computing or not. `has_fn`, `is_generic_fn` and
+`fn_params` make no signature.
+
+- The query is a call edge from the body it is checked or evaluated in to that
+  signature, at the query's place, as a call is. What fails in the type is
+  found in the signature and gets the notes of its chain.
+- The type is checked there as any type of an instance is: the rules on where a
+  type may be written apply to it (`ty::unsized`, `ty::reference-position`,
+  `ty::type-in-memory`, ...), so do those of `unsafe` and `compile_error`, and
+  a broken one makes the query fail. The rules on the parameters of a function,
+  such as `ty::param-type`, do not apply: nothing is passed. So a query may
+  report errors in a function that is never instantiated, in the types that it
+  computes and nowhere else in that function.
+- An instance that a call makes computes the same types again, and a failure
+  found by both is one diagnostic. `--emit=typeck` and `--emit=mir` show such a
+  type's computed body twice when a query and an instance both compute it.
+
+**Errors.** `eval::member-query` is an error of the evaluation that asked, with
+its chain: `field_type` of a field for which `has_field` is false;
+`is_generic_fn`, `fn_params`, `fn_param` or `fn_return` of a function for which
+`has_fn` is false; `fn_params`, `fn_param` or `fn_return` of a function with
+`comptime` parameters of its own; and `fn_param` of a parameter past the last.
+The message says what is missing, as ``` `read` of `Uart` has 2 parameters;
+parameter 2 was asked for ```, and the label what to ask first. An argument that
+is erroneous, such as a type whose computation failed, makes the query fail with
+no report, and so does a field or a parameter whose type failed.
+
+Only an evaluation that runs the query reports it. Where the type is known when
+the MIR is built, as that of a `comptime` parameter, the MIR holds the answer
+as a constant if there is one; a query that has none stays an operation there.
+So `has_fn(B, read) && fn_params(B, read) == 2` is `false`, with no error, for
+a `B` without `read`, in every body: `&&` does not evaluate its right operand
+after a `false` one. **`&&` guards only what the evaluation of its right operand
+itself runs.** A type position (a length, the operand of `size_of`), the
+argument of a `comptime` parameter and a `comptime` expression are bodies of
+their own, computed whatever is written before them: for a `B` without the
+field `regs`, `has_field(B, regs) && size_of(field_type(B, regs)) == 4` is
+`eval::member-query`, as `false && wide([u8; 1 / 0])` reports the division. A
+comparison such as `field_type(B, regs) == u8` is guarded, and `if comptime
+has_field(B, regs) { .. }` guards all of these. Neither can be written around a
+parameter's type, where `if` is no type: a type function that asks `has_field`
+in an `if` serves there. Requirements guard each other too (see
+"Requirements").
+
+**Cycles.** `has_field`, `has_fn`, `is_generic_fn` and `fn_params` read only the
+names of fields, functions and parameters, which are written in the declaration
+or the expression: they compute no members of a made type and are part of no
+cycle. `field_type`, `fn_param` and `fn_return` need types:
+
+- **Of a made type** they compute all the members, which are computed together,
+  also where the type that they give needs none (`&self`): in the members of a
+  made type, asking one of these of the type itself is `ty::cycle`, whichever
+  field or function it names. A field that the type does not have is
+  `eval::member-query` before any member is computed.
+- **Of a declared type** they compute only the type asked for. So asking for
+  another field of the struct whose field is being computed is no cycle: in
+  `struct S { a: field_type(S, b), b: u16 }`, the field `a` is a `u16`. It is
+  `ty::cycle` only where the type asked for needs, directly or through others,
+  what asks for it.
+
+A cycle may be reported even in a right operand that no evaluation would run.
+Where the type asked about is known when the MIR is built, the answer is found
+then, and so is its cycle: `false && field_type(S, b) == u8` in a length in the
+type of the field `b` of a declared struct `S` is `ty::cycle`. A made type is
+known so through a constant that denotes it or through a `comptime` parameter.
+In its own members, `Self` and a call that makes it (`M()`) are not: the body
+makes the type when it runs, so a query on one of them is a cycle only where an
+evaluation runs it, and the same right operand with `field_type(Self, b)` is
+accepted there. `size_of(Self)` and `size_of(M())` are `ty::cycle` even in such
+an operand, since the operand of `size_of` is a type position.
+
+**Where a call may be written** is as for the queries on types: anywhere in a
+compile-time body, and in a body compiled for the target only in a place
+required at compile time (`ty::type-at-run-time` otherwise). An argument `t`
+that is not a type and an `i` that is not a `usize` are
+`ty::mismatched-types`, and another number of arguments is
+`ty::wrong-arg-count`. `field_type`, `fn_param` and `fn_return` give a type, so
+they may be written where a type is expected (`let r: field_type(T, regs)`),
+and a path may go through them (`field_type(S, f)::new()`).
+
+Each name is reserved, as those of the queries on types: an item, module or
+`use` with it is `resolve::reserved-name`, while a variable or a function of a
+type may have it, and a call of the name alone is always the built-in.
+`--emit=typeck` writes the query with the name, `has_field regs`, and its type
+argument on the line below; `--emit=mir` writes `has_field(_1, regs)`.
+
+### Requirements: `where` (ADR 0149)
+
+A generic function may say, in its signature, what its `comptime` arguments must
+satisfy. A call whose arguments do not is reported at the call, and makes no
+instance.
+
+```
+fn read_word(comptime B: type, bus: &mut B, at: u8) -> u16
+    where is_bus(B)
+{
+    let hi: u16 = bus.read(at) as u16;
+    let lo: u16 = bus.read(at + 1) as u16;
+    (hi << 8) | lo
+}
+
+fn Ring(comptime T: type, comptime N: usize) -> type
+    where is_copy(T), N > 0
+{
+    struct {
+        slots: [T; N],
+
+        pub fn sum(&self) -> u32
+            where is_integer(T)
+        {
+            let mut total: u32 = 0;
+            let mut i: usize = 0;
+            while i < N {
+                total += self.slots[i] as u32;
+                i += 1;
+            }
+            total
+        }
+    }
+}
+```
+
+**The form.**
+
+- `where` is a keyword. It follows the return type, or the parameter list when
+  there is none, and comes before the body, or before the `;` of a function
+  without one. It takes one or more **requirements**, separated by commas; a
+  comma after the last is allowed.
+- Each is parsed as the condition of an `if` is, so that the `{` of the body
+  ends it: `where N > M { .. }` is the requirement `N > M` and the body. A `{`
+  or a `;` where a requirement would start is what follows the list, so `where {` is
+  `parser::unexpected-token` ("expected a requirement"), and a requirement that
+  is a block is written in parentheses, `where ({ .. })`.
+- A requirement is a `comptime` expression of type `bool`
+  (`ty::mismatched-types` for another). It may name what the types of the
+  parameters may name (constants, items, `Self` in a function of a type) and
+  **every `comptime` parameter** of the function, in any position of the list,
+  those that a function of a made type takes from its maker included. A run-time
+  parameter in it is `ty::not-comptime`, and `return` or `?` is
+  `resolve::return-in-comptime`.
+- Only a **generic function** has requirements: one with `comptime` parameters,
+  or a function of a made type, whose instances hold the type's arguments. A
+  type function, a compile-time function and an `unsafe fn` that are generic may
+  have them. On any other function, an `extern fn` among them, `where` is
+  `resolve::where-not-generic`, and its requirements are not looked at. (A
+  `comptime` parameter on a function that has a fixed symbol, such as the entry
+  function, is `resolve::generic-fixed-symbol`, and no second error is about
+  its `where`.)
+
+A requirement on a function of a made type with no `comptime` parameter of its
+own makes a function that **some instances of the type** have: with `r: Ring(u8,
+4)`, `r.sum()` is accepted, and with `r: Ring(Point, 4)` it is rejected at the
+call. The typestate pattern may be written this way too. With `PinState` an enum
+without payloads, a call of `set_high` on a `Pin(PinState::Input)` is
+`ty::requirement-not-met`:
+
+```
+fn Pin(comptime state: PinState) -> type {
+    struct {
+        pin: u32,
+
+        pub fn set_high(&mut self)
+            where state == PinState::Output
+        {
+            // ...
+        }
+    }
+}
+```
+
+**When requirements are checked.** A call of a generic function checks its
+arguments in the two passes of "Calls and instances", with one step between
+them: after the `comptime` arguments, **the requirements**, in the order they
+are written, each evaluated with every `comptime` argument bound, stopping at
+the first that is `false` or that fails. Only then is the instance found or
+made, and the other arguments checked. This holds for every call that names an
+instance: a call written as such, a method call, a call through a type value, a
+call in a type position or in the type of a parameter, and the calls checked in
+compile-time bodies. A call in a branch not taken of an `if comptime`, or in
+code that is never checked, checks no requirement.
+
+- Requirements are evaluated **once for each distinct list of `comptime`
+  arguments**, the first time a call needs them, and the verdict is kept for
+  every later call with those arguments, from any body.
+- Since the first requirement that is false stops the others, a requirement may
+  assume those before it, in every position: with `where has_field(T, regs),
+  size_of(field_type(T, regs)) == 4`, a `T` without `regs` is rejected by the
+  first, and the second is not evaluated, nor is anything in it reported.
+- A requirement does not see the body, and nothing in the body is checked
+  against the requirements: the body is checked in each instance.
+- A requirement **guards nothing of the `comptime` arguments**: each is checked
+  against its parameter's type, and that type computed, before any requirement.
+  `fn f(comptime T: type, comptime x: T) where is_integer(T)` called as
+  `f(Point, p)` is `ty::comptime-parameter-type`, not
+  `ty::requirement-not-met`. What it guards is the instance: the types of the
+  run-time parameters and of the result, and the body.
+
+**A requirement is a compile-time body**, as a constant's initializer is: marked
+`comptime` in MIR, never compiled for the target and never a root of "No
+recursion". So an ordinary function that only requirements and other
+compile-time bodies call may recurse, and a program with one builds (see "The
+stack bound"). This differs from a `comptime` expression in a run-time body,
+which exempts nothing: a requirement is written in the signature, outside every
+run-time body.
+
+**The signature with all the arguments.** The requirements are evaluated in a
+node of the graph of call edges: the signature of "Depth, number and chain of
+instances" with the whole list of `comptime` arguments. It follows the rules of
+those signatures. It counts one level of depth, and the instance that the same
+call makes is at that depth; it is never held, never `ty::instantiation-depth`
+itself, never compiled, and shown in no dump; it counts in the limit of 100,000
+signatures. The first thing that needs it makes it: a call of a function with
+requirements, or `fn_param` or `fn_return` on a function of a made type (see
+"Queries on fields and functions"), which computes types in it and evaluates no
+requirement. Each call that asks for the verdict is an edge from the calling
+body to it, a call written in a requirement is an edge from it, and each
+requirement is an evaluation for the limit on nesting. Its note in a chain is
+``in `read_word`, called at main.ers:20:9``, the function without arguments; the
+one of a function of a made type has the type's arguments, ``in `Ring(Point,
+4)::sum`, called at ..``. The place is that of the call or the query.
+
+- A requirement whose evaluation needs the same verdict, as in `fn f(comptime N:
+  usize) -> u32 where f(N) > 0 { .. }`, is **`ty::cycle`** ("the verdict on the
+  requirements of `f(1)` depends on its own value"), reported once in the
+  signature, with its chain. The verdict then fails: no instance is made, and no
+  call with those arguments has a report of its own. A cycle that is first met
+  from outside the signature, as through a function that is not generic and is
+  checked before any call asks for the verdict, is reported as any other
+  `ty::cycle`, from what was asked for first, without the signature's chain.
+- A requirement that needs the verdict for ever new arguments (`where f(N + 1)
+  > 0`) is no cycle: each evaluation nests in the one before, and ends in
+  `eval::nesting-depth`.
+
+**A requirement that is not met.** If one is `false`, no instance is made, and
+**each call** that checks it is **`ty::requirement-not-met`**:
+
+```
+ty::requirement-not-met
+
+  × the call `read_word(u32)` does not meet the requirement `is_bus(B)`
+    ╭─[main.ers:21:5]
+ 20 │ fn g(x: &mut u32) {
+ 21 │     read_word(u32, x, 0);
+    ·     ──────────┬─────────
+    ·               ╰── requirement not met
+ 22 │ }
+    ╰────
+
+  required at main.ers:13:11
+```
+
+- The message names the instance, as the notes of a chain name it
+  (`Ring(Point, 4)::sum` for a function of a made type), and the requirement as
+  written: its source text without comments, with each run of white space made
+  one space (a comment counts as white space; white space inside a literal is
+  kept).
+- The one label is at the call. A note gives the place of the requirement,
+  before the notes of the chain of the body that holds the call. There is no
+  help: the requirement's name is the explanation, and a `compile_error` in the
+  body is the way to say more.
+- As for anything an instance reports ("What an instance reports"), two calls at
+  two places are two diagnostics; one call in a generic body that two instances
+  check with the same arguments is one, with the chain that comes first; and
+  one that two instances check with different arguments is one for each.
+
+**A requirement that fails** (its check reports, its evaluation stops with an
+error of the evaluator, or it reaches a failed value) is reported once, where
+it is found, with the notes of the signature's chain: an error of its check at
+its place in the generic function, an error of the evaluator where the
+evaluation stopped (in `is_bus`, say). A value that failed elsewhere was
+reported there. No call reports `ty::requirement-not-met` for it, and no
+instance is made. The rules on a type as written, which an instance applies to
+what it writes, apply to what a requirement writes: they are reported from the
+signature, a broken one fails the requirement, and a requirement that is not
+evaluated reports none.
+
+With no instance, whether a requirement was false or failed, the call is checked
+as one whose `comptime` argument failed (see "Calls and instances"): each other
+argument against its parameter's type if that type needs no computing, and
+against `{error}` otherwise, and the call has the type `{error}`.
+
+**A function that no call names** gets name resolution only, its requirements
+too: the `resolve::` errors and `ty::not-comptime` are reported, and nothing
+else.
+
+A requirement is a value, not a constraint that the compiler reasons with. It
+chooses between no functions (there is no overloading), so a call whose
+requirement is false is an error. One that holds does not prove that the body
+type checks: an `unsafe fn`, a compile-time function, a function whose own
+requirement is false, or one visible to the requirement and not to the generic
+function passes the queries, and the body, or the call in it, reports in the
+instance. `compile_error` stays for what a requirement does not say.
+
+**Dumps.** `--emit=ast` and `--emit=hir` show the requirements of a function,
+and `--emit=typeck` shows nothing of them, as of a signature. `--emit=mir` shows
+each requirement evaluated as a compile-time body, `comptime fn
+requirement(args)() -> bool`, once for each list of arguments (two requirements
+of one function have the same name), and the lengths and types written in one as
+it shows those of a signature.
 
 ### What generic functions do not have yet
 
@@ -5988,16 +6485,18 @@ a kind of type, which no comparison of types states.
   program writes a `match` (see "`Option` and `Result`"). A struct literal
   after a call, `Ring(u8, 8) { .. }`, and a path through a call in a pattern
   are not there (see "Paths through type values").
-- No requirements on type arguments, and no queries on the fields and functions
-  of a type (M6.5): a function rejects what it does not take with
-  `compile_error`, which is reported in its body, with the calls in the notes.
-- No query that takes a type apart, no `match` or `while` at compile time
-  (`match comptime x` and `while comptime c` are an ordinary `match` and `while`
-  over a `comptime` expression, with every arm and the body checked), and no
-  message of `compile_error` computed at compile time (ADR 0143 to 0145).
+- No requirement is checked against a body, and none chooses between functions
+  (ADR 0149): a body is checked in its instances only.
+- No function types and no function pointers, so a signature is asked for part
+  by part; no queries on the registers of a peripheral type or on the fields of
+  a bit-field struct; and a query's name is never computed (ADR 0148).
+- No query that gives an element, a pointee or a length, no `match` or `while`
+  at compile time (`match comptime x` and `while comptime c` are an ordinary
+  `match` and `while` over a `comptime` expression, with every arm and the body
+  checked), and no message of `compile_error` computed at compile time (ADR 0143
+  to 0145).
 - `comptime` parameters have the four kinds of type above.
-- No inference of `comptime` arguments, no default arguments, and no function
-  pointers.
+- No inference of `comptime` arguments and no default arguments.
 - A reference is a valid type argument (`first(&u8, r)`); see "References as
   type arguments".
 
@@ -6282,10 +6781,12 @@ const H: type = Holder(&u8);
 
 After the fields of a made struct, or the variants of a made enum, come its
 **functions**, as in an `impl` block (see "Functions of a type and methods"):
-functions with a body, `fn` or `pub fn`, `unsafe fn` included, with the
-receivers `self`, `mut self`, `&self` and `&mut self`. Anything else inside (an
-`extern fn`, the entry or panic function, an interrupt handler, a constant, a
-struct, ...) is `parser::impl-item`; a field or a variant after a function is
+functions with a body, `fn` or `pub fn`, `unsafe fn` and `comptime fn` (see
+"Compile-time functions") included, with the receivers `self`, `mut self`,
+`&self` and `&mut self`, and requirements if wanted (see "Requirements").
+Anything else inside (an `extern fn`, the entry or panic function, an interrupt
+handler, a constant, a struct, ...) is `parser::impl-item`; a field or a
+variant after a function is
 `parser::unexpected-token`, so a function after the last member needs a comma
 before it. Attributes are those of a function of an `impl`, less two: `#[naked]`
 and `#[export]` are `resolve::misplaced-attribute`, since these functions have
@@ -6320,7 +6821,11 @@ per function, not per instance.
   instance is made by a call that names it, and only then: **a function of a
   made type that no call names is never checked**, it gets name resolution
   only (its `resolve::` errors are reported, its type errors are not), even when
-  its type is made. Every instance made is checked and compiled for the target
+  its type is made. The one part of it that may be checked without a call is a
+  type of it that a query computes (`fn_param`, `fn_return`, on a function with
+  no `comptime` parameter of its own): it is type checked, and may report any
+  error of a type, with no instance made (see "Queries on fields and
+  functions"). Every instance made is checked and compiled for the target
   as any instance is, with the call edges, depth, chain and diagnostics of
   "Calls and instances", and is a body of its own for "No recursion" and "The
   stack bound" (a function of a made type that calls itself is
@@ -6408,7 +6913,9 @@ fn demo() {
   a parameter (`let x: T::f() = ..`) is a type now, as below.
 - Generic code may call the functions of a type it is given (`T::new()`) without
   any declaration of what `T` offers; an instance whose `T` lacks it is
-  rejected in that instance (`ty::unknown-method`).
+  rejected in that instance (`ty::unknown-method`). A requirement may say what
+  `T` must offer, so that the call that gives such a `T` is rejected instead
+  (see "Requirements").
 
 ### Paths through a call that gives a type (ADR 0140)
 
@@ -6544,8 +7051,9 @@ see each instance's types.
   as ADR 0120 and 0126): a function that only `comptime` expressions, arguments
   of `comptime` parameters and array lengths written with `comptime` call is a
   root if it is compiled for the target, and may not recurse. A recursive
-  computation at compile time is written in a constant's initializer or a type
-  function, which the `comptime` expression calls.
+  computation at compile time is written in a constant's initializer, a type
+  function or a compile-time function, which the `comptime` expression calls or
+  reads.
 
 ### What types made by functions do not have yet
 
@@ -6554,25 +7062,10 @@ see each instance's types.
 - No bit-field struct or peripheral type as an expression.
 - Paths through type values in patterns, and a struct literal after a call
   (`Ring(u8, 8) { .. }`); functions of `Option` and `Result` (ADR 0139, 0140).
-- No requirements on type arguments (M6.5): the body of a function of a made
-  type is checked in each instance a call makes, so a library of made types is
-  validated by calling it, and the typestate pattern works by an `assert` that
-  only the wrong instances reach (`PinState` is an enum without payloads, and
-  `set_high` on a `Pin(PinState::Input)` is `eval::assertion-failed`, with the
-  chain naming `Pin(PinState::Input)::set_high`):
-
-```
-fn Pin(comptime state: PinState) -> type {
-    struct {
-        pin: u32,
-
-        pub fn set_high(&mut self) {
-            comptime { assert(state == PinState::Output); };
-            // ...
-        }
-    }
-}
-```
+- No check of a body without an instance: the body of a function of a made type
+  is checked in each instance a call makes, whatever its requirements say, so a
+  library of made types is validated by calling it. A requirement rejects a
+  wrong call where it is written (see "Requirements").
 
 ## Expressions
 
@@ -7012,7 +7505,8 @@ place: `unsafe { *p } = 1;` is `parser::unexpected-token`, `(unsafe { *p }) =
   instances** uses it, and is `ty::unused-unsafe` only when none does, reported
   once with no note of an instance (see "`unsafe` in generic bodies" under "Types
   as values and generic functions"); a generic function with no instance reports
-  nothing.
+  nothing, except in the types of a function of a made type that a query
+  computes, whose blocks are checked as any are (ADR 0148).
 - **With `if comptime`** (ADR 0143), the check looks at the branches taken: an
   operation in a branch not taken needs no `unsafe` and uses none. A block is
   `ty::unused-unsafe` only if nothing that is checked uses it **and every branch
@@ -7197,7 +7691,7 @@ option    = "pure" | "nomem" | "readonly" | "nostack"
 | `out(where) p` | stores into the place `p`, or nowhere with `_`, what the register holds when the code ends |
 | `lateout(where) p` | as `out`, with a register an input may also use, since it is written only after every input is read |
 | `inout(where) e` | passes `e` and stores the register back into `e`, which must be a place, or into the place after `=>` (`inout(reg) x => y`, `inout(reg) x => _`) |
-| `sym path` | the symbol of a function, an external function, a static or an external static (see "Symbols"); the item counts as used, so it is kept in the object. Any other item is `ty::asm-sym`; a name that names nothing is `resolve::unknown-name` |
+| `sym path` | the symbol of a function, an external function, a static or an external static (see "Symbols"); the item counts as used, so it is kept in the object. Any other item is `ty::asm-sym`, and so is a generic function, a type function or a compile-time function, which have no symbol in the object; a name that names nothing is `resolve::unknown-name` |
 | `sym entry` | the symbol of the entry function, whatever its module and name (ADR 0083): `entry` is a keyword, so no path means it, and nothing follows it (`sym entry::x` is `parser::unexpected-token`). Allowed in any `asm`, also of a program and in a naked function; it is a jump the template writes, so `resolve::call-entry` does not apply |
 | `const e` | a value of any integer type, `u64` and `i64` included, computed at compile time (ADR 0027) and written in decimal, with a `-` when negative. A run-time variable is `ty::not-comptime` |
 | `clobber_abi("C")` | every register a call of a C function may change is overwritten (see "Registers") |
@@ -7460,9 +7954,11 @@ fn base() -> usize {
   type has a namespace of its own for them, shared with an enum's variants.
 - The **built-in names**, the types `bool`, the integer types, `Option`
   and `Result`, and the functions `assert`, `len`, `slice`, `end`,
-  `compile_error` and the queries on types (`is_copy`, `is_integer`, ..., see
-  "Queries on types"), are seen from every module, as single names, and no item,
-  module or `use` may take one (`resolve::duplicate-type`,
+  `compile_error`, the queries on types (`is_copy`, `is_integer`, ..., see
+  "Queries on types") and those on fields and functions (`has_field`, `has_fn`,
+  ..., see "Queries on fields and functions"), are seen from every module, as
+  single names, and no item, module or `use` may take one
+  (`resolve::duplicate-type`,
   `resolve::reserved-name`); a function
   of a type may, as it is named only after `T::` or `x.`. Nor may
   any take `core`, the name by which every module names the module `core`
@@ -7790,7 +8286,10 @@ pub fn config(baud: u32) -> Config {
   as a root `fn memcpy`, the help names the function of `core` to call. Two
   items with one name in one module are `resolve::duplicate-item`, and are
   not reported again, nor is an item whose name starts with `__`, already
-  `resolve::reserved-name`.
+  `resolve::reserved-name`. A compile-time function (ADR 0147) and a type
+  function take part in this, though the object file has no symbol of theirs: a
+  `comptime fn log` of the root module and an `extern fn log` of another module
+  clash.
 - **Reserved names.** LLVM gives symbols starting with `llvm.` a meaning
   of their own, so `llvm` is a reserved name in the root module for a module
   and for a struct, a bit-field struct, an enum and a peripheral type, whose
@@ -9015,7 +9514,10 @@ body that holds it, from that body to its callee; a method call (`x.f()`) is a
 call, and a call inside `critical` is an edge like one outside it. Every body
 the compiler builds for the target is a root, `core`'s included, whether or not
 anything calls it: a recursive function that nothing calls, or that only C or
-assembly calls (by its symbol or through `sym`), is an error too.
+assembly calls (by its symbol or through `sym`), is an error too. The exception
+is a function that compile time reaches (below): that C or assembly may call it
+as well does not make this rule reject it (see "The stack bound" for what the
+bound does there).
 
 **Compile time is excepted.** A function that only compile time calls may
 recurse; the evaluator limits the depth of nested calls and reports the error
@@ -9024,9 +9526,11 @@ compile time reaches are those called from the initializer of a `const`, of a
 `static`, from an array length written without the `comptime` keyword
 (`[u8; width(3)]`) and from a top-level `comptime { }` item, and from the
 functions those call. The same function is rejected once code that runs on the
-target calls it too. A type function and the instances of one are bodies that
-compile time alone reaches as well, so an ordinary function that only they call
-may recurse.
+target calls it too. A type function, a compile-time function (`comptime fn`,
+ADR 0147), the instances of either and a requirement (ADR 0149) are bodies that
+compile time alone reaches as well: a compile-time function may recurse itself,
+wherever it is called from, and so may an ordinary function that only such
+bodies call.
 
 **Instances.** Each instance of a generic function is a body of its own:
 `max(u8)` and `max(u16)` are two nodes, an instance that calls itself is
@@ -9037,15 +9541,18 @@ call each other with different arguments are a chain, finite by the depth limit
 
 **The limit.** A `comptime` expression is never exempt, inside a function body
 (`fn g() -> u32 { comptime power(2, 3) }`) or inside an array length
-(`[u8; comptime width(3)]`). The evaluator runs it and drops its body, so the
-program holds nothing the rule can read: a recursive function that only such an
-expression calls has no caller and is a root, and the error is reported for it.
+(`[u8; comptime width(3)]`), and so too one written in a compile-time body, a
+constant's initializer, a compile-time function or a requirement. The evaluator
+runs it and drops its body, so the program holds nothing the rule can read: a
+recursive function that only such an expression calls has no caller and is a
+root, and the error is reported for it.
 This was decided with the user on 2026-11-16 (ADR 0120) and kept in M6.2
 (ADR 0135): whether a function is compile-time only is a property of the bodies
 that call it, not of the expressions the calls are written in, and a function
 compiled for the target is in the executable whether or not it calls anything. A
-recursive computation at compile time is written in a constant's initializer or
-a type function, and called from the `comptime` expression. The argument of a
+recursive computation at compile time is written in a constant's initializer, a
+type function or a compile-time function, and called or read from the
+`comptime` expression. The argument of a
 `comptime` parameter (see "Types as values and generic functions") is evaluated
 as a `comptime` expression is, and exempts nothing either. The condition of
 `#[copy(e)]`, the values of the variants and the arguments of the attributes of
@@ -10835,10 +11342,10 @@ the compiler binary, and compiled and checked with every program.
   only the compiler does, by the path `core::arch::_start`, to put it in the
   section `.text.start`. A file of `core::arch` without it is a bug of the
   compiler, not a diagnostic.
-- `assert`, `len`, `slice`, `end`, `compile_error` and the queries on types are
-  not in `core`: they stay built-in names, seen from every module. So are
-  `Option` and `Result` by their plain names, though the two functions that make
-  their types are in `core`.
+- `assert`, `len`, `slice`, `end`, `compile_error`, the queries on types and
+  those on fields and functions are not in `core`: they stay built-in names,
+  seen from every module. So are `Option` and `Result` by their plain names,
+  though the two functions that make their types are in `core`.
 - A program item whose symbol is one of `core`'s, such as a root `fn
   memcpy` or an `#[export] fn memset` in any module, is
   `resolve::duplicate-symbol`, whose help names the function of `core` to
@@ -11117,7 +11624,7 @@ Every error has a stable code, shown with the message.
 | `lexer::invalid-byte` | malformed byte literal, or a character or escape not allowed in a byte literal, byte string or string literal |
 | `lexer::unterminated-byte` | byte literal without closing `'` |
 | `lexer::unterminated-byte-string` | `b"` or `"` without its closing `"` on the same line |
-| `parser::unexpected-token` | a token where it cannot appear, such as `_` as a name or a value, `pub` before a variant, or a `use` of a path made only of `crate`, `super` or `core`; in a bit-field struct, a field without `at`, half-open bits (`at 0..1`), a second effect of a kind, an effect word that is none, `write 2 clears`; in an ordinary struct, `at` or `=` after a field's type; a `..` that is not last in a literal; `..=` or `..` alone in an index; in a peripheral type, an entry that starts with neither an access mode nor a name followed by `:`, a `step` without its value or after the read effect or the group, a read effect on a cluster, `over` without a path or after the `;`; `read write` on a bit field, or a mode after its name; in `asm`, a missing template, a word that is no operand or option, a missing `,` or `)`, an empty `options()`, an operand out of its group or after `options(...)`, a name on an operand with an explicit register or on `clobber_abi`; an `interrupt fn` without `at`, `at` on any other function, `extern interrupt fn`, a shorthand or an integer after `at`; a statement that starts with a `critical` block and goes on with an operator; an attribute before an expression that is not a made type, a field or a variant after a function inside a made type (ADR 0129, 0130); `::` after a method call, a parenthesized expression, an index, `.V(..)`, a literal or a block, `Option(u32)::None::x`, a call followed by `::` in a pattern, and a name without arguments after a call in a type, `Pair(u8, u16)::First` (ADR 0140) |
+| `parser::unexpected-token` | a token where it cannot appear, such as `_` as a name or a value, `pub` before a variant, or a `use` of a path made only of `crate`, `super` or `core`; in a bit-field struct, a field without `at`, half-open bits (`at 0..1`), a second effect of a kind, an effect word that is none, `write 2 clears`; in an ordinary struct, `at` or `=` after a field's type; a `..` that is not last in a literal; `..=` or `..` alone in an index; in a peripheral type, an entry that starts with neither an access mode nor a name followed by `:`, a `step` without its value or after the read effect or the group, a read effect on a cluster, `over` without a path or after the `;`; `read write` on a bit field, or a mode after its name; in `asm`, a missing template, a word that is no operand or option, a missing `,` or `)`, an empty `options()`, an operand out of its group or after `options(...)`, a name on an operand with an explicit register or on `clobber_abi`; an `interrupt fn` without `at`, `at` on any other function, `extern interrupt fn`, a shorthand or an integer after `at`; a statement that starts with a `critical` block and goes on with an operator; an attribute before an expression that is not a made type, a field or a variant after a function inside a made type (ADR 0129, 0130); `::` after a method call, a parenthesized expression, an index, `.V(..)`, a literal or a block, `Option(u32)::None::x`, a call followed by `::` in a pattern, and a name without arguments after a call in a type, `Pair(u8, u16)::First` (ADR 0140); `comptime` where an item starts before anything but `fn` or `{`, or in an `impl` or a made type before anything but `fn` or `{`, and `unsafe comptime fn` (ADR 0147); `where` with no requirement before the `{` or the `;` (ADR 0149) |
 | `parser::unclosed-block` | `{` without its `}` |
 | `parser::let-without-type` | `let` without `: Type`, also in a pattern |
 | `parser::chained-comparison` | `a < b < c` |
@@ -11129,7 +11636,7 @@ Every error has a stable code, shown with the message.
 | `parser::local-memory` | a `memory` block inside a function body: `memory {` followed by `region` and a name, or by `code`, `data` or `stack` and `in` |
 | `parser::local-peripheral` | a peripheral type or a peripheral inside a function body: `peripheral` followed by a name |
 | `parser::misplaced-pub` | `pub` on a `comptime` block, a `memory` block, an `impl` block or the entry function |
-| `parser::misplaced-unsafe` | `unsafe` before anything but `fn` with a body (`extern fn`, the entry, panic or interrupt function, an `impl` block, any other item), or in an expression and not followed by `{` (ADR 0119) |
+| `parser::misplaced-unsafe` | `unsafe` before anything but `fn` with a body (`extern fn`, the entry, panic or interrupt function, an `impl` block, any other item), or in an expression and not followed by `{` (ADR 0119); `unsafe comptime fn` is `parser::unexpected-token` instead (ADR 0147) |
 | `parser::impl-item` | an item other than a function with a body inside an `impl` or inside a made type (ADR 0130): a constant, a struct, an `extern fn`, the entry or panic function, an interrupt handler, a static, a module, a `use`, a `comptime` block, a `memory` block, a peripheral item or another `impl` |
 | `parser::misplaced-self` | a receiver (`self`, `mut self`, `&self`, `&mut self`) that is not the first parameter of a function in an `impl`, or is in a function that is not in one |
 | `parser::enum-without-type` | an enum without `: Type` |
@@ -11183,9 +11690,9 @@ Every error has a stable code, shown with the message.
 | `resolve::not-a-constant` | a name or path in a pattern that is not a constant: a local variable, parameter, static, peripheral, function, struct or enum |
 | `resolve::duplicate-binding` | one name bound twice in one pattern, or in one alternative of an or-pattern |
 | `resolve::inconsistent-binding` | a name not bound by every alternative of an or-pattern, or bound with `let mut` by only some |
-| `resolve::reserved-name` | an item, module or `use` named `_start`, `core`, with a name starting with `__`, or like a built-in function (`assert`, `len`, `slice`, `end`, `compile_error`, or a query on types: `is_copy`, `is_integer`, `is_signed`, `is_pointer`, `is_reference`, `is_array`, `is_slice`, `is_struct`, `is_enum`); a module of the root module named `llvm` or `rt`, or a struct, bit-field struct, enum or peripheral type of the root module named `llvm`; a function of a type named `_start` or with a name starting with `__`; a region named `INCLUDE` |
+| `resolve::reserved-name` | an item, module or `use` named `_start`, `core`, with a name starting with `__`, or like a built-in function (`assert`, `len`, `slice`, `end`, `compile_error`, or a query on types: `is_copy`, `is_integer`, `is_signed`, `is_pointer`, `is_reference`, `is_array`, `is_slice`, `is_struct`, `is_enum`, or a query on fields and functions: `has_field`, `field_type`, `has_fn`, `is_generic_fn`, `fn_params`, `fn_param`, `fn_return`); a module of the root module named `llvm` or `rt`, or a struct, bit-field struct, enum or peripheral type of the root module named `llvm`; a function of a type named `_start` or with a name starting with `__`; a region named `INCLUDE` |
 | `resolve::unknown-attribute` | an attribute that does not exist |
-| `resolve::misplaced-attribute` | an attribute on an item it does not apply to, as `#[packed]` or `#[align(N)]` on a bit-field struct, `#[align(N)]` on an `extern fn`, `#[stack(N)]` on anything but a function, or `#[naked]` on an `extern fn`, the entry function, the panic function, an interrupt handler or anything but a function with a body, `#[interrupts]` on anything but an enum, `#[copy]` on a bit-field struct, an enum without payloads or anything but a struct or an enum, or `#[linear]` on anything but a struct that is not a bit-field struct (an enum included); any attribute on an `impl` block; `#[export]` on a function of a type; `#[naked]` or `#[export]` on a function written inside a made type, and `#[interrupts]` on a made enum (ADR 0129, 0130) |
+| `resolve::misplaced-attribute` | an attribute on an item it does not apply to, as `#[packed]` or `#[align(N)]` on a bit-field struct, `#[align(N)]` on an `extern fn`, `#[stack(N)]` on anything but a function, or `#[naked]` on an `extern fn`, the entry function, the panic function, an interrupt handler or anything but a function with a body, `#[interrupts]` on anything but an enum, `#[copy]` on a bit-field struct, an enum without payloads or anything but a struct or an enum, or `#[linear]` on anything but a struct that is not a bit-field struct (an enum included); any attribute on an `impl` block; `#[export]` on a function of a type; `#[naked]` or `#[export]` on a function written inside a made type, and `#[interrupts]` on a made enum (ADR 0129, 0130); `#[export]`, `#[naked]`, `#[align(N)]` and `#[stack(N)]` on a compile-time function (ADR 0147) |
 | `resolve::attribute-argument` | an attribute with a missing or extra argument |
 | `resolve::duplicate-attribute` | an attribute given twice |
 | `resolve::conflicting-attributes` | `#[packed]` with `#[align(N)]`, or `#[copy]` or `#[copy(e)]` with `#[linear]`, whatever `e` is |
@@ -11205,8 +11712,8 @@ Every error has a stable code, shown with the message.
 | `resolve::over-itself` | a peripheral naming itself after `over` |
 | `resolve::outside-loop` | `break`/`continue` outside a loop |
 | `resolve::break-value-in-while` | `break value` in a `while` |
-| `resolve::return-in-comptime` | `return` or `?` in code run at compile time on its own: a `comptime` expression or block, the initializer of a constant or static, a variant's value, an array length, a repeat count, an `#[align(N)]` argument, a value of a `memory` block, a register's offset or a peripheral's address |
-| `ty::mismatched-types` | a value of the wrong type, a `&T` where a `&mut T` is expected, a reference to an array that does not convert (another element type, a `&[T; N]` for a `&mut [T]`, a raw slice for a reference), a volatile reference where one that is not is expected and the other way (neither converts to the other, with a help), a method called on a volatile place with `&self` or `&mut self`, which no receiver takes (with a help), a bound of a range that is not a `usize`, a reference given to `slice`, an `assert` message that is not a `&[u8]` or does not convert to one (with a help naming `&b"..."`, `&p` or `&*msg` when it is a raw slice or a pointer to an array of `u8`), a `.V` where the expected type, or the position's type, is not an enum, a condition of `#[copy]` or of an `if comptime` that is not a `bool`, or an argument of a query on types that is not a type |
+| `resolve::return-in-comptime` | `return` or `?` in code run at compile time on its own: a `comptime` expression or block, the initializer of a constant or static, a variant's value, an array length, a repeat count, an `#[align(N)]` argument, a value of a `memory` block, a register's offset, a peripheral's address or a requirement |
+| `ty::mismatched-types` | a value of the wrong type, a `&T` where a `&mut T` is expected, a reference to an array that does not convert (another element type, a `&[T; N]` for a `&mut [T]`, a raw slice for a reference), a volatile reference where one that is not is expected and the other way (neither converts to the other, with a help), a method called on a volatile place with `&self` or `&mut self`, which no receiver takes (with a help), a bound of a range that is not a `usize`, a reference given to `slice`, an `assert` message that is not a `&[u8]` or does not convert to one (with a help naming `&b"..."`, `&p` or `&*msg` when it is a raw slice or a pointer to an array of `u8`), a `.V` where the expected type, or the position's type, is not an enum, a condition of `#[copy]` or of an `if comptime`, or a requirement, that is not a `bool`, an argument of a query on types, or the first of a query on fields and functions, that is not a type, or a third argument of `fn_param` that is not a `usize` |
 | `ty::untyped-literal` | a literal or array literal with no expected type |
 | `ty::untyped-variant` | a `.V` with no expected type, as a `match` scrutinee, the operand of `as` or `?`, or an expression statement |
 | `ty::unknown-variant` | a `.V` where the expected enum, or the position's enum, has no variant of that name; `A::V` through a constant or a `comptime` parameter of type `type` (ADR 0130) where the type is no enum, or has no variant of that name, or only a function (which is not a value); `A::V` or `A::V(..)` through a call (`Option(u8)::Missing`, ADR 0140) |
@@ -11258,17 +11765,17 @@ Every error has a stable code, shown with the message.
 | `ty::type-in-memory` | `type` as the type of a field, an array or slice element, a payload, a pointee or referent, a type argument of `Option` or `Result`, a register, a bit field, a `static` or `extern static`, the operand of `size_of`, `align_of` or `offset_of`, or the target of `as`; several types in an array literal; a type computed at compile time that is `type`, written in such a position |
 | `ty::type-depth` | a type made at compile time, by a type function, a constant or an instance, that nests more than 64 levels, reported at the expression that makes it, with the type then `{error}` and nothing more reported about it; a type made by a function counts 1 plus the depth of its type arguments, and is reported at its `struct` or `enum` keyword, with the chain of its instance (ADR 0128, 0129) |
 | `ty::type-size` | a type made at compile time, by a type function, a constant or an instance, written with more than 1024 names in full (a leaf is 1, a pointer, reference, array, slice or `Option` is 1 plus its operand, a `Result` 1 plus both), reported at the expression that makes it, with the type then `{error}` and nothing more reported about it; a type too deep as well is `ty::type-depth` only; a type made by a function counts 1 plus the sizes of its type arguments, and is reported at its `struct` or `enum` keyword, with the chain of its instance (ADR 0133, 0129) |
-| `ty::type-at-run-time` | a parameter of type `type` that is not `comptime`, in any function, and in an instance whose type argument is `type` (`id(type, u8)`, ADR 0126); in a body compiled for the target, a variable of type `type`, a call of a type function, a call of a query on types (`is_copy`, `is_integer`, ...), a comparison of types and any other value of type `type`, outside a place required at compile time |
+| `ty::type-at-run-time` | a parameter of type `type` that is not `comptime`, in any function, and in an instance whose type argument is `type` (`id(type, u8)`, ADR 0126); in a body compiled for the target, a variable of type `type`, a call of a type function, a call of a query on types (`is_copy`, `is_integer`, ...) or on fields and functions (`has_field`, `fn_params`, ...), a comparison of types and any other value of type `type`, outside a place required at compile time |
 | `ty::comptime-fn-at-run-time` | a call of a function declared `comptime fn` whose return type is not `type`, in a body compiled for the target, outside a place required at compile time, written as a call, through a type or as a method call (ADR 0147) |
 | `ty::not-a-type` | a type position naming a constant of a type other than `type`, a function or a static, or a call of a function that does not return `type`; an operand of a pointer, array, slice or reference type, or of `Option` or `Result`, that is not a type; `&volatile e` and `&mut volatile e` with `e` not a type; a call through a path (`Pair(u8, u16)::Count()`, `P::First()`, `Self::First()`) of a function that does not return `type`, or of a variant, in a type position or before `::` in an expression (ADR 0140) |
 | `ty::invalid-align` | `#[align(N)]` on a struct, static or function with `N` not a power of two, too large or below the natural alignment; for a made struct, in its instance, when the struct is laid out and not when it is made (ADR 0129) |
 | `ty::aligned-in-packed` | a packed struct containing a type with `#[align(N)]`, at any depth, such as an enum with such a payload |
-| `ty::not-comptime` | a run-time variable where a compile-time value is required, in a `const` operand of `asm` and in the argument of a `comptime` parameter too; `return`, `?`, and a `break` or `continue` that leaves the argument of a `comptime` parameter, outside the branches not taken of an `if comptime`; a variable in the arguments of a type function before `::` or of `P::First(x)` (`Ring(u8, n)::new(0)`, ADR 0140) |
+| `ty::not-comptime` | a run-time variable where a compile-time value is required, in a `const` operand of `asm`, in the argument of a `comptime` parameter and in a requirement (a run-time parameter) too; `return`, `?`, and a `break` or `continue` that leaves the argument of a `comptime` parameter, outside the branches not taken of an `if comptime`; a variable in the arguments of a type function before `::` or of `P::First(x)` (`Ring(u8, n)::new(0)`, ADR 0140) |
 | `ty::comptime-parameter-type` | a `comptime` parameter whose type, as it is denoted and however it is written, is not `type`, an integer type, `bool` or an enum without payloads, found at a call that would make an instance, which then makes none; reported at the parameter, with the chain of the call as notes; not reported when the type breaks a rule of position, which has its own code (`ty::unsized`, `ty::reference-position`, ...), nor for a function that no call names (ADR 0126, 0136) |
 | `ty::requirement-not-met` | a call of a generic function whose `comptime` arguments make one of its requirements `false`, reported at each call that asks, with the instance it would name, the requirement as written, without its comments and with each run of white space one space, and a note with its place; no instance is made. A requirement that fails has no such report (ADR 0149) |
 | `ty::instantiation-depth` | an instance more than 64 calls from a function that is not generic, by its shortest chain, reported at the last call of that chain, with one note per level of the chain, only for the first such instance on a chain: one made past an instance that is reported is not; an instance that a compile-time evaluation forces keeps its own diagnostics (ADR 0028, 0126, 0142) |
 | `ty::too-many-instances` | a program that makes more than 10,000 instances of generic functions (ADR 0126), or more than 100,000 signatures of them, counted apart (ADR 0146); reported once with no label, naming the function with the most of what passed its limit. Of the two limits, the first one reached is reported, alone |
-| `ty::cycle` | an item or variant whose value or layout needs itself, a condition of an `if comptime` that needs the check of its own body, a condition of `#[copy]` that needs whether its own type is copy, directly or through other types (reported once, at the condition written first), a bit-field struct whose bits (positions, field types, the variants of an enum field type) need themselves, or a default that needs its own value, including a `match` that needs the values of an enum (a variant pattern, `E::V` or `.V`, or a constant pattern at a position of its type, or no arm on it) in a function that runs while one of them is computed; a path through a call that needs the members of the type whose members are being computed (`W(T)::First()` in a field of `W`, a path through a constant to the struct itself, a `First` that asks `size_of(D)` for a field of `D`) and a return type that names its own function (ADR 0140) |
+| `ty::cycle` | an item or variant whose value or layout needs itself, a condition of an `if comptime` that needs the check of its own body, a condition of `#[copy]` that needs whether its own type is copy, directly or through other types (reported once, at the condition written first), a bit-field struct whose bits (positions, field types, the variants of an enum field type) need themselves, or a default that needs its own value, including a `match` that needs the values of an enum (a variant pattern, `E::V` or `.V`, or a constant pattern at a position of its type, or no arm on it) in a function that runs while one of them is computed; a path through a call that needs the members of the type whose members are being computed (`W(T)::First()` in a field of `W`, a path through a constant to the struct itself, a `First` that asks `size_of(D)` for a field of `D`) and a return type that names its own function (ADR 0140); a `field_type`, `fn_param` or `fn_return` of a made type in its own members (ADR 0148); a requirement that needs the verdict on the requirements it is part of, for the same arguments (ADR 0149) |
 | `ty::duplicate-discriminant` | two variants of an enum with one value |
 | `ty::match-type` | a `match` on a type other than an integer, `bool` or enum, a bit-field struct included |
 | `ty::constant-pattern-type` | a constant pattern of a type other than an integer, `bool` or an enum without payloads |
@@ -11324,10 +11831,10 @@ Every error has a stable code, shown with the message.
 | `ty::asm-template` | in the template of an `asm`: a placeholder naming no operand, an unused operand, an explicit register named in the template, an unmatched brace, a `{}` or `{N}` past the last operand without a name, two operands with one name, a byte outside `0x01` to `0x7F` |
 | `ty::asm-register` | an unknown or reserved register in an `asm` operand; one named twice among the inputs or among the outputs, or by an `in` and an `out`; an output on `reg` beside `clobber_abi` |
 | `ty::asm-operand-type` | an operand of `asm` that is not an integer of at most 32 bits or a thin pointer, an output into a bit field, the two sides of an `inout ... =>` of different types |
-| `ty::asm-sym` | `sym` naming something other than a function or a static: a constant, a struct, a module, an enum, a variant, a peripheral; a generic function, which has no symbol of its own |
+| `ty::asm-sym` | `sym` naming something other than a function or a static: a constant, a struct, a module, an enum, a variant, a peripheral; a generic function, which has no symbol of its own; a compile-time function or a type function, which has none in the object (ADR 0147) |
 | `ty::asm-options` | options of `asm` that contradict each other or the operands (`nomem` with `readonly`; `pure` without an output or without `nomem` or `readonly`; `noreturn` with an output), an option or `clobber_abi` given twice, an ABI other than `"C"` |
 | `ty::naked-body` | the body of a `#[naked]` function that is not exactly one `asm` expression with `noreturn` and only `sym` and `const` operands; an `unsafe` block around the `asm` is one of these cases, whose help says that `#[naked]` is the mark (ADR 0119) |
-| `ty::unsafe-required` | an unsafe operation outside an `unsafe` block: a read, write or borrow of a place reached through a raw pointer, an `asm` outside a naked body, a call to an `extern fn`, to a `#[naked]` function or to an `unsafe fn` (to any instance of a generic one), or a read, write or borrow of an `extern static`; one error per operation, at the operation, in the body of an `unsafe fn` and in code run at compile time too, where the help says that the body of an `unsafe fn` is not an `unsafe` block; in an instance of a generic function, reported in the generic body with the chain of the instance (ADR 0119, 0127, see "`unsafe`") |
+| `ty::unsafe-required` | an unsafe operation outside an `unsafe` block: a read, write or borrow of a place reached through a raw pointer, an `asm` outside a naked body, a call to an `extern fn`, to a `#[naked]` function or to an `unsafe fn` (to any instance of a generic one), or a read, write or borrow of an `extern static`; one error per operation, at the operation, in the body of an `unsafe fn` and in code run at compile time too, where the help says that the body of an `unsafe fn` is not an `unsafe` block; in an instance of a generic function, reported in the generic body with the chain of the instance, and in a type that a query computes of a function of a made type, with the chain of its signature (ADR 0119, 0127, 0148, see "`unsafe`") |
 | `ty::unused-unsafe` | an `unsafe` block with no unsafe operation directly inside it, not inside an `unsafe` block nested in it; at its `unsafe`, and for a nested block with a label at the block around it (ADR 0119). In a generic function, a block that no checked instance uses (a type, length or `comptime` expression computed inside an instance is part of the function), once and with no note of an instance; not for the blocks of a function that is never instantiated, other than those in a type of it that a query computes (`fn_param`, `fn_return`), which is checked in its signature with no instance (ADR 0148); nor, when an instance of it was never checked (`ty::instantiation-depth`), for its blocks, nor, after `ty::too-many-instances`, for any block of a generic function (ADR 0127). A block that holds an `if comptime` is reported only if every branch of every `if comptime` inside it is taken, in a generic function each by some instance (ADR 0143, see "`unsafe { }`") |
 | `eval::panic` | compile-time code reached the panic function: a zero divisor, an index or a range out of bounds, an enum value that is no variant in a `match` that no arm matches or under `?`, a value that does not fit the bit field it is written to, an explicit call |
 | `eval::assertion-failed` | `assert` with a false condition at compile time, with its message if it has one |
@@ -11358,7 +11865,7 @@ Every error has a stable code, shown with the message.
 | `analysis::unmaskable-static` | a place in the context of an unmaskable handler, naming a `static mut` or `extern static mut` that another context also reaches; being inside `critical` changes nothing (ADR 0078, 0093) |
 | `analysis::unprotected-peripheral` | a place in the thread context, outside `critical`, naming a peripheral that the handler context also reaches, by its own name or by one whose bytes meet it (ADR 0115) |
 | `analysis::unmaskable-peripheral` | a place in the context of an unmaskable handler, naming a peripheral that another context also reaches, by its own name or by one whose bytes meet it; being inside `critical` changes nothing (ADR 0115) |
-| `analysis::recursion` | a cycle in the call graph of the code that runs on the target: a function that reaches itself through calls, directly or through others, in a body the compiler builds for the target that compile time does not alone reach; one error per strongly connected component, naming the functions of one cycle, with a label on each call of it and the cycle in a note; a check that calls the panic function is no call here; a function that only a constant, a static, an array length (written without the `comptime` keyword) or a top-level `comptime { }` item calls is exempt; one that only a `comptime` expression calls is not, inside a function or inside an array length (ADR 0120) |
+| `analysis::recursion` | a cycle in the call graph of the code that runs on the target: a function that reaches itself through calls, directly or through others, in a body the compiler builds for the target that compile time does not alone reach; one error per strongly connected component, naming the functions of one cycle, with a label on each call of it and the cycle in a note; a check that calls the panic function is no call here; a function that only a constant, a static, an array length (written without the `comptime` keyword), a top-level `comptime { }` item, a type function, a compile-time function or a requirement calls is exempt, as a compile-time function is itself; one that only a `comptime` expression calls is not, wherever the expression is written (ADR 0120, 0147, 0149) |
 | `analysis::stack-overflow` | the worst-case stack of the program is more than the stack `memory` declares; found by `erebos build` and `--emit=stack`, after code generation, at the `stack` placement, with the bytes of each context and its deepest path in a note; not reported with one of the next two (ADR 0123) |
 | `analysis::missing-stack` | a function the stack bound reaches that is naked, holds an `asm` without `nostack`, or is an `extern fn`, and has no `#[stack(N)]`; one error per function, with the path that reaches it in a note (ADR 0122, 0123) |
 | `analysis::stack-cycle` | a cycle in the stack bound's graph without its checks: one with a `sym` operand among its edges, or a cycle of calls alone that a part of the bound reaches (one that no part reaches is no error); one error per group of functions that reach each other, with a label on each call or `sym` of the cycle shown and the cycle in a note. The cycle shown is the shortest one through the group's first `sym` operand; for a cycle of calls it is the shortest from its first function, and a second note says how the bound reaches it, with a help (ADR 0123, 0150) |

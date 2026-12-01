@@ -87,7 +87,13 @@ fn first(p: *const u8, len: usize) -> u8 {
     unsafe { *p + (len << 2) as u8 }
 }
 
-fn sum(comptime T: type, comptime N: usize, a: [T; N]) -> T {
+comptime fn is_reader(comptime B: type) -> bool {
+    has_fn(B, read) && !is_generic_fn(B, read) && fn_return(B, read) == u8
+}
+
+fn sum(comptime T: type, comptime N: usize, a: [T; N]) -> T
+    where is_integer(T), N > 0
+{
     let mut total: T = 0;
     let mut i: usize = 0;
     while i < N {
