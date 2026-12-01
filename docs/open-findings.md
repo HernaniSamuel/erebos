@@ -724,6 +724,48 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   ```
 
   (M6.5)
+- The help of `ty::type-in-memory` and that of `ty::type-at-run-time`
+  (`src/ty/types.rs`) name a type function as where a type may be held, and not
+  a compile-time function, whose body may hold one too. (M6.5)
+- `unsafe comptime entry fn` gets `parser::misplaced-unsafe`, which speaks of a
+  `comptime` block that is not there, before the right "expected `fn` or `{`".
+  (M6.5)
+- A `comptime fn` takes part in `resolve::duplicate-symbol`, as a type function
+  does, though ADR 0147 says it has no symbol: one in the root module and an
+  `extern fn` of its name in another clash. Leaving both kinds out of the check
+  is the alternative. (M6.5)
+- A type function written without `comptime` accepts `#[export]`, `#[align(8)]`
+  and `#[stack(8)]` without a word, and `#[naked]` gives errors that do not say
+  why, while `comptime fn` rejects the four (`resolve::misplaced-attribute`).
+  ADR 0147 calls them the same function. Rejecting them on the plain form too
+  is a language decision. (M6.5)
+- The comments of `src/query/computed.rs` and `src/query/made.rs` that say
+  "Every number's size is at most `MAX_TYPE_SIZE`, so the sum cannot overflow"
+  give a reason that no longer holds: `field_type` numbers a field's type with
+  no limit. (M6.5)
+- The label of `eval::member-query` says to guard with `&&` or `if comptime`.
+  In the type of a parameter neither can be written; a type function that asks
+  `has_field` in a plain `if` works there, which the label does not say and no
+  test covers. (M6.5)
+- The doc comment of `Report::unbounded` (`src/analysis/stack.rs`) says that a
+  body with no depth that is not in it has an unknown one, which is not so for
+  a `comptime` body, nor for any body after `analysis::stack-cycle`. (M6.5)
+- `report_types_of` (`src/ty/types.rs`) drops what `report_linear_arrays`
+  returns, on the path of an `if comptime` branch taken in a requirement, so
+  the rule that any broken rule fails the requirement is not made there by that
+  value. The review found no program where it matters, did not find what fails
+  the requirement instead, and no test pins the case. (M6.5)
+- The doc comments of `Signature` and `ReportScope::InSignature`
+  (`src/query.rs`), `report_signature_types` (`src/ty.rs`) and
+  `report_computed_uses_in` (`src/ty/types.rs`) name `comptime` parameters'
+  types and requirements, and not the types that a query computes in a
+  signature. (M6.5)
+- In a field of a made struct, `b: P(Self)` is `ty::cycle` even where the type
+  function `P` ignores its argument, while the same `Self` given to a `comptime
+  fn` in an array length is accepted. Not investigated: it may be intended, and
+  no sentence found in `docs/reference.md` states it. (M6.5)
+- `editors/vscode/examples/sample.ers` does not parse: `enum Command` has no `:
+  u8` (`parser::enum-without-type`). It predates M6.5. (M6.5)
 
 ## Tests
 
@@ -1117,6 +1159,18 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   elements, pointees and referents are integers" should say unsigned integers,
   since a signed one would print as a large number, and "The last one is a
   `compile_error`", after a list of types, means the last branch. (M6.4b)
+- No test pins that a type's own member asking for a field it has not is
+  `eval::member-query` and no `ty::cycle`, the order of `member_query` in
+  `src/query/computed.rs`. (M6.5)
+- `a_recursion_that_sym_lets_a_part_reach_is_a_stack_cycle_of_calls`
+  (`src/analysis/stack.rs`) asserts that there is no chain of instances on a
+  function that is not generic, which could have none, so it does not test ADR
+  0150's "No chain of instances". (M6.5)
+- Two runs of the gates failed once each and passed when run again, with no
+  change: in `generated_programs_agree`, seed 6 on riscv32 "did not exit within
+  10s" (it passes alone in under 1 s); in `e2e`, `ld.lld` could not open the
+  object files of several programs. Load, and two runs sharing `target/`, are
+  the likely causes; neither was proved. (M6.5)
 
 ## Docs
 
@@ -1417,3 +1471,11 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   failed condition "in the only instance that leaves a branch unchecked" does
   not describe `one_not_taken`, whose other instance also leaves a branch
   unchecked. The header of the `.ers` file is right. (M6.4b)
+- `docs/reference.md`, "Depth, number and chain of instances", says that a
+  signature and the instance of the same call never hold the same call. A type
+  that a query computes is computed by both, so both hold the calls written in
+  it. (M6.5)
+- A Decision of step 3 in `.claude/plans/M6.5.md` says that a `where` with no
+  requirement gives one report for each function. A block requirement without
+  parentheses, followed by the body, gives a second one at the second `{`.
+  (M6.5)
