@@ -2,7 +2,8 @@
 //! types of a call of one on a member of a type (ADR 0148), whose answers
 //! `query` gives.
 
-use crate::hir::{Expr, Fn, MemberQuery, Ty, TypeQuery};
+use crate::hir::{Expr, Fn, IntTy, MemberQuery, Ty, TypeQuery};
+use crate::ops::MemberAnswer;
 use crate::query::Queries;
 
 use super::Checker;
@@ -10,14 +11,24 @@ use super::copy::type_is_copy;
 
 impl Checker<'_, '_> {
     /// The type of a call of `query` on a member of the type `ty`, which
-    /// must be a value of type `type`. Where such a call may be is
-    /// `types_at_run_time`'s to say.
-    pub(super) fn member_query(&mut self, f: &Fn, query: MemberQuery, ty: &Expr) -> Ty {
+    /// must be a value of type `type`; `index`, the number of a parameter
+    /// that `fn_param` asks for, must be a `usize`. Where such a call may be
+    /// is `types_at_run_time`'s to say.
+    pub(super) fn member_query(
+        &mut self,
+        f: &Fn,
+        query: MemberQuery,
+        ty: &Expr,
+        index: Option<&Expr>,
+    ) -> Ty {
         self.check(f, ty, Some(Ty::Type));
-        if query.gives_type() {
-            Ty::Type
-        } else {
-            Ty::Bool
+        if let Some(index) = index {
+            self.check(f, index, Some(Ty::Int(IntTy::Usize)));
+        }
+        match query.answer() {
+            MemberAnswer::Bool => Ty::Bool,
+            MemberAnswer::Type => Ty::Type,
+            MemberAnswer::Count => Ty::Int(IntTy::Usize),
         }
     }
 }

@@ -20,7 +20,7 @@ use crate::mir::{
     BasicBlock, BinOp, Body, BodyId, Const, EnumDef, Local, Operand, PanicCause, Place, PlaceElem,
     Relocation, Rvalue, Statement, StaticId, StaticRef, Terminator, Ty, UnOp,
 };
-use crate::query::{NoAnswer, Queries, TYPE_BYTES};
+use crate::query::{InstanceId, MemberCall, NoAnswer, Queries, TYPE_BYTES};
 use crate::span::Span;
 use crate::target;
 
@@ -1411,20 +1411,28 @@ impl Interp<'_, '_> {
             Rvalue::MemberQuery {
                 query,
                 ty,
+                index,
                 name,
                 module,
+                caller,
             } => {
                 let number = self.operand(ty, span)?.int();
-                let module = crate::hir::ModuleId(*module);
-                match self.q.member_query(*query, number, name, module) {
+                let index = match index {
+                    Some(index) => Some(self.operand(index, span)?.int()),
+                    None => None,
+                };
+                let call = MemberCall {
+                    query: *query,
+                    name,
+                    module: crate::hir::ModuleId(*module),
+                    caller: InstanceId(*caller),
+                    at: span,
+                };
+                match self.q.member_query(&call, number, index) {
                     Ok(answer) => Ok(Scalar::Int(answer)),
-                    Err(NoAnswer::NoMember(message)) => Err(self.error(
-                        "eval::member-query",
-                        message,
-                        "`has_field` is false here: ask it first, with `&&` or, for a type or \
-                         a `comptime` argument, `if comptime`",
-                        span,
-                    )),
+                    Err(NoAnswer::NoMember { message, guard }) => {
+                        Err(self.error("eval::member-query", message, guard, span))
+                    }
                     Err(NoAnswer::Failed) => Err(Failure::Poisoned),
                 }
             }

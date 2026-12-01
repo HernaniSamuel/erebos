@@ -1,0 +1,45 @@
+// emit: mir
+// A query of a type that is a constant is answered when the body is built
+// (ADR 0148), also in a compile-time function or a type function that nothing
+// evaluates, whose body no evaluation builds: the signature it makes, and the
+// instances that the signature's types call, are checked as any other, and
+// what fails there is reported, with its chain.
+fn Twice(comptime N: usize) -> type { [u8; N * 2] }
+
+fn Halved(comptime N: usize) -> type { [u8; 8 / N] }
+
+fn Ring(comptime N: usize) -> type {
+    struct {
+        pub fn get(&self, x: Twice(N)) -> u8 { 0 }
+        pub fn halved() -> Halved(N) { loop {} }
+    }
+}
+
+const FOUR: type = Ring(4);
+
+const NONE: type = Ring(0);
+
+comptime fn never() -> bool {
+    fn_param(FOUR, get, 1) == u8
+}
+
+comptime fn never_halved() -> bool {
+    fn_return(NONE, halved) == u8
+}
+
+fn never_type() -> type {
+    fn_param(Ring(8), get, 1)
+}
+
+// A compile-time function with a `comptime` parameter, which a call that no
+// evaluation runs makes an instance of.
+comptime fn skipped(comptime B: type) -> bool {
+    fn_param(B, get, 1) == u8
+}
+
+const SKIPPED: bool = false && skipped(Ring(16));
+
+comptime { assert(!SKIPPED); }
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

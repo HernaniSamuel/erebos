@@ -149,10 +149,12 @@ pub struct Hir {
     /// (ADR 0105): the type checker reports them. Left out of the dump, like
     /// `array_types`.
     pub reference_types: Vec<ReferenceType>,
-    /// The span of the type written for each `comptime` parameter, by the span
-    /// of its name: what a signature reports the rules on positions over
-    /// (ADR 0136). Left out of the dump, like `array_types`.
-    pub comptime_param_types: std::collections::HashMap<Span, Span>,
+    /// The span of the type written for each parameter, by the span of its
+    /// name, none for a receiver: what a signature reports the rules on
+    /// positions over, for a `comptime` parameter (ADR 0136) and for one that
+    /// a query asks the type of (ADR 0148). Left out of the dump, like
+    /// `array_types`.
+    pub param_type_spans: std::collections::HashMap<Span, Span>,
     /// The branches of each `if comptime`, in the order of the functions
     /// whose bodies hold the `if`s (ADR 0143): what is written in one is
     /// left out of the work done, and the reports made, over the code around
@@ -309,7 +311,7 @@ impl Hir {
     /// `PanicReason`, `Vector`, `chip_interrupts`), the table of files, which only turns the spans
     /// shown into lines and columns, `handlers`, which the `kind` of
     /// each function says, `array_types`, `reference_types`,
-    /// `comptime_param_types` and `comptime_branches`.
+    /// `param_type_spans` and `comptime_branches`.
     pub fn dump(&self) -> String {
         struct Hir<'a> {
             modules: &'a [ModuleDef],
@@ -1987,6 +1989,9 @@ pub enum ExprKind {
         query: MemberQuery,
         ty: Box<Expr>,
         name: String,
+        /// The number of the parameter that `fn_param` asks for, a `usize`;
+        /// `None` for every other query.
+        index: Option<Box<Expr>>,
     },
     /// `slice(p, n)`, built in (ADR 0031): a slice of `n` elements from `p`.
     Slice(Box<Expr>, Box<Expr>),
@@ -2433,10 +2438,15 @@ impl Expr {
             | ExprKind::Len(e)
             | ExprKind::End(e)
             | ExprKind::TypeQuery(_, e)
-            | ExprKind::MemberQuery { ty: e, .. }
             | ExprKind::Comptime(e)
             | ExprKind::PtrTy { pointee: e, .. }
             | ExprKind::Try(e, _) => e.walk_checked(taken, f),
+            ExprKind::MemberQuery { ty, index, .. } => {
+                ty.walk_checked(taken, f);
+                if let Some(index) = index {
+                    index.walk_checked(taken, f);
+                }
+            }
             ExprKind::Subslice { base, from, to, .. } => {
                 base.walk_checked(taken, f);
                 for bound in [from, to].into_iter().flatten() {

@@ -1,0 +1,249 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/resolve_fn_member_name.ers
+---
+--- errors ---
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_fn_member_name.ers:11:25]
+ 10 │ comptime {
+ 11 │     assert(has_fn(Uart, names::read));
+    ·                         ─────┬─────
+    ·                              ╰── not a name
+ 12 │     assert(is_generic_fn(Uart, b"read"));
+    ╰────
+  help: write the name as it is declared, as in `has_fn(T, read)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_fn_member_name.ers:12:32]
+ 11 │     assert(has_fn(Uart, names::read));
+ 12 │     assert(is_generic_fn(Uart, b"read"));
+    ·                                ───┬───
+    ·                                   ╰── not a name
+ 13 │     assert(fn_params(Uart, 0) == 0);
+    ╰────
+  help: write the name as it is declared, as in `is_generic_fn(T, read)`: it is not resolved, and
+        no path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_fn_member_name.ers:13:28]
+ 12 │     assert(is_generic_fn(Uart, b"read"));
+ 13 │     assert(fn_params(Uart, 0) == 0);
+    ·                            ┬
+    ·                            ╰── not a name
+ 14 │     assert(fn_param(Uart, (read), 0) == u8);
+    ╰────
+  help: write the name as it is declared, as in `fn_params(T, read)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_fn_member_name.ers:14:27]
+ 13 │     assert(fn_params(Uart, 0) == 0);
+ 14 │     assert(fn_param(Uart, (read), 0) == u8);
+    ·                           ───┬──
+    ·                              ╰── not a name
+ 15 │     assert(fn_return(Uart, read()) == u8);
+    ╰────
+  help: write the name as it is declared, as in `fn_param(T, read, 0)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_fn_member_name.ers:15:28]
+ 14 │     assert(fn_param(Uart, (read), 0) == u8);
+ 15 │     assert(fn_return(Uart, read()) == u8);
+    ·                            ───┬──
+    ·                               ╰── not a name
+ 16 │ }
+    ╰────
+  help: write the name as it is declared, as in `fn_return(T, read)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_fn_member_name.ers:21:27]
+ 20 │ comptime {
+ 21 │     assert(fn_param(Uart, names::read, unknown) == u8);
+    ·                           ─────┬─────
+    ·                                ╰── not a name
+ 22 │     assert(fn_param(Uart, read, other) == u8);
+    ╰────
+  help: write the name as it is declared, as in `fn_param(T, read, 0)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::unknown-name
+
+  × cannot find `unknown` in this scope
+    ╭─[resolve_fn_member_name.ers:21:40]
+ 20 │ comptime {
+ 21 │     assert(fn_param(Uart, names::read, unknown) == u8);
+    ·                                        ───┬───
+    ·                                           ╰── not found
+ 22 │     assert(fn_param(Uart, read, other) == u8);
+    ╰────
+resolve::unknown-name
+
+  × cannot find `other` in this scope
+    ╭─[resolve_fn_member_name.ers:22:33]
+ 21 │     assert(fn_param(Uart, names::read, unknown) == u8);
+ 22 │     assert(fn_param(Uart, read, other) == u8);
+    ·                                 ──┬──
+    ·                                   ╰── not found
+ 23 │ }
+    ╰────
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_fn_member_name.ers:26:25]
+ 25 │ // Where a type is written too.
+ 26 │ const A: fn_param(Uart, (read), 0) = 0;
+    ·                         ───┬──
+    ·                            ╰── not a name
+ 27 │ 
+    ╰────
+  help: write the name as it is declared, as in `fn_param(T, read, 0)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+resolve::member-name
+
+  × the name of a member is written as one identifier
+    ╭─[resolve_fn_member_name.ers:28:26]
+ 27 │ 
+ 28 │ const B: fn_return(Uart, names::read) = 0;
+    ·                          ─────┬─────
+    ·                               ╰── not a name
+ 29 │ 
+    ╰────
+  help: write the name as it is declared, as in `fn_return(T, read)`: it is not resolved, and no
+        path, string or constant gives it (ADR 0148)
+ty::wrong-arg-count
+
+  × `has_fn` takes 2 arguments, but 1 was given
+    ╭─[resolve_fn_member_name.ers:32:12]
+ 31 │ comptime {
+ 32 │     assert(has_fn(Uart));
+    ·            ──────┬─────
+    ·                  ╰── in this call
+ 33 │     assert(is_generic_fn(Uart, read, 0));
+    ╰────
+  help: `has_fn(t, name)` takes a type and a name, and says whether the type has a function of
+        that name visible here (ADR 0148)
+ty::wrong-arg-count
+
+  × `is_generic_fn` takes 2 arguments, but 3 were given
+    ╭─[resolve_fn_member_name.ers:33:12]
+ 32 │     assert(has_fn(Uart));
+ 33 │     assert(is_generic_fn(Uart, read, 0));
+    ·            ──────────────┬─────────────
+    ·                          ╰── in this call
+ 34 │     assert(fn_params());
+    ╰────
+  help: `is_generic_fn(t, name)` takes a type and a name, and says whether that function of the
+        type has `comptime` parameters of its own (ADR 0148)
+ty::wrong-arg-count
+
+  × `fn_params` takes 2 arguments, but 0 were given
+    ╭─[resolve_fn_member_name.ers:34:12]
+ 33 │     assert(is_generic_fn(Uart, read, 0));
+ 34 │     assert(fn_params());
+    ·            ─────┬─────
+    ·                 ╰── in this call
+ 35 │     assert(fn_return(Uart, nothing, 0) == u8);
+    ╰────
+  help: `fn_params(t, name)` takes a type and a name, and gives the number of parameters of that
+        function of the type, the receiver included (ADR 0148)
+ty::wrong-arg-count
+
+  × `fn_return` takes 2 arguments, but 3 were given
+    ╭─[resolve_fn_member_name.ers:35:12]
+ 34 │     assert(fn_params());
+ 35 │     assert(fn_return(Uart, nothing, 0) == u8);
+    ·            ─────────────┬─────────────
+    ·                         ╰── in this call
+ 36 │     assert(fn_param(Uart, read) == u8);
+    ╰────
+  help: `fn_return(t, name)` takes a type and a name, and gives the return type of that function
+        of the type (ADR 0148)
+ty::wrong-arg-count
+
+  × `fn_param` takes 3 arguments, but 2 were given
+    ╭─[resolve_fn_member_name.ers:36:12]
+ 35 │     assert(fn_return(Uart, nothing, 0) == u8);
+ 36 │     assert(fn_param(Uart, read) == u8);
+    ·            ──────────┬─────────
+    ·                      ╰── in this call
+ 37 │     assert(fn_param(Uart, nothing, unknown, 2) == u8);
+    ╰────
+  help: `fn_param(t, name, i)` takes a type, a name and a `usize`, and gives the type of parameter
+        number `i`, from 0, of that function of the type (ADR 0148)
+ty::wrong-arg-count
+
+  × `fn_param` takes 3 arguments, but 4 were given
+    ╭─[resolve_fn_member_name.ers:37:12]
+ 36 │     assert(fn_param(Uart, read) == u8);
+ 37 │     assert(fn_param(Uart, nothing, unknown, 2) == u8);
+    ·            ─────────────────┬─────────────────
+    ·                             ╰── in this call
+ 38 │ }
+    ╰────
+  help: `fn_param(t, name, i)` takes a type, a name and a `usize`, and gives the type of parameter
+        number `i`, from 0, of that function of the type (ADR 0148)
+resolve::unknown-name
+
+  × cannot find `unknown` in this scope
+    ╭─[resolve_fn_member_name.ers:37:36]
+ 36 │     assert(fn_param(Uart, read) == u8);
+ 37 │     assert(fn_param(Uart, nothing, unknown, 2) == u8);
+    ·                                    ───┬───
+    ·                                       ╰── not found
+ 38 │ }
+    ╰────
+ty::wrong-arg-count
+
+  × `fn_param` takes 3 arguments, but 2 were given
+    ╭─[resolve_fn_member_name.ers:40:14]
+ 39 │ 
+ 40 │ fn counts(r: fn_param(Uart, read), s: fn_return(Uart)) {}
+    ·              ──────────┬─────────
+    ·                        ╰── in this call
+ 41 │ 
+    ╰────
+  help: `fn_param(t, name, i)` takes a type, a name and a `usize`, and gives the type of parameter
+        number `i`, from 0, of that function of the type (ADR 0148)
+ty::wrong-arg-count
+
+  × `fn_return` takes 2 arguments, but 1 was given
+    ╭─[resolve_fn_member_name.ers:40:39]
+ 39 │ 
+ 40 │ fn counts(r: fn_param(Uart, read), s: fn_return(Uart)) {}
+    ·                                       ───────┬───────
+    ·                                              ╰── in this call
+ 41 │ 
+    ╰────
+  help: `fn_return(t, name)` takes a type and a name, and gives the return type of that function
+        of the type (ADR 0148)
+resolve::unknown-type
+
+  × unknown type `has_fn`
+    ╭─[resolve_fn_member_name.ers:43:10]
+ 42 │ // A query that gives no type is not written where one is.
+ 43 │ const C: has_fn(Uart, read) = true;
+    ·          ───┬──
+    ·             ╰── not a type
+ 44 │ 
+    ╰────
+resolve::unknown-type
+
+  × unknown type `fn_params`
+    ╭─[resolve_fn_member_name.ers:45:10]
+ 44 │ 
+ 45 │ const D: fn_params(Uart, read) = 0;
+    ·          ────┬────
+    ·              ╰── not a type
+ 46 │ 
+    ╰────

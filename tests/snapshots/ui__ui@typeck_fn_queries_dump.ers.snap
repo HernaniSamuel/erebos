@@ -1,0 +1,44 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_fn_queries_dump.ers
+---
+--- typeck ---
+fn Len(2)() -> type
+    expr 0 repeat 457..464: type
+    expr 1 type u8 458..460: type
+fn Ring(2)() -> type
+    expr 3 made type 509..575: type
+struct Ring(2) {} size 0, align 1
+fn describe(Ring(2))() -> usize
+    expr 4 if comptime true 624..818: usize
+    expr 5 comptime 627..710: bool
+    expr 6 logical && 636..710: bool
+    expr 7 logical && 636..676: bool
+    expr 8 has_fn get 636..650: bool
+    expr 9 comptime param T 643..644: type
+    expr 10 not 654..676: bool
+    expr 11 is_generic_fn get 655..676: bool
+    expr 12 comptime param T 669..670: type
+    expr 13 binary == 680..710: bool
+    expr 14 fn_param get 680..699: type
+    expr 15 comptime param T 689..690: type
+    expr 16 int 1 697..698: usize
+    expr 17 repeat 703..710: type
+    expr 18 type u8 704..706: type
+    expr 19 comptime 721..751: usize
+    expr 20 block 730..751: usize
+    expr 21 fn_params get 732..749: usize
+    expr 22 comptime param T 742..743: type
+fn uses() -> usize
+    expr 29 call 847..864: usize
+    expr 30 call 856..863: type
+    expr 31 int 2 861..862: usize
+entry fn main() -> !
+    expr 32 loop 891..898: !
+panic fn on_panic() -> !
+    expr 33 loop 928..935: !
+comptime fn type(2)() -> type
+    expr 36 call 547..553: type
+    expr 35 comptime param N 551..552: usize

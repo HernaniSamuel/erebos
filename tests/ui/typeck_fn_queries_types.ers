@@ -1,0 +1,57 @@
+// emit: mir
+// The rules on where a type may be written, over a type that a query computes
+// of a function of a made type (ADR 0148, 0136): they are applied in the
+// function's signature, with its chain, as no instance of it may ever apply
+// them, and the type is then a failed value, of which the query says nothing.
+fn Rules(comptime T: type) -> type {
+    struct {
+        // A part that may not be in memory, written out.
+        pub fn in_memory(&self, x: [T; 2]) {}
+        // A type as a whole that may not be a parameter's.
+        pub fn unsized_param(x: [u8], y: u8) {}
+        // And one computed, as the whole of a return type.
+        pub fn unsized_return() -> T { loop {} }
+        // The other types of a function are what they are.
+        pub fn beside(x: [T; 2], y: u8) {}
+    }
+}
+
+// A reference in an array.
+const REFERENCE: bool = fn_param(Rules(&u8), in_memory, 1) == u8;
+
+// The type `type` in an array, in a signature that a compile-time function
+// asks for.
+comptime fn asks(comptime B: type) -> bool {
+    fn_param(B, in_memory, 1) == u8
+}
+
+const TYPE: bool = asks(Rules(type));
+
+// A slice without a size, written out and computed.
+const UNSIZED: bool = fn_param(Rules(u8), unsized_param, 0) == u8;
+
+const RETURNED: bool = fn_return(Rules([u16]), unsized_return) == u8;
+
+// Only the type asked for is judged: the second parameter is a `u8`, whatever
+// the first is.
+const BESIDE: bool = fn_param(Rules(&i8), beside, 1) == u8
+    && fn_params(Rules(&i8), beside) == 2;
+
+comptime { assert(BESIDE); }
+
+// An array of linear elements, which is reported once, at the first place it
+// is written: here in a function that a query alone asks about, and in the
+// same one that is called too.
+#[linear]
+struct Token { id: u8 }
+
+fn Holds(comptime N: usize) -> type {
+    struct {
+        pub fn queried(x: [Token; N]) {}
+    }
+}
+
+const LINEAR: bool = fn_param(Holds(2), queried, 0) == u8;
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

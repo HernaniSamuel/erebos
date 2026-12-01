@@ -54,6 +54,7 @@ impl Checker<'_, '_> {
             }
         }
         let found = self
+            .q
             .type_fns(ty, f.module)
             .and_then(|t| (t.fns.iter().copied()).find(|&id| hir.fn_(id).name == name));
         let Some(callee) = found else {
@@ -72,7 +73,7 @@ impl Checker<'_, '_> {
             return Ty::Error;
         };
         let target = hir.fn_(callee);
-        if !self.fn_visible(target, ty, f.module) {
+        if !self.q.fn_visible(target, ty, f.module) {
             self.private_method(target, ty, name_span, f.module);
             self.unchecked_args(f, args);
             return Ty::Error;
@@ -165,7 +166,7 @@ impl Checker<'_, '_> {
 
     /// Whether `ty` is a type that can have functions.
     fn type_fns_exist(&self, ty: Ty) -> bool {
-        self.type_fns(ty, crate::hir::ModuleId::ROOT).is_some()
+        self.q.type_fns(ty, crate::hir::ModuleId::ROOT).is_some()
     }
 
     /// The names of the functions and of the variants of `ty`, each once,
@@ -173,7 +174,7 @@ impl Checker<'_, '_> {
     fn names_of(&self, ty: Ty) -> (Vec<String>, Vec<String>) {
         let hir = self.hir;
         let mut functions: Vec<String> = Vec::new();
-        if let Some(type_fns) = self.type_fns(ty, crate::hir::ModuleId::ROOT) {
+        if let Some(type_fns) = self.q.type_fns(ty, crate::hir::ModuleId::ROOT) {
             for &id in type_fns.fns {
                 let listed = format!("`{}`", hir.fn_(id).name);
                 if !functions.contains(&listed) {

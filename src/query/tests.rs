@@ -96,14 +96,17 @@ const Start: type = M1();"
         let made = queries.fn_instances.len();
         let (one, two) = (FnId(0), FnId(1));
         let first = queries.intern_instance(Instance {
+            queried: false,
             fn_id: one,
             args: Vec::new(),
         });
         let again = queries.intern_instance(Instance {
+            queried: false,
             fn_id: one,
             args: Vec::new(),
         });
         let other = queries.intern_instance(Instance {
+            queried: false,
             fn_id: two,
             args: Vec::new(),
         });
@@ -987,7 +990,7 @@ panic fn on_panic() -> ! { loop {} }
         let written = &hir.never_in_memory[..hir.core.never_in_memory];
         // The program's, and not one of `core`'s.
         let file = written[0].span.file;
-        let parameter = (hir.comptime_param_types.values().copied())
+        let parameter = (hir.param_type_spans.values().copied())
             .find(|ty| ty.file == file && BRANCHES[ty.lo as usize..].starts_with("Sized"))
             .expect("the type of `x`");
         // Each branch, named by the numbers written in it.
@@ -1274,6 +1277,148 @@ fn calls() { f(1); }";
             // The array of the requirement, then that of the body.
             assert_eq!(reached, [(false, true), (true, false)]);
         });
+    }
+
+    /// The queries that read a signature, `fn_param` and `fn_return`, make
+    /// one signature for a function of a made type and the arguments of the
+    /// type, however often they ask, and the others make none; neither makes
+    /// an instance of the function. A signature counts to the limit, and past
+    /// it the query fails with nothing but the limit reported (ADR 0146,
+    /// 0148). The instances made are those of `R`, the maker.
+    #[test]
+    fn the_limit_on_signatures_counts_those_that_queries_make() {
+        let program = |lists: usize| {
+            let asked: String = (0..lists)
+                .map(|n| {
+                    format!(
+                        "const A{n}: bool = fn_param(R({n}), f, 0) == u8
+    && fn_return(R({n}), f) == ();
+const B{n}: bool = has_fn(R({n}), g) && !is_generic_fn(R({n}), g) && fn_params(R({n}), g) == 0;
+"
+                    )
+                })
+                .collect();
+            format!(
+                "fn R(comptime n: usize) -> type {{ struct {{ pub fn f(x: u8) {{}} pub fn g() {{}} }} }}
+{asked}"
+            )
+        };
+        // The signature of the parameter of `R`, which only a call of `R`
+        // makes, and one for each type of `f`.
+        let (queries, found) = limited(&program(4), 5);
+        assert_eq!(found, []);
+        assert_eq!((queries.signatures.len(), queries.made), (5, 4));
+
+        let (queries, found) = limited(&program(5), 5);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].0, "ty::too-many-instances");
+        assert_eq!(queries.signatures.len(), 5);
+    }
+
+    /// A body of a type that a query computes is an instance of its own,
+    /// whose code is the signature's, apart from the one that the instance of
+    /// the function computes with the same arguments, whatever is asked
+    /// first, and a query makes no instance of the function (ADR 0148).
+    #[test]
+    fn a_query_computes_a_type_apart_from_the_instance() {
+        let source: &'static str = Box::leak(
+            format!(
+                "fn R(comptime n: usize) -> type {{
+    struct {{ pub fn f(x: [u8; n * 2]) {{}} }}
+}}
+const ASKED: bool = fn_param(R(1), f, 0) == [u8; 2];
+const ALONE: bool = fn_param(R(2), f, 0) == [u8; 4];
+fn calls() {{ R(1)::f([0; 2]); }}
+{ENTRY}"
+            )
+            .into_boxed_str(),
+        );
+        let hir = crate::driver::hir_of(source).expect("the program is well formed");
+        let mut queries = Queries::new(&hir, DEFAULT);
+        queries.check_all();
+        assert_eq!(queries.diags.len(), 0);
+        let (f, _) = (hir.fns())
+            .find(|(_, f)| f.name == "f" && f.made_type().is_some())
+            .expect("the function of the made type");
+        // `f` has the one instance that its call makes.
+        assert_eq!(queries.instances_with_args(f).len(), 1);
+        // The lengths: of the signature of each type asked about, and of the
+        // instance.
+        let mut lengths: Vec<(String, bool, bool)> = (0..queries.fn_instances.len())
+            .map(|index| InstanceId(index as u32))
+            .filter(|&id| {
+                let body = hir.fn_(queries.instance_fn(id));
+                body.generic_of == Some(f) && body.comptime == Some(Comptime::Value)
+            })
+            .map(|id| {
+                let instance = queries.instance_def(id);
+                let node = queries
+                    .chain_node(id)
+                    .expect("a part of a generic function");
+                (
+                    format!("{:?}", instance.args),
+                    instance.queried,
+                    matches!(node, Node::Signature(_)),
+                )
+            })
+            .collect();
+        lengths.sort();
+        let expected = [
+            ("[Int(1)]", false, false),
+            ("[Int(1)]", true, true),
+            ("[Int(2)]", true, true),
+        ];
+        let expected: Vec<(String, bool, bool)> = (expected.iter())
+            .map(|&(args, queried, signature)| (args.to_owned(), queried, signature))
+            .collect();
+        assert_eq!(lengths, expected);
+    }
+
+    /// What a query computes is a part of a signature, which is never held,
+    /// even when the instance with its arguments is: the loop over instances
+    /// checks it once (ADR 0142, 0148). `down(63)` is 64 deep, so the
+    /// instance of `f` that it calls is held for good; the query, after the
+    /// call, computes its type once that instance exists.
+    #[test]
+    fn what_a_query_computes_for_a_held_instance_is_not_held() {
+        let source: &'static str = Box::leak(
+            format!(
+                "fn R(comptime n: usize) -> type {{
+    struct {{ pub fn f(x: [u8; n * 2]) {{}} }}
+}}
+const ONE: type = R(1);
+fn down(comptime n: usize) {{
+    if comptime n < 63 {{
+        down(n + 1);
+    }} else {{
+        ONE::f([0; 2]);
+        comptime {{ assert(fn_param(ONE, f, 0) == [u8; 2]); }};
+    }}
+}}
+fn start() {{ down(0); }}
+{ENTRY}"
+            )
+            .into_boxed_str(),
+        );
+        let hir = crate::driver::hir_of(source).expect("the program is well formed");
+        let mut queries = Queries::new(&hir, DEFAULT);
+        queries.check_all();
+        let found: Vec<&str> = (std::mem::take(&mut queries.diags).into_vec().iter())
+            .map(|diag| diag.code)
+            .collect();
+        assert_eq!(found, ["ty::instantiation-depth"]);
+        let (mut checked, mut of_held) = (Vec::new(), 0);
+        for index in 0..queries.fn_instances.len() {
+            let id = InstanceId(index as u32);
+            if !queries.instance_def(id).queried {
+                continue;
+            }
+            checked.push(queries.loop_checks.iter().filter(|&&c| c == id).count());
+            of_held += usize::from(
+                (queries.generic_instance(id)).is_some_and(|whole| queries.held[whole]),
+            );
+        }
+        assert_eq!((checked, of_held), (vec![1], 1));
     }
 
     /// A function of one `comptime` parameter has one signature, however many

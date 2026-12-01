@@ -1,0 +1,29 @@
+// emit: typeck
+// A query on the functions of a type in `--emit=typeck` (ADR 0148): each is
+// named as it is written, with the name it asks about, and its type argument
+// below it, then the number of the parameter that `fn_param` takes. Nothing
+// of the signature that computes the types of a made type's function is
+// shown but for the types computed there, as for the type of a `comptime`
+// parameter (ADR 0136).
+fn Len(comptime N: usize) -> type { [u8; N] }
+
+fn Ring(comptime N: usize) -> type {
+    struct {
+        pub fn get(&self, x: Len(N)) -> u8 { x[0] }
+    }
+}
+
+fn describe(comptime T: type) -> usize {
+    if comptime has_fn(T, get) && !is_generic_fn(T, get) && fn_param(T, get, 1) == [u8; 2] {
+        comptime { fn_params(T, get) }
+    } else {
+        comptime { size_of(fn_return(T, get)) }
+    }
+}
+
+fn uses() -> usize {
+    describe(Ring(2))
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

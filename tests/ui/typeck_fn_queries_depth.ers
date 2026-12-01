@@ -1,0 +1,44 @@
+// emit: mir
+// A query is an edge from the body it is in to the signature that computes a
+// type of a function, as a call is (ADR 0148, 0136): the signature counts one
+// level of depth. What its types call is a call from the signature. What the
+// instance's types call is a call from the instance, so a shorter way through
+// a call of the function counts, whether the query or the call was first.
+fn Kept(comptime N: usize) -> type { u8 }
+
+fn Past(comptime N: usize) -> type { u8 }
+
+fn Wide(comptime N: usize) -> type {
+    struct {
+        pub fn take(x: Kept(N)) {}
+    }
+}
+
+fn Narrow(comptime N: usize) -> type {
+    struct {
+        pub fn take(x: Past(N)) {}
+    }
+}
+
+// `asks(62)` is 63 instances deep, so the signature it asks is at depth 64 and
+// what the signature's type calls at 65. `Kept(1)` is called by `Wide(1)::take`
+// too, which `short` calls: 2 deep, and accepted. Nothing else calls
+// `Past(2)`: `ty::instantiation-depth`, with the query in its chain.
+fn asks(comptime N: usize) -> bool {
+    if comptime N < 62 {
+        asks(N + 1)
+    } else {
+        comptime { fn_param(Wide(1), take, 0) == u8 && fn_param(Narrow(2), take, 0) == u8 }
+    }
+}
+
+fn enters() -> bool {
+    asks(0)
+}
+
+fn short() {
+    Wide(1)::take(0);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

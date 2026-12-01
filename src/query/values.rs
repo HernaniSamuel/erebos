@@ -373,7 +373,7 @@ impl Queries<'_> {
             let origin = Origin {
                 what,
                 span: expr.span,
-                found_in: self.requirement_symbol(instance),
+                found_in: self.found_in_symbol(instance),
             };
             eval::evaluate(self, Rc::new(body), origin)
         });
@@ -484,7 +484,7 @@ impl Queries<'_> {
             let origin = Origin {
                 what,
                 span,
-                found_in: self.requirement_symbol(key),
+                found_in: self.found_in_symbol(key),
             };
             eval::evaluate(self, body, origin)
         });

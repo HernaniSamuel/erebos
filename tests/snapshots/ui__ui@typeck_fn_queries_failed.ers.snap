@@ -1,0 +1,100 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_fn_queries_failed.ers
+---
+--- errors ---
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_fn_queries_failed.ers:10:14]
+  9 │ fn Len(comptime N: usize) -> type {
+ 10 │     [u8; 8 / N]
+    ·              ┬
+    ·              ╰── this divisor is zero
+ 11 │ }
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `Len(0)`, called at typeck_fn_queries_failed.ers:68:22
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_fn_queries_failed.ers:15:5]
+ 14 │ comptime fn checked(n: usize) -> usize {
+ 15 │     assert(n != 3);
+    ·     ───────┬──────
+    ·            ╰── assertion failed
+ 16 │     n
+ 17 │ }
+ 18 │ 
+ 19 │ fn Ring(comptime N: usize) -> type {
+ 20 │     struct {
+ 21 │         // A parameter's type that fails in a type function.
+ 22 │         pub fn in_type_fn(&self, x: Len(N)) {}
+ 23 │         // One that fails in the function's own code.
+ 24 │         pub fn in_length(&self) -> [u8; 4 / N] { [0; 4 / N] }
+ 25 │     }
+ 26 │ }
+ 27 │ 
+ 28 │ fn Boxed(comptime N: usize) -> type {
+ 29 │     struct {
+ 30 │         // One that fails in a function that is no instance.
+ 31 │         pub fn in_plain_fn(&self, x: [u8; checked(N)]) {}
+    ·                                           ─────┬────┬
+    ·                                                │    ╰── while evaluating this value
+    ·                                                ╰── called here
+ 32 │     }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+
+  in `Boxed(3)::in_plain_fn`, called at typeck_fn_queries_failed.ers:50:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_fn_queries_failed.ers:24:45]
+ 23 │         // One that fails in the function's own code.
+ 24 │         pub fn in_length(&self) -> [u8; 4 / N] { [0; 4 / N] }
+    ·                                             ┬
+    ·                                             ╰── this divisor is zero
+ 25 │     }
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `Ring(0)::in_length`, called at typeck_fn_queries_failed.ers:42:24
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_fn_queries_failed.ers:24:58]
+ 23 │         // One that fails in the function's own code.
+ 24 │         pub fn in_length(&self) -> [u8; 4 / N] { [0; 4 / N] }
+    ·                                                          ┬
+    ·                                                          ╰── this divisor is zero
+ 25 │     }
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `Ring(0)::in_length`, called at typeck_fn_queries_failed.ers:45:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_fn_queries_failed.ers:74:31]
+ 73 │ 
+ 74 │ const BROKEN: type = [u8; 1 / 0];
+    ·                               ┬
+    ·                               ╰── this divisor is zero
+ 75 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_fn_queries_failed.ers:88:25]
+ 87 │     struct {
+ 88 │         value: [u8; 2 / 0],
+    ·                         ┬
+    ·                         ╰── this divisor is zero
+ 89 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)

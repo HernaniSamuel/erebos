@@ -96,7 +96,11 @@ impl<'h> Queries<'h> {
     pub fn made_type_instance(&mut self, made: hir::MadeTypeId) -> InstanceId {
         let maker = self.hir.made_types[made.0 as usize].maker;
         let args = self.maker_args(maker);
-        self.intern_instance(Instance { fn_id: maker, args })
+        self.intern_instance(Instance {
+            fn_id: maker,
+            args,
+            queried: false,
+        })
     }
 
     /// The arguments of the instance of `maker`, the function that makes a
@@ -159,7 +163,12 @@ impl<'h> Queries<'h> {
     pub fn self_type(&self, made: hir::MadeTypeId) -> Option<hir::Ty> {
         let maker = self.hir.made_types[made.0 as usize].maker;
         let args = self.maker_args(maker);
-        let instance = *self.fn_instance_ids.get(&Instance { fn_id: maker, args })?;
+        let maker = Instance {
+            fn_id: maker,
+            args,
+            queried: false,
+        };
+        let instance = *self.fn_instance_ids.get(&maker)?;
         let found = *self.made_by_instance.get(&instance)?;
         Some(self.made_ty(found))
     }

@@ -138,8 +138,13 @@ impl<'b> Flow<'b> {
                         Rvalue::Use(operand)
                         | Rvalue::Unary(_, operand)
                         | Rvalue::TypeQuery(_, operand)
-                        | Rvalue::MemberQuery { ty: operand, .. }
                         | Rvalue::Cast(operand, _) => self.operand(at, operand),
+                        Rvalue::MemberQuery { ty, index, .. } => {
+                            self.operand(at, ty);
+                            if let Some(index) = index {
+                                self.operand(at, index);
+                            }
+                        }
                         Rvalue::MakeType(_, operands) => {
                             for operand in operands {
                                 self.operand(at, operand);

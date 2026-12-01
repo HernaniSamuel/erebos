@@ -1,0 +1,130 @@
+// emit: mir
+// `eval::member-query` for the queries on functions (ADR 0148): whether a
+// function is generic, or a part of its signature, asked of a function for
+// which `has_fn` is false; a parameter past the last; and the signature of a
+// function with `comptime` parameters of its own. Each is an error of the
+// evaluation that asks it, told with what was being evaluated and the calls on
+// the way.
+struct Uart {}
+
+impl Uart {
+    fn read(&mut self, addr: u8) -> u8 { addr }
+    fn reset() {}
+    fn generic(comptime N: usize) -> usize { N }
+}
+
+struct Flags: u8 { ready: bool at 0 }
+
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct {
+        slots: [T; N],
+        pub fn get(&self, comptime M: usize) -> T { self.slots[M] }
+    }
+}
+
+mod device {
+    pub struct Timer {}
+
+    impl Timer {
+        fn start(&mut self) {}
+    }
+}
+
+// A function that the type has not, asked each of the four ways.
+const GENERIC: bool = is_generic_fn(Uart, write);
+
+const PARAMS: usize = fn_params(Uart, write);
+
+const PARAM: bool = fn_param(Uart, write, 0) == u8;
+
+const RETURN: bool = fn_return(Uart, write) == u8;
+
+// A private one, from another module, a type without functions and a bit-field
+// struct without that one.
+const PRIVATE: usize = fn_params(device::Timer, start);
+
+const INTEGER: usize = fn_params(u32, read);
+
+const BITS: bool = fn_return(Flags, clear) == u8;
+
+// A parameter past the last: of two, of none and, far past, of two.
+const PAST: bool = fn_param(Uart, read, 2) == u8;
+
+const NONE: bool = fn_param(Uart, reset, 0) == u8;
+
+const FAR: bool = fn_param(Uart, read, 100) == u8;
+
+// A function with `comptime` parameters of its own, of a declared type and of a
+// made one: every query of its signature.
+const OWN_PARAMS: usize = fn_params(Uart, generic);
+
+const OWN_PARAM: bool = fn_param(Uart, generic, 0) == usize;
+
+const OWN_RETURN: bool = fn_return(Ring(u8, 4), get) == u8;
+
+// Past the last is told before anything of the function's types.
+const OWN_PAST: bool = fn_param(Ring(u8, 4), get, 9) == u8;
+
+// Asked of a variable, with a number that the evaluation computes.
+comptime {
+    let t: type = Uart;
+    let mut at: usize = 0;
+    while at <= fn_params(t, read) {
+        assert(fn_param(t, read, at) != type);
+        at += 1;
+    }
+}
+
+// `||` runs its right operand after a false one, so it guards nothing, and
+// `&&` does not guard a type position, which is a body of its own.
+const EITHER: bool = has_fn(Flags, set) || fn_params(Flags, set) == 0;
+
+const POSITION: bool = has_fn(Uart, send) && size_of(fn_return(Uart, send)) == 1;
+
+// In a compile-time function called from an instance, whose type is a
+// `comptime` parameter, which the body of the function knows when it is
+// built: it is the evaluation that reports, with the call.
+comptime fn count(comptime B: type) -> usize {
+    fn_params(B, write)
+}
+
+comptime fn asks(comptime B: type) -> usize {
+    count(B)
+}
+
+fn probed(comptime B: type) -> usize {
+    comptime { asks(B) }
+}
+
+fn probes() -> usize {
+    probed(Uart)
+}
+
+// With a number computed by the caller.
+comptime fn nth(comptime B: type, at: usize) -> type {
+    fn_param(B, read, at)
+}
+
+fn indexed(comptime B: type) -> bool {
+    comptime { nth(B, 7) == u8 }
+}
+
+fn indexes() -> bool {
+    indexed(Uart)
+}
+
+// And the signature of a function with `comptime` parameters of its own.
+comptime fn returns_usize(comptime B: type) -> bool {
+    fn_return(B, generic) == usize
+}
+
+fn signed(comptime B: type) -> bool {
+    comptime { returns_usize(B) }
+}
+
+fn signs() -> bool {
+    signed(Uart)
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

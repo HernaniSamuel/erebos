@@ -1,0 +1,340 @@
+// emit: mir
+// The queries on the functions of a type asked of each kind of type and of
+// each form of function (ADR 0148). An answer that is wrong fails its
+// assertion, so the program is accepted only if every one is right.
+struct Uart { pub regs: [u32; 4], count: u8 }
+
+const WORD: type = u32;
+
+// A receiver of each of the four forms, a function without receiver, without
+// return type and without parameters, a compile-time one, and one with types
+// computed from a constant.
+impl Uart {
+    fn by_value(self) -> u32 { self.regs[0] }
+    fn by_mut_value(mut self, n: u8) {}
+    fn read(&self, addr: u8) -> u8 { addr }
+    fn write(&mut self, addr: u8, value: u8) {}
+    fn size() -> usize { 4 }
+    fn halt() -> ! { loop {} }
+    comptime fn word() -> type { u32 }
+    fn computed(&self, w: WORD, all: [WORD; 2]) -> Option(WORD) { .None }
+    fn pointer(&self, from: *const Self, bytes: *const [u8]) -> &Self { self }
+    // `comptime` parameters of its own.
+    fn generic(comptime T: type, value: T) -> T { value }
+}
+
+struct Plain {}
+
+struct Flags: u8 { pub ready: bool at 0 }
+
+impl Flags {
+    fn clear(&mut self) {}
+    fn get(self) -> bool { self.ready }
+}
+
+enum Color: u8 { Red = 0, Green = 1 }
+
+impl Color {
+    fn next(self) -> Self { Color::Green }
+    // A variant is no function, and a function may have the name of none.
+    fn red() -> Self { Color::Red }
+}
+
+enum Shape: u8 { Dot(u32) = 0, Blank = 1 }
+
+impl Shape {
+    fn dot(&mut self, at: u32) {}
+}
+
+peripheral Channel {
+    read write data: u32 at 0,
+}
+
+impl Channel {
+    fn send(&self, value: u32) {}
+}
+
+// In a function of a made type, `Self` and the arguments of the type are those
+// of the type asked.
+fn Ring(comptime T: type, comptime N: usize) -> type {
+    struct {
+        pub slots: [T; N],
+
+        pub fn first(&self) -> T { self.slots[0] }
+        pub fn take(self, from: &mut Self, at: [u8; N]) -> Self { self }
+        pub fn make(fill: T) -> Self { Self { slots: [fill; N] } }
+        pub fn nothing() {}
+        pub fn len() -> usize { N }
+        pub fn doubled(value: [T; N * 2]) -> Option(T) { .None }
+        pub fn own(&self, comptime M: usize) -> [T; M] { self.own(M) }
+        // Its requirement is false for some types: `has_fn` asks none.
+        pub fn sum(&self) -> T where is_integer(T) { self.slots[0] }
+        fn hidden(&self) {}
+    }
+}
+
+fn Choice(comptime T: type) -> type {
+    enum: u8 {
+        Some(T) = 0,
+        None = 1,
+
+        pub fn or(self, other: T) -> T { other }
+    }
+}
+
+fn Unit() -> type {
+    struct {
+        pub fn twice(self, other: &Self) -> *mut Self { null() }
+    }
+}
+
+fn null() -> *mut Unit() { 0 as *mut Unit() }
+
+// Private functions are visible in the module that declares the type, and in
+// those inside it.
+mod device {
+    pub struct Timer {}
+
+    impl Timer {
+        pub fn start(&mut self) {}
+        fn reset(&mut self, to: u16) {}
+    }
+
+    pub const HERE: bool = has_fn(Timer, reset) && fn_param(Timer, reset, 1) == u16;
+
+    pub mod nested {
+        pub const WITHIN: bool = has_fn(super::Timer, reset);
+    }
+
+    // Judged from the module of the maker, whoever calls.
+    pub fn Boxed(comptime T: type) -> type {
+        struct {
+            hidden: T,
+
+            pub comptime fn sees() -> bool {
+                has_fn(Self, secret) && has_fn(Timer, reset)
+            }
+            fn secret(&self) {}
+        }
+    }
+}
+
+comptime {
+    assert(has_fn(Uart, by_value) && !is_generic_fn(Uart, by_value));
+    assert(fn_params(Uart, by_value) == 1);
+    assert(fn_param(Uart, by_value, 0) == Uart);
+    assert(fn_return(Uart, by_value) == u32);
+
+    assert(fn_params(Uart, by_mut_value) == 2);
+    assert(fn_param(Uart, by_mut_value, 0) == Uart);
+    assert(fn_param(Uart, by_mut_value, 1) == u8);
+    assert(fn_return(Uart, by_mut_value) == ());
+
+    assert(fn_param(Uart, read, 0) == &Uart);
+    assert(fn_param(Uart, read, 1) == u8);
+    assert(fn_return(Uart, read) == u8);
+    assert(fn_param(Uart, write, 0) == &mut Uart);
+    assert(fn_params(Uart, write) == 3);
+
+    assert(fn_params(Uart, size) == 0);
+    assert(fn_return(Uart, size) == usize);
+    assert(fn_return(Uart, halt) == !);
+
+    // A compile-time function is one.
+    assert(has_fn(Uart, word) && fn_params(Uart, word) == 0);
+    assert(fn_return(Uart, word) == type);
+
+    assert(fn_param(Uart, computed, 1) == u32);
+    assert(fn_param(Uart, computed, 2) == [u32; 2]);
+    assert(fn_return(Uart, computed) == Option(u32));
+    assert(fn_param(Uart, pointer, 1) == *const Uart);
+    assert(fn_param(Uart, pointer, 2) == *const [u8]);
+    assert(fn_return(Uart, pointer) == &Uart);
+
+    // With `comptime` parameters of its own, it is a function all the same.
+    assert(has_fn(Uart, generic) && is_generic_fn(Uart, generic));
+
+    // A field is no function, and nor is a name that nothing has.
+    assert(!has_fn(Uart, regs));
+    assert(!has_fn(Uart, nothing));
+    assert(!has_fn(Plain, read));
+}
+
+comptime {
+    // The other kinds of type that may have functions.
+    assert(has_fn(Flags, clear) && has_fn(Flags, get) && !has_fn(Flags, ready));
+    assert(fn_param(Flags, clear, 0) == &mut Flags);
+    assert(fn_param(Flags, get, 0) == Flags);
+    assert(has_fn(Color, next) && fn_return(Color, next) == Color);
+    assert(has_fn(Color, red) && !has_fn(Color, Red) && !has_fn(Color, Green));
+    assert(has_fn(Shape, dot) && !has_fn(Shape, Dot) && !has_fn(Shape, Blank));
+    assert(fn_param(Shape, dot, 1) == u32);
+    assert(has_fn(Channel, send) && !has_fn(Channel, data));
+    assert(fn_param(Channel, send, 0) == &Channel);
+    assert(fn_param(Channel, send, 1) == u32);
+}
+
+comptime {
+    // The types without functions.
+    assert(!has_fn(u32, read));
+    assert(!has_fn(bool, read));
+    assert(!has_fn(type, read));
+    assert(!has_fn((), read));
+    assert(!has_fn(!, read));
+    assert(!has_fn([Uart; 2], read));
+    assert(!has_fn([u8], read));
+    assert(!has_fn(*const Uart, read));
+    assert(!has_fn(&Uart, read));
+    assert(!has_fn(&mut Uart, write));
+    assert(!has_fn(Option(u8), read));
+    assert(!has_fn(Result(Uart, u8), read));
+}
+
+const BYTES: type = Ring(u8, 4);
+
+comptime {
+    assert(has_fn(BYTES, first) && !is_generic_fn(BYTES, first));
+    // The parameters taken from the type are not counted.
+    assert(fn_params(BYTES, first) == 1);
+    assert(fn_param(BYTES, first, 0) == &BYTES);
+    assert(fn_return(BYTES, first) == u8);
+
+    assert(fn_params(BYTES, take) == 3);
+    assert(fn_param(BYTES, take, 0) == BYTES);
+    assert(fn_param(BYTES, take, 1) == &mut BYTES);
+    assert(fn_param(BYTES, take, 2) == [u8; 4]);
+    assert(fn_return(BYTES, take) == BYTES);
+
+    assert(fn_params(BYTES, make) == 1);
+    assert(fn_param(BYTES, make, 0) == u8);
+    assert(fn_return(BYTES, make) == BYTES);
+    assert(fn_params(BYTES, nothing) == 0 && fn_return(BYTES, nothing) == ());
+    assert(fn_params(BYTES, len) == 0 && fn_return(BYTES, len) == usize);
+    assert(fn_param(BYTES, doubled, 0) == [u8; 8]);
+    assert(fn_return(BYTES, doubled) == Option(u8));
+    assert(has_fn(BYTES, own) && is_generic_fn(BYTES, own));
+
+    // `has_fn` reads names only.
+    assert(has_fn(Ring(Plain, 1), sum) && has_fn(BYTES, sum));
+    assert(!is_generic_fn(Ring(Plain, 1), sum));
+    assert(fn_return(Ring(Plain, 1), sum) == Plain);
+
+    // A private function is visible in the module of the maker.
+    assert(has_fn(BYTES, hidden) && !has_fn(BYTES, slots));
+
+    assert(fn_param(Choice(u16), or, 0) == Choice(u16));
+    assert(fn_param(Choice(u16), or, 1) == u16);
+    assert(fn_return(Choice(u16), or) == u16);
+    assert(!has_fn(Choice(u16), Some));
+
+    // A maker with no parameters.
+    assert(fn_param(Unit(), twice, 1) == &Unit());
+    assert(fn_return(Unit(), twice) == *mut Unit());
+}
+
+comptime {
+    assert(has_fn(device::Timer, start) && !has_fn(device::Timer, reset));
+    assert(device::HERE && device::nested::WITHIN);
+    assert(!has_fn(device::Boxed(u8), secret));
+    assert(device::Boxed(u8)::sees());
+}
+
+// Through an alias, a computed type and a `comptime` parameter, in a type
+// function, and with a name that is also a variable and a constant.
+const ALIAS: type = Uart;
+
+const read: u8 = 0;
+
+comptime fn pick() -> type { Uart }
+
+comptime fn returns(comptime T: type) -> type {
+    fn_return(T, read)
+}
+
+fn Reading(comptime T: type) -> type {
+    if has_fn(T, read) { fn_param(T, read, 1) } else { () }
+}
+
+comptime {
+    let read: bool = true;
+    assert(read);
+    assert(has_fn(ALIAS, read) && has_fn(pick(), read));
+    assert(returns(Uart) == u8 && returns(ALIAS) == u8);
+    assert(Reading(Uart) == u8 && Reading(Plain) == ());
+}
+
+// The number of a parameter is any `usize`, one that the evaluation computes
+// too.
+comptime fn takes(comptime T: type, comptime wanted: type) -> bool {
+    let mut at: usize = 0;
+    while at < fn_params(T, write) {
+        if fn_param(T, write, at) == wanted {
+            return true;
+        }
+        at += 1;
+    }
+    false
+}
+
+const LAST: usize = 2;
+
+comptime {
+    assert(takes(Uart, u8) && !takes(Uart, u32));
+    assert(fn_param(Uart, write, LAST) == u8);
+    assert(fn_param(Uart, write, fn_params(Uart, write) - 1) == u8);
+}
+
+// A guard with `&&`: where it is false, nothing is asked.
+comptime fn is_reader(comptime B: type) -> bool {
+    has_fn(B, read) && fn_params(B, read) == 2
+}
+
+comptime fn has_plain_get(comptime B: type) -> bool {
+    has_fn(B, get) && !is_generic_fn(B, get) && fn_params(B, get) == 1
+}
+
+struct Generic {}
+
+impl Generic {
+    fn get(comptime N: usize) -> usize { N }
+}
+
+comptime {
+    assert(is_reader(Uart) && !is_reader(Plain) && !is_reader(u8));
+    assert(has_plain_get(Flags) && !has_plain_get(Plain) && !has_plain_get(Generic));
+}
+
+// A query that gives a type is written where a type is, and before `::`; one
+// that gives a `usize` is an array length.
+const LIMIT: fn_return(Uart, size) = 4;
+
+const COUNTED: [u8; fn_params(Uart, write)] = [0; 3];
+
+const MADE: fn_return(BYTES, len) = Ring(u8, 4)::len();
+
+const HIGH: usize = fn_return(BYTES, make)::len();
+
+struct Holder {
+    first: fn_return(BYTES, first),
+    slots: [fn_param(Shape, dot, 1); 2],
+}
+
+// In a generic function, where the type is a `comptime` parameter: in
+// `comptime`, in an `if comptime` and in types.
+fn probe(comptime B: type, b: &B) -> usize {
+    let wide: bool = comptime { has_fn(B, read) && fn_return(B, read) == u8 };
+    if comptime has_fn(B, size) {
+        let n: fn_return(B, size) = 1;
+        n
+    } else {
+        let buffer: [u8; fn_params(B, read)] = [0, 1];
+        len(&buffer)
+    }
+}
+
+fn uses(uart: &Uart) -> usize {
+    probe(Uart, uart)
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

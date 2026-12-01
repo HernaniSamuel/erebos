@@ -13,15 +13,36 @@ use super::{
     EnumMaker, InstanceArg, InstanceId, Item, MadeEnum, Queries, State, TYPE_BYTES, describe,
 };
 
+/// A call of a query on a member of a type (ADR 0148), as MIR building and
+/// the evaluator ask it, but for the type and the number of a parameter.
+pub struct MemberCall<'a> {
+    pub query: hir::MemberQuery,
+    pub name: &'a str,
+    /// The module the call is written in, which says what it sees (ADR 0050).
+    pub module: hir::ModuleId,
+    /// The instance whose body the call is in, and where it is written: what
+    /// the edge to a signature that computes a type of a function is made of.
+    pub caller: InstanceId,
+    pub at: Span,
+}
+
 /// Why a query on a member of a type has no answer (ADR 0148).
 pub enum NoAnswer {
     /// The type has not what was asked for: `eval::member-query`, with this
-    /// message, which only an evaluation that runs the query reports.
-    NoMember(String),
+    /// message and this label, which says what to ask first, and which only
+    /// an evaluation that runs the query reports.
+    NoMember {
+        message: String,
+        guard: &'static str,
+    },
     /// A failed value, reported where it failed: the type, or a part of it
     /// that was asked for.
     Failed,
 }
+
+/// The label of `eval::member-query` for a field that `has_field` is false
+/// for.
+const NO_FIELD: &str = "`has_field` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`";
 
 impl<'h> Queries<'h> {
     /// The parameter that the body `id` reads and nothing else, if it is
@@ -181,7 +202,7 @@ impl<'h> Queries<'h> {
             let origin = Origin {
                 what,
                 span,
-                found_in: self.requirement_symbol(key),
+                found_in: self.found_in_symbol(key),
             };
             eval::evaluate(self, body, origin)
         });
@@ -326,45 +347,63 @@ impl<'h> Queries<'h> {
         ty::type_query(self, query, ty)
     }
 
-    /// What the query `query` answers for the member `name` of the type that
-    /// the number `value` names, as seen from the module `module`, where the
-    /// call is written (ADR 0148, 0050): the number that a value of the
-    /// query's type holds, 0 or 1 for a `bool`.
+    /// What the query of `call` answers for its member of the type that the
+    /// number `value` names, as seen from the module where the call is written
+    /// (ADR 0148, 0050): the number that a value of the query's type holds, 0
+    /// or 1 for a `bool`. `index` is the number of the parameter that
+    /// `fn_param` asks for, and `None` for the others.
     pub fn member_query(
         &mut self,
-        query: hir::MemberQuery,
+        call: &MemberCall,
         value: u64,
-        name: &str,
-        module: hir::ModuleId,
+        index: Option<u64>,
     ) -> Result<u64, NoAnswer> {
         let ty = self.type_of_value(value);
         if ty == hir::Ty::Error {
             return Err(NoAnswer::Failed);
         }
+        match call.query {
+            hir::MemberQuery::HasField | hir::MemberQuery::FieldType => self.field_query(call, ty),
+            hir::MemberQuery::HasFn
+            | hir::MemberQuery::IsGenericFn
+            | hir::MemberQuery::FnParams
+            | hir::MemberQuery::FnParam
+            | hir::MemberQuery::FnReturn => self.function_query(call, ty, index),
+        }
+    }
+
+    /// `member_query` for the queries on the fields of the type `ty`.
+    fn field_query(&mut self, call: &MemberCall, ty: hir::Ty) -> Result<u64, NoAnswer> {
         let field = match ty {
             hir::Ty::Struct(s) => self
-                .visible_field(s.id, name, module)
+                .visible_field(s.id, call.name, call.module)
                 .map(|index| (s.id, index)),
             _ => None,
         };
-        match query {
-            hir::MemberQuery::HasField => Ok(u64::from(field.is_some())),
-            hir::MemberQuery::FieldType => {
-                let Some((id, index)) = field else {
-                    return Err(NoAnswer::NoMember(format!(
-                        "`{ty}` has no field `{name}` visible here"
-                    )));
-                };
-                // A made struct's types are there once its members are:
-                // asked of it by one of them, they are a cycle (ADR 0129).
-                if !self.struct_members(id) {
-                    return Err(NoAnswer::Failed);
-                }
-                match self.normalize(self.struct_def(id).fields[index].ty) {
-                    hir::Ty::Error => Err(NoAnswer::Failed),
-                    field_ty => Ok(self.number_of(field_ty)),
-                }
-            }
+        if call.query == hir::MemberQuery::HasField {
+            return Ok(u64::from(field.is_some()));
+        }
+        let Some((id, index)) = field else {
+            return Err(NoAnswer::NoMember {
+                message: format!("`{ty}` has no field `{}` visible here", call.name),
+                guard: NO_FIELD,
+            });
+        };
+        // A made struct's types are there once its members are: asked of it
+        // by one of them, they are a cycle (ADR 0129).
+        if !self.struct_members(id) {
+            return Err(NoAnswer::Failed);
+        }
+        let field_ty = self.normalize(self.struct_def(id).fields[index].ty);
+        self.type_answer(field_ty)
+    }
+
+    /// The answer of a query that gives the type `ty`, normalized: its
+    /// number, or no answer if it failed.
+    pub(super) fn type_answer(&mut self, ty: hir::Ty) -> Result<u64, NoAnswer> {
+        match ty {
+            hir::Ty::Error => Err(NoAnswer::Failed),
+            ty => Ok(self.number_of(ty)),
         }
     }
 

@@ -1,0 +1,64 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_fn_queries_cycle.ers
+---
+--- errors ---
+ty::cycle
+
+  × this type depends on its own value
+    ╭─[typeck_fn_queries_cycle.ers:25:16]
+ 23 │ fn Params() -> type {
+ 24 │     struct {
+    ·     ───┬──
+    ·        ╰── through the type `Params()`
+ 25 │         first: fn_param(Self, get, 0),
+    ·                ───────────┬──────────
+    ·                           ╰── needed while computing itself
+ 26 │ 
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+ty::cycle
+
+  × this type depends on its own value
+    ╭─[typeck_fn_queries_cycle.ers:35:12]
+ 33 │ fn Returns() -> type {
+ 34 │     enum: u8 {
+    ·     ──┬─
+    ·       ╰── through the type `Returns()`
+ 35 │         Of(fn_return(Self, get)) = 0,
+    ·            ──────────┬─────────
+    ·                      ╰── needed while computing itself
+ 36 │         None = 1,
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+ty::cycle
+
+  × this type depends on its own value
+    ╭─[typeck_fn_queries_cycle.ers:47:30]
+ 46 │     struct {
+ 47 │         pub fn get(&self) -> fn_return(Self, get) { 0 }
+    ·                              ──────────┬─────────
+    ·                                        ╰── needed while computing itself
+ 48 │     }
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+
+  in `Own()::get`, called at typeck_fn_queries_cycle.ers:51:19
+ty::cycle
+
+  × this type depends on its own value
+    ╭─[typeck_fn_queries_cycle.ers:57:23]
+ 55 │     struct {
+ 56 │         pub fn a(x: fn_return(Self, b)) {}
+    ·                     ─────────┬────────
+    ·                              ╰── through this type
+ 57 │         pub fn b() -> fn_param(Self, a, 0) { 0 }
+    ·                       ──────────┬─────────
+    ·                                 ╰── needed while computing itself
+ 58 │     }
+    ╰────
+  help: break the cycle: a value cannot depend on itself (ADR 0028)
+
+  in `Pair()::b`, called at typeck_fn_queries_cycle.ers:61:20

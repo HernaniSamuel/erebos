@@ -2,66 +2,13 @@
 //! `x`, with a receiver made from `x` as the first argument.
 
 use crate::diag::Diagnostic;
-use crate::hir::{self, AccessMode, Expr, Fn, FnId, ModuleId, ReceiverKind, Ty, Visibility};
+use crate::hir::{self, AccessMode, Expr, Fn, ModuleId, ReceiverKind, Ty, Visibility};
 use crate::span::Span;
 
 use super::place::Unmovable;
 use super::{Checker, PlaceInfo, is_copy};
 
-/// The functions of a type, and the module they are visible from (ADR 0113):
-/// where the type is declared, and whether a path written in the module of the
-/// call can name the type.
-pub(super) struct TypeFns<'h> {
-    pub(super) fns: &'h [FnId],
-    module: ModuleId,
-    reachable: bool,
-}
-
 impl Checker<'_, '_> {
-    /// The functions of the type `ty`, if it is one that can have any: a
-    /// struct, a bit-field struct, an enum or a peripheral type (ADR 0113).
-    /// `from` is the module the call is written in.
-    pub(super) fn type_fns(&self, ty: Ty, from: ModuleId) -> Option<TypeFns<'_>> {
-        let hir = self.hir;
-        Some(match ty {
-            Ty::Struct(s) => {
-                let def = self.q.struct_def(s.id);
-                TypeFns {
-                    fns: &def.fns,
-                    module: def.module,
-                    reachable: def.reachable_from(from),
-                }
-            }
-            Ty::BitStruct(s) => {
-                let def = hir.bit_struct(s.id);
-                TypeFns {
-                    fns: &def.fns,
-                    module: def.module,
-                    reachable: def.reachable_from(from),
-                }
-            }
-            // An `Option(T)` or a `Result(T, E)` has none, and is reachable
-            // everywhere.
-            Ty::Enum(e) => {
-                let def = self.q.enum_def(e.id);
-                TypeFns {
-                    fns: &def.fns,
-                    module: def.module,
-                    reachable: def.reachable_from(from),
-                }
-            }
-            Ty::Peripheral(p) => {
-                let def = hir.peripheral_type(p.id);
-                TypeFns {
-                    fns: &def.fns,
-                    module: def.module,
-                    reachable: def.reachable_from(from),
-                }
-            }
-            _ => return None,
-        })
-    }
-
     /// `receiver.name(args)` (ADR 0114). The type is that of `receiver`, or
     /// of what it refers to when it is a reference, whose place is then
     /// `*receiver`; a raw pointer is never followed. The first argument is made
@@ -90,6 +37,7 @@ impl Checker<'_, '_> {
             return ty;
         }
         let found = self
+            .q
             .type_fns(ty, f.module)
             .and_then(|t| (t.fns.iter().copied()).find(|&id| hir.fn_(id).name == name));
         let Some(callee) = found else {
@@ -103,7 +51,7 @@ impl Checker<'_, '_> {
             self.unchecked_args(f, args);
             return Ty::Error;
         };
-        if !self.fn_visible(target, ty, f.module) {
+        if !self.q.fn_visible(target, ty, f.module) {
             self.private_method(target, ty, name_span, f.module);
             self.unchecked_args(f, args);
             return Ty::Error;
@@ -129,19 +77,6 @@ impl Checker<'_, '_> {
     pub(super) fn unchecked_args(&mut self, f: &Fn, args: &[Expr]) {
         for arg in args {
             self.check(f, arg, Some(Ty::Error));
-        }
-    }
-
-    /// Whether the function `target` of the type `ty` is visible in `from`
-    /// (ADR 0050, 0113): a private one where a private item of the type's
-    /// module would be, a `pub` one wherever the type is reachable.
-    pub(super) fn fn_visible(&self, target: &Fn, ty: Ty, from: ModuleId) -> bool {
-        let Some(type_fns) = self.type_fns(ty, from) else {
-            return true;
-        };
-        match target.vis {
-            Visibility::Private => hir::is_within(&self.hir.modules, from, type_fns.module),
-            Visibility::Pub => type_fns.reachable,
         }
     }
 
@@ -273,7 +208,7 @@ impl Checker<'_, '_> {
                 Ty::Ptr(ptr) => matches!(*ptr.pointee, Ty::Slice(_) | Ty::Array(..)),
                 _ => false,
             };
-        let methods: Vec<String> = match self.type_fns(ty, from) {
+        let methods: Vec<String> = match self.q.type_fns(ty, from) {
             Some(type_fns) => {
                 let mut names: Vec<String> = Vec::new();
                 for &id in type_fns.fns {
@@ -299,7 +234,7 @@ impl Checker<'_, '_> {
             format!(
                 "`{name}` is a field of `{ty}`, not a function, and a field is not called; read it as `x.{name}` (ADR 0114)"
             )
-        } else if self.type_fns(ty, from).is_none() {
+        } else if self.q.type_fns(ty, from).is_none() {
             "only a struct, a bit-field struct, an enum or a peripheral type has functions, declared in an `impl` block (ADR 0113)".to_owned()
         } else if methods.is_empty() {
             format!(

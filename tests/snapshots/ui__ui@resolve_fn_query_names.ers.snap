@@ -1,0 +1,117 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/resolve_fn_query_names.ers
+---
+--- errors ---
+resolve::reserved-name
+
+  × `has_fn` is a reserved name
+   ╭─[resolve_fn_query_names.ers:4:4]
+ 3 │ // take its name (ADR 0049).
+ 4 │ fn has_fn(t: type) -> bool { true }
+   ·    ───┬──
+   ·       ╰── a built-in function has this name
+ 5 │ 
+   ╰────
+  help: `has_fn(t, name)` is built in (ADR 0148)
+resolve::reserved-name
+
+  × `is_generic_fn` is a reserved name
+   ╭─[resolve_fn_query_names.ers:6:7]
+ 5 │ 
+ 6 │ const is_generic_fn: type = u8;
+   ·       ──────┬──────
+   ·             ╰── a built-in function has this name
+ 7 │ 
+   ╰────
+  help: `is_generic_fn(t, name)` is built in (ADR 0148)
+resolve::reserved-name
+
+  × `fn_params` is a reserved name
+   ╭─[resolve_fn_query_names.ers:8:8]
+ 7 │ 
+ 8 │ struct fn_params { a: u8 }
+   ·        ────┬────
+   ·            ╰── a built-in function has this name
+ 9 │ 
+   ╰────
+  help: `fn_params(t, name)` is built in (ADR 0148)
+resolve::reserved-name
+
+  × `fn_param` is a reserved name
+    ╭─[resolve_fn_query_names.ers:10:6]
+  9 │ 
+ 10 │ enum fn_param: u8 { A = 0 }
+    ·      ────┬───
+    ·          ╰── a built-in function has this name
+ 11 │ 
+    ╰────
+  help: `fn_param(t, name, i)` is built in (ADR 0148)
+resolve::reserved-name
+
+  × `fn_return` is a reserved name
+    ╭─[resolve_fn_query_names.ers:12:5]
+ 11 │ 
+ 12 │ mod fn_return {}
+    ·     ────┬────
+    ·         ╰── a built-in function has this name
+ 13 │ 
+    ╰────
+  help: `fn_return(t, name)` is built in (ADR 0148)
+resolve::reserved-name
+
+  × `has_fn` is a reserved name
+    ╭─[resolve_fn_query_names.ers:19:32]
+ 18 │ mod aliases {
+ 19 │     use crate::inner::Thing as has_fn;
+    ·                                ───┬──
+    ·                                   ╰── a built-in function has this name
+ 20 │     use crate::inner::Thing as is_generic_fn;
+    ╰────
+  help: `has_fn(t, name)` is built in (ADR 0148)
+resolve::reserved-name
+
+  × `is_generic_fn` is a reserved name
+    ╭─[resolve_fn_query_names.ers:20:32]
+ 19 │     use crate::inner::Thing as has_fn;
+ 20 │     use crate::inner::Thing as is_generic_fn;
+    ·                                ──────┬──────
+    ·                                      ╰── a built-in function has this name
+ 21 │     use crate::inner::Thing as fn_params;
+    ╰────
+  help: `is_generic_fn(t, name)` is built in (ADR 0148)
+resolve::reserved-name
+
+  × `fn_params` is a reserved name
+    ╭─[resolve_fn_query_names.ers:21:32]
+ 20 │     use crate::inner::Thing as is_generic_fn;
+ 21 │     use crate::inner::Thing as fn_params;
+    ·                                ────┬────
+    ·                                    ╰── a built-in function has this name
+ 22 │     use crate::inner::Thing as fn_param;
+    ╰────
+  help: `fn_params(t, name)` is built in (ADR 0148)
+resolve::reserved-name
+
+  × `fn_param` is a reserved name
+    ╭─[resolve_fn_query_names.ers:22:32]
+ 21 │     use crate::inner::Thing as fn_params;
+ 22 │     use crate::inner::Thing as fn_param;
+    ·                                ────┬───
+    ·                                    ╰── a built-in function has this name
+ 23 │     use crate::inner::Thing as fn_return;
+    ╰────
+  help: `fn_param(t, name, i)` is built in (ADR 0148)
+resolve::reserved-name
+
+  × `fn_return` is a reserved name
+    ╭─[resolve_fn_query_names.ers:23:32]
+ 22 │     use crate::inner::Thing as fn_param;
+ 23 │     use crate::inner::Thing as fn_return;
+    ·                                ────┬────
+    ·                                    ╰── a built-in function has this name
+ 24 │ }
+    ╰────
+  help: `fn_return(t, name)` is built in (ADR 0148)

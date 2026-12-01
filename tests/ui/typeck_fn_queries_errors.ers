@@ -1,0 +1,66 @@
+// emit: typeck
+// Where a query on the functions of a type may be written, and what it takes
+// (ADR 0148). In a body compiled for the target it is where something is
+// required at compile time, or `ty::type-at-run-time`, which names the query.
+struct Uart {}
+
+impl Uart {
+    fn read(&mut self, addr: u8) -> u8 { addr }
+}
+
+fn has() -> bool { has_fn(Uart, read) }
+
+fn generic_of() -> bool { is_generic_fn(Uart, read) }
+
+fn counted() -> usize { fn_params(Uart, read) }
+
+fn stated() {
+    fn_param(Uart, read, 0);
+    fn_return(Uart, read);
+}
+
+fn compared() -> bool { fn_return(Uart, read) == u8 }
+
+// So in an instance, and in the condition of an ordinary `if`.
+fn generic(comptime T: type) -> usize {
+    if has_fn(T, read) { 1 } else { fn_params(T, read) }
+}
+
+fn uses() -> usize { generic(Uart) }
+
+// A number of a parameter that is only known at run time is reported with the
+// query, which is.
+fn running(at: usize) {
+    fn_param(Uart, read, at);
+}
+
+// The first argument is a type, and the number of a parameter a `usize`.
+fn not_a_type() {
+    comptime { has_fn(5, read); };
+    comptime { is_generic_fn(true, read); };
+    comptime { fn_params(b"abc", read); };
+    comptime { fn_param(0, read, 0); };
+    comptime { fn_return(1 + 1, read); };
+}
+
+const SMALL: u32 = 0;
+
+const FLAG: type = fn_param(Uart, read, SMALL);
+
+const BOOL: type = fn_param(Uart, read, true);
+
+const TYPE: type = fn_param(Uart, read, u8);
+
+// And each answer is what the query gives.
+const NOT_A_BOOL: u8 = has_fn(Uart, read);
+
+const NOT_GENERIC: type = is_generic_fn(Uart, read);
+
+const NOT_A_USIZE: u32 = fn_params(Uart, read);
+
+const NOT_A_NUMBER: usize = fn_param(Uart, read, 0);
+
+const NOT_A_BOOL_TYPE: bool = fn_return(Uart, read);
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

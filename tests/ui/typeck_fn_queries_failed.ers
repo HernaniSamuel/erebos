@@ -1,0 +1,97 @@
+// emit: mir
+// The types that a query computes of a function of a made type, where one
+// fails (ADR 0148): what fails is found in the function's signature with the
+// arguments of its type, which the query makes, with its chain. An instance
+// that a call makes computes the same types, and what fails there is the same
+// diagnostic, which is shown once, with the chain that comes first, whether
+// the query or the call was checked first. No function that asks reports
+// anything more, and nor does a call.
+fn Len(comptime N: usize) -> type {
+    [u8; 8 / N]
+}
+
+// No instance, so that a failure in it is found where it is evaluated.
+comptime fn checked(n: usize) -> usize {
+    assert(n != 3);
+    n
+}
+
+fn Ring(comptime N: usize) -> type {
+    struct {
+        // A parameter's type that fails in a type function.
+        pub fn in_type_fn(&self, x: Len(N)) {}
+        // One that fails in the function's own code.
+        pub fn in_length(&self) -> [u8; 4 / N] { [0; 4 / N] }
+    }
+}
+
+fn Boxed(comptime N: usize) -> type {
+    struct {
+        // One that fails in a function that is no instance.
+        pub fn in_plain_fn(&self, x: [u8; checked(N)]) {}
+    }
+}
+
+// Asked and called, the query first in the program.
+const ASKED: bool = fn_param(Ring(0), in_type_fn, 1) == u8;
+
+fn calls(r: &Ring(0)) {
+    r.in_type_fn([0; 8]);
+}
+
+const RETURNED: bool = fn_return(Ring(0), in_length) == u8;
+
+fn calls_in_length(r: &Ring(0)) {
+    r.in_length();
+}
+
+// Called and asked, the call first in the program.
+fn calls_boxed(b: &Boxed(3)) {
+    b.in_plain_fn([0; 3]);
+}
+
+const BOXED: bool = fn_param(Boxed(3), in_plain_fn, 1) == u8;
+
+// Asked alone: no instance, and the chain is the query's.
+const ALONE: bool = fn_param(Ring(16), in_type_fn, 1) == u8
+    && fn_return(Ring(0), in_type_fn) == ();
+
+// A function asked twice, from two places: one report.
+comptime fn asks(comptime T: type) -> bool {
+    fn_param(T, in_plain_fn, 1) == u8
+}
+
+const TWICE: bool = asks(Boxed(3));
+
+// A type that failed where it is computed: the query of it says nothing, and
+// nor does a query of a type that holds it.
+const FAILED: type = Len(0);
+
+const OF_FAILED: bool = has_fn(FAILED, f) || fn_params(FAILED, f) == 0;
+
+struct Holder {}
+
+const BROKEN: type = [u8; 1 / 0];
+
+impl Holder {
+    fn declared(x: BROKEN) -> BROKEN { x }
+}
+
+// A declared function whose types failed: its other types are there.
+const OF_BROKEN: bool = fn_param(Holder, declared, 0) == u8;
+
+const COUNT: bool = fn_params(Holder, declared) == 1;
+
+// A made type whose members failed.
+fn Sick() -> type {
+    struct {
+        value: [u8; 2 / 0],
+
+        pub fn get(&self) -> u8 { 0 }
+    }
+}
+
+const OF_SICK: bool = fn_return(Sick(), get) == u8;
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

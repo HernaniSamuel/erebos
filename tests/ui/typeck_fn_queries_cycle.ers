@@ -1,0 +1,78 @@
+// emit: mir
+// A query that reads a signature, `fn_param` or `fn_return`, needs the types
+// of the type it asks about (ADR 0148): the members of a made type asking one
+// of that type itself is a `ty::cycle`. `has_fn`, `is_generic_fn` and
+// `fn_params` read names only and are never part of one.
+fn Names() -> type {
+    struct {
+        // Read from the expression, before there are members.
+        pub known: [u8; if comptime has_fn(Self, get) { 1 } else { 2 }],
+        pub own: [u8; if comptime is_generic_fn(Self, get) { 1 } else { 2 }],
+        pub counted: [u8; fn_params(Self, get)],
+
+        pub fn get(&self) -> u8 { 0 }
+    }
+}
+
+const NAMES: bool = size_of(Names()) == 4;
+
+comptime { assert(NAMES); }
+
+// A parameter's type, and a return type, asked in a field: even one that
+// names no member.
+fn Params() -> type {
+    struct {
+        first: fn_param(Self, get, 0),
+
+        pub fn get(&self) -> u8 { 0 }
+    }
+}
+
+const PARAMS: usize = size_of(Params());
+
+fn Returns() -> type {
+    enum: u8 {
+        Of(fn_return(Self, get)) = 0,
+        None = 1,
+
+        pub fn get(self) -> u8 { 0 }
+    }
+}
+
+const RETURNS: usize = size_of(Returns());
+
+// A return type that asks itself.
+fn Own() -> type {
+    struct {
+        pub fn get(&self) -> fn_return(Self, get) { 0 }
+    }
+}
+
+const OWN: bool = fn_return(Own(), get) == u8;
+
+// Two that ask each other.
+fn Pair() -> type {
+    struct {
+        pub fn a(x: fn_return(Self, b)) {}
+        pub fn b() -> fn_param(Self, a, 0) { 0 }
+    }
+}
+
+const PAIR: bool = fn_return(Pair(), b) == u8;
+
+// One that asks another's, with no cycle: each is a type of its own.
+fn Chain() -> type {
+    struct {
+        pub fn a(x: u8) {}
+        pub fn b() -> fn_param(Self, a, 0) { 0 }
+        pub fn c(y: fn_return(Self, b)) -> fn_param(Self, c, 0) { y }
+    }
+}
+
+comptime {
+    assert(fn_return(Chain(), c) == u8);
+    assert(Chain()::c(1) == 1);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

@@ -26,6 +26,7 @@ mod check;
 mod composite;
 mod computed;
 mod copy;
+mod functions;
 mod hardware;
 mod instances;
 mod layouts;
@@ -39,7 +40,7 @@ mod tests;
 mod values;
 
 pub(crate) use bit_struct::{bit_count, max_value};
-pub use computed::NoAnswer;
+pub use computed::{MemberCall, NoAnswer};
 use needs::Needs;
 
 /// Where a piece of constant data comes from.
@@ -402,6 +403,12 @@ struct Path {
 pub struct Instance {
     pub fn_id: FnId,
     pub args: Vec<InstanceArg>,
+    /// Whether this is a body of a type of a function of a made type that is
+    /// computed in the function's signature with all its arguments, for a
+    /// query (ADR 0148). The instance of the function computes the same type
+    /// in a body of its own, with the same arguments, so that what each one
+    /// reports and calls is its own, whichever is computed first.
+    pub queried: bool,
 }
 
 /// An [`Instance`], interned: two equal instances have one id.
@@ -494,6 +501,14 @@ pub struct Queries<'h> {
     /// give the types and lengths computed at compile time that are part of
     /// a generic function their values (ADR 0126). Empty outside an instance.
     context: Vec<InstanceArg>,
+    /// Whether the context is that of a type of a function of a made type
+    /// that a query computes in a signature (ADR 0148): the bodies computed
+    /// for it are then instances of their own (`Instance::queried`).
+    queried: bool,
+    /// Whether a rule on where a type may be written is broken in a type that
+    /// a query computed, by the signature and the span of the type, once the
+    /// rules were applied to it (ADR 0148).
+    queried_parts: HashMap<(SignatureId, Span), bool>,
     /// For each generic function, the indices in `Hir::computed_uses` of the
     /// types computed from its parameters, which each instance reports.
     generic_uses: HashMap<FnId, Vec<usize>>,
@@ -668,6 +683,8 @@ impl<'h> Queries<'h> {
             stopped: false,
             no_instance: false,
             context: Vec::new(),
+            queried: false,
+            queried_parts: HashMap::new(),
             generic_uses: HashMap::new(),
             generic_spans: Vec::new(),
             unsafe_blocks: ty::UnsafeBlocks::default(),
@@ -747,6 +764,7 @@ impl<'h> Queries<'h> {
                 InstanceId(u32::MAX)
             } else {
                 q.intern_instance(Instance {
+                    queried: false,
                     fn_id: id,
                     args: Vec::new(),
                 })

@@ -1,0 +1,57 @@
+// emit: mir
+// What the queries on functions report is the same whichever asks first, a
+// query or a call of the function it asks about (ADR 0148, 0126): see
+// `typeck_fn_queries_order_b.ers`, which holds the same items with `asks`
+// and `calls` in the other order. A query that is a `comptime` argument is
+// evaluated while the body around it is checked. `tests/ui.rs` compares the
+// two.
+comptime fn checked(n: usize) -> usize {
+    assert(n != 3);
+    n
+}
+
+fn Boxed(comptime N: usize) -> type {
+    struct {
+        // Fails in a function that is no instance, which no chain would
+        // name by itself.
+        pub fn plain(&self, x: [u8; checked(N)]) {}
+        // Fails in the function's own code.
+        pub fn quotient() -> [u8; 4 / (N - 3)] { loop {} }
+    }
+}
+
+fn Rules(comptime T: type) -> type {
+    struct {
+        pub fn in_memory(&self, x: [T; 2]) {}
+    }
+}
+
+#[linear]
+struct Token { id: u8 }
+
+// Two types that write one array of linear elements: it is told at the first.
+fn Holds(comptime N: usize) -> type {
+    struct {
+        pub fn first(x: [Token; N]) {}
+        pub fn second(y: [Token; N]) {}
+    }
+}
+
+fn probe(comptime B: bool) {}
+
+fn asks() {
+    probe(fn_param(Boxed(3), plain, 1) == u8);
+    probe(fn_return(Boxed(3), quotient) == u8);
+    probe(fn_param(Rules(&u8), in_memory, 1) == u8);
+    probe(fn_param(Holds(2), second, 0) == u8);
+}
+
+fn calls(b: &Boxed(3), r: &Rules(&u8)) {
+    b.plain(loop {});
+    Boxed(3)::quotient();
+    r.in_memory(loop {});
+    probe(fn_param(Holds(2), first, 0) == u8);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

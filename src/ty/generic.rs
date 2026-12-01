@@ -138,7 +138,7 @@ impl Checker<'_, '_> {
                     self.instance,
                     callee,
                     values.clone(),
-                    self.hir.comptime_param_types.get(&param.span).copied(),
+                    self.hir.param_type_spans.get(&param.span).copied(),
                     expr.span,
                     |q| q.normalize(param.ty),
                 );

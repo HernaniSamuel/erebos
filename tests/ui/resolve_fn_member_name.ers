@@ -1,0 +1,71 @@
+// emit: hir
+// The name of a function in a query is one identifier, written as such (ADR
+// 0148), and `fn_param` takes the number of a parameter after it.
+struct Uart {}
+
+mod names {
+    pub const read: u8 = 0;
+}
+
+comptime {
+    assert(has_fn(Uart, names::read));
+    assert(is_generic_fn(Uart, b"read"));
+    assert(fn_params(Uart, 0) == 0);
+    assert(fn_param(Uart, (read), 0) == u8);
+    assert(fn_return(Uart, read()) == u8);
+}
+
+// The number of a parameter is an expression like any other: its names are
+// looked up, also beside a name that is wrong.
+comptime {
+    assert(fn_param(Uart, names::read, unknown) == u8);
+    assert(fn_param(Uart, read, other) == u8);
+}
+
+// Where a type is written too.
+const A: fn_param(Uart, (read), 0) = 0;
+
+const B: fn_return(Uart, names::read) = 0;
+
+// Another number of arguments; the one where the name goes is not read.
+comptime {
+    assert(has_fn(Uart));
+    assert(is_generic_fn(Uart, read, 0));
+    assert(fn_params());
+    assert(fn_return(Uart, nothing, 0) == u8);
+    assert(fn_param(Uart, read) == u8);
+    assert(fn_param(Uart, nothing, unknown, 2) == u8);
+}
+
+fn counts(r: fn_param(Uart, read), s: fn_return(Uart)) {}
+
+// A query that gives no type is not written where one is.
+const C: has_fn(Uart, read) = true;
+
+const D: fn_params(Uart, read) = 0;
+
+// Names that are not the built-ins: a variable and a function of a type may
+// have them, and a call of one is the built-in all the same.
+struct Holder {}
+
+impl Holder {
+    fn has_fn(&self) -> bool { true }
+    fn fn_param() {}
+}
+
+comptime {
+    let fn_return: u8 = 0;
+    assert(fn_return == 0 && has_fn(Holder, has_fn) && has_fn(Holder, fn_param));
+}
+
+// A name that is also a variable and a constant is the name of the member:
+// it is not resolved.
+const read: u8 = 0;
+
+comptime {
+    let write: u8 = 0;
+    assert(!has_fn(Uart, read) && !has_fn(Uart, write));
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

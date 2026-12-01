@@ -685,7 +685,6 @@ fn children_of<'a>(expr: &'a Expr, taken: &TakenBranches, out: &mut Vec<&'a Expr
         | ExprKind::Len(e)
         | ExprKind::End(e)
         | ExprKind::TypeQuery(_, e)
-        | ExprKind::MemberQuery { ty: e, .. }
         | ExprKind::Comptime(e)
         | ExprKind::PtrTy { pointee: e, .. }
         | ExprKind::Try(e, _)
@@ -694,6 +693,10 @@ fn children_of<'a>(expr: &'a Expr, taken: &TakenBranches, out: &mut Vec<&'a Expr
         | ExprKind::Cast(e, _, _)
         | ExprKind::AddrOf { place: e, .. }
         | ExprKind::Ref { place: e, .. } => out.push(e),
+        ExprKind::MemberQuery { ty, index, .. } => {
+            out.push(ty);
+            out.extend(index.as_deref());
+        }
         ExprKind::Call { args, .. }
         | ExprKind::Array(args)
         | ExprKind::AppliedTy(_, args)

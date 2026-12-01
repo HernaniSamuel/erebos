@@ -250,6 +250,7 @@ impl Queries<'_> {
         let function = self.hir.fn_(self.instance_fn(id));
         function.generic_of.is_some()
             && function.signature_args.is_none()
+            && !self.instance_def(id).queried
             && self
                 .generic_instance(id)
                 .is_some_and(|whole| whole != id && self.held[whole])
@@ -313,13 +314,22 @@ impl Queries<'_> {
             return;
         }
         let mut inner = Vec::new();
-        body.walk_checked(self.tables[id].taken(), &mut |e| {
-            if let ExprKind::Comptime(value) = &e.kind {
-                inner.push(&**value);
-            }
+        let mut reads_signature = false;
+        body.walk_checked(self.tables[id].taken(), &mut |e| match &e.kind {
+            ExprKind::Comptime(value) => inner.push(&**value),
+            ExprKind::MemberQuery { query, .. } => reads_signature |= query.reads_signature(),
+            _ => {}
         });
         for value in inner {
             self.comptime_value(id, value);
+        }
+        // A query that reads a signature, of a type known when the MIR is
+        // built, is answered then (ADR 0148), which may make a signature and,
+        // for its types, instances. Nothing may evaluate a type function or a
+        // compile-time function, whose MIR `lower_all` would then build, too
+        // late for what that makes to be checked: it is built here.
+        if reads_signature && f.is_compile_time() {
+            self.mir_instance(id);
         }
     }
 

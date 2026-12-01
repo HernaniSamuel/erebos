@@ -1,0 +1,27 @@
+// emit: hir
+// Each query on the functions of a type is built in (ADR 0148), so no item may
+// take its name (ADR 0049).
+fn has_fn(t: type) -> bool { true }
+
+const is_generic_fn: type = u8;
+
+struct fn_params { a: u8 }
+
+enum fn_param: u8 { A = 0 }
+
+mod fn_return {}
+
+mod inner {
+    pub struct Thing { a: u8 }
+}
+
+mod aliases {
+    use crate::inner::Thing as has_fn;
+    use crate::inner::Thing as is_generic_fn;
+    use crate::inner::Thing as fn_params;
+    use crate::inner::Thing as fn_param;
+    use crate::inner::Thing as fn_return;
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

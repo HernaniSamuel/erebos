@@ -1,0 +1,251 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_fn_queries_errors.ers
+---
+--- errors ---
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_fn_queries_errors.ers:11:20]
+ 10 │ 
+ 11 │ fn has() -> bool { has_fn(Uart, read) }
+    ·                    ─────────┬────────
+    ·                             ╰── a call of `has_fn`
+ 12 │ 
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_fn_queries_errors.ers:13:27]
+ 12 │ 
+ 13 │ fn generic_of() -> bool { is_generic_fn(Uart, read) }
+    ·                           ────────────┬────────────
+    ·                                       ╰── a call of `is_generic_fn`
+ 14 │ 
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_fn_queries_errors.ers:15:25]
+ 14 │ 
+ 15 │ fn counted() -> usize { fn_params(Uart, read) }
+    ·                         ──────────┬──────────
+    ·                                   ╰── a call of `fn_params`
+ 16 │ 
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_fn_queries_errors.ers:18:5]
+ 17 │ fn stated() {
+ 18 │     fn_param(Uart, read, 0);
+    ·     ───────────┬───────────
+    ·                ╰── a call of `fn_param`
+ 19 │     fn_return(Uart, read);
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_fn_queries_errors.ers:19:5]
+ 18 │     fn_param(Uart, read, 0);
+ 19 │     fn_return(Uart, read);
+    ·     ──────────┬──────────
+    ·               ╰── a call of `fn_return`
+ 20 │ }
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_fn_queries_errors.ers:22:25]
+ 21 │ 
+ 22 │ fn compared() -> bool { fn_return(Uart, read) == u8 }
+    ·                         ─────────────┬─────────────
+    ·                                      ╰── a comparison of types
+ 23 │ 
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_fn_queries_errors.ers:26:8]
+ 25 │ fn generic(comptime T: type) -> usize {
+ 26 │     if has_fn(T, read) { 1 } else { fn_params(T, read) }
+    ·        ───────┬───────
+    ·               ╰── a call of `has_fn`
+ 27 │ }
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+
+  in `generic(Uart)`, called at typeck_fn_queries_errors.ers:29:22
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_fn_queries_errors.ers:26:37]
+ 25 │ fn generic(comptime T: type) -> usize {
+ 26 │     if has_fn(T, read) { 1 } else { fn_params(T, read) }
+    ·                                     ─────────┬────────
+    ·                                              ╰── a call of `fn_params`
+ 27 │ }
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+
+  in `generic(Uart)`, called at typeck_fn_queries_errors.ers:29:22
+ty::type-at-run-time
+
+  × a type is a value only at compile time
+    ╭─[typeck_fn_queries_errors.ers:34:5]
+ 33 │ fn running(at: usize) {
+ 34 │     fn_param(Uart, read, at);
+    ·     ────────────┬───────────
+    ·                 ╰── a call of `fn_param`
+ 35 │ }
+    ╰────
+  help: the program that runs holds no types: use one where it is required at compile time, in a
+        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_fn_queries_errors.ers:39:23]
+ 38 │ fn not_a_type() {
+ 39 │     comptime { has_fn(5, read); };
+    ·                       ┬
+    ·                       ╰── expected `type`, found an integer
+ 40 │     comptime { is_generic_fn(true, read); };
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_fn_queries_errors.ers:40:30]
+ 39 │     comptime { has_fn(5, read); };
+ 40 │     comptime { is_generic_fn(true, read); };
+    ·                              ──┬─
+    ·                                ╰── expected `type`, found `bool`
+ 41 │     comptime { fn_params(b"abc", read); };
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_fn_queries_errors.ers:41:26]
+ 40 │     comptime { is_generic_fn(true, read); };
+ 41 │     comptime { fn_params(b"abc", read); };
+    ·                          ───┬──
+    ·                             ╰── expected `type`, found `[u8; 3]`
+ 42 │     comptime { fn_param(0, read, 0); };
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_fn_queries_errors.ers:42:25]
+ 41 │     comptime { fn_params(b"abc", read); };
+ 42 │     comptime { fn_param(0, read, 0); };
+    ·                         ┬
+    ·                         ╰── expected `type`, found an integer
+ 43 │     comptime { fn_return(1 + 1, read); };
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_fn_queries_errors.ers:43:26]
+ 42 │     comptime { fn_param(0, read, 0); };
+ 43 │     comptime { fn_return(1 + 1, read); };
+    ·                          ┬
+    ·                          ╰── expected `type`, found an integer
+ 44 │ }
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_fn_queries_errors.ers:48:41]
+ 47 │ 
+ 48 │ const FLAG: type = fn_param(Uart, read, SMALL);
+    ·                                         ──┬──
+    ·                                           ╰── expected `usize`, found `u32`
+ 49 │ 
+    ╰────
+  help: integer types never convert implicitly; use `as usize` (ADR 0008)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_fn_queries_errors.ers:50:41]
+ 49 │ 
+ 50 │ const BOOL: type = fn_param(Uart, read, true);
+    ·                                         ──┬─
+    ·                                           ╰── expected `usize`, found `bool`
+ 51 │ 
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_fn_queries_errors.ers:52:41]
+ 51 │ 
+ 52 │ const TYPE: type = fn_param(Uart, read, u8);
+    ·                                         ─┬
+    ·                                          ╰── expected `usize`, found `type`
+ 53 │ 
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_fn_queries_errors.ers:55:24]
+ 54 │ // And each answer is what the query gives.
+ 55 │ const NOT_A_BOOL: u8 = has_fn(Uart, read);
+    ·                        ─────────┬────────
+    ·                                 ╰── expected `u8`, found `bool`
+ 56 │ 
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_fn_queries_errors.ers:57:27]
+ 56 │ 
+ 57 │ const NOT_GENERIC: type = is_generic_fn(Uart, read);
+    ·                           ────────────┬────────────
+    ·                                       ╰── expected `type`, found `bool`
+ 58 │ 
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_fn_queries_errors.ers:59:26]
+ 58 │ 
+ 59 │ const NOT_A_USIZE: u32 = fn_params(Uart, read);
+    ·                          ──────────┬──────────
+    ·                                    ╰── expected `u32`, found `usize`
+ 60 │ 
+    ╰────
+  help: integer types never convert implicitly; use `as u32` (ADR 0008)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_fn_queries_errors.ers:61:29]
+ 60 │ 
+ 61 │ const NOT_A_NUMBER: usize = fn_param(Uart, read, 0);
+    ·                             ───────────┬───────────
+    ·                                        ╰── expected `usize`, found `type`
+ 62 │ 
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_fn_queries_errors.ers:63:31]
+ 62 │ 
+ 63 │ const NOT_A_BOOL_TYPE: bool = fn_return(Uart, read);
+    ·                               ──────────┬──────────
+    ·                                         ╰── expected `bool`, found `type`
+ 64 │ 
+    ╰────

@@ -182,7 +182,7 @@ impl Queries<'_> {
     /// The generic function that `span` is written in, if any: the
     /// innermost, since a function written in a made type is inside the
     /// function that makes it (ADR 0130).
-    fn generic_holding(&self, span: Span) -> Option<FnId> {
+    pub(super) fn generic_holding(&self, span: Span) -> Option<FnId> {
         self.generic_spans
             .iter()
             .filter(|(within, _)| contains(*within, span))
@@ -362,17 +362,32 @@ impl Queries<'_> {
     /// types and values computed at compile time that are part of a generic
     /// function, and puts the context back (ADR 0126).
     pub fn with_args<T>(&mut self, args: Vec<InstanceArg>, f: impl FnOnce(&mut Self) -> T) -> T {
-        let saved = std::mem::replace(&mut self.context, args);
-        let result = f(self);
-        self.context = saved;
-        result
+        self.with_context(args, false, f)
     }
 
     /// [`Queries::with_args`] for the arguments of instance `id`, whose code
     /// `f` checks or builds.
     pub fn in_instance<T>(&mut self, id: InstanceId, f: impl FnOnce(&mut Self) -> T) -> T {
-        let args = self.instance_def(id).args.clone();
-        self.with_args(args, f)
+        let instance = self.instance_def(id);
+        let (args, queried) = (instance.args.clone(), instance.queried);
+        self.with_context(args, queried, f)
+    }
+
+    /// [`Queries::with_args`], with whether the context is that of a type
+    /// that a query computes (`Queries::queried`).
+    fn with_context<T>(
+        &mut self,
+        args: Vec<InstanceArg>,
+        queried: bool,
+        f: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let saved = (
+            std::mem::replace(&mut self.context, args),
+            std::mem::replace(&mut self.queried, queried),
+        );
+        let result = f(self);
+        (self.context, self.queried) = saved;
+        result
     }
 
     /// The `comptime` argument number `index` of the context.
@@ -388,8 +403,25 @@ impl Queries<'_> {
         let args = self.body_args(f)?;
         match args {
             None => Some(self.own_instance(f)),
-            Some(args) => Some(self.intern_instance(Instance { fn_id: f, args })),
+            Some(args) => {
+                let queried = self.is_queried_body(f);
+                Some(self.intern_instance(Instance {
+                    fn_id: f,
+                    args,
+                    queried,
+                }))
+            }
         }
+    }
+
+    /// Whether the body `f`, asked for in the context, is computed for a
+    /// query in a signature, apart from what an instance computes (ADR 0148):
+    /// a body of the function whose type is being computed. A body that is no
+    /// part of a generic function is the one it is, and a part of a signature
+    /// belongs to that signature whoever asks.
+    fn is_queried_body(&self, f: FnId) -> bool {
+        let function = self.hir.fn_(f);
+        self.queried && function.generic_of.is_some() && function.signature_args.is_none()
     }
 
     /// [`Queries::body_key`] if the instance exists already.
@@ -397,7 +429,11 @@ impl Queries<'_> {
         match self.body_args(f)? {
             None => Some(self.own_instance(f)),
             Some(args) => {
-                let instance = Instance { fn_id: f, args };
+                let instance = Instance {
+                    fn_id: f,
+                    args,
+                    queried: self.is_queried_body(f),
+                };
                 self.fn_instance_ids.get(&instance).copied()
             }
         }
@@ -413,7 +449,9 @@ impl Queries<'_> {
     /// call being checked, of an instance or of a function written in a made
     /// type (ADR 0136). A requirement is marked with all of them (ADR 0149).
     /// Any other body has the context's arguments, which are all of its
-    /// function's, or the first ones while a call is being checked.
+    /// function's, or the first ones while a call is being checked. One that
+    /// a query computes has them all too, in an instance of its own
+    /// (`is_queried_body`).
     fn body_args(&self, f: FnId) -> Option<Option<Vec<InstanceArg>>> {
         let function = self.hir.fn_(f);
         let Some(generic) = function.generic_of else {
@@ -447,6 +485,7 @@ impl Queries<'_> {
                 let whole = Instance {
                     fn_id: generic,
                     args: instance.args.clone(),
+                    queried: false,
                 };
                 self.fn_instance_ids.get(&whole).copied()
             }
@@ -455,13 +494,14 @@ impl Queries<'_> {
 
     /// The node of the graph of calls whose code instance `id` is, or is part
     /// of: the instance of a generic function, or the signature that a body
-    /// computing the type of a `comptime` parameter or a requirement belongs
-    /// to (ADR 0136, 0149); `None` for the code of a non-generic item, and for
-    /// a signature that no call made, which nothing asks for.
+    /// computing the type of a `comptime` parameter, a requirement or a type
+    /// that a query computes belongs to (ADR 0136, 0148, 0149); `None` for
+    /// the code of a non-generic item, and for a signature that nothing made,
+    /// which nothing asks for.
     pub(super) fn chain_node(&self, id: InstanceId) -> Option<Node> {
         let instance = self.instance_def(id);
         let function = self.hir.fn_(instance.fn_id);
-        if function.signature_args.is_some() {
+        if function.signature_args.is_some() || instance.queried {
             let signature = Signature {
                 fn_id: function.generic_of?,
                 args: instance.args.clone(),
@@ -563,6 +603,7 @@ impl Queries<'_> {
         let instance = Instance {
             fn_id: callee,
             args,
+            queried: false,
         };
         let id = match self.fn_instance_ids.get(&instance) {
             Some(&id) => id,
@@ -663,6 +704,55 @@ impl Queries<'_> {
         Some((result, self.signature_reported[id.0 as usize]))
     }
 
+    /// The type `declared`, of a parameter of `callee`, a function of a made
+    /// type, or its return type, written at `written` if it is written, for a
+    /// query at `at` in the code of instance `caller` (ADR 0148). It is
+    /// computed with `args`, those of the type, in the signature of `callee`
+    /// with them, which are all its arguments: the query makes the signature
+    /// if it is new, and is an edge to it. No instance is made and no
+    /// requirement evaluated. What is computed is the signature's own, apart
+    /// from what an instance computes. The rules on where a type may be
+    /// written are applied to the type here, as there may be no instance to
+    /// apply them. `{error}` if it failed or breaks a rule (reported), or if
+    /// a limit, which is reported, keeps the signature from being made.
+    pub(super) fn signature_type(
+        &mut self,
+        caller: InstanceId,
+        callee: FnId,
+        args: Vec<InstanceArg>,
+        declared: hir::Ty,
+        written: Option<Span>,
+        at: Span,
+    ) -> hir::Ty {
+        let signature = Signature {
+            fn_id: callee,
+            args: args.clone(),
+        };
+        self.in_signature(caller, callee, args.clone(), None, at, |q| {
+            let id = q.signature_ids[&signature];
+            q.with_context(args, true, |q| {
+                let ty = q.normalize(declared);
+                match written {
+                    Some(part) if q.queried_part_is_broken(id, callee, part) => hir::Ty::Error,
+                    _ => ty,
+                }
+            })
+        })
+        .map_or(hir::Ty::Error, |(ty, _)| ty)
+    }
+
+    /// Whether a rule on where a type may be written is broken in the type of
+    /// `callee` written at `part`, which the signature `id` computed: the
+    /// rules are applied once, in the signature's context.
+    fn queried_part_is_broken(&mut self, id: SignatureId, callee: FnId, part: Span) -> bool {
+        if let Some(&broken) = self.queried_parts.get(&(id, part)) {
+            return broken;
+        }
+        let broken = ty::report_signature_types(self, callee, part);
+        self.queried_parts.insert((id, part), broken);
+        broken
+    }
+
     /// Whether the `comptime` arguments `args`, all those of `callee`, meet
     /// its requirements, for a call at `at` in the code of instance `caller`
     /// (ADR 0149). The requirements are evaluated in the signature of
@@ -720,15 +810,21 @@ impl Queries<'_> {
         verdict
     }
 
-    /// The symbol of the signature that instance `id` is part of, if it is a
-    /// requirement or a body written in one: what a failure of the evaluator
-    /// outside every instance is found in, while it evaluates `id` or a
-    /// `comptime` expression in it (ADR 0149).
-    pub(super) fn requirement_symbol(&self, id: InstanceId) -> Option<String> {
+    /// What a failure of the evaluator outside every instance is found in,
+    /// while it evaluates `id` or a `comptime` expression in it: for a
+    /// requirement or a body written in one, its signature (ADR 0149). So for
+    /// a body of a type of a function that a query may compute, the signature
+    /// where a query does and the instance where one does, so that the two
+    /// report one diagnostic, which is shown once (ADR 0148). `None` for any
+    /// other body.
+    pub(super) fn found_in_symbol(&self, id: InstanceId) -> Option<String> {
         let function = self.hir.fn_(self.instance_fn(id));
-        (self.hir.is_part_of_requirement(function))
-            .then(|| self.generic_symbol(id))
-            .flatten()
+        (self.hir.is_part_of_requirement(function)
+            || (function.signature_args.is_none()
+                && (function.generic_of)
+                    .is_some_and(|generic| self.is_in_queried_type(generic, function.span))))
+        .then(|| self.generic_symbol(id))
+        .flatten()
     }
 
     /// The generic function that instance `id` is of, or is part of.

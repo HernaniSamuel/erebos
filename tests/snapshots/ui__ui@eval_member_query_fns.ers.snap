@@ -1,0 +1,286 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/eval_member_query_fns.ers
+---
+--- errors ---
+eval::member-query
+
+  × `Uart` has no function `write` visible here
+    ╭─[eval_member_query_fns.ers:34:23]
+ 33 │ // A function that the type has not, asked each of the four ways.
+ 34 │ const GENERIC: bool = is_generic_fn(Uart, write);
+    ·       ───┬───         ─────────────┬────────────
+    ·          │                         ╰── `has_fn` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·          ╰── while evaluating the constant `GENERIC`
+ 35 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `Uart` has no function `write` visible here
+    ╭─[eval_member_query_fns.ers:36:23]
+ 35 │ 
+ 36 │ const PARAMS: usize = fn_params(Uart, write);
+    ·       ───┬──          ───────────┬──────────
+    ·          │                       ╰── `has_fn` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·          ╰── while evaluating the constant `PARAMS`
+ 37 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `Uart` has no function `write` visible here
+    ╭─[eval_member_query_fns.ers:38:21]
+ 37 │ 
+ 38 │ const PARAM: bool = fn_param(Uart, write, 0) == u8;
+    ·       ──┬──         ────────────┬───────────
+    ·         │                       ╰── `has_fn` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·         ╰── while evaluating the constant `PARAM`
+ 39 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `Uart` has no function `write` visible here
+    ╭─[eval_member_query_fns.ers:40:22]
+ 39 │ 
+ 40 │ const RETURN: bool = fn_return(Uart, write) == u8;
+    ·       ───┬──         ───────────┬──────────
+    ·          │                      ╰── `has_fn` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·          ╰── while evaluating the constant `RETURN`
+ 41 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `device::Timer` has no function `start` visible here
+    ╭─[eval_member_query_fns.ers:44:24]
+ 43 │ // struct without that one.
+ 44 │ const PRIVATE: usize = fn_params(device::Timer, start);
+    ·       ───┬───          ───────────────┬───────────────
+    ·          │                            ╰── `has_fn` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·          ╰── while evaluating the constant `PRIVATE`
+ 45 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `u32` has no function `read` visible here
+    ╭─[eval_member_query_fns.ers:46:24]
+ 45 │ 
+ 46 │ const INTEGER: usize = fn_params(u32, read);
+    ·       ───┬───          ──────────┬─────────
+    ·          │                       ╰── `has_fn` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·          ╰── while evaluating the constant `INTEGER`
+ 47 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `Flags` has no function `clear` visible here
+    ╭─[eval_member_query_fns.ers:48:20]
+ 47 │ 
+ 48 │ const BITS: bool = fn_return(Flags, clear) == u8;
+    ·       ──┬─         ───────────┬───────────
+    ·         │                     ╰── `has_fn` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·         ╰── while evaluating the constant `BITS`
+ 49 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `read` of `Uart` has 2 parameters; parameter 2 was asked for
+    ╭─[eval_member_query_fns.ers:51:20]
+ 50 │ // A parameter past the last: of two, of none and, far past, of two.
+ 51 │ const PAST: bool = fn_param(Uart, read, 2) == u8;
+    ·       ──┬─         ───────────┬───────────
+    ·         │                     ╰── past the last parameter: ask `fn_params` first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·         ╰── while evaluating the constant `PAST`
+ 52 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `reset` of `Uart` has 0 parameters; parameter 0 was asked for
+    ╭─[eval_member_query_fns.ers:53:20]
+ 52 │ 
+ 53 │ const NONE: bool = fn_param(Uart, reset, 0) == u8;
+    ·       ──┬─         ────────────┬───────────
+    ·         │                      ╰── past the last parameter: ask `fn_params` first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·         ╰── while evaluating the constant `NONE`
+ 54 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `read` of `Uart` has 2 parameters; parameter 100 was asked for
+    ╭─[eval_member_query_fns.ers:55:19]
+ 54 │ 
+ 55 │ const FAR: bool = fn_param(Uart, read, 100) == u8;
+    ·       ─┬─         ────────────┬────────────
+    ·        │                      ╰── past the last parameter: ask `fn_params` first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·        ╰── while evaluating the constant `FAR`
+ 56 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `generic` of `Uart` has `comptime` parameters, so its parameters have no types of their own
+    ╭─[eval_member_query_fns.ers:59:27]
+ 58 │ // made one: every query of its signature.
+ 59 │ const OWN_PARAMS: usize = fn_params(Uart, generic);
+    ·       ─────┬────          ────────────┬───────────
+    ·            │                          ╰── `is_generic_fn` is true here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·            ╰── while evaluating the constant `OWN_PARAMS`
+ 60 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `generic` of `Uart` has `comptime` parameters, so its parameters have no types of their own
+    ╭─[eval_member_query_fns.ers:61:25]
+ 60 │ 
+ 61 │ const OWN_PARAM: bool = fn_param(Uart, generic, 0) == usize;
+    ·       ────┬────         ─────────────┬────────────
+    ·           │                          ╰── `is_generic_fn` is true here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·           ╰── while evaluating the constant `OWN_PARAM`
+ 62 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `get` of `Ring(u8, 4)` has `comptime` parameters, so its parameters have no types of their own
+    ╭─[eval_member_query_fns.ers:63:26]
+ 62 │ 
+ 63 │ const OWN_RETURN: bool = fn_return(Ring(u8, 4), get) == u8;
+    ·       ─────┬────         ─────────────┬─────────────
+    ·            │                          ╰── `is_generic_fn` is true here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·            ╰── while evaluating the constant `OWN_RETURN`
+ 64 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `get` of `Ring(u8, 4)` has `comptime` parameters, so its parameters have no types of their own
+    ╭─[eval_member_query_fns.ers:66:24]
+ 65 │ // Past the last is told before anything of the function's types.
+ 66 │ const OWN_PAST: bool = fn_param(Ring(u8, 4), get, 9) == u8;
+    ·       ────┬───         ──────────────┬──────────────
+    ·           │                          ╰── `is_generic_fn` is true here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·           ╰── while evaluating the constant `OWN_PAST`
+ 67 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `read` of `Uart` has 2 parameters; parameter 2 was asked for
+    ╭─[eval_member_query_fns.ers:73:16]
+ 68 │ // Asked of a variable, with a number that the evaluation computes.
+ 69 │ comptime {
+    · ────┬───
+    ·     ╰── while evaluating this `comptime` block
+ 70 │     let t: type = Uart;
+ 71 │     let mut at: usize = 0;
+ 72 │     while at <= fn_params(t, read) {
+ 73 │         assert(fn_param(t, read, at) != type);
+    ·                ──────────┬──────────
+    ·                          ╰── past the last parameter: ask `fn_params` first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+ 74 │         at += 1;
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `Flags` has no function `set` visible here
+    ╭─[eval_member_query_fns.ers:80:44]
+ 79 │ // `&&` does not guard a type position, which is a body of its own.
+ 80 │ const EITHER: bool = has_fn(Flags, set) || fn_params(Flags, set) == 0;
+    ·       ───┬──                               ──────────┬──────────
+    ·          │                                           ╰── `has_fn` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+    ·          ╰── while evaluating the constant `EITHER`
+ 81 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `Uart` has no function `send` visible here
+    ╭─[eval_member_query_fns.ers:82:54]
+ 81 │ 
+ 82 │ const POSITION: bool = has_fn(Uart, send) && size_of(fn_return(Uart, send)) == 1;
+    ·                                                      ──────────┬──────────┬
+    ·                                                                │          ╰── while evaluating this type
+    ·                                                                ╰── `has_fn` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+ 83 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::member-query
+
+  × `Uart` has no function `write` visible here
+    ╭─[eval_member_query_fns.ers:88:5]
+ 87 │ comptime fn count(comptime B: type) -> usize {
+ 88 │     fn_params(B, write)
+    ·     ─────────┬─────────
+    ·              ╰── `has_fn` is false here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+ 89 │ }
+ 90 │ 
+ 91 │ comptime fn asks(comptime B: type) -> usize {
+ 92 │     count(B)
+    ·     ────┬───
+    ·         ╰── called here
+ 93 │ }
+ 94 │ 
+ 95 │ fn probed(comptime B: type) -> usize {
+ 96 │     comptime { asks(B) }
+    ·              ─────┬─────┬
+    ·                   │     ╰── called here
+    ·                   ╰── while evaluating this `comptime` expression
+ 97 │ }
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+
+  in `count(Uart)`, called at eval_member_query_fns.ers:92:5
+  in `asks(Uart)`, called at eval_member_query_fns.ers:96:16
+  in `probed(Uart)`, called at eval_member_query_fns.ers:100:5
+eval::member-query
+
+  × `read` of `Uart` has 2 parameters; parameter 7 was asked for
+     ╭─[eval_member_query_fns.ers:105:5]
+ 104 │ comptime fn nth(comptime B: type, at: usize) -> type {
+ 105 │     fn_param(B, read, at)
+     ·     ──────────┬──────────
+     ·               ╰── past the last parameter: ask `fn_params` first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+ 106 │ }
+ 107 │ 
+ 108 │ fn indexed(comptime B: type) -> bool {
+ 109 │     comptime { nth(B, 7) == u8 }
+     ·              ─────────┬─────────┬
+     ·                       │         ╰── called here
+     ·                       ╰── while evaluating this `comptime` expression
+ 110 │ }
+     ╰────
+  help: this code runs at compile time (ADR 0027)
+
+  in `nth(Uart)`, called at eval_member_query_fns.ers:109:16
+  in `indexed(Uart)`, called at eval_member_query_fns.ers:113:5
+eval::member-query
+
+  × `generic` of `Uart` has `comptime` parameters, so its parameters have no types of their own
+     ╭─[eval_member_query_fns.ers:118:5]
+ 117 │ comptime fn returns_usize(comptime B: type) -> bool {
+ 118 │     fn_return(B, generic) == usize
+     ·     ──────────┬──────────
+     ·               ╰── `is_generic_fn` is true here: ask it first, with `&&` or, for a type or a `comptime` argument, `if comptime`
+ 119 │ }
+ 120 │ 
+ 121 │ fn signed(comptime B: type) -> bool {
+ 122 │     comptime { returns_usize(B) }
+     ·              ──────────┬─────────┬
+     ·                        │         ╰── called here
+     ·                        ╰── while evaluating this `comptime` expression
+ 123 │ }
+     ╰────
+  help: this code runs at compile time (ADR 0027)
+
+  in `returns_usize(Uart)`, called at eval_member_query_fns.ers:122:16
+  in `signed(Uart)`, called at eval_member_query_fns.ers:126:5

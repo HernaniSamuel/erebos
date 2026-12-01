@@ -25,7 +25,7 @@ use std::sync::OnceLock;
 pub use crate::int::IntTy;
 pub use crate::layout::{Layout, PeripheralLayout};
 pub use crate::memory::{MemoryMap, Region};
-pub use crate::ops::{BinOp, MemberQuery, TypeQuery, UnOp};
+pub use crate::ops::{BinOp, MemberAnswer, MemberQuery, TypeQuery, UnOp};
 use crate::span::Span;
 use crate::target;
 
@@ -602,8 +602,11 @@ impl Body {
                         Rvalue::Use(operand)
                         | Rvalue::Unary(_, operand)
                         | Rvalue::TypeQuery(_, operand)
-                        | Rvalue::MemberQuery { ty: operand, .. }
                         | Rvalue::Cast(operand, _) => f(operand),
+                        Rvalue::MemberQuery { ty, index, .. } => {
+                            f(ty);
+                            index.iter_mut().for_each(&mut *f);
+                        }
                         Rvalue::Binary(_, lhs, rhs) => {
                             f(lhs);
                             f(rhs);
@@ -1584,8 +1587,11 @@ impl Statement {
                 Rvalue::Use(operand)
                 | Rvalue::Unary(_, operand)
                 | Rvalue::TypeQuery(_, operand)
-                | Rvalue::MemberQuery { ty: operand, .. }
                 | Rvalue::Cast(operand, _) => f(operand),
+                Rvalue::MemberQuery { ty, index, .. } => {
+                    f(ty);
+                    index.iter().for_each(f);
+                }
                 Rvalue::Binary(_, lhs, rhs) => {
                     f(lhs);
                     f(rhs);
@@ -1858,17 +1864,22 @@ pub enum Rvalue {
     /// (rule Y1), where the operand is not a constant already.
     TypeQuery(TypeQuery, Operand),
     /// What the query answers for the member `name` of the type that `ty`,
-    /// of type `type`, names: a `bool`, or a value of type `type` (ADR
-    /// 0148). Only in a body marked `comptime`, where the answer is not a
-    /// constant already: the operand is a constant only where the query has
-    /// no answer, which is then an error if an evaluation runs it. `module`
-    /// is the number of the module the call is written in, which says what
-    /// it sees.
+    /// of type `type`, names: a `bool`, a value of type `type` or a `usize`
+    /// (ADR 0148). `index`, a `usize`, is the number of the parameter that
+    /// `fn_param` asks for, and `None` for the others. Only in a body marked
+    /// `comptime`, where the answer is not a constant already: `ty` and
+    /// `index` are both constants only where the query has no answer, which
+    /// is then an error if an evaluation runs it. `module` is the number of
+    /// the module the call is written in, which says what it sees, and
+    /// `caller` that of the instance the body is built for, which a query
+    /// that computes the types of a signature calls from.
     MemberQuery {
         query: MemberQuery,
         ty: Operand,
+        index: Option<Operand>,
         name: &'static str,
         module: u32,
+        caller: u32,
     },
 }
 
@@ -2074,8 +2085,15 @@ impl fmt::Display for Rvalue {
             Rvalue::TypeQuery(query, operand) => write!(f, "{}({operand})", query.name()),
             // The module is not shown: it is that of the body (ADR 0148).
             Rvalue::MemberQuery {
-                query, ty, name, ..
-            } => write!(f, "{}({ty}, {name})", query.name()),
+                query,
+                ty,
+                index,
+                name,
+                ..
+            } => match index {
+                Some(index) => write!(f, "{}({ty}, {name}, {index})", query.name()),
+                None => write!(f, "{}({ty}, {name})", query.name()),
+            },
             Rvalue::MakeType(form, operands) => {
                 let operands: Vec<String> = operands.iter().map(Operand::to_string).collect();
                 let form = match form {

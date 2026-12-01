@@ -1489,10 +1489,7 @@ impl Lowerer<'_> {
             };
             let ty = self.binding_ty(&param.ty, UnsizedPosition::Parameter, param.mutable);
             self.signature_args = None;
-            if param.comptime.is_some() {
-                self.comptime_param_types
-                    .insert(param.name.span, param.ty.span);
-            }
+            self.param_type_spans.insert(param.name.span, param.ty.span);
             let local = self.declare(&param.name, ty, param.mutable);
             // Visible to the types of the parameters after it (ADR 0126).
             if param.comptime.is_some()

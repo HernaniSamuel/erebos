@@ -91,11 +91,34 @@ impl TypeQuery {
 pub enum MemberQuery {
     HasField,
     FieldType,
+    HasFn,
+    IsGenericFn,
+    FnParams,
+    FnParam,
+    FnReturn,
+}
+
+/// What kind of value a [`MemberQuery`] answers with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MemberAnswer {
+    Bool,
+    /// A value of type `type`, which may then be written where a type is.
+    Type,
+    /// A `usize`.
+    Count,
 }
 
 impl MemberQuery {
     /// Every query, each once.
-    pub const ALL: [MemberQuery; 2] = [MemberQuery::HasField, MemberQuery::FieldType];
+    pub const ALL: [MemberQuery; 7] = [
+        MemberQuery::HasField,
+        MemberQuery::FieldType,
+        MemberQuery::HasFn,
+        MemberQuery::IsGenericFn,
+        MemberQuery::FnParams,
+        MemberQuery::FnParam,
+        MemberQuery::FnReturn,
+    ];
 
     /// The built-in function that asks it, as source, dumps and diagnostics
     /// write it.
@@ -103,6 +126,11 @@ impl MemberQuery {
         match self {
             MemberQuery::HasField => "has_field",
             MemberQuery::FieldType => "field_type",
+            MemberQuery::HasFn => "has_fn",
+            MemberQuery::IsGenericFn => "is_generic_fn",
+            MemberQuery::FnParams => "fn_params",
+            MemberQuery::FnParam => "fn_param",
+            MemberQuery::FnReturn => "fn_return",
         }
     }
 
@@ -113,13 +141,41 @@ impl MemberQuery {
             .find(|query| query.name() == name)
     }
 
-    /// Whether its answer is a type, and may then be written where a type
-    /// is; every other answers with a `bool`.
-    pub fn gives_type(self) -> bool {
+    /// The kind of value it answers with.
+    pub fn answer(self) -> MemberAnswer {
         match self {
-            MemberQuery::HasField => false,
-            MemberQuery::FieldType => true,
+            MemberQuery::HasField | MemberQuery::HasFn | MemberQuery::IsGenericFn => {
+                MemberAnswer::Bool
+            }
+            MemberQuery::FnParams => MemberAnswer::Count,
+            MemberQuery::FieldType | MemberQuery::FnParam | MemberQuery::FnReturn => {
+                MemberAnswer::Type
+            }
         }
+    }
+
+    /// Whether its answer is a type, and may then be written where a type
+    /// is.
+    pub fn gives_type(self) -> bool {
+        self.answer() == MemberAnswer::Type
+    }
+
+    /// Whether it answers with a part of the signature of a function, whose
+    /// type it may be the first to compute.
+    pub fn reads_signature(self) -> bool {
+        matches!(self, MemberQuery::FnParam | MemberQuery::FnReturn)
+    }
+
+    /// Whether it takes the number of a parameter after the name:
+    /// `fn_param(t, name, i)`.
+    pub fn takes_index(self) -> bool {
+        self == MemberQuery::FnParam
+    }
+
+    /// How many arguments a call of it has: the type, the name and, if it
+    /// takes one, the number of a parameter.
+    pub fn arguments(self) -> usize {
+        if self.takes_index() { 3 } else { 2 }
     }
 }
 

@@ -23,9 +23,9 @@ use std::ptr;
 
 use super::{
     AsmOperandKind, AsmPiece, AsmSym, BasicBlock, BinOp, Body, BodyId, Const, ConstData, DataId,
-    InlineAsm, IntTy, Local, Mir, Operand, PanicCause, PanicInfoAt, PanicSite, PeripheralDef,
-    PeripheralRef, PeripheralTypeRef, Place, PlaceElem, Ptr, Relocation, Rvalue, Statement,
-    StaticRef, Terminator, Ty, UnOp, VectorWord,
+    InlineAsm, IntTy, Local, MemberAnswer, Mir, Operand, PanicCause, PanicInfoAt, PanicSite,
+    PeripheralDef, PeripheralRef, PeripheralTypeRef, Place, PlaceElem, Ptr, Relocation, Rvalue,
+    Statement, StaticRef, Terminator, Ty, UnOp, VectorWord,
 };
 use crate::target;
 
@@ -1456,17 +1456,36 @@ impl<'a> Checker<'a> {
                 }
                 self.fit(&format!("`{name}`"), Ty::Bool, dest);
             }
-            Rvalue::MemberQuery { query, ty, .. } => {
+            Rvalue::MemberQuery {
+                query, ty, index, ..
+            } => {
                 let name = query.name();
                 if let Some(found) = self.operand(ty)
                     && found != Ty::Type
                 {
                     self.violation("T5", format!("`{name}` takes a type, not `{found}`"));
                 }
-                let gives = if query.gives_type() {
-                    Ty::Type
-                } else {
-                    Ty::Bool
+                match index {
+                    Some(index) if query.takes_index() => {
+                        if let Some(found) = self.operand(index)
+                            && found != Ty::Int(IntTy::Usize)
+                        {
+                            self.violation(
+                                "T5",
+                                format!("`{name}` takes the number of a parameter, not `{found}`"),
+                            );
+                        }
+                    }
+                    None if !query.takes_index() => {}
+                    _ => self.violation(
+                        "T5",
+                        format!("`{name}` takes the number of a parameter if it is `fn_param`"),
+                    ),
+                }
+                let gives = match query.answer() {
+                    MemberAnswer::Bool => Ty::Bool,
+                    MemberAnswer::Type => Ty::Type,
+                    MemberAnswer::Count => Ty::Int(IntTy::Usize),
                 };
                 self.fit(&format!("`{name}`"), gives, dest);
             }
@@ -2894,14 +2913,16 @@ mod tests {
     }
 
     /// T5 of each query on a member of a type (ADR 0148): its operand is a
-    /// type, a constant too, as where the query has no answer, and its answer
-    /// a type or a `bool` as the query gives, and a violation names the query.
+    /// type, a constant too, as where the query has no answer, the number of
+    /// a parameter, which `fn_param` alone takes, is a `usize`, and its
+    /// answer is of the kind the query gives, and a violation names the
+    /// query.
     #[test]
     fn t5_a_member_query_takes_a_type_and_gives_its_answer() {
         for query in MemberQuery::ALL {
-            // `_18 = query(ty, regs)`, in a body marked `comptime`, whose
-            // `_11` is a `bool` and `_19` of type `type`.
-            let asking = |ty: Operand, dest: Ty| {
+            // `_18 = query(ty, regs, index)`, in a body marked `comptime`,
+            // whose `_11` is a `bool` and `_19` of type `type`.
+            let asking = |ty: Operand, index: Option<Operand>, dest: Ty| {
                 let mut body = typed();
                 body.comptime = true;
                 body.locals.push(decl(dest));
@@ -2909,22 +2930,39 @@ mod tests {
                 let asked = Rvalue::MemberQuery {
                     query,
                     ty,
+                    index,
                     name: "regs",
                     module: 0,
+                    caller: 0,
                 };
                 statement_of(&mut body, Statement::Assign(local(18), asked));
                 body
             };
-            let (gives, other) = if query.gives_type() {
-                (Ty::Type, Ty::Bool)
-            } else {
-                (Ty::Bool, Ty::Type)
+            let number = Operand::Const(Const::Int(0, IntTy::Usize));
+            let index = query.takes_index().then_some(number);
+            let (gives, other) = match query.answer() {
+                MemberAnswer::Bool => (Ty::Bool, Ty::Type),
+                MemberAnswer::Type => (Ty::Type, Ty::Bool),
+                MemberAnswer::Count => (usize_ty(), Ty::Bool),
             };
-            accepts(rules(&asking(copy(19), gives)));
+            accepts(rules(&asking(copy(19), index, gives)));
             let constant = Operand::Const(Const::Type(0, "u8"));
-            accepts(rules(&asking(constant, gives)));
-            for (ty, dest) in [(copy(BOOL), gives), (copy(19), other), (copy(19), u32_ty())] {
-                let body = asking(ty, dest);
+            accepts(rules(&asking(constant, index, gives)));
+            // The number of a parameter: of another type, or given where none
+            // is taken, or missing.
+            let wrong_index = if query.takes_index() {
+                vec![Some(copy(BOOL)), None]
+            } else {
+                vec![Some(number)]
+            };
+            let wrong = [
+                (copy(BOOL), index, gives),
+                (copy(19), index, other),
+                (copy(19), index, u32_ty()),
+            ];
+            let wrong_index = (wrong_index.into_iter()).map(|index| (copy(19), index, gives));
+            for (ty, index, dest) in wrong.into_iter().chain(wrong_index) {
+                let body = asking(ty, index, dest);
                 breaks_only(&body, "T5");
                 let found = format!("{:?}", check_body(&body));
                 let name = format!("`{}`", query.name());

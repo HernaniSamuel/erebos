@@ -1,0 +1,74 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_fn_queries_order_b.ers
+---
+--- errors ---
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_fn_queries_order_b.ers:9:5]
+  8 │ comptime fn checked(n: usize) -> usize {
+  9 │     assert(n != 3);
+    ·     ───────┬──────
+    ·            ╰── assertion failed
+ 10 │     n
+ 11 │ }
+ 12 │ 
+ 13 │ fn Boxed(comptime N: usize) -> type {
+ 14 │     struct {
+ 15 │         // Fails in a function that is no instance, which no chain would
+ 16 │         // name by itself.
+ 17 │         pub fn plain(&self, x: [u8; checked(N)]) {}
+    ·                                     ─────┬────┬
+    ·                                          │    ╰── while evaluating this value
+    ·                                          ╰── called here
+ 18 │         // Fails in the function's own code.
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+
+  in `Boxed(3)::plain`, called at typeck_fn_queries_order_b.ers:43:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_fn_queries_order_b.ers:19:39]
+ 18 │         // Fails in the function's own code.
+ 19 │         pub fn quotient() -> [u8; 4 / (N - 3)] { loop {} }
+    ·                                       ───┬───
+    ·                                          ╰── this divisor is zero
+ 20 │     }
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `Boxed(3)::quotient`, called at typeck_fn_queries_order_b.ers:44:5
+ty::reference-position
+
+  × a reference cannot be an array element
+    ╭─[typeck_fn_queries_order_b.ers:25:37]
+ 24 │     struct {
+ 25 │         pub fn in_memory(&self, x: [T; 2]) {}
+    ·                                     ┬
+    ·                                     ╰── `&u8` is a reference
+ 26 │     }
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `Rules(&u8)::in_memory`, called at typeck_fn_queries_order_b.ers:45:5
+ty::linear-array
+
+  × `[Token; 2]` has elements of the linear type `Token`
+    ╭─[typeck_fn_queries_order_b.ers:35:25]
+ 34 │     struct {
+ 35 │         pub fn first(x: [Token; N]) {}
+    ·                         ─────┬────
+    ·                              ╰── its elements are linear, of type `Token`
+ 36 │         pub fn second(y: [Token; N]) {}
+    ╰────
+  help: no element of an array or a slice is ever moved out (ADR 0097, 0100), so none could be
+        consumed, only forgotten; keep each linear value in a variable of its own, or in a field
+        of a struct (ADR 0101)
+
+  in `Holds(2)::first`, called at typeck_fn_queries_order_b.ers:46:11

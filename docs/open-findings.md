@@ -655,6 +655,39 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   the `unsafe` blocks of generic functions with whether some instance uses
   each. It also holds the branches of an `if comptime` inside each block that
   no instance has checked (ADR 0143). (M6.4b)
+- A known departure from ADR 0142, whose Consequences say that a mistake gives
+  one `ty::instantiation-depth`: a recursion that goes from signature to
+  signature gives one for each instance past the depth, 191 for the program
+  below. The ADR reports an instance past the depth if no instance before it on
+  its chain is reported, and never reports a signature. Here each signature is
+  made from the one before it, so none of these instances has another before it
+  on its chain. A query on a function makes the shape easy to write; through a
+  type function that asks the query (`-> Pick(N)`) the same recursion gives 2.
+
+  ```
+  fn Ring(comptime N: usize) -> type {
+      struct { pub fn get(&self) -> fn_return(Ring(N + 1), get) { loop {} } }
+  }
+  const A: bool = fn_return(Ring(0), get) == u8;
+  entry fn main() -> ! { loop {} }
+  panic fn on_panic() -> ! { loop {} }
+  ```
+
+  It needs no query, and so predates the queries on functions: the type of a
+  `comptime` parameter that calls the function again does it too, 191 for the
+  program below.
+
+  ```
+  fn Leaf(comptime N: usize) -> type { u8 }
+  fn Pick(comptime T: type, comptime y: usize) -> type { usize }
+  fn F(comptime N: usize, comptime x: Pick(Leaf(N), F(N + 1, 0))) -> type { u8 }
+  const A: F(0, 0) = 0;
+  entry fn main() -> ! { loop {} }
+  panic fn on_panic() -> ! { loop {} }
+  ```
+
+  The user decided on 2026-12-01 to record it, to be handled between steps, and
+  not to hold M6.5 for it. (M6.5)
 
 ## Tests
 

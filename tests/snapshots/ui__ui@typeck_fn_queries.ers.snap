@@ -1,0 +1,2558 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_fn_queries.ers
+---
+--- mir ---
+struct Uart { 0 regs: [u32; 4] at 0, 1 count: u8 at 16 } // size 20, align 4
+struct Plain {} // size 0, align 1
+struct device::Timer {} // size 0, align 1
+struct Generic {} // size 0, align 1
+struct Holder { 0 first: u8 at 0, 1 slots: [u32; 2] at 4 } // size 12, align 4
+struct Ring(u8, 4) { 0 slots: [u8; 4] at 0 } // size 4, align 1
+struct Unit() {} // size 0, align 1
+struct device::Boxed(u8) { 0 hidden: u8 at 0 } // size 1, align 1
+struct Flags: u8 { ready: bool at 0 }
+enum Color: u8 { Red = 0, Green = 1 }
+enum Shape: u8 { 0 Dot(0 u32 at 4) = 0, 1 Blank = 1 } // size 8, align 4
+enum Choice(u16): u8 { 0 Some(0 u16 at 2) = 0, 1 None = 1 } // size 4, align 2
+enum Option(u32): u8 { 0 None = 0, 1 Some(0 u32 at 4) = 1 } // size 8, align 4
+enum Option(u8): u8 { 0 None = 0, 1 Some(0 u8 at 1) = 1 } // size 2, align 1
+enum Result(Uart, u8): u8 { 0 Ok(0 Uart at 4) = 0, 1 Err(0 u8 at 1) = 1 } // size 24, align 4
+
+peripheral Channel { 0 data: u32 at 0x0 } // extent 4, align 4
+
+fn Uart.by_value(_1: Uart) -> u32 {
+    let _0: u32;
+    let _1: Uart; // self
+    let _2: u32;
+
+    bb0: {
+        _2 = copy _1.0[0];
+        _0 = copy _2;
+        return;
+    }
+}
+
+fn Uart.by_mut_value(_1: Uart, _2: u8) -> () {
+    let _0: ();
+    let _1: Uart; // self
+    let _2: u8; // n
+
+    bb0: {
+        return;
+    }
+}
+
+fn Uart.read(_1: &Uart, _2: u8) -> u8 {
+    let _0: u8;
+    let _1: &Uart; // self
+    let _2: u8; // addr
+
+    bb0: {
+        _0 = copy _2;
+        return;
+    }
+}
+
+fn Uart.write(_1: &mut Uart, _2: u8, _3: u8) -> () {
+    let _0: ();
+    let _1: &mut Uart; // self
+    let _2: u8; // addr
+    let _3: u8; // value
+
+    bb0: {
+        return;
+    }
+}
+
+fn Uart.size() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 4_usize;
+        return;
+    }
+}
+
+fn Uart.halt() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+comptime fn Uart.word() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u32;
+        return;
+    }
+}
+
+fn Uart.computed(_1: &Uart, _2: u32, _3: [u32; 2]) -> Option(u32) {
+    let _0: Option(u32);
+    let _1: &Uart; // self
+    let _2: u32; // w
+    let _3: [u32; 2]; // all
+    let _4: Option(u32);
+
+    bb0: {
+        _4.tag = const 0_u8;
+        _0 = copy _4;
+        return;
+    }
+}
+
+fn Uart.pointer(_1: &Uart, _2: *const Uart, _3: *const [u8]) -> &Uart {
+    let _0: &Uart;
+    let _1: &Uart; // self
+    let _2: *const Uart; // from
+    let _3: *const [u8]; // bytes
+
+    bb0: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn Flags.clear(_1: &mut u8) -> () {
+    let _0: ();
+    let _1: &mut u8; // self
+
+    bb0: {
+        return;
+    }
+}
+
+fn Flags.get(_1: u8) -> bool {
+    let _0: bool;
+    let _1: u8; // self
+    let _2: u8;
+    let _3: u8;
+    let _4: bool;
+
+    bb0: {
+        _2 = copy _1;
+        _3 = BitAnd(copy _2, const 1_u8);
+        _4 = Ne(copy _3, const 0_u8);
+        _0 = copy _4;
+        return;
+    }
+}
+
+fn Color.next(_1: u8) -> u8 {
+    let _0: u8;
+    let _1: u8; // self
+
+    bb0: {
+        _0 = const 1_u8;
+        return;
+    }
+}
+
+fn Color.red() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+fn Shape.dot(_1: &mut Shape, _2: u32) -> () {
+    let _0: ();
+    let _1: &mut Shape; // self
+    let _2: u32; // at
+
+    bb0: {
+        return;
+    }
+}
+
+fn Channel.send(_1: &Channel, _2: u32) -> () {
+    let _0: ();
+    let _1: &Channel; // self
+    let _2: u32; // value
+
+    bb0: {
+        return;
+    }
+}
+
+comptime fn Ring(Plain,1)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Ring(Plain, 1) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Ring(u8,4)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Ring(u8, 4) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Choice(u16)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Choice(u16) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Unit() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made Unit() ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn null() -> *mut Unit() {
+    let _0: *mut Unit();
+    let _1: *mut Unit();
+
+    bb0: {
+        _1 = const 0_usize as *mut Unit();
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn device.Timer.start(_1: &mut device::Timer) -> () {
+    let _0: ();
+    let _1: &mut device::Timer; // self
+
+    bb0: {
+        return;
+    }
+}
+
+fn device.Timer.reset(_1: &mut device::Timer, _2: u16) -> () {
+    let _0: ();
+    let _1: &mut device::Timer; // self
+    let _2: u16; // to
+
+    bb0: {
+        return;
+    }
+}
+
+comptime fn device.Boxed(u8)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made device::Boxed(u8) ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn pick() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Uart;
+        return;
+    }
+}
+
+comptime fn returns(Uart)() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u8;
+        return;
+    }
+}
+
+comptime fn Reading(Plain)() -> type {
+    let _0: type;
+    let _1: type;
+    let _2: type;
+
+    bb0: {
+        if const false -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = fn_param(const type Plain, read, const 1_usize);
+        _1 = copy _2;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const type ();
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn Reading(Uart)() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _1 = const type u8;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const type ();
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn takes(Uart,u32)() -> bool {
+    let _0: bool;
+    let _1: usize; // at
+    let _2: usize;
+    let _3: bool;
+    let _4: type;
+    let _5: type;
+    let _6: bool;
+
+    bb0: {
+        _1 = const 0_usize;
+        goto -> bb1;
+    }
+
+    bb1: {
+        _2 = copy _1;
+        _3 = Lt(copy _2, const 3_usize);
+        if copy _3 -> [true: bb2, false: bb3];
+    }
+
+    bb2: {
+        _4 = fn_param(const type Uart, write, copy _1);
+        _5 = copy _4;
+        _6 = Eq(copy _5, const type u32);
+        if copy _6 -> [true: bb4, false: bb5];
+    }
+
+    bb3: {
+        _0 = const false;
+        return;
+    }
+
+    bb4: {
+        _0 = const true;
+        return;
+    }
+
+    bb5: {
+        goto -> bb6;
+    }
+
+    bb6: {
+        _1 = Add(copy _1, const 1_usize);
+        goto -> bb1;
+    }
+}
+
+comptime fn takes(Uart,u8)() -> bool {
+    let _0: bool;
+    let _1: usize; // at
+    let _2: usize;
+    let _3: bool;
+    let _4: type;
+    let _5: type;
+    let _6: bool;
+
+    bb0: {
+        _1 = const 0_usize;
+        goto -> bb1;
+    }
+
+    bb1: {
+        _2 = copy _1;
+        _3 = Lt(copy _2, const 3_usize);
+        if copy _3 -> [true: bb2, false: bb3];
+    }
+
+    bb2: {
+        _4 = fn_param(const type Uart, write, copy _1);
+        _5 = copy _4;
+        _6 = Eq(copy _5, const type u8);
+        if copy _6 -> [true: bb4, false: bb5];
+    }
+
+    bb3: {
+        _0 = const false;
+        return;
+    }
+
+    bb4: {
+        _0 = const true;
+        return;
+    }
+
+    bb5: {
+        goto -> bb6;
+    }
+
+    bb6: {
+        _1 = Add(copy _1, const 1_usize);
+        goto -> bb1;
+    }
+}
+
+comptime fn is_reader(Plain)() -> bool {
+    let _0: bool;
+    let _1: bool;
+    let _2: usize;
+    let _3: bool;
+
+    bb0: {
+        if const false -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = fn_params(const type Plain, read);
+        _3 = Eq(copy _2, const 2_usize);
+        _1 = copy _3;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn is_reader(Uart)() -> bool {
+    let _0: bool;
+    let _1: bool;
+    let _2: bool;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = Eq(const 2_usize, const 2_usize);
+        _1 = copy _2;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn is_reader(u8)() -> bool {
+    let _0: bool;
+    let _1: bool;
+    let _2: usize;
+    let _3: bool;
+
+    bb0: {
+        if const false -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = fn_params(const type u8, read);
+        _3 = Eq(copy _2, const 2_usize);
+        _1 = copy _3;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn has_plain_get(Flags)() -> bool {
+    let _0: bool;
+    let _1: bool;
+    let _2: bool;
+    let _3: bool;
+    let _4: bool;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = Not(const false);
+        _1 = copy _2;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        if copy _1 -> [true: bb4, false: bb5];
+    }
+
+    bb4: {
+        _4 = Eq(const 1_usize, const 1_usize);
+        _3 = copy _4;
+        goto -> bb6;
+    }
+
+    bb5: {
+        _3 = const false;
+        goto -> bb6;
+    }
+
+    bb6: {
+        _0 = copy _3;
+        return;
+    }
+}
+
+comptime fn has_plain_get(Generic)() -> bool {
+    let _0: bool;
+    let _1: bool;
+    let _2: bool;
+    let _3: bool;
+    let _4: usize;
+    let _5: bool;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = Not(const true);
+        _1 = copy _2;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        if copy _1 -> [true: bb4, false: bb5];
+    }
+
+    bb4: {
+        _4 = fn_params(const type Generic, get);
+        _5 = Eq(copy _4, const 1_usize);
+        _3 = copy _5;
+        goto -> bb6;
+    }
+
+    bb5: {
+        _3 = const false;
+        goto -> bb6;
+    }
+
+    bb6: {
+        _0 = copy _3;
+        return;
+    }
+}
+
+comptime fn has_plain_get(Plain)() -> bool {
+    let _0: bool;
+    let _1: bool;
+    let _2: bool;
+    let _3: bool;
+    let _4: bool;
+    let _5: usize;
+    let _6: bool;
+
+    bb0: {
+        if const false -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = is_generic_fn(const type Plain, get);
+        _3 = Not(copy _2);
+        _1 = copy _3;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        if copy _1 -> [true: bb4, false: bb5];
+    }
+
+    bb4: {
+        _5 = fn_params(const type Plain, get);
+        _6 = Eq(copy _5, const 1_usize);
+        _4 = copy _6;
+        goto -> bb6;
+    }
+
+    bb5: {
+        _4 = const false;
+        goto -> bb6;
+    }
+
+    bb6: {
+        _0 = copy _4;
+        return;
+    }
+}
+
+fn probe(Uart)(_1: &Uart) -> usize {
+    let _0: usize;
+    let _1: &Uart; // b
+    let _2: bool; // wide
+    let _3: usize; // n
+    let _4: usize;
+
+    bb0: {
+        _2 = const true;
+        _3 = const 1_usize;
+        _4 = copy _3;
+        _0 = copy _4;
+        return;
+    }
+}
+
+fn uses(_1: &Uart) -> usize {
+    let _0: usize;
+    let _1: &Uart; // uart
+    let _2: usize;
+
+    bb0: {
+        _2 = call probe(Uart)(copy _1);
+        _0 = copy _2;
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+fn Ring(u8,4).len() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 4_usize;
+        return;
+    }
+}
+
+comptime fn device.Boxed(u8).sees() -> bool {
+    let _0: bool;
+    let _1: type;
+    let _2: bool;
+    let _3: bool;
+
+    bb0: {
+        _1 = type made device::Boxed(u8) ();
+        _2 = has_fn(copy _1, secret);
+        if copy _2 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _3 = const true;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _3 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _3;
+        return;
+    }
+}
+
+comptime fn WORD() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u32;
+        return;
+    }
+}
+
+comptime fn device::HERE() -> bool {
+    let _0: bool;
+    let _1: bool;
+    let _2: bool;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = Eq(const type u16, const type u16);
+        _1 = copy _2;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn device::nested::WITHIN() -> bool {
+    let _0: bool;
+
+    bb0: {
+        _0 = const true;
+        return;
+    }
+}
+
+comptime fn BYTES() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Ring(u8,4)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn ALIAS() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Uart;
+        return;
+    }
+}
+
+comptime fn read() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+comptime fn LAST() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 2_usize;
+        return;
+    }
+}
+
+comptime fn LIMIT() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 4_usize;
+        return;
+    }
+}
+
+comptime fn COUNTED() -> [u8; 3] {
+    let _0: [u8; 3];
+    let _1: [u8; 3];
+    let _2: usize;
+    let _3: bool;
+
+    bb0: {
+        _2 = const 0_usize;
+        goto -> bb1;
+    }
+
+    bb1: {
+        _3 = Lt(copy _2, const 3_usize);
+        if copy _3 -> [true: bb2, false: bb3];
+    }
+
+    bb2: {
+        _1[_2] = const 0_u8;
+        _2 = Add(copy _2, const 1_usize);
+        goto -> bb1;
+    }
+
+    bb3: {
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn MADE() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        _1 = call Ring(u8,4).len();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn HIGH() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        _1 = call Ring(u8,4).len();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: bool;
+    let _2: bool;
+    let _3: bool;
+    let _4: bool;
+    let _5: bool;
+    let _6: bool;
+    let _7: bool;
+    let _8: bool;
+    let _9: bool;
+    let _10: bool;
+    let _11: bool;
+    let _12: bool;
+    let _13: bool;
+    let _14: bool;
+    let _15: bool;
+    let _16: bool;
+    let _17: bool;
+    let _18: bool;
+    let _19: bool;
+    let _20: bool;
+    let _21: bool;
+    let _22: bool;
+    let _23: bool;
+    let _24: bool;
+    let _25: bool;
+    let _26: bool;
+    let _27: bool;
+    let _28: bool;
+    let _29: bool;
+    let _30: bool;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = Not(const false);
+        _1 = copy _2;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        if copy _1 -> [true: bb4, false: bb5];
+    }
+
+    bb4: {
+        _3 = Eq(const 1_usize, const 1_usize);
+        if copy _3 -> [true: bb6, false: bb7];
+    }
+
+    bb5: {
+        panic(assertion failed);
+    }
+
+    bb6: {
+        _4 = Eq(const type Uart, const type Uart);
+        if copy _4 -> [true: bb8, false: bb9];
+    }
+
+    bb7: {
+        panic(assertion failed);
+    }
+
+    bb8: {
+        _5 = Eq(const type u32, const type u32);
+        if copy _5 -> [true: bb10, false: bb11];
+    }
+
+    bb9: {
+        panic(assertion failed);
+    }
+
+    bb10: {
+        _6 = Eq(const 2_usize, const 2_usize);
+        if copy _6 -> [true: bb12, false: bb13];
+    }
+
+    bb11: {
+        panic(assertion failed);
+    }
+
+    bb12: {
+        _7 = Eq(const type Uart, const type Uart);
+        if copy _7 -> [true: bb14, false: bb15];
+    }
+
+    bb13: {
+        panic(assertion failed);
+    }
+
+    bb14: {
+        _8 = Eq(const type u8, const type u8);
+        if copy _8 -> [true: bb16, false: bb17];
+    }
+
+    bb15: {
+        panic(assertion failed);
+    }
+
+    bb16: {
+        _9 = Eq(const type (), const type ());
+        if copy _9 -> [true: bb18, false: bb19];
+    }
+
+    bb17: {
+        panic(assertion failed);
+    }
+
+    bb18: {
+        _10 = Eq(const type &Uart, const type &Uart);
+        if copy _10 -> [true: bb20, false: bb21];
+    }
+
+    bb19: {
+        panic(assertion failed);
+    }
+
+    bb20: {
+        _11 = Eq(const type u8, const type u8);
+        if copy _11 -> [true: bb22, false: bb23];
+    }
+
+    bb21: {
+        panic(assertion failed);
+    }
+
+    bb22: {
+        _12 = Eq(const type u8, const type u8);
+        if copy _12 -> [true: bb24, false: bb25];
+    }
+
+    bb23: {
+        panic(assertion failed);
+    }
+
+    bb24: {
+        _13 = Eq(const type &mut Uart, const type &mut Uart);
+        if copy _13 -> [true: bb26, false: bb27];
+    }
+
+    bb25: {
+        panic(assertion failed);
+    }
+
+    bb26: {
+        _14 = Eq(const 3_usize, const 3_usize);
+        if copy _14 -> [true: bb28, false: bb29];
+    }
+
+    bb27: {
+        panic(assertion failed);
+    }
+
+    bb28: {
+        _15 = Eq(const 0_usize, const 0_usize);
+        if copy _15 -> [true: bb30, false: bb31];
+    }
+
+    bb29: {
+        panic(assertion failed);
+    }
+
+    bb30: {
+        _16 = Eq(const type usize, const type usize);
+        if copy _16 -> [true: bb32, false: bb33];
+    }
+
+    bb31: {
+        panic(assertion failed);
+    }
+
+    bb32: {
+        _17 = Eq(const type !, const type !);
+        if copy _17 -> [true: bb34, false: bb35];
+    }
+
+    bb33: {
+        panic(assertion failed);
+    }
+
+    bb34: {
+        if const true -> [true: bb36, false: bb37];
+    }
+
+    bb35: {
+        panic(assertion failed);
+    }
+
+    bb36: {
+        _19 = Eq(const 0_usize, const 0_usize);
+        _18 = copy _19;
+        goto -> bb38;
+    }
+
+    bb37: {
+        _18 = const false;
+        goto -> bb38;
+    }
+
+    bb38: {
+        if copy _18 -> [true: bb39, false: bb40];
+    }
+
+    bb39: {
+        _20 = Eq(const type type, const type type);
+        if copy _20 -> [true: bb41, false: bb42];
+    }
+
+    bb40: {
+        panic(assertion failed);
+    }
+
+    bb41: {
+        _21 = Eq(const type u32, const type u32);
+        if copy _21 -> [true: bb43, false: bb44];
+    }
+
+    bb42: {
+        panic(assertion failed);
+    }
+
+    bb43: {
+        _22 = Eq(const type [u32; 2], const type [u32; 2]);
+        if copy _22 -> [true: bb45, false: bb46];
+    }
+
+    bb44: {
+        panic(assertion failed);
+    }
+
+    bb45: {
+        _23 = Eq(const type Option(u32), const type Option(u32));
+        if copy _23 -> [true: bb47, false: bb48];
+    }
+
+    bb46: {
+        panic(assertion failed);
+    }
+
+    bb47: {
+        _24 = Eq(const type *const Uart, const type *const Uart);
+        if copy _24 -> [true: bb49, false: bb50];
+    }
+
+    bb48: {
+        panic(assertion failed);
+    }
+
+    bb49: {
+        _25 = Eq(const type *const [u8], const type *const [u8]);
+        if copy _25 -> [true: bb51, false: bb52];
+    }
+
+    bb50: {
+        panic(assertion failed);
+    }
+
+    bb51: {
+        _26 = Eq(const type &Uart, const type &Uart);
+        if copy _26 -> [true: bb53, false: bb54];
+    }
+
+    bb52: {
+        panic(assertion failed);
+    }
+
+    bb53: {
+        if const true -> [true: bb55, false: bb56];
+    }
+
+    bb54: {
+        panic(assertion failed);
+    }
+
+    bb55: {
+        _27 = const true;
+        goto -> bb57;
+    }
+
+    bb56: {
+        _27 = const false;
+        goto -> bb57;
+    }
+
+    bb57: {
+        if copy _27 -> [true: bb58, false: bb59];
+    }
+
+    bb58: {
+        _28 = Not(const false);
+        if copy _28 -> [true: bb60, false: bb61];
+    }
+
+    bb59: {
+        panic(assertion failed);
+    }
+
+    bb60: {
+        _29 = Not(const false);
+        if copy _29 -> [true: bb62, false: bb63];
+    }
+
+    bb61: {
+        panic(assertion failed);
+    }
+
+    bb62: {
+        _30 = Not(const false);
+        if copy _30 -> [true: bb64, false: bb65];
+    }
+
+    bb63: {
+        panic(assertion failed);
+    }
+
+    bb64: {
+        return;
+    }
+
+    bb65: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: bool;
+    let _2: bool;
+    let _3: bool;
+    let _4: bool;
+    let _5: bool;
+    let _6: bool;
+    let _7: bool;
+    let _8: bool;
+    let _9: bool;
+    let _10: bool;
+    let _11: bool;
+    let _12: bool;
+    let _13: bool;
+    let _14: bool;
+    let _15: bool;
+    let _16: bool;
+    let _17: bool;
+    let _18: bool;
+    let _19: bool;
+    let _20: bool;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _1 = const true;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        if copy _1 -> [true: bb4, false: bb5];
+    }
+
+    bb4: {
+        _3 = Not(const false);
+        _2 = copy _3;
+        goto -> bb6;
+    }
+
+    bb5: {
+        _2 = const false;
+        goto -> bb6;
+    }
+
+    bb6: {
+        if copy _2 -> [true: bb7, false: bb8];
+    }
+
+    bb7: {
+        _4 = Eq(const type &mut Flags, const type &mut Flags);
+        if copy _4 -> [true: bb9, false: bb10];
+    }
+
+    bb8: {
+        panic(assertion failed);
+    }
+
+    bb9: {
+        _5 = Eq(const type Flags, const type Flags);
+        if copy _5 -> [true: bb11, false: bb12];
+    }
+
+    bb10: {
+        panic(assertion failed);
+    }
+
+    bb11: {
+        if const true -> [true: bb13, false: bb14];
+    }
+
+    bb12: {
+        panic(assertion failed);
+    }
+
+    bb13: {
+        _7 = Eq(const type Color, const type Color);
+        _6 = copy _7;
+        goto -> bb15;
+    }
+
+    bb14: {
+        _6 = const false;
+        goto -> bb15;
+    }
+
+    bb15: {
+        if copy _6 -> [true: bb16, false: bb17];
+    }
+
+    bb16: {
+        if const true -> [true: bb18, false: bb19];
+    }
+
+    bb17: {
+        panic(assertion failed);
+    }
+
+    bb18: {
+        _9 = Not(const false);
+        _8 = copy _9;
+        goto -> bb20;
+    }
+
+    bb19: {
+        _8 = const false;
+        goto -> bb20;
+    }
+
+    bb20: {
+        if copy _8 -> [true: bb21, false: bb22];
+    }
+
+    bb21: {
+        _11 = Not(const false);
+        _10 = copy _11;
+        goto -> bb23;
+    }
+
+    bb22: {
+        _10 = const false;
+        goto -> bb23;
+    }
+
+    bb23: {
+        if copy _10 -> [true: bb24, false: bb25];
+    }
+
+    bb24: {
+        if const true -> [true: bb26, false: bb27];
+    }
+
+    bb25: {
+        panic(assertion failed);
+    }
+
+    bb26: {
+        _13 = Not(const false);
+        _12 = copy _13;
+        goto -> bb28;
+    }
+
+    bb27: {
+        _12 = const false;
+        goto -> bb28;
+    }
+
+    bb28: {
+        if copy _12 -> [true: bb29, false: bb30];
+    }
+
+    bb29: {
+        _15 = Not(const false);
+        _14 = copy _15;
+        goto -> bb31;
+    }
+
+    bb30: {
+        _14 = const false;
+        goto -> bb31;
+    }
+
+    bb31: {
+        if copy _14 -> [true: bb32, false: bb33];
+    }
+
+    bb32: {
+        _16 = Eq(const type u32, const type u32);
+        if copy _16 -> [true: bb34, false: bb35];
+    }
+
+    bb33: {
+        panic(assertion failed);
+    }
+
+    bb34: {
+        if const true -> [true: bb36, false: bb37];
+    }
+
+    bb35: {
+        panic(assertion failed);
+    }
+
+    bb36: {
+        _18 = Not(const false);
+        _17 = copy _18;
+        goto -> bb38;
+    }
+
+    bb37: {
+        _17 = const false;
+        goto -> bb38;
+    }
+
+    bb38: {
+        if copy _17 -> [true: bb39, false: bb40];
+    }
+
+    bb39: {
+        _19 = Eq(const type &Channel, const type &Channel);
+        if copy _19 -> [true: bb41, false: bb42];
+    }
+
+    bb40: {
+        panic(assertion failed);
+    }
+
+    bb41: {
+        _20 = Eq(const type u32, const type u32);
+        if copy _20 -> [true: bb43, false: bb44];
+    }
+
+    bb42: {
+        panic(assertion failed);
+    }
+
+    bb43: {
+        return;
+    }
+
+    bb44: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: bool;
+    let _2: bool;
+    let _3: bool;
+    let _4: bool;
+    let _5: bool;
+    let _6: bool;
+    let _7: bool;
+    let _8: bool;
+    let _9: bool;
+    let _10: bool;
+    let _11: bool;
+    let _12: bool;
+
+    bb0: {
+        _1 = Not(const false);
+        if copy _1 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = Not(const false);
+        if copy _2 -> [true: bb3, false: bb4];
+    }
+
+    bb2: {
+        panic(assertion failed);
+    }
+
+    bb3: {
+        _3 = Not(const false);
+        if copy _3 -> [true: bb5, false: bb6];
+    }
+
+    bb4: {
+        panic(assertion failed);
+    }
+
+    bb5: {
+        _4 = Not(const false);
+        if copy _4 -> [true: bb7, false: bb8];
+    }
+
+    bb6: {
+        panic(assertion failed);
+    }
+
+    bb7: {
+        _5 = Not(const false);
+        if copy _5 -> [true: bb9, false: bb10];
+    }
+
+    bb8: {
+        panic(assertion failed);
+    }
+
+    bb9: {
+        _6 = Not(const false);
+        if copy _6 -> [true: bb11, false: bb12];
+    }
+
+    bb10: {
+        panic(assertion failed);
+    }
+
+    bb11: {
+        _7 = Not(const false);
+        if copy _7 -> [true: bb13, false: bb14];
+    }
+
+    bb12: {
+        panic(assertion failed);
+    }
+
+    bb13: {
+        _8 = Not(const false);
+        if copy _8 -> [true: bb15, false: bb16];
+    }
+
+    bb14: {
+        panic(assertion failed);
+    }
+
+    bb15: {
+        _9 = Not(const false);
+        if copy _9 -> [true: bb17, false: bb18];
+    }
+
+    bb16: {
+        panic(assertion failed);
+    }
+
+    bb17: {
+        _10 = Not(const false);
+        if copy _10 -> [true: bb19, false: bb20];
+    }
+
+    bb18: {
+        panic(assertion failed);
+    }
+
+    bb19: {
+        _11 = Not(const false);
+        if copy _11 -> [true: bb21, false: bb22];
+    }
+
+    bb20: {
+        panic(assertion failed);
+    }
+
+    bb21: {
+        _12 = Not(const false);
+        if copy _12 -> [true: bb23, false: bb24];
+    }
+
+    bb22: {
+        panic(assertion failed);
+    }
+
+    bb23: {
+        return;
+    }
+
+    bb24: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: bool;
+    let _2: bool;
+    let _3: bool;
+    let _4: bool;
+    let _5: bool;
+    let _6: bool;
+    let _7: bool;
+    let _8: bool;
+    let _9: bool;
+    let _10: bool;
+    let _11: bool;
+    let _12: bool;
+    let _13: bool;
+    let _14: bool;
+    let _15: bool;
+    let _16: bool;
+    let _17: bool;
+    let _18: bool;
+    let _19: bool;
+    let _20: bool;
+    let _21: bool;
+    let _22: bool;
+    let _23: type;
+    let _24: bool;
+    let _25: bool;
+    let _26: type;
+    let _27: bool;
+    let _28: bool;
+    let _29: type;
+    let _30: type;
+    let _31: type;
+    let _32: bool;
+    let _33: bool;
+    let _34: bool;
+    let _35: type;
+    let _36: type;
+    let _37: type;
+    let _38: type;
+    let _39: bool;
+    let _40: type;
+    let _41: type;
+    let _42: type;
+    let _43: bool;
+    let _44: type;
+    let _45: type;
+    let _46: type;
+    let _47: bool;
+    let _48: type;
+    let _49: bool;
+    let _50: bool;
+    let _51: type;
+    let _52: type;
+    let _53: type;
+    let _54: type;
+    let _55: type;
+    let _56: bool;
+    let _57: type;
+    let _58: type;
+    let _59: type;
+    let _60: type;
+    let _61: type;
+    let _62: bool;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = Not(const false);
+        _1 = copy _2;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        if copy _1 -> [true: bb4, false: bb5];
+    }
+
+    bb4: {
+        _3 = Eq(const 1_usize, const 1_usize);
+        if copy _3 -> [true: bb6, false: bb7];
+    }
+
+    bb5: {
+        panic(assertion failed);
+    }
+
+    bb6: {
+        _4 = Eq(const type &Ring(u8, 4), const type &Ring(u8, 4));
+        if copy _4 -> [true: bb8, false: bb9];
+    }
+
+    bb7: {
+        panic(assertion failed);
+    }
+
+    bb8: {
+        _5 = Eq(const type u8, const type u8);
+        if copy _5 -> [true: bb10, false: bb11];
+    }
+
+    bb9: {
+        panic(assertion failed);
+    }
+
+    bb10: {
+        _6 = Eq(const 3_usize, const 3_usize);
+        if copy _6 -> [true: bb12, false: bb13];
+    }
+
+    bb11: {
+        panic(assertion failed);
+    }
+
+    bb12: {
+        _7 = Eq(const type Ring(u8, 4), const type Ring(u8, 4));
+        if copy _7 -> [true: bb14, false: bb15];
+    }
+
+    bb13: {
+        panic(assertion failed);
+    }
+
+    bb14: {
+        _8 = Eq(const type &mut Ring(u8, 4), const type &mut Ring(u8, 4));
+        if copy _8 -> [true: bb16, false: bb17];
+    }
+
+    bb15: {
+        panic(assertion failed);
+    }
+
+    bb16: {
+        _9 = Eq(const type [u8; 4], const type [u8; 4]);
+        if copy _9 -> [true: bb18, false: bb19];
+    }
+
+    bb17: {
+        panic(assertion failed);
+    }
+
+    bb18: {
+        _10 = Eq(const type Ring(u8, 4), const type Ring(u8, 4));
+        if copy _10 -> [true: bb20, false: bb21];
+    }
+
+    bb19: {
+        panic(assertion failed);
+    }
+
+    bb20: {
+        _11 = Eq(const 1_usize, const 1_usize);
+        if copy _11 -> [true: bb22, false: bb23];
+    }
+
+    bb21: {
+        panic(assertion failed);
+    }
+
+    bb22: {
+        _12 = Eq(const type u8, const type u8);
+        if copy _12 -> [true: bb24, false: bb25];
+    }
+
+    bb23: {
+        panic(assertion failed);
+    }
+
+    bb24: {
+        _13 = Eq(const type Ring(u8, 4), const type Ring(u8, 4));
+        if copy _13 -> [true: bb26, false: bb27];
+    }
+
+    bb25: {
+        panic(assertion failed);
+    }
+
+    bb26: {
+        _14 = Eq(const 0_usize, const 0_usize);
+        if copy _14 -> [true: bb28, false: bb29];
+    }
+
+    bb27: {
+        panic(assertion failed);
+    }
+
+    bb28: {
+        _16 = Eq(const type (), const type ());
+        _15 = copy _16;
+        goto -> bb30;
+    }
+
+    bb29: {
+        _15 = const false;
+        goto -> bb30;
+    }
+
+    bb30: {
+        if copy _15 -> [true: bb31, false: bb32];
+    }
+
+    bb31: {
+        _17 = Eq(const 0_usize, const 0_usize);
+        if copy _17 -> [true: bb33, false: bb34];
+    }
+
+    bb32: {
+        panic(assertion failed);
+    }
+
+    bb33: {
+        _19 = Eq(const type usize, const type usize);
+        _18 = copy _19;
+        goto -> bb35;
+    }
+
+    bb34: {
+        _18 = const false;
+        goto -> bb35;
+    }
+
+    bb35: {
+        if copy _18 -> [true: bb36, false: bb37];
+    }
+
+    bb36: {
+        _20 = Eq(const type [u8; 8], const type [u8; 8]);
+        if copy _20 -> [true: bb38, false: bb39];
+    }
+
+    bb37: {
+        panic(assertion failed);
+    }
+
+    bb38: {
+        _21 = Eq(const type Option(u8), const type Option(u8));
+        if copy _21 -> [true: bb40, false: bb41];
+    }
+
+    bb39: {
+        panic(assertion failed);
+    }
+
+    bb40: {
+        if const true -> [true: bb42, false: bb43];
+    }
+
+    bb41: {
+        panic(assertion failed);
+    }
+
+    bb42: {
+        _22 = const true;
+        goto -> bb44;
+    }
+
+    bb43: {
+        _22 = const false;
+        goto -> bb44;
+    }
+
+    bb44: {
+        if copy _22 -> [true: bb45, false: bb46];
+    }
+
+    bb45: {
+        _23 = call Ring(Plain,1)();
+        _24 = has_fn(copy _23, sum);
+        if copy _24 -> [true: bb47, false: bb48];
+    }
+
+    bb46: {
+        panic(assertion failed);
+    }
+
+    bb47: {
+        _25 = const true;
+        goto -> bb49;
+    }
+
+    bb48: {
+        _25 = const false;
+        goto -> bb49;
+    }
+
+    bb49: {
+        if copy _25 -> [true: bb50, false: bb51];
+    }
+
+    bb50: {
+        _26 = call Ring(Plain,1)();
+        _27 = is_generic_fn(copy _26, sum);
+        _28 = Not(copy _27);
+        if copy _28 -> [true: bb52, false: bb53];
+    }
+
+    bb51: {
+        panic(assertion failed);
+    }
+
+    bb52: {
+        _29 = call Ring(Plain,1)();
+        _30 = fn_return(copy _29, sum);
+        _31 = copy _30;
+        _32 = Eq(copy _31, const type Plain);
+        if copy _32 -> [true: bb54, false: bb55];
+    }
+
+    bb53: {
+        panic(assertion failed);
+    }
+
+    bb54: {
+        if const true -> [true: bb56, false: bb57];
+    }
+
+    bb55: {
+        panic(assertion failed);
+    }
+
+    bb56: {
+        _34 = Not(const false);
+        _33 = copy _34;
+        goto -> bb58;
+    }
+
+    bb57: {
+        _33 = const false;
+        goto -> bb58;
+    }
+
+    bb58: {
+        if copy _33 -> [true: bb59, false: bb60];
+    }
+
+    bb59: {
+        _35 = call Choice(u16)();
+        _36 = fn_param(copy _35, or, const 0_usize);
+        _37 = copy _36;
+        _38 = call Choice(u16)();
+        _39 = Eq(copy _37, copy _38);
+        if copy _39 -> [true: bb61, false: bb62];
+    }
+
+    bb60: {
+        panic(assertion failed);
+    }
+
+    bb61: {
+        _40 = call Choice(u16)();
+        _41 = fn_param(copy _40, or, const 1_usize);
+        _42 = copy _41;
+        _43 = Eq(copy _42, const type u16);
+        if copy _43 -> [true: bb63, false: bb64];
+    }
+
+    bb62: {
+        panic(assertion failed);
+    }
+
+    bb63: {
+        _44 = call Choice(u16)();
+        _45 = fn_return(copy _44, or);
+        _46 = copy _45;
+        _47 = Eq(copy _46, const type u16);
+        if copy _47 -> [true: bb65, false: bb66];
+    }
+
+    bb64: {
+        panic(assertion failed);
+    }
+
+    bb65: {
+        _48 = call Choice(u16)();
+        _49 = has_fn(copy _48, Some);
+        _50 = Not(copy _49);
+        if copy _50 -> [true: bb67, false: bb68];
+    }
+
+    bb66: {
+        panic(assertion failed);
+    }
+
+    bb67: {
+        _51 = call Unit();
+        _52 = fn_param(copy _51, twice, const 1_usize);
+        _53 = copy _52;
+        _54 = call Unit();
+        _55 = type & (copy _54);
+        _56 = Eq(copy _53, copy _55);
+        if copy _56 -> [true: bb69, false: bb70];
+    }
+
+    bb68: {
+        panic(assertion failed);
+    }
+
+    bb69: {
+        _57 = call Unit();
+        _58 = fn_return(copy _57, twice);
+        _59 = copy _58;
+        _60 = call Unit();
+        _61 = type *mut (copy _60);
+        _62 = Eq(copy _59, copy _61);
+        if copy _62 -> [true: bb71, false: bb72];
+    }
+
+    bb70: {
+        panic(assertion failed);
+    }
+
+    bb71: {
+        return;
+    }
+
+    bb72: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: bool;
+    let _2: bool;
+    let _3: bool;
+    let _4: type;
+    let _5: bool;
+    let _6: bool;
+    let _7: bool;
+
+    bb0: {
+        if const true -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _2 = Not(const false);
+        _1 = copy _2;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _1 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        if copy _1 -> [true: bb4, false: bb5];
+    }
+
+    bb4: {
+        if const true -> [true: bb6, false: bb7];
+    }
+
+    bb5: {
+        panic(assertion failed);
+    }
+
+    bb6: {
+        _3 = const true;
+        goto -> bb8;
+    }
+
+    bb7: {
+        _3 = const false;
+        goto -> bb8;
+    }
+
+    bb8: {
+        if copy _3 -> [true: bb9, false: bb10];
+    }
+
+    bb9: {
+        _4 = call device.Boxed(u8)();
+        _5 = has_fn(copy _4, secret);
+        _6 = Not(copy _5);
+        if copy _6 -> [true: bb11, false: bb12];
+    }
+
+    bb10: {
+        panic(assertion failed);
+    }
+
+    bb11: {
+        _7 = call device.Boxed(u8).sees();
+        if copy _7 -> [true: bb13, false: bb14];
+    }
+
+    bb12: {
+        panic(assertion failed);
+    }
+
+    bb13: {
+        return;
+    }
+
+    bb14: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: bool; // read
+    let _2: bool;
+    let _3: type;
+    let _4: bool;
+    let _5: type;
+    let _6: type;
+    let _7: bool;
+    let _8: bool;
+    let _9: type;
+    let _10: type;
+    let _11: bool;
+    let _12: type;
+    let _13: type;
+    let _14: bool;
+    let _15: bool;
+    let _16: type;
+    let _17: bool;
+
+    bb0: {
+        _1 = const true;
+        if copy _1 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        if const true -> [true: bb3, false: bb4];
+    }
+
+    bb2: {
+        panic(assertion failed);
+    }
+
+    bb3: {
+        _3 = call pick();
+        _4 = has_fn(copy _3, read);
+        _2 = copy _4;
+        goto -> bb5;
+    }
+
+    bb4: {
+        _2 = const false;
+        goto -> bb5;
+    }
+
+    bb5: {
+        if copy _2 -> [true: bb6, false: bb7];
+    }
+
+    bb6: {
+        _5 = call returns(Uart)();
+        _6 = copy _5;
+        _7 = Eq(copy _6, const type u8);
+        if copy _7 -> [true: bb8, false: bb9];
+    }
+
+    bb7: {
+        panic(assertion failed);
+    }
+
+    bb8: {
+        _9 = call returns(Uart)();
+        _10 = copy _9;
+        _11 = Eq(copy _10, const type u8);
+        _8 = copy _11;
+        goto -> bb10;
+    }
+
+    bb9: {
+        _8 = const false;
+        goto -> bb10;
+    }
+
+    bb10: {
+        if copy _8 -> [true: bb11, false: bb12];
+    }
+
+    bb11: {
+        _12 = call Reading(Uart)();
+        _13 = copy _12;
+        _14 = Eq(copy _13, const type u8);
+        if copy _14 -> [true: bb13, false: bb14];
+    }
+
+    bb12: {
+        panic(assertion failed);
+    }
+
+    bb13: {
+        _16 = call Reading(Plain)();
+        _17 = Eq(copy _16, const type ());
+        _15 = copy _17;
+        goto -> bb15;
+    }
+
+    bb14: {
+        _15 = const false;
+        goto -> bb15;
+    }
+
+    bb15: {
+        if copy _15 -> [true: bb16, false: bb17];
+    }
+
+    bb16: {
+        return;
+    }
+
+    bb17: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: bool;
+    let _2: bool;
+    let _3: bool;
+    let _4: bool;
+    let _5: bool;
+    let _6: usize;
+    let _7: type;
+    let _8: type;
+    let _9: bool;
+
+    bb0: {
+        _1 = call takes(Uart,u8)();
+        if copy _1 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _3 = call takes(Uart,u32)();
+        _4 = Not(copy _3);
+        _2 = copy _4;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _2 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        if copy _2 -> [true: bb4, false: bb5];
+    }
+
+    bb4: {
+        _5 = Eq(const type u8, const type u8);
+        if copy _5 -> [true: bb6, false: bb7];
+    }
+
+    bb5: {
+        panic(assertion failed);
+    }
+
+    bb6: {
+        _6 = Sub(const 3_usize, const 1_usize);
+        _7 = fn_param(const type Uart, write, copy _6);
+        _8 = copy _7;
+        _9 = Eq(copy _8, const type u8);
+        if copy _9 -> [true: bb8, false: bb9];
+    }
+
+    bb7: {
+        panic(assertion failed);
+    }
+
+    bb8: {
+        return;
+    }
+
+    bb9: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn comptime() -> () {
+    let _0: ();
+    let _1: bool;
+    let _2: bool;
+    let _3: bool;
+    let _4: bool;
+    let _5: bool;
+    let _6: bool;
+    let _7: bool;
+    let _8: bool;
+    let _9: bool;
+    let _10: bool;
+    let _11: bool;
+    let _12: bool;
+    let _13: bool;
+    let _14: bool;
+
+    bb0: {
+        _1 = call is_reader(Uart)();
+        if copy _1 -> [true: bb1, false: bb2];
+    }
+
+    bb1: {
+        _3 = call is_reader(Plain)();
+        _4 = Not(copy _3);
+        _2 = copy _4;
+        goto -> bb3;
+    }
+
+    bb2: {
+        _2 = const false;
+        goto -> bb3;
+    }
+
+    bb3: {
+        if copy _2 -> [true: bb4, false: bb5];
+    }
+
+    bb4: {
+        _6 = call is_reader(u8)();
+        _7 = Not(copy _6);
+        _5 = copy _7;
+        goto -> bb6;
+    }
+
+    bb5: {
+        _5 = const false;
+        goto -> bb6;
+    }
+
+    bb6: {
+        if copy _5 -> [true: bb7, false: bb8];
+    }
+
+    bb7: {
+        _8 = call has_plain_get(Flags)();
+        if copy _8 -> [true: bb9, false: bb10];
+    }
+
+    bb8: {
+        panic(assertion failed);
+    }
+
+    bb9: {
+        _10 = call has_plain_get(Plain)();
+        _11 = Not(copy _10);
+        _9 = copy _11;
+        goto -> bb11;
+    }
+
+    bb10: {
+        _9 = const false;
+        goto -> bb11;
+    }
+
+    bb11: {
+        if copy _9 -> [true: bb12, false: bb13];
+    }
+
+    bb12: {
+        _13 = call has_plain_get(Generic)();
+        _14 = Not(copy _13);
+        _12 = copy _14;
+        goto -> bb14;
+    }
+
+    bb13: {
+        _12 = const false;
+        goto -> bb14;
+    }
+
+    bb14: {
+        if copy _12 -> [true: bb15, false: bb16];
+    }
+
+    bb15: {
+        return;
+    }
+
+    bb16: {
+        panic(assertion failed);
+    }
+}
+
+comptime fn Color::Red() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+comptime fn Color::Green() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 1_u8;
+        return;
+    }
+}
+
+comptime fn Shape::Dot() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+comptime fn Shape::Blank() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 1_u8;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u8;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u32;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u32;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u32;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type u32;
+        return;
+    }
+}
+
+comptime fn Some(u16)() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 0_u8;
+        return;
+    }
+}
+
+comptime fn None(u16)() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 1_u8;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Unit();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Unit();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type(Uart)() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type usize;
+        return;
+    }
+}
+
+comptime fn length(u8,4)() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        _1 = Mul(const 4_usize, const 2_usize);
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type usize;
+        return;
+    }
+}
+
+comptime fn length() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 3_usize;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type usize;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call Ring(u8,4)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+
+    bb0: {
+        _0 = const type Ring(u8, 4);
+        return;
+    }
+}
+
+comptime fn type() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = call device.Boxed(u8)();
+        _0 = copy _1;
+        return;
+    }
+}

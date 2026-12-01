@@ -19,7 +19,7 @@ pub struct LinearArrays(Vec<LinearArray>);
 
 /// One of [`LinearArrays`], with the first of the places found for its report
 /// so far, and whether that is one checked on demand: in a branch of an `if
-/// comptime` or in a requirement.
+/// comptime`, in a requirement or in a type that a query may compute.
 struct LinearArray {
     ty: Ty,
     place: Place,
@@ -49,15 +49,16 @@ impl Place {
 
 impl LinearArrays {
     /// Whether to report `ty` at `place`, `on_demand` if it is written in a
-    /// branch of an `if comptime` or in a requirement; if so, the number of
-    /// the report. The first call for a type reports it. A later one reports
-    /// it too only if its place or the one kept is on demand, and its place
-    /// comes no later than that: a branch is reported when its body is
-    /// checked and a requirement when a call asks for its verdict, which
-    /// depends on what is needed first (ADR 0143, 0149), so the order of the
-    /// calls says nothing of the order of the places. Two instances of one
-    /// branch both report it, and the final pass keeps the one of the first
-    /// chain.
+    /// branch of an `if comptime`, in a requirement or in a type that a query
+    /// may compute; if so, the number of the report. The first call for a
+    /// type reports it. A later one reports it too only if its place or the
+    /// one kept is on demand, and its place comes no later than that: a
+    /// branch is reported when its body is checked, a requirement when a call
+    /// asks for its verdict and a queried type when a query or an instance
+    /// does, which depends on what is needed first (ADR 0143, 0148, 0149),
+    /// so the order of the calls says nothing of the order of the places. Two
+    /// instances of one branch both report it, and the final pass keeps the
+    /// one of the first chain.
     fn candidate(&mut self, ty: Ty, place: Place, on_demand: bool) -> Option<usize> {
         let found = (self.0.iter_mut().enumerate()).find(|(_, array)| array.ty == ty);
         let Some((report, array)) = found else {
@@ -302,7 +303,9 @@ pub fn report_linear_arrays(q: &mut Queries, reach: ReportScope) -> bool {
         } else {
             Place::Instance(index)
         };
-        let on_demand = q.comptime_branch_at(span).is_some() || q.is_written_in_requirement(span);
+        let on_demand = q.comptime_branch_at(span).is_some()
+            || q.is_written_in_requirement(span)
+            || q.is_written_in_queried_type(span);
         let Some(report) = q.linear_arrays.candidate(ty, place, on_demand) else {
             continue;
         };
@@ -532,7 +535,6 @@ fn operands_of<'a>(
         | ExprKind::Len(e)
         | ExprKind::End(e)
         | ExprKind::TypeQuery(_, e)
-        | ExprKind::MemberQuery { ty: e, .. }
         | ExprKind::Comptime(e)
         | ExprKind::PtrTy { pointee: e, .. }
         | ExprKind::Try(e, _)
@@ -541,6 +543,10 @@ fn operands_of<'a>(
         | ExprKind::Cast(e, _, _)
         | ExprKind::AddrOf { place: e, .. }
         | ExprKind::Ref { place: e, .. } => operands.push(e),
+        ExprKind::MemberQuery { ty, index, .. } => {
+            operands.push(ty);
+            operands.extend(index.as_deref());
+        }
         ExprKind::Call { args, .. }
         | ExprKind::Array(args)
         | ExprKind::AppliedTy(_, args)

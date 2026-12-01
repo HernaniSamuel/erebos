@@ -1,0 +1,31 @@
+// `unsafe` in a type that a query computes of a function of a made type that
+// is never instantiated (ADR 0148, 0127, 0119): the type is checked, in the
+// function's signature, so what is written in it is judged. What no query
+// computes of the function is not checked, and reports nothing.
+unsafe fn trusted(n: usize) -> usize { n }
+
+fn Block(comptime n: usize) -> type {
+    struct {
+        // A block that nothing needs, in the type that is asked for.
+        pub fn unused(x: [u8; unsafe { n }]) {}
+        // One that the type uses.
+        pub fn used(x: [u8; unsafe { trusted(n) }]) {}
+        // An operation with no block around it.
+        pub fn required() -> [u8; trusted(n)] { loop {} }
+        // No query computes this type of the first parameter, nor the return
+        // type, nor any body.
+        pub fn beside(x: [u8; unsafe { n }], y: u8) -> [u8; unsafe { n }] {
+            unsafe { loop {} }
+        }
+        pub fn unasked(x: [u8; unsafe { n }]) {}
+    }
+}
+
+const UNUSED: bool = fn_param(Block(1), unused, 0) == [u8; 1];
+const USED: bool = fn_param(Block(1), used, 0) == [u8; 1];
+const REQUIRED: bool = fn_return(Block(1), required) == [u8; 1];
+const BESIDE: bool = fn_param(Block(1), beside, 1) == u8
+    && fn_params(Block(1), unasked) == 1;
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

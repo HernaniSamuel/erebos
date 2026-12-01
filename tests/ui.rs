@@ -229,6 +229,52 @@ fn the_order_of_items_changes_nothing_a_requirement_rejects() {
     assert_eq!(a, b);
 }
 
+/// Whether a query or a call asks for a type of a made type's function first
+/// changes nothing of what is reported of it (ADR 0148, 0126):
+/// `typeck_fn_queries_order_a.ers` and `_b.ers` hold the same items, with the
+/// function whose queries are evaluated while it is checked before and after
+/// the one that calls. What fails is computed by the function's signature and
+/// by its instance, and told once, with the chain through whichever of the
+/// query and the call is written first; the array of linear elements that two
+/// types write is told at the first. Only the file name and the places of the
+/// calls in the notes differ.
+#[test]
+fn the_order_of_a_query_and_a_call_changes_no_diagnostic() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ui");
+    let whole = |name: &str| {
+        compile(&dir.join(format!("typeck_fn_queries_order_{name}.ers"))).replace(
+            &format!("typeck_fn_queries_order_{name}"),
+            "typeck_fn_queries_order",
+        )
+    };
+    let without_places = |text: &str| {
+        (text.lines())
+            .map(|line| line.find("called at ").map_or(line, |at| &line[..at]))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let (a, b) = (whole("a"), whole("b"));
+    for code in [
+        "eval::assertion-failed",
+        "ty::division-by-zero",
+        "ty::reference-position",
+        "ty::linear-array",
+    ] {
+        assert_eq!(a.matches(code).count(), 1, "{code}:\n{a}");
+    }
+    assert_eq!(a.matches('×').count(), 4, "{a}");
+    for function in ["Boxed(3)::plain", "Holds(2)::first"] {
+        assert_eq!(a.matches(&format!("in `{function}`")).count(), 1, "{a}");
+    }
+    // The query, written first in `a`, and the call, written first in `b`.
+    let chain = |column: u32| {
+        format!("in `Boxed(3)::plain`, called at typeck_fn_queries_order.ers:43:{column}\n")
+    };
+    assert!(a.contains(&chain(11)), "{a}");
+    assert!(b.contains(&chain(5)), "{b}");
+    assert_eq!(without_places(&a), without_places(&b));
+}
+
 /// Moving items changes nothing of what the branches of an `if comptime` take
 /// (ADR 0143): `typeck_if_comptime_order_a.ers` and `_b.ers` hold the same
 /// items, with a constant that makes an instance written before and after the

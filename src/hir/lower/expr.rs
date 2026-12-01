@@ -863,37 +863,45 @@ impl Lowerer<'_> {
 
     /// The call, written at `span`, of the built-in function that asks
     /// `query` (ADR 0148). Its second argument is the name of the member,
-    /// read from the syntax tree and never resolved. A placeholder if the
-    /// call is not well formed, reported.
+    /// read from the syntax tree and never resolved; `fn_param` takes the
+    /// number of a parameter after it. A placeholder if the call is not well
+    /// formed, reported.
     pub(super) fn member_query(
         &mut self,
         query: MemberQuery,
         span: Span,
         args: &[ast::Expr],
     ) -> ExprKind {
-        let [ty, name] = args else {
-            // The others are read for their own errors, but not the one where
-            // the name goes, which names nothing here.
-            for (_, arg) in args.iter().enumerate().filter(|&(i, _)| i != 1) {
-                self.expr(arg);
+        let (ty, name, index) = match args {
+            [ty, name] if !query.takes_index() => (ty, name, None),
+            [ty, name, index] if query.takes_index() => (ty, name, Some(index)),
+            _ => {
+                // The others are read for their own errors, but not the one
+                // where the name goes, which names nothing here.
+                for (_, arg) in args.iter().enumerate().filter(|&(i, _)| i != 1) {
+                    self.expr(arg);
+                }
+                let given = if args.len() == 1 { "was" } else { "were" };
+                self.diags.push(
+                    Diagnostic::error(
+                        "ty::wrong-arg-count",
+                        format!(
+                            "`{}` takes {} arguments, but {} {given} given",
+                            query.name(),
+                            query.arguments(),
+                            args.len()
+                        ),
+                    )
+                    .label(span, "in this call")
+                    .help(member_query_arguments_help(query)),
+                );
+                return ExprKind::Unit;
             }
-            let given = if args.len() == 1 { "was" } else { "were" };
-            self.diags.push(
-                Diagnostic::error(
-                    "ty::wrong-arg-count",
-                    format!(
-                        "`{}` takes 2 arguments, but {} {given} given",
-                        query.name(),
-                        args.len()
-                    ),
-                )
-                .label(span, "in this call")
-                .help(member_query_arguments_help(query)),
-            );
-            return ExprKind::Unit;
         };
         let ty = self.boxed(ty);
-        let Some(name) = member_name(name) else {
+        let member = member_name(name);
+        if member.is_none() {
+            let rest = if query.takes_index() { ", 0" } else { "" };
             self.diags.push(
                 Diagnostic::error(
                     "resolve::member-name",
@@ -901,16 +909,21 @@ impl Lowerer<'_> {
                 )
                 .label(name.span, "not a name")
                 .help(format!(
-                    "write the name as it is declared, as in `{}(T, read)`: it is not resolved, and no path, string or constant gives it (ADR 0148)",
+                    "write the name as it is declared, as in `{}(T, read{rest})`: it is not resolved, and no path, string or constant gives it (ADR 0148)",
                     query.name()
                 )),
             );
+        }
+        // Read after the name is judged, as it is written after it.
+        let index = index.map(|index| self.boxed(index));
+        let Some(member) = member else {
             return ExprKind::Unit;
         };
         ExprKind::MemberQuery {
             query,
             ty,
-            name: name.name.clone(),
+            name: member.name.clone(),
+            index,
         }
     }
 
@@ -1594,6 +1607,21 @@ fn member_query_arguments_help(query: MemberQuery) -> &'static str {
         }
         MemberQuery::FieldType => {
             "`field_type(t, name)` takes a type and a name, and gives the type of that field of the type (ADR 0148)"
+        }
+        MemberQuery::HasFn => {
+            "`has_fn(t, name)` takes a type and a name, and says whether the type has a function of that name visible here (ADR 0148)"
+        }
+        MemberQuery::IsGenericFn => {
+            "`is_generic_fn(t, name)` takes a type and a name, and says whether that function of the type has `comptime` parameters of its own (ADR 0148)"
+        }
+        MemberQuery::FnParams => {
+            "`fn_params(t, name)` takes a type and a name, and gives the number of parameters of that function of the type, the receiver included (ADR 0148)"
+        }
+        MemberQuery::FnParam => {
+            "`fn_param(t, name, i)` takes a type, a name and a `usize`, and gives the type of parameter number `i`, from 0, of that function of the type (ADR 0148)"
+        }
+        MemberQuery::FnReturn => {
+            "`fn_return(t, name)` takes a type and a name, and gives the return type of that function of the type (ADR 0148)"
         }
     }
 }
