@@ -152,7 +152,7 @@ Do not write one for local implementation details that the code already explains
 | 0120 | [No recursion in code that runs on the target](0120-no-recursion.md) | Accepted, amended by 0126, 0147, 0149 |
 | 0121 | [A second panic stops](0121-a-second-panic-stops.md) | Accepted |
 | 0122 | [`#[stack(N)]`: stack the compiler cannot measure](0122-stack-attribute.md) | Accepted |
-| 0123 | [The stack bound](0123-the-stack-bound.md) | Accepted |
+| 0123 | [The stack bound](0123-the-stack-bound.md) | Accepted, amended by 0150 |
 | 0124 | [Generics in the Zig model: the plan for M6](0124-generics-in-the-zig-model.md) | Accepted |
 | 0125 | [Types as values](0125-types-as-values.md) | Accepted, amended by 0128, 0139, 0140 |
 | 0126 | [`comptime` parameters and instances](0126-comptime-parameters-and-instances.md) | Accepted, amended by 0129, 0130, 0136, 0139, 0141, 0142, 0143, 0146, 0147, 0149 |
@@ -179,3 +179,4 @@ Do not write one for local implementation details that the code already explains
 | 0147 | [Compile-time functions: `comptime fn`](0147-compile-time-functions.md) | Accepted |
 | 0148 | [Queries on the fields and functions of a type](0148-queries-on-fields-and-functions.md) | Accepted |
 | 0149 | [Requirements on the arguments of a generic function: `where`](0149-requirements.md) | Accepted |
+| 0150 | [The stack bound and recursion that only compile time runs](0150-compile-time-recursion-and-the-stack-bound.md) | Accepted |
