@@ -1,4 +1,6 @@
-<h1 align="center">Erebos</h1>
+<p align="center">
+  <img alt="Erebos: a small systems language for bare metal" src="docs/images/banner.jpg" width="100%">
+</p>
 
 <p align="center">
   <strong>A small systems language for bare metal, where memory maps, registers and interrupts are part of the language.</strong>
