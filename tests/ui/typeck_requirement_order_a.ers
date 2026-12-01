@@ -1,0 +1,41 @@
+// emit: typeck
+// Moving items changes nothing of what requirements reject (ADR 0149): two
+// bodies with rejected calls, here `first` before `second`, so that the
+// verdicts are asked for in one order. `typeck_requirement_order_b.ers` has
+// the same items with the bodies in the other order, and `tests/ui.rs`
+// requires the same diagnostics of both. An array of linear elements that two
+// requirements write is told at the first of them in the program, whichever
+// is checked first, and fails both.
+#[linear]
+struct Token {
+    n: u32,
+}
+
+fn small(comptime N: usize) where N < 4 {}
+
+fn tokens(comptime N: usize) where size_of([Token; 2]) == 0 {}
+
+fn more_tokens(comptime N: usize) where size_of([Token; 2]) == 0 {}
+
+fn divides(comptime N: usize) where 8 / N > 0 {}
+
+fn first() {
+    tokens(1);
+    small(9);
+    divides(0);
+}
+
+fn second() {
+    more_tokens(1);
+    small(9);
+    small(8);
+    divides(0);
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

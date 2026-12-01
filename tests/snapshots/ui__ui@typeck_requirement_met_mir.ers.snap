@@ -1,0 +1,153 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_requirement_met_mir.ers
+---
+--- mir ---
+fn checked(2)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 2_usize;
+        return;
+    }
+}
+
+fn checked(3)() -> usize {
+    let _0: usize;
+
+    bb0: {
+        _0 = const 3_usize;
+        return;
+    }
+}
+
+fn through(2)() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        _1 = call checked(2)();
+        _0 = copy _1;
+        return;
+    }
+}
+
+fn calls() -> usize {
+    let _0: usize;
+    let _1: usize;
+    let _2: usize;
+    let _3: usize;
+    let _4: usize;
+    let _5: usize;
+    let _6: usize;
+    let _7: usize;
+    let _8: usize;
+    let _9: usize;
+    let _10: usize;
+
+    bb0: {
+        _1 = call checked(2)();
+        _2 = copy _1;
+        _3 = call checked(2)();
+        _4 = Add(copy _2, copy _3);
+        _5 = copy _4;
+        _6 = call checked(3)();
+        _7 = Add(copy _5, copy _6);
+        _8 = copy _7;
+        _9 = call through(2)();
+        _10 = Add(copy _8, copy _9);
+        _0 = copy _10;
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+comptime fn requirement(2)() -> bool {
+    let _0: bool;
+    let _1: bool;
+
+    bb0: {
+        _1 = Gt(const 2_usize, const 0_usize);
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn requirement(3)() -> bool {
+    let _0: bool;
+    let _1: bool;
+
+    bb0: {
+        _1 = Gt(const 3_usize, const 0_usize);
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn length(2)() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        _1 = Mul(const 2_usize, const 2_usize);
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn length(3)() -> usize {
+    let _0: usize;
+    let _1: usize;
+
+    bb0: {
+        _1 = Mul(const 3_usize, const 2_usize);
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn requirement(2)() -> bool {
+    let _0: bool;
+    let _1: bool;
+
+    bb0: {
+        _1 = Gt(const 4_usize, const 2_usize);
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn requirement(3)() -> bool {
+    let _0: bool;
+    let _1: bool;
+
+    bb0: {
+        _1 = Gt(const 6_usize, const 3_usize);
+        _0 = copy _1;
+        return;
+    }
+}

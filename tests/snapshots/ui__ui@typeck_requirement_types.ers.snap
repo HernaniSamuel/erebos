@@ -1,0 +1,175 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_requirement_types.ers
+---
+--- errors ---
+ty::linear-array
+
+  × `[Token; 2]` has elements of the linear type `Token`
+    ╭─[typeck_requirement_types.ers:27:30]
+ 26 │ // fails the requirements that write the type again all the same.
+ 27 │ const EARLY: usize = size_of([Token; 2]);
+    ·                              ─────┬────
+    ·                                   ╰── its elements are linear, of type `Token`
+ 28 │ 
+    ╰────
+  help: no element of an array or a slice is ever moved out (ADR 0097, 0100), so none could be
+        consumed, only forgotten; keep each linear value in a variable of its own, or in a field
+        of a struct (ADR 0101)
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_requirement_types.ers:29:56]
+ 28 │ 
+ 29 │ fn written_in_memory(comptime N: usize) where size_of([type; 1]) == 0 {}
+    ·                                                        ──┬─
+    ·                                                          ╰── `type` as an array element
+ 30 │ 
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+
+  in `written_in_memory`, called at typeck_requirement_types.ers:66:5
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_requirement_types.ers:31:57]
+ 30 │ 
+ 31 │ fn computed_in_memory(comptime N: usize) where size_of([Kind(); 1]) == 0 {}
+    ·                                                         ───┬──
+    ·                                                            ╰── `type` as an array element
+ 32 │ 
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+
+  in `computed_in_memory`, called at typeck_requirement_types.ers:68:5
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+    ╭─[typeck_requirement_types.ers:33:53]
+ 32 │ 
+ 33 │ fn written_unsized(comptime N: usize) where size_of([u8]) == 0 {}
+    ·                                                     ──┬─
+    ·                                                       ╰── `[u8]` as the operand of `size_of`
+ 34 │ 
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+
+  in `written_unsized`, called at typeck_requirement_types.ers:69:5
+ty::unsized
+
+  × `[u8]` has no size known at compile time
+    ╭─[typeck_requirement_types.ers:35:54]
+ 34 │ 
+ 35 │ fn computed_unsized(comptime N: usize) where size_of(Slice()) == 0 {}
+    ·                                                      ───┬───
+    ·                                                         ╰── `[u8]` as the operand of `size_of`
+ 36 │ 
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+
+  in `computed_unsized`, called at typeck_requirement_types.ers:70:5
+ty::never-in-memory
+
+  × `!` is not a type of memory
+    ╭─[typeck_requirement_types.ers:37:44]
+ 36 │ 
+ 37 │ fn never(comptime N: usize) where size_of([!; 2]) == 0 {}
+    ·                                            ┬
+    ·                                            ╰── `!` as an array element
+ 38 │ 
+    ╰────
+  help: `!` is the type of expressions that do not finish, so no memory holds one; for a type
+        without data, use `()` (ADR 0034)
+
+  in `never`, called at typeck_requirement_types.ers:71:5
+ty::reference-position
+
+  × a reference cannot be an array element
+    ╭─[typeck_requirement_types.ers:39:48]
+ 38 │ 
+ 39 │ fn reference(comptime N: usize) where size_of([&u8; 2]) == 0 {}
+    ·                                                ─┬─
+    ·                                                 ╰── `&u8` is a reference
+ 40 │ 
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `reference`, called at typeck_requirement_types.ers:72:5
+ty::peripheral-by-value
+
+  × `Dev` is a peripheral type, which no value has
+    ╭─[typeck_requirement_types.ers:41:47]
+ 40 │ 
+ 41 │ fn by_value(comptime N: usize) where size_of([Dev; 2]) == 0 {}
+    ·                                               ─┬─
+    ·                                                ╰── `Dev` as an array element
+ 42 │ 
+    ╰────
+  help: a peripheral type describes a device's registers, reached one at a time from a peripheral
+        or through a pointer, such as `*mut Dev` (ADR 0058)
+
+  in `by_value`, called at typeck_requirement_types.ers:73:5
+ty::volatile-peripheral
+
+  × a pointer to the peripheral type `Dev` cannot be `volatile`
+    ╭─[typeck_requirement_types.ers:43:57]
+ 42 │ 
+ 43 │ fn volatile_peripheral(comptime N: usize) where size_of(*mut volatile Dev) == 0 {}
+    ·                                                         ────────┬────────
+    ·                                                                 ╰── its accesses are volatile without the word
+ 44 │ 
+    ╰────
+  help: accesses through a pointer to a peripheral type reach its registers, which are always
+        accessed volatile: write `*mut Dev` (ADR 0058)
+
+  in `volatile_peripheral`, called at typeck_requirement_types.ers:74:5
+ty::type-in-memory
+
+  × `type` is not a type of memory
+    ╭─[typeck_requirement_types.ers:49:47]
+ 48 │ // same mistake, which are one, with the chain that comes first.
+ 49 │ fn each_list(comptime T: type) where size_of([type; 1]) == size_of(T) {}
+    ·                                               ──┬─
+    ·                                                 ╰── `type` as an array element
+ 50 │ 
+    ╰────
+  help: a value of type `type` exists only while the program is compiled, so no field, element,
+        payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
+        a type function may be one (ADR 0125)
+
+  in `each_list`, called at typeck_requirement_types.ers:76:5
+ty::unsized
+
+  × `[u16]` has no size known at compile time
+    ╭─[typeck_requirement_types.ers:58:39]
+ 57 │ fn taken(comptime N: usize)
+ 58 │     where if comptime N > 0 { size_of([u16]) == 0 } else { size_of([type; 1]) == 0 }
+    ·                                       ──┬──
+    ·                                         ╰── `[u16]` as the operand of `size_of`
+ 59 │ {}
+    ╰────
+  help: its length is known only at run time, so it exists only behind a pointer, as a slice:
+        `*const [T]` or `*mut [T]` (ADR 0031)
+
+  in `taken`, called at typeck_requirement_types.ers:79:5
+ty::requirement-not-met
+
+  × the call `after_false(1)` does not meet the requirement `N == 0`
+    ╭─[typeck_requirement_types.ers:78:5]
+ 77 │     each_list(u16);
+ 78 │     after_false(1);
+    ·     ───────┬──────
+    ·            ╰── requirement not met
+ 79 │     taken(1);
+    ╰────
+
+  required at typeck_requirement_types.ers:52:11

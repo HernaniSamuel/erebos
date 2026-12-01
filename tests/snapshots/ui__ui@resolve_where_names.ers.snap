@@ -170,12 +170,18 @@ Hir {
                 ),
             ],
             requirements: [
-                FnId(
-                    63,
-                ),
-                FnId(
-                    64,
-                ),
+                Requirement {
+                    body: FnId(
+                        63,
+                    ),
+                    text: "N < M",
+                },
+                Requirement {
+                    body: FnId(
+                        64,
+                    ),
+                    text: "M <= LIMIT",
+                },
             ],
             generic_of: None,
             signature_args: None,
@@ -240,9 +246,12 @@ Hir {
                 ),
             ],
             requirements: [
-                FnId(
-                    65,
-                ),
+                Requirement {
+                    body: FnId(
+                        65,
+                    ),
+                    text: "N < LIMIT",
+                },
             ],
             generic_of: None,
             signature_args: None,
@@ -293,9 +302,12 @@ Hir {
                 ),
             ],
             requirements: [
-                FnId(
-                    66,
-                ),
+                Requirement {
+                    body: FnId(
+                        66,
+                    ),
+                    text: "bounded(N) > 0",
+                },
             ],
             generic_of: None,
             signature_args: None,
@@ -378,9 +390,12 @@ Hir {
                 ),
             ],
             requirements: [
-                FnId(
-                    68,
-                ),
+                Requirement {
+                    body: FnId(
+                        68,
+                    ),
+                    text: "size_of(Self) == size_of(T)",
+                },
             ],
             generic_of: None,
             signature_args: None,
@@ -454,12 +469,18 @@ Hir {
                 ),
             ],
             requirements: [
-                FnId(
-                    69,
-                ),
-                FnId(
-                    70,
-                ),
+                Requirement {
+                    body: FnId(
+                        69,
+                    ),
+                    text: "is_copy(T)",
+                },
+                Requirement {
+                    body: FnId(
+                        70,
+                    ),
+                    text: "N > 0",
+                },
             ],
             generic_of: None,
             signature_args: None,
@@ -655,12 +676,18 @@ Hir {
                 ),
             ],
             requirements: [
-                FnId(
-                    74,
-                ),
-                FnId(
-                    76,
-                ),
+                Requirement {
+                    body: FnId(
+                        74,
+                    ),
+                    text: "is_integer(T)",
+                },
+                Requirement {
+                    body: FnId(
+                        76,
+                    ),
+                    text: "size_of(Self) > N",
+                },
             ],
             generic_of: None,
             signature_args: None,
@@ -763,9 +790,12 @@ Hir {
                 ),
             ],
             requirements: [
-                FnId(
-                    78,
-                ),
+                Requirement {
+                    body: FnId(
+                        78,
+                    ),
+                    text: "I < N",
+                },
             ],
             generic_of: None,
             signature_args: None,
@@ -879,7 +909,7 @@ Hir {
             span: 585..590,
             runtime: false,
             comptime: Some(
-                Value,
+                Requirement,
             ),
             align: None,
             stack: None,
@@ -891,7 +921,9 @@ Hir {
                     0,
                 ),
             ),
-            signature_args: None,
+            signature_args: Some(
+                2,
+            ),
         },
         Fn {
             name: "requirement",
@@ -950,7 +982,7 @@ Hir {
             span: 592..602,
             runtime: false,
             comptime: Some(
-                Value,
+                Requirement,
             ),
             align: None,
             stack: None,
@@ -962,7 +994,9 @@ Hir {
                     0,
                 ),
             ),
-            signature_args: None,
+            signature_args: Some(
+                2,
+            ),
         },
         Fn {
             name: "requirement",
@@ -1021,7 +1055,7 @@ Hir {
             span: 661..670,
             runtime: false,
             comptime: Some(
-                Value,
+                Requirement,
             ),
             align: None,
             stack: None,
@@ -1033,7 +1067,9 @@ Hir {
                     1,
                 ),
             ),
-            signature_args: None,
+            signature_args: Some(
+                1,
+            ),
         },
         Fn {
             name: "requirement",
@@ -1103,7 +1139,7 @@ Hir {
             span: 727..741,
             runtime: false,
             comptime: Some(
-                Value,
+                Requirement,
             ),
             align: None,
             stack: None,
@@ -1115,7 +1151,9 @@ Hir {
                     2,
                 ),
             ),
-            signature_args: None,
+            signature_args: Some(
+                1,
+            ),
         },
         Fn {
             name: "type",
@@ -1165,7 +1203,9 @@ Hir {
                     3,
                 ),
             ),
-            signature_args: None,
+            signature_args: Some(
+                1,
+            ),
         },
         Fn {
             name: "requirement",
@@ -1233,7 +1273,7 @@ Hir {
             span: 833..860,
             runtime: false,
             comptime: Some(
-                Value,
+                Requirement,
             ),
             align: None,
             stack: None,
@@ -1245,7 +1285,9 @@ Hir {
                     3,
                 ),
             ),
-            signature_args: None,
+            signature_args: Some(
+                1,
+            ),
         },
         Fn {
             name: "requirement",
@@ -1292,7 +1334,7 @@ Hir {
             span: 930..940,
             runtime: false,
             comptime: Some(
-                Value,
+                Requirement,
             ),
             align: None,
             stack: None,
@@ -1304,7 +1346,9 @@ Hir {
                     4,
                 ),
             ),
-            signature_args: None,
+            signature_args: Some(
+                2,
+            ),
         },
         Fn {
             name: "requirement",
@@ -1361,7 +1405,7 @@ Hir {
             span: 942..947,
             runtime: false,
             comptime: Some(
-                Value,
+                Requirement,
             ),
             align: None,
             stack: None,
@@ -1373,7 +1417,9 @@ Hir {
                     4,
                 ),
             ),
-            signature_args: None,
+            signature_args: Some(
+                2,
+            ),
         },
         Fn {
             name: "type",
@@ -1574,7 +1620,7 @@ Hir {
             span: 1015..1028,
             runtime: false,
             comptime: Some(
-                Value,
+                Requirement,
             ),
             align: None,
             stack: None,
@@ -1586,7 +1632,9 @@ Hir {
                     7,
                 ),
             ),
-            signature_args: None,
+            signature_args: Some(
+                2,
+            ),
         },
         Fn {
             name: "type",
@@ -1638,7 +1686,9 @@ Hir {
                     7,
                 ),
             ),
-            signature_args: None,
+            signature_args: Some(
+                2,
+            ),
         },
         Fn {
             name: "requirement",
@@ -1699,7 +1749,7 @@ Hir {
             span: 1030..1047,
             runtime: false,
             comptime: Some(
-                Value,
+                Requirement,
             ),
             align: None,
             stack: None,
@@ -1711,7 +1761,9 @@ Hir {
                     7,
                 ),
             ),
-            signature_args: None,
+            signature_args: Some(
+                2,
+            ),
         },
         Fn {
             name: "type",
@@ -1820,7 +1872,7 @@ Hir {
             span: 1099..1104,
             runtime: false,
             comptime: Some(
-                Value,
+                Requirement,
             ),
             align: None,
             stack: None,
@@ -1832,7 +1884,9 @@ Hir {
                     8,
                 ),
             ),
-            signature_args: None,
+            signature_args: Some(
+                3,
+            ),
         },
     ],
     consts: [

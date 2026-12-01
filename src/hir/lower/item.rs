@@ -8,8 +8,8 @@ use crate::hir::{
     ArrayLen, BitFieldDef, BitStructDef, BitStructId, Block, Comptime, ConstDef, ConstId, CopyAttr,
     CopyCond, EnumDef, EnumId, Expr, ExprKind, FieldDef, Fn, FnId, FnKind, FnOwner, HandlerVector,
     IntTy, LocalId, MadeTypeDef, MadeTypeId, MadeTypeKind, ModuleDef, ModuleId, NeverPosition,
-    PayloadDef, PeripheralByValue, StaticDef, StaticId, StructDef, Ty, UnsizedPosition, VariantDef,
-    VariantValue, Visibility,
+    PayloadDef, PeripheralByValue, Requirement, StaticDef, StaticId, StructDef, Ty,
+    UnsizedPosition, VariantDef, VariantValue, Visibility,
 };
 use crate::span::Span;
 use crate::syntax::ast;
@@ -1574,12 +1574,12 @@ impl Lowerer<'_> {
         }
     }
 
-    /// The bodies that compute the requirements of a function (ADR 0149),
-    /// in order: each a `bool` needed at compile time that is part of the
-    /// function, as the lengths in its signature are. A function that is not
-    /// `generic` has none: `where` is reported, and its expressions are not
-    /// lowered, so that they give no second report.
-    fn requirements(&mut self, clause: &ast::WhereClause, generic: bool) -> Vec<FnId> {
+    /// The requirements of a function (ADR 0149), in order, each with the
+    /// body that computes it: a `bool` needed at compile time that is part of
+    /// the function, in its signature with all its `comptime` arguments. A
+    /// function that is not `generic` has none: `where` is reported, and its
+    /// expressions are not lowered, so that they give no second report.
+    fn requirements(&mut self, clause: &ast::WhereClause, generic: bool) -> Vec<Requirement> {
         if !generic {
             self.diags.push(
                 Diagnostic::error(
@@ -1591,11 +1591,22 @@ impl Lowerer<'_> {
             );
             return Vec::new();
         }
-        (clause.requirements.iter())
-            .map(|requirement| {
-                self.comptime_value(requirement, "requirement", Ty::Bool, Comptime::Value)
+        // What a requirement computes, nested bodies too, depends on every
+        // `comptime` argument (ADR 0149).
+        self.signature_args = (self.generic.as_ref()).map(|generic| generic.params.len());
+        let requirements = (clause.requirements.iter())
+            .map(|requirement| Requirement {
+                body: self.comptime_value(
+                    &requirement.condition,
+                    "requirement",
+                    Ty::Bool,
+                    Comptime::Requirement,
+                ),
+                text: requirement.text.clone(),
             })
-            .collect()
+            .collect();
+        self.signature_args = None;
+        requirements
     }
 
     /// Declares, as the first parameters of a function written in a made

@@ -165,6 +165,70 @@ fn the_order_of_items_changes_no_verdict_of_a_rejected_tree_of_signatures() {
     assert_eq!(a, b);
 }
 
+/// Moving items changes nothing of what requirements reject (ADR 0149):
+/// `typeck_requirement_order_a.ers` and `_b.ers` hold the same items, with the
+/// two bodies that call the rejected instances in the two orders, so that the
+/// verdicts are asked for in either. Each rejected call has its report and
+/// each failure is told once: the same diagnostics, with the same messages,
+/// labels, places of requirements and names in the chains. The array of linear
+/// elements that two requirements write is told at the same place in both.
+/// What differs is where the calls are.
+#[test]
+fn the_order_of_items_changes_nothing_a_requirement_rejects() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ui");
+    let read = |name: &str| {
+        let output = compile(&dir.join(format!("typeck_requirement_order_{name}.ers"))).replace(
+            &format!("typeck_requirement_order_{name}"),
+            "typeck_requirement_order",
+        );
+        let mut found: Vec<String> = Vec::new();
+        for line in output.lines() {
+            if line.starts_with("ty::") {
+                found.push(line.to_owned());
+                continue;
+            }
+            let linear = found
+                .last()
+                .is_some_and(|d| d.starts_with("ty::linear-array"));
+            // The message, the place of the requirement, and, for the linear
+            // array, the place it is told at.
+            let whole = line.contains('×')
+                || line.starts_with("  required at ")
+                || (linear && line.contains("╭─["));
+            let kept = if whole {
+                Some(line.trim())
+            } else if let Some((_, label)) = line.split_once("╰── ") {
+                Some(label)
+            } else if line.starts_with("  in `") {
+                Some(line.find("called at ").map_or(line, |at| &line[..at]))
+            } else {
+                None
+            };
+            if let (Some(kept), Some(last)) = (kept, found.last_mut()) {
+                last.push('\n');
+                last.push_str(kept);
+            }
+        }
+        found.sort();
+        found
+    };
+    let (a, b) = (read("a"), read("b"));
+    let codes: Vec<&str> = a.iter().filter_map(|d| d.lines().next()).collect();
+    assert_eq!(
+        codes,
+        [
+            "ty::division-by-zero",
+            "ty::linear-array",
+            "ty::requirement-not-met",
+            "ty::requirement-not-met",
+            "ty::requirement-not-met",
+        ],
+        "{a:#?}"
+    );
+    assert!(a[1].contains("typeck_requirement_order.ers:16:"), "{a:#?}");
+    assert_eq!(a, b);
+}
+
 /// Moving items changes nothing of what the branches of an `if comptime` take
 /// (ADR 0143): `typeck_if_comptime_order_a.ers` and `_b.ers` hold the same
 /// items, with a constant that makes an instance written before and after the

@@ -1,0 +1,95 @@
+// emit: typeck
+// A requirement that fails (ADR 0149): what made it fail is told once, where
+// it is found, with the chain of the signature that checks the requirement,
+// whatever the number of calls. No call reports `ty::requirement-not-met`, no
+// instance is made, and the call has no type that more could be reported of.
+// Where the evaluator stops in a function that is no instance, as `quarter`,
+// the chain is still the signature's. A requirement after one that fails is
+// not evaluated.
+comptime fn quarter(n: usize) -> bool {
+    4 / n > 0
+}
+
+comptime fn through(n: usize) -> bool {
+    quarter(n)
+}
+
+comptime fn narrow(comptime T: type) -> bool {
+    assert(size_of(T) < 2);
+    true
+}
+
+comptime fn quotient(n: usize) -> usize {
+    8 / n
+}
+
+// Its error is its own: it is reported in it, with no chain, and the
+// requirement that calls it adds nothing.
+comptime fn broken() -> bool {
+    let x: u8 = true;
+    true
+}
+
+const ZERO: usize = 1 / 0;
+
+// A requirement of another type than `bool`.
+fn not_bool(comptime N: u32) where N {}
+
+// The evaluator stops: in a function that is no instance, in an instance, in
+// the requirement itself, in a `comptime` expression, a length and a call in
+// a length written in it.
+fn deep(comptime N: usize) where through(N), compile_error(&b"never asked") {}
+
+fn instance(comptime T: type) where narrow(T) {}
+
+fn divided(comptime N: usize) where 8 / N > 0 {}
+
+fn expression(comptime N: usize) where comptime quarter(N) {}
+
+fn length(comptime N: usize) where size_of([u8; 8 / N]) > 0 {}
+
+fn called_length(comptime N: usize) where size_of([u8; quotient(N)]) > 0 {}
+
+fn asserted(comptime N: usize) where ({ assert(N > 0, &b"no bytes"); true }) {}
+
+fn rejects(comptime N: usize) where compile_error(&b"no such function") {}
+
+fn calls_broken(comptime N: usize) where broken() {}
+
+// A failed value, reported where it failed: nothing more.
+fn reaches_failed(comptime N: usize) where N < ZERO {}
+
+// A call that fails to type check in a requirement.
+fn unknown_argument(comptime N: usize) where through(true) {}
+
+// The run-time arguments of a call that makes no instance are checked as when
+// a `comptime` argument fails, and nothing is said of the call's type.
+fn takes(comptime N: usize, a: [u8; N], b: u8) -> u8 where 8 / N > 0 {
+    b
+}
+
+fn calls() {
+    not_bool(1);
+    not_bool(1);
+    deep(0);
+    deep(0);
+    instance(u32);
+    divided(0);
+    expression(0);
+    length(0);
+    called_length(0);
+    asserted(0);
+    rejects(1);
+    calls_broken(1);
+    reaches_failed(1);
+    unknown_argument(1);
+    let wrong: u32 = takes(0, 7, true);
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

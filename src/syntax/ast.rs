@@ -426,7 +426,16 @@ pub struct WhereClause {
     pub keyword: Span,
     /// The requirements, in the order written: one or more, none only after
     /// the parser reported that.
-    pub requirements: Vec<Expr>,
+    pub requirements: Vec<Requirement>,
+}
+
+/// One requirement of a [`WhereClause`].
+#[derive(Debug)]
+pub struct Requirement {
+    pub condition: Expr,
+    /// The source of the condition as diagnostics quote it (ADR 0149): its
+    /// tokens, with one space where white space or comments are between two.
+    pub text: String,
 }
 
 /// Plain functions are called; the program has exactly one entry function

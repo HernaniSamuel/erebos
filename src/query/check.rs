@@ -244,9 +244,12 @@ impl Queries<'_> {
     /// Whether `id` is a part of a held instance: the body of a length, a
     /// type or a `comptime` expression written in the code of a generic
     /// function, whose instance is held (ADR 0142). A part of a signature is
-    /// never held back, and nor is any other instance.
+    /// never held back, and nor is any other instance. A requirement is part
+    /// of a signature with the arguments of an instance (ADR 0149).
     fn is_part_of_held(&self, id: InstanceId) -> bool {
-        self.hir.fn_(self.instance_fn(id)).generic_of.is_some()
+        let function = self.hir.fn_(self.instance_fn(id));
+        function.generic_of.is_some()
+            && function.signature_args.is_none()
             && self
                 .generic_instance(id)
                 .is_some_and(|whole| whole != id && self.held[whole])
@@ -344,6 +347,15 @@ impl Queries<'_> {
         }
         self.checked[id] = State::InProgress;
         let before = self.diags.len();
+        // The rules on where a type may be written are part of the check of a
+        // requirement, which no instance makes of them. One that is broken
+        // fails it, whether or not this check is what reports it (ADR 0149).
+        let breaks_a_rule = match (f.comptime, f.generic_of) {
+            (Some(Comptime::Requirement), Some(generic)) => {
+                ty::report_signature_types(self, generic, f.span)
+            }
+            _ => false,
+        };
         let elsewhere = ty::check_fn(self, id, f);
         // An error found elsewhere, such as a length that failed to
         // evaluate, leaves `{error}` types here without a new diagnostic.
@@ -358,7 +370,7 @@ impl Queries<'_> {
                 poisoned |= self.tables[id].expr_ty(e.id) == hir::Ty::Error;
             });
         }
-        let ok = self.diags.len() - before == elsewhere && !poisoned;
+        let ok = !breaks_a_rule && self.diags.len() - before == elsewhere && !poisoned;
         self.annotate(before, id);
         self.finish(Item::Check(id));
         self.checked[id] = State::Done(ok);

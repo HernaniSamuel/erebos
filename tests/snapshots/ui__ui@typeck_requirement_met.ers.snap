@@ -1,0 +1,132 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_requirement_met.ers
+---
+--- typeck ---
+struct Point { x: u32 at 0 } size 4, align 4
+struct Uart { count: u8 at 0 } size 1, align 1
+fn Uart::read(self: &mut Uart, at: u8) -> u8
+    expr 0 assign += 894..909: ()
+    expr 1 field count 894..904: u8
+    expr 2 local self 894..898: &mut Uart, dereferenced
+    expr 3 int 1 908..909: u8
+    expr 4 local at 919..921: u8
+fn Uart::fits(5)(self: &Uart) -> usize
+    expr 10 comptime param N 1027..1028: usize
+comptime fn is_bus(Uart)() -> bool
+    expr 11 logical && 1089..1138: bool
+    expr 12 has_field count 1089..1108: bool
+    expr 13 comptime param B 1099..1100: type
+    expr 14 binary == 1112..1138: bool
+    expr 15 field_type count 1112..1132: type
+    expr 16 comptime param B 1123..1124: type
+    expr 17 type u8 1136..1138: type
+comptime fn small(n: usize) -> bool
+    expr 18 binary < 1184..1190: bool
+    expr 19 local n 1184..1185: usize
+    expr 20 int 16 1188..1190: usize
+fn read_word(Uart)(bus: &mut Uart, at: u8) -> u8
+    expr 24 method Uart::read (&mut self) 1278..1290: u8
+    expr 25 local bus 1278..1281: &mut Uart, dereferenced
+    expr 26 local at 1287..1289: u8
+fn Byte(u16)() -> type
+    expr 27 comptime param T 1334..1335: type
+fn typed(u16, 3)() -> u16
+    expr 40 comptime param x 1446..1447: u16
+fn nested(2)() -> u8
+    expr 70 int 1 1710..1711: u8
+fn trusted() -> bool
+    expr 71 bool true 1749..1753: bool
+fn danger(1)() -> u8
+    expr 77 int 2 1843..1844: u8
+comptime fn doubled(4)() -> usize
+    expr 81 binary * 1920..1925: usize
+    expr 82 comptime param N 1920..1921: usize
+    expr 83 int 2 1924..1925: usize
+fn Bytes(8)() -> type
+    expr 87 repeat 1987..1994: type
+    expr 88 type u8 1988..1990: type
+fn Ring(u8, 4)() -> type
+    expr 95 made type 2085..2402: type
+struct Ring(u8, 4) { slots: [u8; 4] at 0 } size 4, align 1
+fn Plain() -> type
+    expr 98 made type 2498..2622: type
+struct Plain() { n: u32 at 0 } size 4, align 4
+fn lengths(4)(r: &Ring(u8, 4)) -> u8
+    expr 102 method Ring::first (&self) 2685..2694: u8
+    expr 103 local r 2685..2686: &Ring(u8, 4), dereferenced
+fn calls(uart: &mut Uart, four: &Ring(u8, 4), held: &Plain(), bytes: &[u8; 8]) -> ()
+    expr 108 call 2872..2896: u8
+    expr 109 type Uart 2882..2886: type
+    expr 110 local uart 2888..2892: &mut Uart
+    expr 111 int 0 2894..2895: u8
+    expr 112 method Uart::fits (&self) 2902..2914: usize
+    expr 113 local uart 2902..2906: &mut Uart, dereferenced
+    expr 114 int 5 2912..2913: usize
+    expr 115 call 2920..2933: u16
+    expr 116 type u16 2926..2929: type
+    expr 117 int 3 2931..2932: u16
+    expr 118 call 2939..2948: u8
+    expr 119 int 2 2946..2947: usize
+    expr 120 unsafe 2954..2974: u8
+    expr 121 call 2963..2972: u8
+    expr 122 int 1 2970..2971: usize
+    expr 123 method Ring::first (&self) 2980..2992: u8
+    expr 124 local four 2980..2984: &Ring(u8, 4), dereferenced
+    expr 125 method Ring::at (&self) 2998..3008: u8
+    expr 126 local four 2998..3002: &Ring(u8, 4), dereferenced
+    expr 127 int 2 3006..3007: usize
+    expr 128 call Ring::len 3014..3025: usize
+    expr 130 method Plain::get (&self) 3031..3041: u32
+    expr 131 local held 3031..3035: &Plain(), dereferenced
+    expr 132 call 3047..3063: u8
+    expr 133 int 4 3055..3056: usize
+    expr 134 local four 3058..3062: &Ring(u8, 4)
+    expr 135 if comptime false 3069..3148: ()
+    expr 136 comptime 3072..3086: bool
+    expr 137 bool false 3081..3086: bool
+entry fn main() -> !
+    expr 144 loop 3179..3186: !
+panic fn on_panic() -> !
+    expr 145 loop 3221..3228: !
+fn Ring(u8, 4)::first(self: &Ring(u8, 4)) -> u8
+    expr 150 index 2185..2198: u8
+    expr 151 field slots 2185..2195: [u8; 4]
+    expr 152 local self 2185..2189: &Ring(u8, 4), dereferenced
+    expr 153 int 0 2196..2197: usize
+fn Ring(u8, 4)::at(2)(self: &Ring(u8, 4)) -> u8
+    expr 163 index 2304..2317: u8
+    expr 164 field slots 2304..2314: [u8; 4]
+    expr 165 local self 2304..2308: &Ring(u8, 4), dereferenced
+    expr 166 comptime param I 2315..2316: usize
+fn Ring(u8, 4)::len() -> usize
+    expr 171 comptime param N 2385..2386: usize
+fn Plain()::get(self: &Plain()) -> u32
+    expr 177 field n 2600..2606: u32
+    expr 178 local self 2600..2604: &Plain(), dereferenced
+comptime fn Four() -> type
+    expr 179 call 2717..2728: type
+    expr 180 type u8 2722..2724: type
+    expr 181 int 4 2726..2727: usize
+comptime fn Held() -> type
+    expr 182 call 2749..2756: type
+comptime fn Eight() -> usize
+    expr 183 call 2779..2789: usize
+    expr 184 int 4 2787..2788: usize
+comptime fn type(u16)() -> type
+    expr 29 call 1378..1385: type
+    expr 28 comptime param T 1383..1384: type
+comptime fn type(4)() -> type
+    expr 101 call 2660..2671: type
+    expr 99 type u8 2665..2667: type
+    expr 100 comptime param N 2669..2670: usize
+comptime fn type() -> type
+    expr 104 const Four 2825..2829: type
+comptime fn type() -> type
+    expr 105 const Held 2838..2842: type
+comptime fn type() -> type
+    expr 107 call 2852..2864: type
+    expr 106 const Eight 2858..2863: usize
+comptime fn type() -> type
+    expr 129 const Four 3014..3018: type

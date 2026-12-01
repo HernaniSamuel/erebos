@@ -9,9 +9,9 @@ use crate::syntax::ast::{
     EnumDecl, Expr, ExprKind, FieldDecl, FieldInit, File, FnDecl, FnKind, Ident, ImplDecl, Item,
     Let, LogicalOp, MadeType, MadeTypeKind, MemoryDecl, ModDecl, Param, Path, Pattern, PatternKind,
     PeripheralDecl, PeripheralTypeDecl, Placement, PlacementKind, ReadEffect, Receiver,
-    ReceiverKind, RegionDecl, RegisterDecl, StaticDecl, Stmt, StrLit, StructDecl, SymTarget, Ty,
-    TyKind, TypeCall, TypeCallThen, UnOp, UseDecl, UseName, VariantDecl, Visibility, WhereClause,
-    WriteAction, WriteEffect,
+    ReceiverKind, RegionDecl, RegisterDecl, Requirement, StaticDecl, Stmt, StrLit, StructDecl,
+    SymTarget, Ty, TyKind, TypeCall, TypeCallThen, UnOp, UseDecl, UseName, VariantDecl, Visibility,
+    WhereClause, WriteAction, WriteEffect,
 };
 use crate::syntax::lexer;
 use crate::syntax::token::{Token, TokenKind};
@@ -932,7 +932,12 @@ impl Parser<'_> {
         }
         let mut requirements = Vec::new();
         while !ends(self) {
-            requirements.push(self.condition()?);
+            let from = self.pos;
+            let condition = self.condition()?;
+            requirements.push(Requirement {
+                condition,
+                text: self.quoted_since(from),
+            });
             if self.eat(TokenKind::Comma).is_none() {
                 break;
             }
@@ -941,6 +946,23 @@ impl Parser<'_> {
             keyword: keyword.span,
             requirements,
         }))
+    }
+
+    /// The source of the tokens consumed since token `from`, on one line:
+    /// each token as written, and one space between two that have white
+    /// space or comments between them, which tokens never hold but inside
+    /// a literal (ADR 0149).
+    fn quoted_since(&self, from: usize) -> String {
+        let mut text = String::new();
+        let mut end = None;
+        for token in &self.tokens[from..self.pos] {
+            if end.is_some_and(|end| end < token.span.lo) {
+                text.push(' ');
+            }
+            text.push_str(&self.text[token.span.range()]);
+            end = Some(token.span.hi);
+        }
+        text
     }
 
     fn const_decl(&mut self, attrs: Vec<Attr>, vis: Visibility) -> PResult<ConstDecl> {

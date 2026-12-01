@@ -1,0 +1,22 @@
+// emit: typeck
+// A requirement that needs the verdict for ever new arguments is no cycle:
+// each evaluation nests in the one before, and the limit on nesting stops it
+// (ADR 0141, 0149). It is told once, whatever the callers, and no instance is
+// made.
+fn endless(comptime N: usize) -> u32 where endless(N + 1) > 0 {
+    1
+}
+
+fn calls() -> u32 {
+    endless(0) + endless(0)
+}
+
+const FIRST: u32 = endless(0);
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

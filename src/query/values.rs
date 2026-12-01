@@ -36,6 +36,7 @@ impl Queries<'_> {
             let origin = Origin {
                 what,
                 span: def.name_span,
+                found_in: None,
             };
             eval::evaluate(self, body, origin)
         });
@@ -87,7 +88,11 @@ impl Queries<'_> {
             }
         };
         let value = body.and_then(|body| {
-            let origin = Origin { what, span };
+            let origin = Origin {
+                what,
+                span,
+                found_in: None,
+            };
             eval::evaluate(self, body, origin)
         });
         self.finish(Item::Discriminant(id, index));
@@ -213,6 +218,7 @@ impl Queries<'_> {
             let origin = Origin {
                 what,
                 span: def.name_span,
+                found_in: None,
             };
             eval::evaluate(self, body, origin)
         });
@@ -334,7 +340,11 @@ impl Queries<'_> {
             return;
         }
         if let Some(body) = self.mir_body(id) {
-            let origin = Origin { what, span };
+            let origin = Origin {
+                what,
+                span,
+                found_in: None,
+            };
             eval::evaluate(self, body, origin);
         }
         self.finish(Item::Block(id));
@@ -363,6 +373,7 @@ impl Queries<'_> {
             let origin = Origin {
                 what,
                 span: expr.span,
+                found_in: self.requirement_symbol(instance),
             };
             eval::evaluate(self, Rc::new(body), origin)
         });
@@ -470,7 +481,11 @@ impl Queries<'_> {
             return None;
         }
         let value = self.mir_instance(key).and_then(|body| {
-            let origin = Origin { what, span };
+            let origin = Origin {
+                what,
+                span,
+                found_in: self.requirement_symbol(key),
+            };
             eval::evaluate(self, body, origin)
         });
         self.finish(Item::Value(key));

@@ -291,7 +291,11 @@ impl Queries<'_> {
         }
         self.bit_defaults[slot.0][slot.1] = State::InProgress;
         let value = self.mir_body(body).and_then(|body| {
-            let origin = Origin { what, span };
+            let origin = Origin {
+                what,
+                span,
+                found_in: None,
+            };
             eval::evaluate(self, body, origin)
         });
         self.finish(Item::BitDefault(id, index));

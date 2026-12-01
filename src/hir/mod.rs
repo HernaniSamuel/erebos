@@ -431,6 +431,15 @@ impl Hir {
         &self.fns[id.0 as usize]
     }
 
+    /// Whether `f` is a requirement of a generic function or a body written
+    /// in one, which belongs to the function's signature with all its
+    /// `comptime` arguments (`Fn::signature_args`, ADR 0149).
+    pub fn is_part_of_requirement(&self, f: &Fn) -> bool {
+        f.generic_of.is_some_and(|generic| {
+            f.signature_args == Some(self.fn_(generic).comptime_params.len())
+        })
+    }
+
     /// How many of the `comptime` parameters of `f`, a function written in a
     /// made type, come from its type: those of the function that makes it,
     /// which are the first of `f`'s, before its receiver and its own (ADR
@@ -933,6 +942,8 @@ pub enum Comptime {
     Type,
     /// The condition of a `#[copy(e)]`, a `bool` (ADR 0131).
     Copy,
+    /// A requirement of a generic function, a `bool` (ADR 0149).
+    Requirement,
 }
 
 /// `#[copy]` or `#[copy(e)]` on a struct or an enum with payloads (ADR 0096,
@@ -1472,10 +1483,9 @@ pub struct Fn {
     /// The parameters written `comptime`, in order (ADR 0126): the locals
     /// whose values an instance is given. A function with one is generic.
     pub comptime_params: Vec<LocalId>,
-    /// The requirements written after `where` (ADR 0149), in order: for each,
-    /// the body that computes it, a `bool`, which is part of this function as
-    /// a length in its signature is. Only a generic function has any.
-    pub requirements: Vec<FnId>,
+    /// The requirements written after `where` (ADR 0149), in order. Only a
+    /// generic function has any.
+    pub requirements: Vec<Requirement>,
     /// For a body run at compile time that is part of a generic function
     /// (a type computed from its parameters, a length, a value): that
     /// function. Its instance is that of the function it is part of, and
@@ -1486,9 +1496,21 @@ pub struct Fn {
     /// many `comptime` parameters come before that parameter, a maker's
     /// first ones among them. The body depends on that many arguments and no
     /// more, so its instance has those and the same key at a call, in an
-    /// instance and in a function of a made type (ADR 0136). `None` for any
-    /// other body.
+    /// instance and in a function of a made type (ADR 0136). A requirement,
+    /// nested bodies too, has the number of all the `comptime` parameters:
+    /// it belongs to the signature with all of them (ADR 0149). `None` for
+    /// any other body.
     pub signature_args: Option<usize>,
+}
+
+/// One requirement of a generic function (ADR 0149).
+#[derive(Clone, Debug)]
+pub struct Requirement {
+    /// The body that computes it, a `bool` of kind
+    /// [`Comptime::Requirement`], which is part of the function.
+    pub body: FnId,
+    /// Its source, as `ty::requirement-not-met` quotes it.
+    pub text: String,
 }
 
 /// What makes a function a function of a type (ADR 0113).

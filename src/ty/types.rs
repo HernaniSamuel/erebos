@@ -62,10 +62,14 @@ pub fn report_instance_computed_uses(q: &mut Queries, generic: FnId) {
     let hir = q.hir;
     let uses = q.generic_computed_uses(generic).to_vec();
     for index in uses {
-        // Those in the members of a made type are the type's (ADR 0129), and
-        // those in a branch of an `if comptime` the branch's (ADR 0143).
+        // Those in the members of a made type are the type's (ADR 0129),
+        // those in a branch of an `if comptime` the branch's (ADR 0143), and
+        // those in a requirement its signature's (ADR 0149).
         let span = hir.computed_uses[index].span;
-        if q.made_members_at(span).is_some() || q.comptime_branch_at(span).is_some() {
+        if q.made_members_at(span).is_some()
+            || q.comptime_branch_at(span).is_some()
+            || q.is_in_requirement(generic, span)
+        {
             continue;
         }
         report_computed_use(q, &hir.computed_uses[index]);
@@ -74,7 +78,8 @@ pub fn report_instance_computed_uses(q: &mut Queries, generic: FnId) {
 
 /// [`report_instance_computed_uses`] for those of `generic` that `reach`
 /// takes: what a signature reports of the type of one of its parameters
-/// (ADR 0136), with the arguments before it bound.
+/// (ADR 0136), with the arguments before it bound, or of one of its
+/// requirements (ADR 0149).
 pub fn report_computed_uses_in(q: &mut Queries, generic: FnId, reach: ReportScope) {
     let hir = q.hir;
     let uses = q.generic_computed_uses(generic).to_vec();

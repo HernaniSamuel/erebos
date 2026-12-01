@@ -18,11 +18,12 @@ use super::place::Through;
 pub struct LinearArrays(Vec<LinearArray>);
 
 /// One of [`LinearArrays`], with the first of the places found for its report
-/// so far, and whether that is in a branch of an `if comptime`.
+/// so far, and whether that is one checked on demand: in a branch of an `if
+/// comptime` or in a requirement.
 struct LinearArray {
     ty: Ty,
     place: Place,
-    in_branch: bool,
+    on_demand: bool,
 }
 
 /// A place of a `ty::linear-array`, in the order of "the first place": written
@@ -47,29 +48,31 @@ impl Place {
 }
 
 impl LinearArrays {
-    /// Whether to report `ty` at `place`, `in_branch` if it is written in a
-    /// branch of an `if comptime`; if so, the number of the report. The first
-    /// call for a type reports it. A later one reports it too only if its
-    /// place or the one kept is in a branch, and its place comes no later
-    /// than that: a branch is reported when its body is checked, which
-    /// depends on what is needed first (ADR 0143), so the order of the calls
-    /// says nothing of the order of the places. Two instances of one branch
-    /// both report it, and the final pass keeps the one of the first chain.
-    fn candidate(&mut self, ty: Ty, place: Place, in_branch: bool) -> Option<usize> {
+    /// Whether to report `ty` at `place`, `on_demand` if it is written in a
+    /// branch of an `if comptime` or in a requirement; if so, the number of
+    /// the report. The first call for a type reports it. A later one reports
+    /// it too only if its place or the one kept is on demand, and its place
+    /// comes no later than that: a branch is reported when its body is
+    /// checked and a requirement when a call asks for its verdict, which
+    /// depends on what is needed first (ADR 0143, 0149), so the order of the
+    /// calls says nothing of the order of the places. Two instances of one
+    /// branch both report it, and the final pass keeps the one of the first
+    /// chain.
+    fn candidate(&mut self, ty: Ty, place: Place, on_demand: bool) -> Option<usize> {
         let found = (self.0.iter_mut().enumerate()).find(|(_, array)| array.ty == ty);
         let Some((report, array)) = found else {
             self.0.push(LinearArray {
                 ty,
                 place,
-                in_branch,
+                on_demand,
             });
             return Some(self.0.len() - 1);
         };
-        if !(in_branch || array.in_branch) || place > array.place {
+        if !(on_demand || array.on_demand) || place > array.place {
             return None;
         }
         array.place = place;
-        array.in_branch = in_branch;
+        array.on_demand = on_demand;
         Some(report)
     }
 }
@@ -273,9 +276,11 @@ const ARRAY_HELP: &str = "no element of an array or a slice is ever moved out (A
 /// (ADR 0101). A type with such an array inside is reported at the array
 /// only: `[[Transfer; 2]; 2]` once. The types are remembered, with where
 /// each was reported (`LinearArrays`), so that no expression is reported for
-/// making one of them (`report_made_arrays`).
-pub fn report_linear_arrays(q: &mut Queries, reach: ReportScope) {
+/// making one of them (`report_made_arrays`). Returns whether `reach` takes
+/// one, reported by this call or not.
+pub fn report_linear_arrays(q: &mut Queries, reach: ReportScope) -> bool {
     let hir = q.hir;
+    let mut found = false;
     for (index, &(span, written)) in hir.array_types.iter().enumerate() {
         if !q.reaches(span, reach) {
             continue;
@@ -290,14 +295,15 @@ pub fn report_linear_arrays(q: &mut Queries, reach: ReportScope) {
         let Some(elem) = linear_elements(q, ty) else {
             continue;
         };
+        found = true;
         // Once per type, at the first place it is written (ADR 0101).
         let place = if q.is_outside_instances(span) {
             Place::Outside(index)
         } else {
             Place::Instance(index)
         };
-        let in_branch = q.comptime_branch_at(span).is_some();
-        let Some(report) = q.linear_arrays.candidate(ty, place, in_branch) else {
+        let on_demand = q.comptime_branch_at(span).is_some() || q.is_written_in_requirement(span);
+        let Some(report) = q.linear_arrays.candidate(ty, place, on_demand) else {
             continue;
         };
         let diag = array_diag(ty, elem)
@@ -305,6 +311,7 @@ pub fn report_linear_arrays(q: &mut Queries, reach: ReportScope) {
             .help(ARRAY_HELP);
         q.diags.push_candidate(diag, report, place.rank());
     }
+    found
 }
 
 /// Reports each static, `extern static` included, whose type is linear, at

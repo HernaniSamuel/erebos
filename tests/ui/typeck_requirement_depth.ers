@@ -1,0 +1,34 @@
+// emit: typeck
+// The signature that checks requirements counts one level of depth, and the
+// instance of the same call is at that depth (ADR 0136, 0149): a call in a
+// requirement makes instances as deep as the same call in the body. `down(N,
+// L)` is `N + 1` calls from `start`, and the last one calls `check`, which is
+// one deeper, as is its signature, whose requirement calls `holds`. With 61,
+// `holds(61)` is at depth 64, which is accepted; with 62, `holds(62)` is at
+// 65.
+comptime fn holds(comptime N: usize) -> bool {
+    true
+}
+
+fn check(comptime N: usize) where holds(N) {}
+
+fn down(comptime N: usize, comptime LAST: usize) {
+    if comptime N < LAST {
+        down(N + 1, LAST);
+    } else {
+        check(LAST);
+    }
+}
+
+fn start() {
+    down(0, 61);
+    down(0, 62);
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

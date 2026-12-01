@@ -1,0 +1,50 @@
+// emit: typeck
+// A requirement whose evaluation needs the verdict it is part of is
+// `ty::cycle`, found in the signature and told there once, with its chain
+// (ADR 0149). The verdict is failed: no instance is made, and no call with
+// those arguments, that one and the later ones, has a report of its own.
+fn itself(comptime N: usize) -> u32 where itself(N) > 0 {
+    1
+}
+
+// Through a second function.
+fn first(comptime N: usize) -> u32 where second(N) > 0 {
+    1
+}
+
+fn second(comptime N: usize) -> u32 where first(N) > 0 {
+    1
+}
+
+// Through a compile-time function that the requirement calls.
+comptime fn asks() -> bool {
+    through(3) > 0
+}
+
+fn through(comptime N: usize) -> u32 where asks() {
+    1
+}
+
+// Other arguments are another verdict: a requirement may ask its own function
+// about them, as long as that ends.
+fn countdown(comptime N: usize) -> u32
+    where if comptime N > 0 { countdown(N - 1) > 0 } else { true }
+{
+    1
+}
+
+fn calls() -> u32 {
+    itself(1) + itself(1) + countdown(8)
+}
+
+fn again() -> u32 {
+    itself(1) + first(2) + second(2) + through(3) + through(3)
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

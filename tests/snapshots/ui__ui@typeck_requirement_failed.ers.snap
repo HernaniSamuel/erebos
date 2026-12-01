@@ -1,0 +1,217 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_requirement_failed.ers
+---
+--- errors ---
+eval::panic
+
+  × the evaluation called the panic function: division by zero
+    ╭─[typeck_requirement_failed.ers:10:5]
+  9 │ comptime fn quarter(n: usize) -> bool {
+ 10 │     4 / n > 0
+    ·     ──┬──
+    ·       ╰── division by zero
+ 11 │ }
+ 12 │ 
+ 13 │ comptime fn through(n: usize) -> bool {
+ 14 │     quarter(n)
+    ·     ─────┬────
+    ·          ╰── called here
+ 15 │ }
+    ╰────
+    ╭─[typeck_requirement_failed.ers:41:34]
+ 40 │ // a length written in it.
+ 41 │ fn deep(comptime N: usize) where through(N), compile_error(&b"never asked") {}
+    ·                                  ─────┬────┬
+    ·                                       │    ╰── while evaluating this requirement
+    ·                                       ╰── called here
+ 42 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+
+  in `deep`, called at typeck_requirement_failed.ers:74:5
+eval::panic
+
+  × the evaluation called the panic function: division by zero
+    ╭─[typeck_requirement_failed.ers:10:5]
+  9 │ comptime fn quarter(n: usize) -> bool {
+ 10 │     4 / n > 0
+    ·     ──┬──
+    ·       ╰── division by zero
+ 11 │ }
+    ╰────
+    ╭─[typeck_requirement_failed.ers:47:49]
+ 46 │ 
+ 47 │ fn expression(comptime N: usize) where comptime quarter(N) {}
+    ·                                                 ─────┬────┬
+    ·                                                      │    ╰── while evaluating this `comptime` expression
+    ·                                                      ╰── called here
+ 48 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+
+  in `expression`, called at typeck_requirement_failed.ers:78:5
+eval::assertion-failed
+
+  × assertion failed
+    ╭─[typeck_requirement_failed.ers:18:5]
+ 17 │ comptime fn narrow(comptime T: type) -> bool {
+ 18 │     assert(size_of(T) < 2);
+    ·     ───────────┬──────────
+    ·                ╰── assertion failed
+ 19 │     true
+    ╰────
+    ╭─[typeck_requirement_failed.ers:43:37]
+ 42 │ 
+ 43 │ fn instance(comptime T: type) where narrow(T) {}
+    ·                                     ────┬────┬
+    ·                                         │    ╰── while evaluating this requirement
+    ·                                         ╰── called here
+ 44 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+
+  in `narrow(u32)`, called at typeck_requirement_failed.ers:43:37
+  in `instance`, called at typeck_requirement_failed.ers:76:5
+eval::panic
+
+  × the evaluation called the panic function: division by zero
+    ╭─[typeck_requirement_failed.ers:23:5]
+ 22 │ comptime fn quotient(n: usize) -> usize {
+ 23 │     8 / n
+    ·     ──┬──
+    ·       ╰── division by zero
+ 24 │ }
+    ╰────
+    ╭─[typeck_requirement_failed.ers:51:56]
+ 50 │ 
+ 51 │ fn called_length(comptime N: usize) where size_of([u8; quotient(N)]) > 0 {}
+    ·                                                        ─────┬─────┬
+    ·                                                             │     ╰── while evaluating this value
+    ·                                                             ╰── called here
+ 52 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+
+  in `called_length`, called at typeck_requirement_failed.ers:80:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_requirement_failed.ers:29:17]
+ 28 │ comptime fn broken() -> bool {
+ 29 │     let x: u8 = true;
+    ·                 ──┬─
+    ·                   ╰── expected `u8`, found `bool`
+ 30 │     true
+    ╰────
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_requirement_failed.ers:33:25]
+ 32 │ 
+ 33 │ const ZERO: usize = 1 / 0;
+    ·                         ┬
+    ·                         ╰── this divisor is zero
+ 34 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_requirement_failed.ers:36:36]
+ 35 │ // A requirement of another type than `bool`.
+ 36 │ fn not_bool(comptime N: u32) where N {}
+    ·                                    ┬
+    ·                                    ╰── expected `bool`, found `u32`
+ 37 │ 
+    ╰────
+
+  in `not_bool`, called at typeck_requirement_failed.ers:72:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_requirement_failed.ers:45:41]
+ 44 │ 
+ 45 │ fn divided(comptime N: usize) where 8 / N > 0 {}
+    ·                                         ┬
+    ·                                         ╰── this divisor is zero
+ 46 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `divided`, called at typeck_requirement_failed.ers:77:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_requirement_failed.ers:49:53]
+ 48 │ 
+ 49 │ fn length(comptime N: usize) where size_of([u8; 8 / N]) > 0 {}
+    ·                                                     ┬
+    ·                                                     ╰── this divisor is zero
+ 50 │ 
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `length`, called at typeck_requirement_failed.ers:79:5
+eval::assertion-failed
+
+  × assertion failed: no bytes
+    ╭─[typeck_requirement_failed.ers:53:41]
+ 52 │ 
+ 53 │ fn asserted(comptime N: usize) where ({ assert(N > 0, &b"no bytes"); true }) {}
+    ·                                      ───────────────────┬───────────────────┬
+    ·                                                         │                   ╰── assertion failed
+    ·                                                         ╰── while evaluating this requirement
+ 54 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+
+  in `asserted`, called at typeck_requirement_failed.ers:81:5
+ty::compile-error
+
+  × `rejects`: no such function
+    ╭─[typeck_requirement_failed.ers:55:37]
+ 54 │ 
+ 55 │ fn rejects(comptime N: usize) where compile_error(&b"no such function") {}
+    ·                                     ─────────────────┬─────────────────
+    ·                                                      ╰── rejected by `compile_error`
+ 56 │ 
+    ╰────
+
+  in `rejects`, called at typeck_requirement_failed.ers:82:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_requirement_failed.ers:63:54]
+ 62 │ // A call that fails to type check in a requirement.
+ 63 │ fn unknown_argument(comptime N: usize) where through(true) {}
+    ·                                                      ──┬─
+    ·                                                        ╰── expected `usize`, found `bool`
+ 64 │ 
+    ╰────
+
+  in `unknown_argument`, called at typeck_requirement_failed.ers:85:5
+ty::division-by-zero
+
+  × division by zero
+    ╭─[typeck_requirement_failed.ers:67:64]
+ 66 │ // a `comptime` argument fails, and nothing is said of the call's type.
+ 67 │ fn takes(comptime N: usize, a: [u8; N], b: u8) -> u8 where 8 / N > 0 {
+    ·                                                                ┬
+    ·                                                                ╰── this divisor is zero
+ 68 │     b
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)
+
+  in `takes`, called at typeck_requirement_failed.ers:86:22
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_requirement_failed.ers:86:34]
+ 85 │     unknown_argument(1);
+ 86 │     let wrong: u32 = takes(0, 7, true);
+    ·                                  ──┬─
+    ·                                    ╰── expected `u8`, found `bool`
+ 87 │ }
+    ╰────

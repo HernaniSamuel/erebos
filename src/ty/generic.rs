@@ -85,8 +85,9 @@ impl Checker<'_, '_> {
     /// each checked against the parameter's type with the earlier ones
     /// substituted; the others are checked against the instance's signature.
     /// The call is recorded as a call of the instance, whose result type is
-    /// returned. `{error}` when an argument or a parameter is wrong, which is
-    /// reported, and no instance is made. For a function written in a made
+    /// returned. `{error}` when an argument or a parameter is wrong, or a
+    /// requirement is not met or fails (ADR 0149), which is reported, and no
+    /// instance is made. For a function written in a made
     /// type, the first parameters are the type's, whose values `type_args`
     /// gives (`callee_type_args`): they are never written at the call, and
     /// `skip` counts the parameters after them.
@@ -162,7 +163,9 @@ impl Checker<'_, '_> {
                 None => failed = true,
             }
         }
-        let instance = if failed {
+        // Then the requirements, before the instance is found or made
+        // (ADR 0149).
+        let instance = if failed || !self.meets_requirements(expr.span, callee, &values) {
             None
         } else {
             self.q

@@ -1045,7 +1045,7 @@ panic fn on_panic() -> ! { loop {} }
         );
         // What a signature reports of a parameter's type, besides.
         let of_parameter: Vec<u32> = (written.iter())
-            .filter(|never| queries.reaches(never.span, ReportScope::Parameter(parameter)))
+            .filter(|never| queries.reaches(never.span, ReportScope::InSignature(parameter)))
             .map(|never| number(never.span))
             .collect();
         assert_eq!(of_parameter, [5]);
@@ -1180,6 +1180,100 @@ const B: usize = size_of(Never());
         assert_eq!(found, [too_many_signatures(5, "f", 5)]);
         // `f(0, 0)` to `f(3, 0)`, and not `f(0, 1)`.
         assert_eq!((queries.signatures.len(), queries.made), (5, 4));
+    }
+
+    /// A function with requirements makes a signature with all its
+    /// arguments for each distinct list of them, beside those of its
+    /// parameters, and has one verdict for each, whatever the number of calls.
+    /// Each counts to the limit; the one past it is not made, and its call is
+    /// not reported as one that does not meet a requirement (ADR 0146, 0149).
+    #[test]
+    fn the_limit_on_signatures_counts_those_that_check_requirements() {
+        let program = |lists: usize| {
+            let calls: String = (0..lists).map(|n| format!("g({n}); g({n}); ")).collect();
+            format!("fn g(comptime n: usize) where n < 100 {{}}\nfn calls() {{ {calls}}}")
+        };
+        // The signature of the parameter, and one for each list.
+        let (queries, found) = limited(&program(4), 5);
+        assert_eq!(found, []);
+        assert_eq!((queries.signatures.len(), queries.made), (5, 4));
+        assert_eq!(queries.verdicts.len(), 4);
+
+        let (queries, found) = limited(&program(5), 5);
+        assert_eq!(found, [too_many_signatures(5, "g", 5)]);
+        assert_eq!((queries.signatures.len(), queries.made), (5, 4));
+        assert_eq!(queries.verdicts.len(), 4);
+    }
+
+    /// A requirement is a part of a signature, which is never held, even
+    /// when the instance with its arguments is: the loop over instances
+    /// checks each requirement and what is written in one, once (ADR 0136,
+    /// 0142, 0149). `down(64)` is held for good.
+    #[test]
+    fn the_requirements_of_a_held_instance_are_not_held() {
+        let source: &'static str = Box::leak(
+            format!(
+                "fn down(comptime n: usize) where n <= 70, size_of([u8; n + 1]) > n {{
+    if comptime n < 70 {{ down(n + 1); }}
+}}
+fn start() {{ down(0); }}
+{ENTRY}"
+            )
+            .into_boxed_str(),
+        );
+        let hir = crate::driver::hir_of(source).expect("the program is well formed");
+        let mut queries = Queries::new(&hir, DEFAULT);
+        queries.check_all();
+        let found: Vec<&str> = (std::mem::take(&mut queries.diags).into_vec().iter())
+            .map(|diag| diag.code)
+            .collect();
+        assert_eq!(found, ["ty::instantiation-depth"]);
+        let (mut checked, mut of_held) = (Vec::new(), 0);
+        for index in 0..queries.fn_instances.len() {
+            let id = InstanceId(index as u32);
+            if !hir.is_part_of_requirement(hir.fn_(queries.instance_fn(id))) {
+                continue;
+            }
+            checked.push(queries.loop_checks.iter().filter(|&&c| c == id).count());
+            of_held += usize::from(
+                (queries.generic_instance(id)).is_some_and(|whole| queries.held[whole]),
+            );
+        }
+        // Two requirements and a length for each of `down(0)` to `down(64)`.
+        assert!(checked.len() >= 3 * 65, "{}", checked.len());
+        assert!(checked.iter().all(|&count| count == 1), "{checked:?}");
+        assert!(of_held >= 3, "{of_held}");
+    }
+
+    /// What a requirement writes is no part of what an instance reports of
+    /// the types written in its function: the signature that checks the
+    /// requirement reports it (ADR 0149).
+    #[test]
+    fn an_instance_reports_nothing_of_what_a_requirement_writes() {
+        let source = "fn f(comptime n: usize) where size_of([u8; n + 1]) > 0 {
+    let a: [u16; n + 2] = [0; n + 2];
+}
+fn calls() { f(1); }";
+        queried(source, false, |q| {
+            let hir = q.hir;
+            let (index, f) = (hir.fns().enumerate())
+                .find(|(_, (_, f))| f.name == "f")
+                .map(|(index, (_, f))| (FnId(index as u32), f))
+                .expect("the function is there");
+            let requirement = hir.fn_(f.requirements[0].body).span;
+            let reached: Vec<(bool, bool)> = (hir.array_types.iter())
+                .filter(|(span, _)| span.file == f.span.file && f.span.lo <= span.lo)
+                .filter(|(span, _)| span.hi <= f.span.hi)
+                .map(|&(span, _)| {
+                    (
+                        q.reaches(span, ReportScope::Within(index)),
+                        q.reaches(span, ReportScope::InSignature(requirement)),
+                    )
+                })
+                .collect();
+            // The array of the requirement, then that of the body.
+            assert_eq!(reached, [(false, true), (true, false)]);
+        });
     }
 
     /// A function of one `comptime` parameter has one signature, however many

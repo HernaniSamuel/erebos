@@ -56,6 +56,10 @@ pub struct Origin {
     /// Such as "the constant `TABLE`".
     pub what: String,
     pub span: Span,
+    /// The symbol of the node of a chain that a failure belongs to when the
+    /// function it stops in is no instance: the signature, for what a
+    /// requirement evaluates (ADR 0149).
+    pub found_in: Option<String>,
 }
 
 /// Runs `body`, which takes no parameters, and returns its value, or `None`
@@ -293,7 +297,7 @@ impl Interp<'_, '_> {
         // A failure in the body of an instance of a generic function is that
         // instance's, whoever called it (ADR 0126).
         let instance = (error.body.as_deref()).and_then(|name| self.q.generic_symbol_named(name));
-        if let Some(symbol) = instance {
+        if let Some(symbol) = instance.or_else(|| origin.found_in.clone()) {
             diag = diag.in_instance(symbol);
         }
         // Recursion calls from one place many times; one label is enough.

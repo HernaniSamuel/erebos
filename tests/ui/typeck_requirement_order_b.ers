@@ -1,0 +1,41 @@
+// emit: typeck
+// The items of `typeck_requirement_order_a.ers` with `second` before
+// `first`, so that the verdicts are asked for in the other order (ADR 0149).
+//
+//
+//
+//
+//
+#[linear]
+struct Token {
+    n: u32,
+}
+
+fn small(comptime N: usize) where N < 4 {}
+
+fn tokens(comptime N: usize) where size_of([Token; 2]) == 0 {}
+
+fn more_tokens(comptime N: usize) where size_of([Token; 2]) == 0 {}
+
+fn divides(comptime N: usize) where 8 / N > 0 {}
+
+fn second() {
+    more_tokens(1);
+    small(9);
+    small(8);
+    divides(0);
+}
+
+fn first() {
+    tokens(1);
+    small(9);
+    divides(0);
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

@@ -100,6 +100,9 @@ enum Item {
     PeripheralLayout(PeripheralTypeId),
     /// The bits of the fields of a bit-field struct (ADR 0059).
     BitLayout(BitStructId),
+    /// Whether a list of `comptime` arguments meets the requirements of its
+    /// function, asked in the signature with all of them (ADR 0149).
+    Requirements(SignatureId),
     /// The default of a field, by index, of a bit-field struct (ADR 0059).
     BitDefault(BitStructId, u32),
     /// A `comptime { ... }` item, which nothing asks for: what it needs is
@@ -147,6 +150,7 @@ fn describe(q: &Queries, f: &hir::Fn) -> String {
         Some(Comptime::Value) => "this value".to_owned(),
         Some(Comptime::Type) => "this type".to_owned(),
         Some(Comptime::Copy) => "the condition of `#[copy]`".to_owned(),
+        Some(Comptime::Requirement) => "this requirement".to_owned(),
         Some(Comptime::Discriminant(id, index)) => variant_name(q.enum_def(id), index),
         Some(Comptime::Bits(id, index)) => {
             let def = hir.bit_struct(id);
@@ -277,10 +281,11 @@ pub enum ReportScope {
     /// belongs to neither of the others: its instance reports it when it
     /// computes them.
     Members(hir::MadeTypeId),
-    /// What is written in the type of one `comptime` parameter of a generic
-    /// function, at this span, which its signature reports when it computes
-    /// the type (ADR 0136).
-    Parameter(Span),
+    /// What is written in a part of a generic function that a signature of
+    /// it computes, at this span: the type of one `comptime` parameter, which
+    /// is reported when it is computed (ADR 0136), or a requirement, reported
+    /// when it is checked (ADR 0149). It is in no instance.
+    InSignature(Span),
     /// What is written in the branch of an `if comptime` at this span,
     /// outside the branches inside it (ADR 0143). It is reported when the
     /// branch is taken: by the check of the body that holds the `if`, or, for
@@ -302,14 +307,29 @@ const MAX_NESTING: usize = 256;
 
 /// What computes the type of a `comptime` parameter of a generic function
 /// from the arguments of the `comptime` parameters before it (ADR 0136, "The
-/// signature as a level of a chain"): the function and those arguments. It
-/// is a node of the graph of calls besides the instances, and no instance:
+/// signature as a level of a chain"), or, with all the arguments, the
+/// requirements of the function (ADR 0149): the function and those arguments.
+/// It is a node of the graph of calls besides the instances, and no instance:
 /// it is never held, counted, compiled or dumped, so it is kept in a table
 /// of its own.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct Signature {
     fn_id: FnId,
     args: Vec<InstanceArg>,
+}
+
+/// What the requirements of a generic function say of a list of its
+/// `comptime` arguments (ADR 0149).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    /// Every requirement is `true`.
+    Met,
+    /// The requirement with this index is `false`, and those before it are
+    /// `true`: each call that asks reports it.
+    NotMet(usize),
+    /// A requirement failed, or could not be asked: what made it fail is
+    /// reported, and no call reports anything more.
+    Failed,
 }
 
 /// A [`Signature`], interned.
@@ -448,6 +468,10 @@ pub struct Queries<'h> {
     /// type that each signature computes, so that its parameter is not also
     /// `ty::comptime-parameter-type` (ADR 0136).
     signature_reported: Vec<bool>,
+    /// The verdict on the requirements of each signature with all the
+    /// `comptime` arguments that was asked for one, once it has it: while it
+    /// is evaluated, `Item::Requirements` is in progress (ADR 0149).
+    verdicts: HashMap<SignatureId, Verdict>,
     /// The limit on signatures (ADR 0146): `MAX_SIGNATURES`, which only a
     /// test lowers.
     max_signatures: usize,
@@ -636,6 +660,7 @@ impl<'h> Queries<'h> {
             signature_ids: HashMap::new(),
             signature_provisional: Vec::new(),
             signature_reported: Vec::new(),
+            verdicts: HashMap::new(),
             max_signatures: MAX_SIGNATURES,
             edges: Vec::new(),
             made: 0,

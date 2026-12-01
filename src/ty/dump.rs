@@ -159,7 +159,11 @@ pub fn dump(q: &mut Queries) -> String {
     for id in ids {
         dump_enum(q, &mut out, id);
     }
-    for (fn_id, f) in hir.fns().filter(|(_, f)| !hir.in_core(f.module)) {
+    // Nothing of a requirement is shown, as nothing of a signature is
+    // (ADR 0149).
+    for (fn_id, f) in
+        (hir.fns()).filter(|(_, f)| !hir.in_core(f.module) && !hir.is_part_of_requirement(f))
+    {
         // A generic function is checked in its instances, which follow it,
         // sorted by symbol (ADR 0126). A body written in a branch of an `if
         // comptime` that is not taken was not checked (ADR 0143).

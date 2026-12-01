@@ -1,0 +1,154 @@
+// emit: typeck
+// Calls that meet their requirements (ADR 0149): a call, a method call, a call
+// through a type value, a call in a type position and in the type of a
+// parameter of another generic function, and of a generic compile-time
+// function, type function and `unsafe fn`. A requirement may name `Self`, a
+// `comptime` parameter of a computed type and those of the maker of a made
+// type, hold a length, a type and a `comptime` expression computed from them,
+// take a branch at compile time, and have a block of its own. A call in a
+// branch not taken is not checked, so neither are its requirements. The dump
+// shows nothing of the requirements, as of a signature: no body of one, nor of
+// what is written in one, while the instances they call are shown.
+struct Point {
+    x: u32,
+}
+
+struct Uart {
+    count: u8,
+}
+
+impl Uart {
+    fn read(&mut self, at: u8) -> u8 {
+        self.count += 1;
+        at
+    }
+
+    fn fits(&self, comptime N: usize) -> usize
+        where N <= size_of(Self) + 4
+    {
+        N
+    }
+}
+
+comptime fn is_bus(comptime B: type) -> bool {
+    has_field(B, count) && field_type(B, count) == u8
+}
+
+comptime fn small(n: usize) -> bool {
+    n < 16
+}
+
+fn read_word(comptime B: type, bus: &mut B, at: u8) -> u8
+    where is_bus(B)
+{
+    bus.read(at)
+}
+
+fn Byte(comptime T: type) -> type {
+    T
+}
+
+fn typed(comptime T: type, comptime x: Byte(T)) -> T
+    where x > 0, size_of(Byte(T)) == size_of(T)
+{
+    x
+}
+
+fn nested(comptime N: usize) -> u8
+    where
+        size_of([u8; N * 2]) == N * 2,
+        comptime small(N),
+        if comptime N > 1 { small(N - 1) } else { false },
+        ({
+            let twice: usize = N + N;
+            twice > N
+        }),
+{
+    1
+}
+
+unsafe fn trusted() -> bool {
+    true
+}
+
+unsafe fn danger(comptime N: usize) -> u8
+    where unsafe { trusted() }, N > 0
+{
+    2
+}
+
+comptime fn doubled(comptime N: usize) -> usize
+    where N < 100
+{
+    N * 2
+}
+
+fn Bytes(comptime N: usize) -> type
+    where N > 0
+{
+    [u8; N]
+}
+
+fn Ring(comptime T: type, comptime N: usize) -> type
+    where is_copy(T), N > 0
+{
+    struct {
+        slots: [T; N],
+
+        pub fn first(&self) -> T where is_integer(T) {
+            self.slots[0]
+        }
+
+        pub fn at(&self, comptime I: usize) -> T where I < N, size_of(Self) > I {
+            self.slots[I]
+        }
+
+        pub fn len() -> usize where N > 1 {
+            N
+        }
+    }
+}
+
+// A maker without parameters, whose function takes a requirement.
+fn Plain() -> type {
+    struct {
+        pub n: u32,
+
+        pub fn get(&self) -> u32 where size_of(Self) == 4 {
+            self.n
+        }
+    }
+}
+
+fn lengths(comptime N: usize, r: &Ring(u8, N)) -> u8 {
+    r.first()
+}
+
+const Four: type = Ring(u8, 4);
+const Held: type = Plain();
+const Eight: usize = doubled(4);
+
+fn calls(uart: &mut Uart, four: &Four, held: &Held, bytes: &Bytes(Eight)) {
+    read_word(Uart, uart, 0);
+    uart.fits(5);
+    typed(u16, 3);
+    nested(2);
+    unsafe { danger(1) };
+    four.first();
+    four.at(2);
+    Four::len();
+    held.get();
+    lengths(4, four);
+    if comptime false {
+        nested(0);
+        read_word(Point, uart, 0);
+    }
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

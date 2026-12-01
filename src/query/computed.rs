@@ -178,7 +178,11 @@ impl<'h> Queries<'h> {
             return hir::Ty::Error;
         }
         let value = self.mir_instance(key).and_then(|body| {
-            let origin = Origin { what, span };
+            let origin = Origin {
+                what,
+                span,
+                found_in: self.requirement_symbol(key),
+            };
             eval::evaluate(self, body, origin)
         });
         self.finish(Item::Value(key));

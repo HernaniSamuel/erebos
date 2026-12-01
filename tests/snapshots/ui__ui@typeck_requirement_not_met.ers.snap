@@ -1,0 +1,262 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_requirement_not_met.ers
+---
+--- errors ---
+ty::requirement-not-met
+
+  × the call `Ring(u8, 0)` does not meet the requirement `N > 0`
+    ╭─[typeck_requirement_not_met.ers:58:21]
+ 57 │ 
+ 58 │ const Empty: type = Ring(u8, 0);
+    ·                     ─────┬─────
+    ·                          ╰── requirement not met
+ 59 │ const Points: type = Ring(Point, 4);
+    ╰────
+
+  required at typeck_requirement_not_met.ers:43:11
+ty::requirement-not-met
+
+  × the call `read_word(Point)` does not meet the requirement `is_bus(B)`
+    ╭─[typeck_requirement_not_met.ers:67:5]
+ 66 │     read_word(Uart, uart, 0);
+ 67 │     read_word(Point, point, 0);
+    ·     ─────────────┬────────────
+    ·                  ╰── requirement not met
+ 68 │     let wrong: u32 = read_word(Point, 1, true);
+    ╰────
+
+  required at typeck_requirement_not_met.ers:37:11
+ty::requirement-not-met
+
+  × the call `read_word(Point)` does not meet the requirement `is_bus(B)`
+    ╭─[typeck_requirement_not_met.ers:68:22]
+ 67 │     read_word(Point, point, 0);
+ 68 │     let wrong: u32 = read_word(Point, 1, true);
+    ·                      ────────────┬────────────
+    ·                                  ╰── requirement not met
+ 69 │     port.pick(1);
+    ╰────
+
+  required at typeck_requirement_not_met.ers:37:11
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_requirement_not_met.ers:68:42]
+ 67 │     read_word(Point, point, 0);
+ 68 │     let wrong: u32 = read_word(Point, 1, true);
+    ·                                          ──┬─
+    ·                                            ╰── expected `u8`, found `bool`
+ 69 │     port.pick(1);
+    ╰────
+ty::requirement-not-met
+
+  × the call `Port::pick(1)` does not meet the requirement `N > 1`
+    ╭─[typeck_requirement_not_met.ers:69:5]
+ 68 │     let wrong: u32 = read_word(Point, 1, true);
+ 69 │     port.pick(1);
+    ·     ──────┬─────
+    ·           ╰── requirement not met
+ 70 │     // A function of a made type without `comptime` parameters of its own
+    ╰────
+
+  required at typeck_requirement_not_met.ers:27:54
+ty::requirement-not-met
+
+  × the call `Ring(Point, 4)::sum` does not meet the requirement `is_integer(T)`
+    ╭─[typeck_requirement_not_met.ers:72:5]
+ 71 │     // exists for some instances of the type only.
+ 72 │     points.sum();
+    ·     ──────┬─────
+    ·           ╰── requirement not met
+ 73 │     // Through a type value.
+    ╰────
+
+  required at typeck_requirement_not_met.ers:48:38
+ty::requirement-not-met
+
+  × the call `Ring(Point, 4)::len` does not meet the requirement `N > 100`
+    ╭─[typeck_requirement_not_met.ers:74:5]
+ 73 │     // Through a type value.
+ 74 │     Points::len();
+    ·     ──────┬──────
+    ·           ╰── requirement not met
+ 75 │ }
+    ╰────
+
+  required at typeck_requirement_not_met.ers:52:37
+ty::requirement-not-met
+
+  × the call `Ring(u8, 0)` does not meet the requirement `N > 0`
+    ╭─[typeck_requirement_not_met.ers:79:12]
+ 78 │ fn typed() {
+ 79 │     let r: Ring(u8, 0) = 5;
+    ·            ─────┬─────
+    ·                 ╰── requirement not met
+ 80 │ }
+    ╰────
+
+  required at typeck_requirement_not_met.ers:43:11
+ty::requirement-not-met
+
+  × the call `Ring(u8, 0)` does not meet the requirement `N > 0`
+    ╭─[typeck_requirement_not_met.ers:84:35]
+ 83 │ // `lengths`.
+ 84 │ fn lengths(comptime N: usize, r: &Ring(u8, N)) -> usize {
+    ·                                   ─────┬─────
+    ·                                        ╰── requirement not met
+ 85 │     N
+    ╰────
+
+  required at typeck_requirement_not_met.ers:43:11
+  in `lengths(0)`, called at typeck_requirement_not_met.ers:89:5
+ty::requirement-not-met
+
+  × the call `two(0)` does not meet the requirement `N > 1`
+     ╭─[typeck_requirement_not_met.ers:99:5]
+  98 │ fn calls_two() {
+  99 │     two(0);
+     ·     ───┬──
+     ·        ╰── requirement not met
+ 100 │     guarded(0);
+     ╰────
+
+  required at typeck_requirement_not_met.ers:94:33
+ty::requirement-not-met
+
+  × the call `guarded(0)` does not meet the requirement `N > 0`
+     ╭─[typeck_requirement_not_met.ers:100:5]
+  99 │     two(0);
+ 100 │     guarded(0);
+     ·     ─────┬────
+     ·          ╰── requirement not met
+ 101 │ }
+     ╰────
+
+  required at typeck_requirement_not_met.ers:96:37
+ty::requirement-not-met
+
+  × the call `at_most(9)` does not meet the requirement `N < 4`
+     ╭─[typeck_requirement_not_met.ers:109:5]
+ 108 │ fn same(comptime M: usize) {
+ 109 │     at_most(9);
+     ·     ─────┬────
+     ·          ╰── requirement not met
+ 110 │ }
+     ╰────
+
+  required at typeck_requirement_not_met.ers:106:37
+  in `same(1)`, called at typeck_requirement_not_met.ers:117:5
+ty::requirement-not-met
+
+  × the call `at_most(7)` does not meet the requirement `N < 4`
+     ╭─[typeck_requirement_not_met.ers:113:5]
+ 112 │ fn differ(comptime M: usize) {
+ 113 │     at_most(M);
+     ·     ─────┬────
+     ·          ╰── requirement not met
+ 114 │ }
+     ╰────
+
+  required at typeck_requirement_not_met.ers:106:37
+  in `differ(7)`, called at typeck_requirement_not_met.ers:119:5
+ty::requirement-not-met
+
+  × the call `at_most(8)` does not meet the requirement `N < 4`
+     ╭─[typeck_requirement_not_met.ers:113:5]
+ 112 │ fn differ(comptime M: usize) {
+ 113 │     at_most(M);
+     ·     ─────┬────
+     ·          ╰── requirement not met
+ 114 │ }
+     ╰────
+
+  required at typeck_requirement_not_met.ers:106:37
+  in `differ(8)`, called at typeck_requirement_not_met.ers:120:5
+ty::requirement-not-met
+
+  × the call `spaced(1)` does not meet the requirement `N > 9 && len(&b"a   b") == 5`
+     ╭─[typeck_requirement_not_met.ers:134:5]
+ 133 │ fn calls_spaced() {
+ 134 │     spaced(1);
+     ·     ────┬────
+     ·         ╰── requirement not met
+ 135 │     adjacent(2);
+     ╰────
+
+  required at typeck_requirement_not_met.ers:126:11
+ty::requirement-not-met
+
+  × the call `adjacent(2)` does not meet the requirement `N >(9)`
+     ╭─[typeck_requirement_not_met.ers:135:5]
+ 134 │     spaced(1);
+ 135 │     adjacent(2);
+     ·     ─────┬─────
+     ·          ╰── requirement not met
+ 136 │ }
+     ╰────
+
+  required at typeck_requirement_not_met.ers:131:38
+ty::requirement-not-met
+
+  × the call `doubled(200)` does not meet the requirement `N < 100`
+     ╭─[typeck_requirement_not_met.ers:149:20]
+ 148 │ 
+ 149 │ const Far: usize = doubled(200);
+     ·                    ──────┬─────
+     ·                          ╰── requirement not met
+ 150 │ 
+     ╰────
+
+  required at typeck_requirement_not_met.ers:139:55
+ty::requirement-not-met
+
+  × the call `Word(u8)` does not meet the requirement `size_of(T) == 4`
+     ╭─[typeck_requirement_not_met.ers:151:20]
+ 150 │ 
+ 151 │ fn calls_kinds(w: &Word(u8)) {
+     ·                    ────┬───
+     ·                        ╰── requirement not met
+ 152 │     unsafe { danger(0) };
+     ╰────
+
+  required at typeck_requirement_not_met.ers:143:41
+ty::requirement-not-met
+
+  × the call `danger(0)` does not meet the requirement `N > 0`
+     ╭─[typeck_requirement_not_met.ers:152:14]
+ 151 │ fn calls_kinds(w: &Word(u8)) {
+ 152 │     unsafe { danger(0) };
+     ·              ────┬────
+     ·                  ╰── requirement not met
+ 153 │ }
+     ╰────
+
+  required at typeck_requirement_not_met.ers:147:43
+ty::comptime-parameter-type
+
+  × a `comptime` parameter cannot have type `Unit`
+     ╭─[typeck_requirement_not_met.ers:158:37]
+ 157 │ // any requirement is asked (ADR 0126, 0136).
+ 158 │ fn value(comptime T: type, comptime x: T) where is_integer(T) {}
+     ·                                     ┬
+     ·                                     ╰── a `comptime` parameter of type `Unit`
+ 159 │ 
+     ╰────
+  help: a `comptime` parameter is a `type`, an integer, a `bool` or an enum without payloads,
+        whose values the compiler compares directly (ADR 0124, 0126)
+
+  in `value`, called at typeck_requirement_not_met.ers:168:5
+ty::requirement-not-met
+
+  × the call `Window(2)::nth(2)` does not meet the requirement `I < N`
+     ╭─[typeck_requirement_not_met.ers:185:5]
+ 184 │     Narrow::nth(1);
+ 185 │     Narrow::nth(2);
+     ·     ───────┬──────
+     ·            ╰── requirement not met
+ 186 │ }
+     ╰────
+
+  required at typeck_requirement_not_met.ers:175:54

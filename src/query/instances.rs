@@ -2,15 +2,15 @@
 //! (ADR 0136), the context each is checked and built in, their symbols and
 //! names, what is written in which, and the calls that make them.
 
-use crate::hir::{self, FnId};
+use crate::hir::{self, ArrayLen, FnId};
 use crate::mir::BodyId;
 use crate::span::Span;
 use crate::ty::{self, Tables};
 
 use super::needs::Need;
 use super::{
-    Edge, Instance, InstanceArg, InstanceId, MAX_INSTANCE_DEPTH, MAX_INSTANCES, Node, Queries,
-    ReportScope, Signature, SignatureId, State, contains,
+    Edge, Instance, InstanceArg, InstanceId, Item, MAX_INSTANCE_DEPTH, MAX_INSTANCES, Node,
+    Queries, ReportScope, Signature, SignatureId, State, Verdict, contains,
 };
 
 impl Queries<'_> {
@@ -139,10 +139,10 @@ impl Queries<'_> {
             return false;
         }
         let branch = self.comptime_branch_at(span);
-        // A type written in a parameter's type belongs to that parameter
-        // alone, but for what is written in a branch inside it.
-        if let ReportScope::Parameter(ty) = reach {
-            return contains(ty, span) && !branch.is_some_and(|branch| contains(ty, branch));
+        // A type written in a parameter's type or in a requirement belongs to
+        // it alone, but for what is written in a branch inside it.
+        if let ReportScope::InSignature(part) = reach {
+            return contains(part, span) && !branch.is_some_and(|branch| contains(part, branch));
         }
         // What is written in a branch is the branch's alone (ADR 0143). A
         // function or a made type that holds `span` holds the branch too
@@ -159,11 +159,24 @@ impl Queries<'_> {
         let members = self.made_members_at(span);
         match reach {
             ReportScope::Outside => inside.is_none() && members.is_none(),
-            ReportScope::Within(generic) => inside == Some(generic) && members.is_none(),
+            // But for its requirements, which no instance checks (ADR 0149).
+            ReportScope::Within(generic) => {
+                inside == Some(generic)
+                    && members.is_none()
+                    && !self.is_in_requirement(generic, span)
+            }
             ReportScope::Members(made) => members == Some(made),
-            ReportScope::Parameter(ty) => contains(ty, span),
+            ReportScope::InSignature(part) => contains(part, span),
             ReportScope::Branch(_) => false,
         }
+    }
+
+    /// Whether `span` is written in a requirement of the generic function
+    /// `generic` (ADR 0149): what is there is reported by the signature that
+    /// checks the requirement, if it does.
+    pub fn is_in_requirement(&self, generic: FnId, span: Span) -> bool {
+        (self.hir.fn_(generic).requirements.iter())
+            .any(|requirement| contains(self.hir.fn_(requirement.body).span, span))
     }
 
     /// The generic function that `span` is written in, if any: the
@@ -175,6 +188,11 @@ impl Queries<'_> {
             .filter(|(within, _)| contains(*within, span))
             .min_by_key(|(within, _)| within.hi - within.lo)
             .map(|&(_, id)| id)
+    }
+
+    /// Whether `span` is written in a requirement of any generic function.
+    pub fn is_written_in_requirement(&self, span: Span) -> bool {
+        (self.generic_holding(span)).is_some_and(|generic| self.is_in_requirement(generic, span))
     }
 
     /// Whether `span` is written in code that no instance has, in a branch of
@@ -295,7 +313,7 @@ impl Queries<'_> {
     /// `instance_name` of `f` with the arguments `args`. A function of a made
     /// type is shown as its type, `::` and its name, with its own arguments
     /// after it: `ring::Ring(u8, 64)::get(3)` (ADR 0130).
-    fn name_of(&self, f: FnId, args: &[InstanceArg]) -> String {
+    pub fn name_of(&self, f: FnId, args: &[InstanceArg]) -> String {
         let function = self.hir.fn_(f);
         let spelled = |args: &[InstanceArg]| -> String {
             let args: Vec<String> = args.iter().map(|arg| self.spell_arg(arg)).collect();
@@ -393,9 +411,9 @@ impl Queries<'_> {
     /// the arguments before that parameter, as many as it is marked with, and
     /// is keyed by those: the context has them first, whether it is that of a
     /// call being checked, of an instance or of a function written in a made
-    /// type (ADR 0136). Any other body has the context's arguments, which
-    /// are all of its function's, or the first ones while a call is being
-    /// checked.
+    /// type (ADR 0136). A requirement is marked with all of them (ADR 0149).
+    /// Any other body has the context's arguments, which are all of its
+    /// function's, or the first ones while a call is being checked.
     fn body_args(&self, f: FnId) -> Option<Option<Vec<InstanceArg>>> {
         let function = self.hir.fn_(f);
         let Some(generic) = function.generic_of else {
@@ -437,9 +455,9 @@ impl Queries<'_> {
 
     /// The node of the graph of calls whose code instance `id` is, or is part
     /// of: the instance of a generic function, or the signature that a body
-    /// computing the type of a `comptime` parameter belongs to (ADR 0136);
-    /// `None` for the code of a non-generic item, and for a signature that
-    /// no call made, which nothing asks for.
+    /// computing the type of a `comptime` parameter or a requirement belongs
+    /// to (ADR 0136, 0149); `None` for the code of a non-generic item, and for
+    /// a signature that no call made, which nothing asks for.
     pub(super) fn chain_node(&self, id: InstanceId) -> Option<Node> {
         let instance = self.instance_def(id);
         let function = self.hir.fn_(instance.fn_id);
@@ -474,14 +492,23 @@ impl Queries<'_> {
 
     /// How the note of a level of a chain names the node: an instance as it
     /// is shown, a signature as its function, without arguments (ADR 0136).
+    /// A function of a made type is shown with the type's arguments in its
+    /// signature with all the arguments, which holds them (ADR 0149).
     pub(super) fn node_name(&self, node: Node) -> String {
         match node {
             Node::Instance(id) => self.instance_name(id),
-            Node::Signature(id) => self
-                .hir
-                .fn_(self.signatures[id.0 as usize].fn_id)
-                .path
-                .clone(),
+            Node::Signature(id) => {
+                let signature = &self.signatures[id.0 as usize];
+                let function = self.hir.fn_(signature.fn_id);
+                if function.made_type().is_some()
+                    && signature.args.len() == function.comptime_params.len()
+                {
+                    let type_args = &signature.args[..self.hir.made_prefix(function)];
+                    self.name_of(signature.fn_id, type_args)
+                } else {
+                    function.path.clone()
+                }
+            }
         }
     }
 
@@ -634,6 +661,74 @@ impl Queries<'_> {
         });
         self.annotate_node(before, Node::Signature(id), callee);
         Some((result, self.signature_reported[id.0 as usize]))
+    }
+
+    /// Whether the `comptime` arguments `args`, all those of `callee`, meet
+    /// its requirements, for a call at `at` in the code of instance `caller`
+    /// (ADR 0149). The requirements are evaluated in the signature of
+    /// `callee` with `args`, which the call is an edge to, the first time
+    /// that a call asks; every later call gets the verdict kept. `Failed` too
+    /// if the signature is new and a limit, which is reported, keeps it from
+    /// being made.
+    pub fn requirements(
+        &mut self,
+        caller: InstanceId,
+        callee: FnId,
+        args: Vec<InstanceArg>,
+        at: Span,
+    ) -> Verdict {
+        let signature = Signature {
+            fn_id: callee,
+            args: args.clone(),
+        };
+        self.in_signature(caller, callee, args, None, at, |q| {
+            let id = q.signature_ids[&signature];
+            q.verdict(id, &signature)
+        })
+        .map_or(Verdict::Failed, |(verdict, _)| verdict)
+    }
+
+    /// `requirements` for the signature `id`, in its context. The
+    /// requirements are evaluated in order, up to the first that is `false`
+    /// or fails, and each is an evaluation of its own. One whose evaluation
+    /// needs the verdict it is part of is `ty::cycle` (ADR 0149).
+    fn verdict(&mut self, id: SignatureId, signature: &Signature) -> Verdict {
+        self.needs.need(Need::Item(Item::Requirements(id)));
+        if let Some(&verdict) = self.verdicts.get(&id) {
+            return verdict;
+        }
+        let function = self.hir.fn_(signature.fn_id);
+        let what = format!(
+            "the verdict on the requirements of `{}`",
+            self.name_of(signature.fn_id, &signature.args)
+        );
+        if !self.start(Item::Requirements(id), function.name_span, what) {
+            return Verdict::Failed;
+        }
+        let mut verdict = Verdict::Met;
+        for (index, requirement) in function.requirements.iter().enumerate() {
+            // A `bool`, of one byte.
+            verdict = match self.comptime_int(ArrayLen::Comptime(requirement.body), 1) {
+                Some(0) => Verdict::NotMet(index),
+                Some(_) => continue,
+                None => Verdict::Failed,
+            };
+            break;
+        }
+        self.finish(Item::Requirements(id));
+        self.verdicts.insert(id, verdict);
+        verdict
+    }
+
+    /// The symbol of the signature that instance `id` is part of, if it is a
+    /// requirement or a body written in one: what a failure of the evaluator
+    /// outside every instance is found in, while it evaluates `id` or a
+    /// `comptime` expression in it (ADR 0149).
+    pub(super) fn requirement_symbol(&self, id: InstanceId) -> Option<String> {
+        let function = self.hir.fn_(self.instance_fn(id));
+        (self.hir.is_part_of_requirement(function))
+            .then(|| self.generic_symbol(id))
+            .flatten()
     }
 
     /// The generic function that instance `id` is of, or is part of.

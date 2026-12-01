@@ -1,0 +1,194 @@
+// emit: typeck
+// A call whose arguments make a requirement `false` is
+// `ty::requirement-not-met` at the call, with the instance it would name, the
+// requirement as written and a note with its place (ADR 0149). No instance is
+// made, so the body is not checked: `read_word` calls a method that `Point`
+// does not have, and says nothing of it.
+struct Point {
+    x: u32,
+}
+
+struct Uart {
+    count: u8,
+}
+
+impl Uart {
+    fn read(&mut self, at: u8) -> u8 {
+        self.count += 1;
+        at
+    }
+}
+
+struct Port {
+    n: u32,
+}
+
+impl Port {
+    fn pick(&self, comptime N: usize) -> usize where N > 1 {
+        N
+    }
+}
+
+comptime fn is_bus(comptime B: type) -> bool {
+    has_field(B, count)
+}
+
+fn read_word(comptime B: type, bus: &mut B, at: u8) -> u8
+    where is_bus(B)
+{
+    bus.read(at)
+}
+
+fn Ring(comptime T: type, comptime N: usize) -> type
+    where N > 0
+{
+    struct {
+        slots: [T; N],
+
+        pub fn sum(&self) -> T where is_integer(T) {
+            self.slots[0]
+        }
+
+        pub fn len() -> usize where N > 100 {
+            N
+        }
+    }
+}
+
+const Empty: type = Ring(u8, 0);
+const Points: type = Ring(Point, 4);
+
+// A call, one more of the same instance at another place, and a method call: a
+// report for each. The run-time arguments of a rejected call are checked
+// against a parameter's type that needs no computing (`at`), and not against
+// one that does (`bus`), and the call has no type to report anything with.
+fn calls(uart: &mut Uart, point: &mut Point, port: &Port, points: &Points) {
+    read_word(Uart, uart, 0);
+    read_word(Point, point, 0);
+    let wrong: u32 = read_word(Point, 1, true);
+    port.pick(1);
+    // A function of a made type without `comptime` parameters of its own
+    // exists for some instances of the type only.
+    points.sum();
+    // Through a type value.
+    Points::len();
+}
+
+// In a type position.
+fn typed() {
+    let r: Ring(u8, 0) = 5;
+}
+
+// In the type of a parameter of another generic function, in the instance of
+// `lengths`.
+fn lengths(comptime N: usize, r: &Ring(u8, N)) -> usize {
+    N
+}
+
+fn calls_lengths() {
+    lengths(0, 7);
+}
+
+// The first of two false requirements is reported alone, and one after a false
+// one is not evaluated: dividing by `N` would fail.
+fn two(comptime N: usize) where N > 1, N > 2 {}
+
+fn guarded(comptime N: usize) where N > 0, 8 / N > 0 {}
+
+fn calls_two() {
+    two(0);
+    guarded(0);
+}
+
+// One call that two instances check with the same arguments is reported once,
+// with the chain that comes first; one that they check with different
+// arguments, once for each.
+fn at_most(comptime N: usize) where N < 4 {}
+
+fn same(comptime M: usize) {
+    at_most(9);
+}
+
+fn differ(comptime M: usize) {
+    at_most(M);
+}
+
+fn calls_instances() {
+    same(1);
+    same(2);
+    differ(7);
+    differ(8);
+}
+
+// The requirement is quoted without its comments, each run of white space one
+// space; what a literal holds is as written.
+fn spaced(comptime N: usize)
+    where N   /* a /* nested */ comment */ >
+        // and one to the end of the line
+        9	&&   len(&b"a   b") == 5
+{}
+
+fn adjacent(comptime N: usize) where N/* nothing but a comment */>(9) {}
+
+fn calls_spaced() {
+    spaced(1);
+    adjacent(2);
+}
+
+// A generic compile-time function, type function and `unsafe fn`.
+comptime fn doubled(comptime N: usize) -> usize where N < 100 {
+    N * 2
+}
+
+fn Word(comptime T: type) -> type where size_of(T) == 4 {
+    T
+}
+
+unsafe fn danger(comptime N: usize) where N > 0 {}
+
+const Far: usize = doubled(200);
+
+fn calls_kinds(w: &Word(u8)) {
+    unsafe { danger(0) };
+}
+
+// A requirement guards the instance, not the arguments: the type of `x` is
+// computed and `Point` found to be no type of a `comptime` parameter before
+// any requirement is asked (ADR 0126, 0136).
+fn value(comptime T: type, comptime x: T) where is_integer(T) {}
+
+#[copy]
+struct Unit {
+    n: u8,
+}
+
+const ONE: Unit = Unit { n: 1 };
+
+fn calls_value() {
+    value(Unit, ONE);
+}
+
+// A requirement of a function with `comptime` parameters of its own in a made
+// type names its own and the type's.
+fn Window(comptime N: usize) -> type {
+    struct {
+        pub fn nth(comptime I: usize) -> usize where I < N {
+            I
+        }
+    }
+}
+
+const Narrow: type = Window(2);
+
+fn calls_window() {
+    Narrow::nth(1);
+    Narrow::nth(2);
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

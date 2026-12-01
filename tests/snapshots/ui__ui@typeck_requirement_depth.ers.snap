@@ -1,0 +1,84 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_requirement_depth.ers
+---
+--- errors ---
+ty::instantiation-depth
+
+  × `holds(62)` is more than 64 instances deep
+    ╭─[typeck_requirement_depth.ers:13:35]
+ 12 │ 
+ 13 │ fn check(comptime N: usize) where holds(N) {}
+    ·                                   ────┬───
+    ·                                       ╰── this call makes `holds(62)`
+ 14 │ 
+    ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `check`, called at typeck_requirement_depth.ers:19:9
+  in `down(62, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(61, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(60, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(59, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(58, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(57, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(56, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(55, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(54, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(53, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(52, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(51, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(50, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(49, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(48, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(47, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(46, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(45, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(44, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(43, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(42, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(41, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(40, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(39, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(38, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(37, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(36, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(35, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(34, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(33, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(32, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(31, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(30, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(29, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(28, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(27, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(26, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(25, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(24, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(23, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(22, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(21, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(20, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(19, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(18, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(17, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(16, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(15, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(14, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(13, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(12, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(11, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(10, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(9, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(8, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(7, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(6, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(5, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(4, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(3, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(2, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(1, 62)`, called at typeck_requirement_depth.ers:17:9
+  in `down(0, 62)`, called at typeck_requirement_depth.ers:25:5

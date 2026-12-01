@@ -1,0 +1,89 @@
+// emit: typeck
+// The rules on where a type may be written are part of the check of a
+// requirement (ADR 0136, 0149): they are reported by the signature that
+// checks it, with its chain, for a type written out and one computed alike,
+// and each fails the requirement. No instance makes these reports, and a
+// requirement after a false one is not checked, so nothing is said of what it
+// writes.
+#[linear]
+struct Token {
+    n: u32,
+}
+
+peripheral Dev {
+    read write data: u32 at 0,
+}
+
+fn Slice() -> type {
+    [u8]
+}
+
+fn Kind() -> type {
+    type
+}
+
+// Reported where it is first written, outside every generic function. It
+// fails the requirements that write the type again all the same.
+const EARLY: usize = size_of([Token; 2]);
+
+fn written_in_memory(comptime N: usize) where size_of([type; 1]) == 0 {}
+
+fn computed_in_memory(comptime N: usize) where size_of([Kind(); 1]) == 0 {}
+
+fn written_unsized(comptime N: usize) where size_of([u8]) == 0 {}
+
+fn computed_unsized(comptime N: usize) where size_of(Slice()) == 0 {}
+
+fn never(comptime N: usize) where size_of([!; 2]) == 0 {}
+
+fn reference(comptime N: usize) where size_of([&u8; 2]) == 0 {}
+
+fn by_value(comptime N: usize) where size_of([Dev; 2]) == 0 {}
+
+fn volatile_peripheral(comptime N: usize) where size_of(*mut volatile Dev) == 0 {}
+
+fn linear_again(comptime N: usize) where size_of([Token; 2]) == 0 {}
+
+// Once for each list of arguments: the two lists have one report each of the
+// same mistake, which are one, with the chain that comes first.
+fn each_list(comptime T: type) where size_of([type; 1]) == size_of(T) {}
+
+fn after_false(comptime N: usize)
+    where N == 0, size_of([type; 1]) == 0, size_of(Slice()) == 0
+{}
+
+// In a branch at compile time, which reports what the requirement takes: the
+// one not taken says nothing.
+fn taken(comptime N: usize)
+    where if comptime N > 0 { size_of([u16]) == 0 } else { size_of([type; 1]) == 0 }
+{}
+
+fn not_taken(comptime N: usize)
+    where if comptime N > 0 { true } else { size_of([type; 1]) == 0 }
+{}
+
+fn calls() {
+    written_in_memory(1);
+    written_in_memory(1);
+    computed_in_memory(1);
+    written_unsized(1);
+    computed_unsized(1);
+    never(1);
+    reference(1);
+    by_value(1);
+    volatile_peripheral(1);
+    linear_again(1);
+    each_list(u8);
+    each_list(u16);
+    after_false(1);
+    taken(1);
+    not_taken(1);
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

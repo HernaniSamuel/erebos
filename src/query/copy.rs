@@ -144,6 +144,7 @@ impl Queries<'_> {
         let origin = Origin {
             what: "the condition of `#[copy]`".to_owned(),
             span,
+            found_in: None,
         };
         let value = self.with_args(args, |q| {
             let key = q.body_key(body)?;

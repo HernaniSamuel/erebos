@@ -52,35 +52,38 @@ File {
                     WhereClause {
                         keyword: 422..427,
                         requirements: [
-                            Expr {
-                                kind: Call(
-                                    Path {
-                                        segments: [
-                                            Ident {
-                                                name: "is_bus",
-                                                span: 428..434,
+                            Requirement {
+                                condition: Expr {
+                                    kind: Call(
+                                        Path {
+                                            segments: [
+                                                Ident {
+                                                    name: "is_bus",
+                                                    span: 428..434,
+                                                },
+                                            ],
+                                            span: 428..434,
+                                        },
+                                        [
+                                            Expr {
+                                                kind: Name(
+                                                    Path {
+                                                        segments: [
+                                                            Ident {
+                                                                name: "B",
+                                                                span: 435..436,
+                                                            },
+                                                        ],
+                                                        span: 435..436,
+                                                    },
+                                                ),
+                                                span: 435..436,
                                             },
                                         ],
-                                        span: 428..434,
-                                    },
-                                    [
-                                        Expr {
-                                            kind: Name(
-                                                Path {
-                                                    segments: [
-                                                        Ident {
-                                                            name: "B",
-                                                            span: 435..436,
-                                                        },
-                                                    ],
-                                                    span: 435..436,
-                                                },
-                                            ),
-                                            span: 435..436,
-                                        },
-                                    ],
-                                ),
-                                span: 428..437,
+                                    ),
+                                    span: 428..437,
+                                },
+                                text: "is_bus(B)",
                             },
                         ],
                     },
@@ -161,64 +164,70 @@ File {
                     WhereClause {
                         keyword: 497..502,
                         requirements: [
-                            Expr {
-                                kind: Call(
-                                    Path {
-                                        segments: [
-                                            Ident {
-                                                name: "is_copy",
-                                                span: 503..510,
+                            Requirement {
+                                condition: Expr {
+                                    kind: Call(
+                                        Path {
+                                            segments: [
+                                                Ident {
+                                                    name: "is_copy",
+                                                    span: 503..510,
+                                                },
+                                            ],
+                                            span: 503..510,
+                                        },
+                                        [
+                                            Expr {
+                                                kind: Name(
+                                                    Path {
+                                                        segments: [
+                                                            Ident {
+                                                                name: "T",
+                                                                span: 511..512,
+                                                            },
+                                                        ],
+                                                        span: 511..512,
+                                                    },
+                                                ),
+                                                span: 511..512,
                                             },
                                         ],
-                                        span: 503..510,
-                                    },
-                                    [
+                                    ),
+                                    span: 503..513,
+                                },
+                                text: "is_copy(T)",
+                            },
+                            Requirement {
+                                condition: Expr {
+                                    kind: Binary(
+                                        Gt,
                                         Expr {
                                             kind: Name(
                                                 Path {
                                                     segments: [
                                                         Ident {
-                                                            name: "T",
-                                                            span: 511..512,
+                                                            name: "N",
+                                                            span: 515..516,
                                                         },
                                                     ],
-                                                    span: 511..512,
+                                                    span: 515..516,
                                                 },
                                             ),
-                                            span: 511..512,
+                                            span: 515..516,
                                         },
-                                    ],
-                                ),
-                                span: 503..513,
-                            },
-                            Expr {
-                                kind: Binary(
-                                    Gt,
-                                    Expr {
-                                        kind: Name(
-                                            Path {
-                                                segments: [
-                                                    Ident {
-                                                        name: "N",
-                                                        span: 515..516,
-                                                    },
-                                                ],
-                                                span: 515..516,
-                                            },
-                                        ),
-                                        span: 515..516,
-                                    },
-                                    Expr {
-                                        kind: Int(
-                                            Some(
-                                                0,
+                                        Expr {
+                                            kind: Int(
+                                                Some(
+                                                    0,
+                                                ),
                                             ),
-                                        ),
-                                        span: 519..520,
-                                    },
-                                    517..518,
-                                ),
-                                span: 515..520,
+                                            span: 519..520,
+                                        },
+                                        517..518,
+                                    ),
+                                    span: 515..520,
+                                },
+                                text: "N > 0",
                             },
                         ],
                     },
@@ -276,34 +285,37 @@ File {
                     WhereClause {
                         keyword: 563..568,
                         requirements: [
-                            Expr {
-                                kind: Binary(
-                                    Gt,
-                                    Expr {
-                                        kind: Name(
-                                            Path {
-                                                segments: [
-                                                    Ident {
-                                                        name: "N",
-                                                        span: 569..570,
-                                                    },
-                                                ],
-                                                span: 569..570,
-                                            },
-                                        ),
-                                        span: 569..570,
-                                    },
-                                    Expr {
-                                        kind: Int(
-                                            Some(
-                                                0,
+                            Requirement {
+                                condition: Expr {
+                                    kind: Binary(
+                                        Gt,
+                                        Expr {
+                                            kind: Name(
+                                                Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "N",
+                                                            span: 569..570,
+                                                        },
+                                                    ],
+                                                    span: 569..570,
+                                                },
                                             ),
-                                        ),
-                                        span: 573..574,
-                                    },
-                                    571..572,
-                                ),
-                                span: 569..574,
+                                            span: 569..570,
+                                        },
+                                        Expr {
+                                            kind: Int(
+                                                Some(
+                                                    0,
+                                                ),
+                                            ),
+                                            span: 573..574,
+                                        },
+                                        571..572,
+                                    ),
+                                    span: 569..574,
+                                },
+                                text: "N > 0",
                             },
                         ],
                     },
@@ -385,141 +397,150 @@ File {
                     WhereClause {
                         keyword: 710..715,
                         requirements: [
-                            Expr {
-                                kind: Binary(
-                                    Gt,
-                                    Expr {
-                                        kind: Name(
-                                            Path {
-                                                segments: [
-                                                    Ident {
-                                                        name: "N",
-                                                        span: 716..717,
-                                                    },
-                                                ],
-                                                span: 716..717,
-                                            },
-                                        ),
-                                        span: 716..717,
-                                    },
-                                    Expr {
-                                        kind: Name(
-                                            Path {
-                                                segments: [
-                                                    Ident {
-                                                        name: "M",
-                                                        span: 720..721,
-                                                    },
-                                                ],
-                                                span: 720..721,
-                                            },
-                                        ),
-                                        span: 720..721,
-                                    },
-                                    718..719,
-                                ),
-                                span: 716..721,
-                            },
-                            Expr {
-                                kind: Binary(
-                                    Gt,
-                                    Expr {
-                                        kind: Field(
-                                            Expr {
-                                                kind: StructLit(
-                                                    Path {
-                                                        segments: [
-                                                            Ident {
-                                                                name: "Limit",
-                                                                span: 724..729,
-                                                            },
-                                                        ],
-                                                        span: 724..729,
-                                                    },
-                                                    [
-                                                        FieldInit {
-                                                            name: Ident {
-                                                                name: "max",
-                                                                span: 732..735,
-                                                            },
-                                                            value: Expr {
-                                                                kind: Int(
-                                                                    Some(
-                                                                        8,
-                                                                    ),
-                                                                ),
-                                                                span: 737..738,
-                                                            },
+                            Requirement {
+                                condition: Expr {
+                                    kind: Binary(
+                                        Gt,
+                                        Expr {
+                                            kind: Name(
+                                                Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "N",
+                                                            span: 716..717,
                                                         },
                                                     ],
-                                                    None,
-                                                ),
-                                                span: 723..741,
-                                            },
-                                            Ident {
-                                                name: "max",
-                                                span: 742..745,
-                                            },
-                                        ),
-                                        span: 723..745,
-                                    },
-                                    Expr {
-                                        kind: Name(
-                                            Path {
-                                                segments: [
-                                                    Ident {
-                                                        name: "N",
-                                                        span: 748..749,
-                                                    },
-                                                ],
-                                                span: 748..749,
-                                            },
-                                        ),
-                                        span: 748..749,
-                                    },
-                                    746..747,
-                                ),
-                                span: 723..749,
+                                                    span: 716..717,
+                                                },
+                                            ),
+                                            span: 716..717,
+                                        },
+                                        Expr {
+                                            kind: Name(
+                                                Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "M",
+                                                            span: 720..721,
+                                                        },
+                                                    ],
+                                                    span: 720..721,
+                                                },
+                                            ),
+                                            span: 720..721,
+                                        },
+                                        718..719,
+                                    ),
+                                    span: 716..721,
+                                },
+                                text: "N > M",
                             },
-                            Expr {
-                                kind: Block(
-                                    Block {
-                                        stmts: [],
-                                        tail: Some(
-                                            Expr {
-                                                kind: Binary(
-                                                    Lt,
-                                                    Expr {
-                                                        kind: Name(
-                                                            Path {
-                                                                segments: [
-                                                                    Ident {
-                                                                        name: "N",
-                                                                        span: 754..755,
-                                                                    },
-                                                                ],
-                                                                span: 754..755,
+                            Requirement {
+                                condition: Expr {
+                                    kind: Binary(
+                                        Gt,
+                                        Expr {
+                                            kind: Field(
+                                                Expr {
+                                                    kind: StructLit(
+                                                        Path {
+                                                            segments: [
+                                                                Ident {
+                                                                    name: "Limit",
+                                                                    span: 724..729,
+                                                                },
+                                                            ],
+                                                            span: 724..729,
+                                                        },
+                                                        [
+                                                            FieldInit {
+                                                                name: Ident {
+                                                                    name: "max",
+                                                                    span: 732..735,
+                                                                },
+                                                                value: Expr {
+                                                                    kind: Int(
+                                                                        Some(
+                                                                            8,
+                                                                        ),
+                                                                    ),
+                                                                    span: 737..738,
+                                                                },
                                                             },
-                                                        ),
-                                                        span: 754..755,
-                                                    },
-                                                    Expr {
-                                                        kind: Int(
-                                                            Some(
-                                                                8,
+                                                        ],
+                                                        None,
+                                                    ),
+                                                    span: 723..741,
+                                                },
+                                                Ident {
+                                                    name: "max",
+                                                    span: 742..745,
+                                                },
+                                            ),
+                                            span: 723..745,
+                                        },
+                                        Expr {
+                                            kind: Name(
+                                                Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "N",
+                                                            span: 748..749,
+                                                        },
+                                                    ],
+                                                    span: 748..749,
+                                                },
+                                            ),
+                                            span: 748..749,
+                                        },
+                                        746..747,
+                                    ),
+                                    span: 723..749,
+                                },
+                                text: "(Limit { max: 8 }).max > N",
+                            },
+                            Requirement {
+                                condition: Expr {
+                                    kind: Block(
+                                        Block {
+                                            stmts: [],
+                                            tail: Some(
+                                                Expr {
+                                                    kind: Binary(
+                                                        Lt,
+                                                        Expr {
+                                                            kind: Name(
+                                                                Path {
+                                                                    segments: [
+                                                                        Ident {
+                                                                            name: "N",
+                                                                            span: 754..755,
+                                                                        },
+                                                                    ],
+                                                                    span: 754..755,
+                                                                },
                                                             ),
-                                                        ),
-                                                        span: 758..759,
-                                                    },
-                                                    756..757,
-                                                ),
-                                                span: 754..759,
-                                            },
-                                        ),
-                                        span: 752..761,
-                                    },
-                                ),
-                                span: 751..762,
+                                                            span: 754..755,
+                                                        },
+                                                        Expr {
+                                                            kind: Int(
+                                                                Some(
+                                                                    8,
+                                                                ),
+                                                            ),
+                                                            span: 758..759,
+                                                        },
+                                                        756..757,
+                                                    ),
+                                                    span: 754..759,
+                                                },
+                                            ),
+                                            span: 752..761,
+                                        },
+                                    ),
+                                    span: 751..762,
+                                },
+                                text: "({ N < 8 })",
                             },
                         ],
                     },
@@ -598,154 +619,163 @@ File {
                     WhereClause {
                         keyword: 809..814,
                         requirements: [
-                            Expr {
-                                kind: Comptime(
-                                    Expr {
-                                        kind: Call(
-                                            Path {
-                                                segments: [
-                                                    Ident {
-                                                        name: "check",
-                                                        span: 824..829,
+                            Requirement {
+                                condition: Expr {
+                                    kind: Comptime(
+                                        Expr {
+                                            kind: Call(
+                                                Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "check",
+                                                            span: 824..829,
+                                                        },
+                                                    ],
+                                                    span: 824..829,
+                                                },
+                                                [
+                                                    Expr {
+                                                        kind: Name(
+                                                            Path {
+                                                                segments: [
+                                                                    Ident {
+                                                                        name: "N",
+                                                                        span: 830..831,
+                                                                    },
+                                                                ],
+                                                                span: 830..831,
+                                                            },
+                                                        ),
+                                                        span: 830..831,
                                                     },
                                                 ],
-                                                span: 824..829,
-                                            },
-                                            [
+                                            ),
+                                            span: 824..832,
+                                        },
+                                    ),
+                                    span: 815..832,
+                                },
+                                text: "comptime check(N)",
+                            },
+                            Requirement {
+                                condition: Expr {
+                                    kind: If {
+                                        comptime: false,
+                                        cond: Expr {
+                                            kind: Binary(
+                                                Gt,
                                                 Expr {
                                                     kind: Name(
                                                         Path {
                                                             segments: [
                                                                 Ident {
                                                                     name: "N",
-                                                                    span: 830..831,
+                                                                    span: 837..838,
                                                                 },
                                                             ],
-                                                            span: 830..831,
+                                                            span: 837..838,
                                                         },
                                                     ),
-                                                    span: 830..831,
+                                                    span: 837..838,
                                                 },
-                                            ],
-                                        ),
-                                        span: 824..832,
-                                    },
-                                ),
-                                span: 815..832,
-                            },
-                            Expr {
-                                kind: If {
-                                    comptime: false,
-                                    cond: Expr {
-                                        kind: Binary(
-                                            Gt,
-                                            Expr {
-                                                kind: Name(
-                                                    Path {
-                                                        segments: [
-                                                            Ident {
-                                                                name: "N",
-                                                                span: 837..838,
-                                                            },
-                                                        ],
-                                                        span: 837..838,
-                                                    },
-                                                ),
-                                                span: 837..838,
-                                            },
-                                            Expr {
-                                                kind: Int(
-                                                    Some(
-                                                        0,
+                                                Expr {
+                                                    kind: Int(
+                                                        Some(
+                                                            0,
+                                                        ),
                                                     ),
-                                                ),
-                                                span: 841..842,
-                                            },
-                                            839..840,
-                                        ),
-                                        span: 837..842,
-                                    },
-                                    then: Block {
-                                        stmts: [],
-                                        tail: Some(
-                                            Expr {
-                                                kind: Bool(
-                                                    true,
-                                                ),
-                                                span: 845..849,
-                                            },
-                                        ),
-                                        span: 843..851,
-                                    },
-                                    else_: Some(
-                                        Expr {
-                                            kind: Block(
-                                                Block {
-                                                    stmts: [],
-                                                    tail: Some(
-                                                        Expr {
-                                                            kind: Bool(
-                                                                false,
-                                                            ),
-                                                            span: 859..864,
-                                                        },
-                                                    ),
-                                                    span: 857..866,
+                                                    span: 841..842,
                                                 },
+                                                839..840,
                                             ),
-                                            span: 857..866,
+                                            span: 837..842,
                                         },
-                                    ),
-                                },
-                                span: 834..866,
-                            },
-                            Expr {
-                                kind: Binary(
-                                    Gt,
-                                    Expr {
-                                        kind: Cast(
-                                            Expr {
-                                                kind: Name(
-                                                    Path {
-                                                        segments: [
-                                                            Ident {
-                                                                name: "N",
-                                                                span: 868..869,
-                                                            },
-                                                        ],
-                                                        span: 868..869,
-                                                    },
-                                                ),
-                                                span: 868..869,
-                                            },
-                                            Ty {
-                                                kind: Named(
-                                                    Path {
-                                                        segments: [
-                                                            Ident {
-                                                                name: "u32",
-                                                                span: 873..876,
-                                                            },
-                                                        ],
-                                                        span: 873..876,
-                                                    },
-                                                ),
-                                                span: 873..876,
-                                            },
-                                        ),
-                                        span: 868..876,
-                                    },
-                                    Expr {
-                                        kind: Int(
-                                            Some(
-                                                0,
+                                        then: Block {
+                                            stmts: [],
+                                            tail: Some(
+                                                Expr {
+                                                    kind: Bool(
+                                                        true,
+                                                    ),
+                                                    span: 845..849,
+                                                },
                                             ),
+                                            span: 843..851,
+                                        },
+                                        else_: Some(
+                                            Expr {
+                                                kind: Block(
+                                                    Block {
+                                                        stmts: [],
+                                                        tail: Some(
+                                                            Expr {
+                                                                kind: Bool(
+                                                                    false,
+                                                                ),
+                                                                span: 859..864,
+                                                            },
+                                                        ),
+                                                        span: 857..866,
+                                                    },
+                                                ),
+                                                span: 857..866,
+                                            },
                                         ),
-                                        span: 879..880,
                                     },
-                                    877..878,
-                                ),
-                                span: 868..880,
+                                    span: 834..866,
+                                },
+                                text: "if N > 0 { true } else { false }",
+                            },
+                            Requirement {
+                                condition: Expr {
+                                    kind: Binary(
+                                        Gt,
+                                        Expr {
+                                            kind: Cast(
+                                                Expr {
+                                                    kind: Name(
+                                                        Path {
+                                                            segments: [
+                                                                Ident {
+                                                                    name: "N",
+                                                                    span: 868..869,
+                                                                },
+                                                            ],
+                                                            span: 868..869,
+                                                        },
+                                                    ),
+                                                    span: 868..869,
+                                                },
+                                                Ty {
+                                                    kind: Named(
+                                                        Path {
+                                                            segments: [
+                                                                Ident {
+                                                                    name: "u32",
+                                                                    span: 873..876,
+                                                                },
+                                                            ],
+                                                            span: 873..876,
+                                                        },
+                                                    ),
+                                                    span: 873..876,
+                                                },
+                                            ),
+                                            span: 868..876,
+                                        },
+                                        Expr {
+                                            kind: Int(
+                                                Some(
+                                                    0,
+                                                ),
+                                            ),
+                                            span: 879..880,
+                                        },
+                                        877..878,
+                                    ),
+                                    span: 868..880,
+                                },
+                                text: "N as u32 > 0",
                             },
                         ],
                     },
@@ -831,34 +861,37 @@ File {
                             WhereClause {
                                 keyword: 941..946,
                                 requirements: [
-                                    Expr {
-                                        kind: Binary(
-                                            Lt,
-                                            Expr {
-                                                kind: Name(
-                                                    Path {
-                                                        segments: [
-                                                            Ident {
-                                                                name: "N",
-                                                                span: 947..948,
-                                                            },
-                                                        ],
-                                                        span: 947..948,
-                                                    },
-                                                ),
-                                                span: 947..948,
-                                            },
-                                            Expr {
-                                                kind: Int(
-                                                    Some(
-                                                        8,
+                                    Requirement {
+                                        condition: Expr {
+                                            kind: Binary(
+                                                Lt,
+                                                Expr {
+                                                    kind: Name(
+                                                        Path {
+                                                            segments: [
+                                                                Ident {
+                                                                    name: "N",
+                                                                    span: 947..948,
+                                                                },
+                                                            ],
+                                                            span: 947..948,
+                                                        },
                                                     ),
-                                                ),
-                                                span: 951..952,
-                                            },
-                                            949..950,
-                                        ),
-                                        span: 947..952,
+                                                    span: 947..948,
+                                                },
+                                                Expr {
+                                                    kind: Int(
+                                                        Some(
+                                                            8,
+                                                        ),
+                                                    ),
+                                                    span: 951..952,
+                                                },
+                                                949..950,
+                                            ),
+                                            span: 947..952,
+                                        },
+                                        text: "N < 8",
                                     },
                                 ],
                             },
@@ -921,35 +954,38 @@ File {
                     WhereClause {
                         keyword: 1011..1016,
                         requirements: [
-                            Expr {
-                                kind: Call(
-                                    Path {
-                                        segments: [
-                                            Ident {
-                                                name: "is_copy",
-                                                span: 1017..1024,
+                            Requirement {
+                                condition: Expr {
+                                    kind: Call(
+                                        Path {
+                                            segments: [
+                                                Ident {
+                                                    name: "is_copy",
+                                                    span: 1017..1024,
+                                                },
+                                            ],
+                                            span: 1017..1024,
+                                        },
+                                        [
+                                            Expr {
+                                                kind: Name(
+                                                    Path {
+                                                        segments: [
+                                                            Ident {
+                                                                name: "T",
+                                                                span: 1025..1026,
+                                                            },
+                                                        ],
+                                                        span: 1025..1026,
+                                                    },
+                                                ),
+                                                span: 1025..1026,
                                             },
                                         ],
-                                        span: 1017..1024,
-                                    },
-                                    [
-                                        Expr {
-                                            kind: Name(
-                                                Path {
-                                                    segments: [
-                                                        Ident {
-                                                            name: "T",
-                                                            span: 1025..1026,
-                                                        },
-                                                    ],
-                                                    span: 1025..1026,
-                                                },
-                                            ),
-                                            span: 1025..1026,
-                                        },
-                                    ],
-                                ),
-                                span: 1017..1027,
+                                    ),
+                                    span: 1017..1027,
+                                },
+                                text: "is_copy(T)",
                             },
                         ],
                     },
@@ -1024,35 +1060,38 @@ File {
                                                     WhereClause {
                                                         keyword: 1089..1094,
                                                         requirements: [
-                                                            Expr {
-                                                                kind: Call(
-                                                                    Path {
-                                                                        segments: [
-                                                                            Ident {
-                                                                                name: "is_integer",
-                                                                                span: 1095..1105,
+                                                            Requirement {
+                                                                condition: Expr {
+                                                                    kind: Call(
+                                                                        Path {
+                                                                            segments: [
+                                                                                Ident {
+                                                                                    name: "is_integer",
+                                                                                    span: 1095..1105,
+                                                                                },
+                                                                            ],
+                                                                            span: 1095..1105,
+                                                                        },
+                                                                        [
+                                                                            Expr {
+                                                                                kind: Name(
+                                                                                    Path {
+                                                                                        segments: [
+                                                                                            Ident {
+                                                                                                name: "T",
+                                                                                                span: 1106..1107,
+                                                                                            },
+                                                                                        ],
+                                                                                        span: 1106..1107,
+                                                                                    },
+                                                                                ),
+                                                                                span: 1106..1107,
                                                                             },
                                                                         ],
-                                                                        span: 1095..1105,
-                                                                    },
-                                                                    [
-                                                                        Expr {
-                                                                            kind: Name(
-                                                                                Path {
-                                                                                    segments: [
-                                                                                        Ident {
-                                                                                            name: "T",
-                                                                                            span: 1106..1107,
-                                                                                        },
-                                                                                    ],
-                                                                                    span: 1106..1107,
-                                                                                },
-                                                                            ),
-                                                                            span: 1106..1107,
-                                                                        },
-                                                                    ],
-                                                                ),
-                                                                span: 1095..1108,
+                                                                    ),
+                                                                    span: 1095..1108,
+                                                                },
+                                                                text: "is_integer(T)",
                                                             },
                                                         ],
                                                     },
@@ -1160,34 +1199,37 @@ File {
                     WhereClause {
                         keyword: 1178..1183,
                         requirements: [
-                            Expr {
-                                kind: Binary(
-                                    Gt,
-                                    Expr {
-                                        kind: Name(
-                                            Path {
-                                                segments: [
-                                                    Ident {
-                                                        name: "K",
-                                                        span: 1184..1185,
-                                                    },
-                                                ],
-                                                span: 1184..1185,
-                                            },
-                                        ),
-                                        span: 1184..1185,
-                                    },
-                                    Expr {
-                                        kind: Int(
-                                            Some(
-                                                0,
+                            Requirement {
+                                condition: Expr {
+                                    kind: Binary(
+                                        Gt,
+                                        Expr {
+                                            kind: Name(
+                                                Path {
+                                                    segments: [
+                                                        Ident {
+                                                            name: "K",
+                                                            span: 1184..1185,
+                                                        },
+                                                    ],
+                                                    span: 1184..1185,
+                                                },
                                             ),
-                                        ),
-                                        span: 1188..1189,
-                                    },
-                                    1186..1187,
-                                ),
-                                span: 1184..1189,
+                                            span: 1184..1185,
+                                        },
+                                        Expr {
+                                            kind: Int(
+                                                Some(
+                                                    0,
+                                                ),
+                                            ),
+                                            span: 1188..1189,
+                                        },
+                                        1186..1187,
+                                    ),
+                                    span: 1184..1189,
+                                },
+                                text: "K > 0",
                             },
                         ],
                     },

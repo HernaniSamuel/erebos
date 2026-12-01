@@ -778,6 +778,17 @@ fn injected_use() {
     injected_g(InjP { a: 1 });
 }"
     ),
+    // Requirements (ADR 0149). A call of its own, so that it is made once:
+    // a statement could land in a generic body.
+    s!(
+        "ty::requirement-not-met",
+        Mir,
+        Items,
+        "fn injected_g(comptime injected_n: usize) where injected_n > 1 {}
+fn injected_use() {
+    injected_g(1);
+}"
+    ),
     s!(
         "ty::instantiation-depth",
         Mir,

@@ -1,0 +1,39 @@
+// emit: stack
+// A requirement is a compile-time body (ADR 0149): it is no root of the rule
+// against recursion (ADR 0120), so an ordinary function that only
+// requirements call may recurse: `fact`, which a requirement calls, and
+// `even` and `odd`, which one calls through the length of a type. The stack
+// bound lets the recursion pass too, since no part reaches it (ADR 0150): its
+// depth is `unbounded`, and the worst case is computed.
+memory {
+    region ROM { origin: 0x0800_0000, size: 0x1_0000 }
+    region RAM { origin: 0x2000_0000, size: 0x1_0000 }
+    code in ROM;
+    data in RAM;
+    stack in RAM { size: 4096 }
+}
+
+fn fact(n: u32) -> u32 {
+    if n <= 1 { 1 } else { n * fact(n - 1) }
+}
+
+fn even(n: u32) -> bool {
+    if n == 0 { true } else { odd(n - 1) }
+}
+
+fn odd(n: u32) -> bool {
+    if n == 0 { false } else { even(n - 1) }
+}
+
+fn bounded(comptime N: u32) -> u32
+    where fact(N) < 1000, size_of([u8; even(N) as usize + 1]) > 0
+{
+    N
+}
+
+entry fn main() -> ! {
+    let x: u32 = bounded(5);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

@@ -1,0 +1,29 @@
+// emit: mir
+// A requirement's body is a MIR body marked `comptime`, shown as the other
+// bodies computed in a signature are, with all the `comptime` arguments (ADR
+// 0149), and what is written in one too, as the length below. Each
+// requirement has one body for each distinct list of arguments, whatever the
+// number of calls: `checked(2)` is called twice, and once more by an
+// instance. No signature has a node of its own, and nothing of a requirement
+// is in a function that is compiled.
+fn checked(comptime N: usize) -> usize
+    where N > 0, size_of([u8; N * 2]) > N
+{
+    N
+}
+
+fn through(comptime M: usize) -> usize {
+    checked(M)
+}
+
+fn calls() -> usize {
+    checked(2) + checked(2) + checked(3) + through(2)
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}
