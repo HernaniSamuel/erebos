@@ -2,7 +2,8 @@
 
 - Status: Accepted; amended by 0150 (a cycle of calls alone that no part
   reaches is no `analysis::stack-cycle`; a reached one has its own message;
-  `depth unbounded` in the report)
+  `depth unbounded` in the report; among functions with a `sym` operand
+  between them, the cycle shown goes through one)
 - Date: 2026-11-16
 - Amends: 0003, 0028 and 0093 (one analysis reads, besides MIR, the frame
   sizes that code generation measured), 0057 (the declared stack size is

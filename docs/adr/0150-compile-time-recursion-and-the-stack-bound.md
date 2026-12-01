@@ -4,7 +4,10 @@
 - Date: 2026-11-30
 - Amends: 0123 (a cycle made only of calls that no part reaches is no
   `analysis::stack-cycle`; one that a part reaches has a message of its own;
-  `depth unbounded` in the report)
+  in a component with a `sym` operand among its edges, the cycle shown goes
+  through one; its sentence on what ADR 0120 has rejected and, in "What ADR
+  0120 left open", the bullet on a recursive function that only C or `sym`
+  calls at run time read as said below; `depth unbounded` in the report)
 
 ## Context
 
@@ -52,15 +55,25 @@ function included. It is what the report of `--emit=stack` already marks, by
 `analysis::stack-cycle` is looked for as ADR 0123 says: in the strongly
 connected components that hold a cycle, of the graph without the
 `Terminator::Panic` edges. A component is a **cycle of calls** when every edge
-from one of its functions to one of its functions is a `Statement::Call`. The
-functions of a component reach each other, so all of them are reached or none
-is.
+of that graph, so no `Terminator::Panic` edge, from one of its functions to one
+of its functions is a `Statement::Call`. The functions of a component reach
+each other, so all of them are reached or none is.
 
 | Component with a cycle | Reached | Result |
 |------------------------|---------|--------|
 | a cycle of calls | no | no error |
-| a cycle of calls | yes | `analysis::stack-cycle`, with the message below |
-| any other: a `sym` operand or an inserted call among its edges | yes or no | `analysis::stack-cycle`, as in ADR 0123 |
+| a cycle of calls | yes | `analysis::stack-cycle`, with the message of "The diagnostic of a cycle of calls" |
+| any other: an edge of another kind among its edges | yes or no | `analysis::stack-cycle`, with ADR 0123's message and the cycle of "The cycle shown beside a `sym` operand" |
+
+**In the third row, one of those edges is a `sym` operand.** Besides
+`Statement::Call`, this graph has `critical` edges, `sym` operands and inserted
+calls, and of these three only a `sym` operand can be an edge of a component.
+An inserted call leads into the inserted closure (ADR 0123, "The graph"), whose
+edges in this graph stay inside it, and whose functions have no inserted calls:
+nothing leads from there back to a function with an inserted call. A `critical`
+edge leads to `core`'s `__critical_enter` or `__critical_exit`, which call
+nothing and name nothing with `sym`: only inserted calls may leave them, and
+none of those is an edge of a component.
 
 Only the edges **between** the functions of a component are looked at. A `sym`
 operand outside it that names one of them does not make it another kind of
@@ -70,19 +83,44 @@ error again, since the assembly may call `fact`, and then nothing bounds the
 stack. A naked function that no part reaches, such as an `#[export]` one that
 only C calls, leaves it accepted.
 
-ADR 0123's sentence, that ADR 0120 has rejected every cycle of calls alone,
-now reads: ADR 0120 has rejected every cycle of calls that a run-time root
-reaches. A cycle of calls that reaches the bound is one that ADR 0120 let
-pass, which compile time reaches.
+ADR 0123 says of this graph: "ADR 0120 has already rejected every cycle of
+calls alone, so a cycle found here goes through a `sym` operand or an inserted
+call." Both halves now read differently. ADR 0120 has rejected every cycle of
+calls that a run-time root reaches. So a component with a cycle found here has
+a `sym` operand among its edges, or is a cycle of calls that no run-time root of
+ADR 0120 reaches. A cycle of calls that the bound finds reached is one of the
+latter, which ADR 0120 let pass: compile time reaches its functions, and no
+run-time root does.
 
-**A `sym` operand is the only way a part reaches a cycle of calls.** The parts'
-starts are run-time roots of ADR 0120, so a path of calls alone from one of them
-to the cycle makes it run-time code, which ADR 0120 rejects before the bound
-runs. An edge of the other kinds, but `sym`, ends at a run-time root too:
-`critical` at `core`'s `__critical_enter` or `__critical_exit`, an inserted
-call at one of `core`'s inserted functions, a check at the panic function. A
-path from there by calls alone is again run-time code. So every path from a
-part to a cycle of calls holds a `sym` operand.
+**A part reaches a cycle of calls through a `sym` operand, or from the panic
+function where compile time reaches that function.** ADR 0120 rejects its
+cycles before the bound runs, so calls alone lead from none of its run-time
+roots to a cycle of calls that the bound sees. Take a path with no `sym`
+operand from the start of a part to such a cycle, and what follows its last
+check, or all of it if it has none. A `critical` edge or an inserted call leads
+into code of `core` from which calls alone stay in code of `core`, which does
+not recurse: from there calls alone do not lead to the cycle. So the last edge
+there that is not a call, if there were one, could be neither, and what follows
+is calls alone. Those calls lead to the cycle from the panic function, where a
+check ends, or from the start of the part, so the function they start from is
+no run-time root. The reset entry and the declared handlers always are one: no
+code, at compile time either, may call the entry function
+(`resolve::call-entry`) or a handler (`resolve::call-interrupt`), and `_start`
+is `core`'s own, which nothing calls.
+The panic function is a run-time root only while compile time does not reach
+it. Where compile time does, ADR 0120 no longer counts it as one, and a part
+still starts there. In this program, which writes no `sym`, ADR 0120 accepts
+the recursion and the bound rejects it:
+
+```
+panic fn on_panic() -> ! { on_panic() }
+fn f(x: u32) -> u32 { if x > 10 { on_panic() } x }
+const K: u32 = f(1);
+entry fn main() -> ! { loop {} }
+```
+
+The note of its error is "the cycle: `on_panic` → `on_panic`" and "the stack
+bound reaches `on_panic` through `on_panic`".
 
 ### Depths
 
@@ -107,7 +145,7 @@ ADR 0123's "the graph of pairs (body, state) has no cycle" holds for what the
 parts reach, once there is no `analysis::stack-cycle`. What they do not reach
 may keep cycles of calls.
 
-### Recursion that C runs
+### Recursion that C or `sym` runs
 
 ADR 0123 says of a function that no part reaches that its depth is "the number
 the program adds" to the `N` of the `extern fn` through which the program
@@ -116,29 +154,93 @@ report gives no number. Its recursion, if C runs it, is
 part of that `N`, as ADR 0123 already says: the program's word, which counts
 how deep the recursion goes, and which nothing checks.
 
+ADR 0123, "What ADR 0120 left open", also says: "A recursive function that
+compile time reaches and that only C or `sym` calls at run time: through `sym`
+it is a cycle of this graph; through C it is in the `N` of the `extern fn` that
+calls it." The part about `sym` now reads: through `sym` it is an error when a
+part reaches the recursion, or when a `sym` operand is an edge of its
+component. Otherwise the part about C applies: the `sym` operand is then in
+code that no part reaches, such as a naked function that only C calls, and the
+recursion is in the `N` of the `extern fn` through which the program enters
+that C code.
+
 ### The diagnostic of a cycle of calls
 
 A reached cycle of calls is no cycle "through assembly", even when assembly is
 what leads to it. Its code is `analysis::stack-cycle`, with one error for each
-component, and the cycle and its labels are chosen as for any other cycle of
-ADR 0123.
+component. The cycle is the one ADR 0123 shows, the shortest from the
+component's first function, which here is made of calls alone.
 
-- **The message** names the functions as ADR 0120 does: "`fact` calls itself
-  in code the stack bound reaches, so the stack has no bound"; "`even` and
-  `odd` call each other in code the stack bound reaches, so the stack has no
-  bound"; for three or more, "`a`, `b` and `c` call each other in a cycle in
-  code the stack bound reaches, so the stack has no bound".
+- **The message** has the form of ADR 0120's for the number of functions in the
+  cycle: "`fact` calls itself in code the stack bound reaches, so the stack has
+  no bound"; "`even` and `odd` call each other in code the stack bound reaches,
+  so the stack has no bound"; for three or more, "`a`, `b` and `c` call each
+  other in a cycle in code the stack bound reaches, so the stack has no bound".
 - **The labels** are on the calls of the cycle.
 - **The note** has two lines: the cycle, "the cycle: `fact` → `fact`", and how
   it is reached, in the form of `analysis::missing-stack`, "the stack bound
   reaches `fact` through `_start` → `main` → `jump` → `fact`". The function it
   names is the first of the cycle, and the path is the shortest one from a
   part's start, as for `analysis::missing-stack`.
+- **No chain of instances.** `analysis::recursion` (ADR 0120) carries the chain
+  of an instance it names; this error, like the other diagnostics of the stack
+  bound, carries none, and its note is those two lines. The names it prints are
+  still those of the instances.
 - **A help:** "a function that runs on the target may not reach itself, so that
-  its stack has a bound; write the recursion as a loop, or name it with `sym`
-  only from code the running program does not reach".
+  its stack has a bound; write the recursion as a loop, or keep the running
+  program from reaching it, through `sym` or any other way". It is one text for
+  every such cycle, though for a recursion of the panic function itself, which
+  the running program always reaches, only the loop helps.
 
-The messages of the other cycles do not change.
+### The cycle shown beside a `sym` operand
+
+For a component that is not a cycle of calls, ADR 0123 shows "the shortest
+cycle from the component's first body". That cycle may be made of calls alone,
+which this ADR allows when nothing reaches them. In this program, on riscv32:
+
+```
+fn fact(n: u32) -> u32 {
+    if n == 0 {
+        1
+    } else if n == 1000 {
+        unsafe { tramp() };
+        0
+    } else {
+        fact(n - 1)
+    }
+}
+#[naked]
+#[stack(0)]
+fn tramp() { asm("j {}", sym fact, options(noreturn)); }
+const G: u32 = if false { fact(5) } else { 1 };
+```
+
+the component is `fact` and `tramp`, and the shortest cycle from `fact` is its
+call of itself: the error shows `fact` → `fact` with one label, on
+`fact(n - 1)`, and neither `tramp` nor the `sym`. Without the `sym`, that call
+would be accepted: the error would point at code that is not its cause.
+
+So for a component that is not a cycle of calls, the cycle shown **goes through
+an edge that is not a call**:
+
+- **The edge** is the first one between two functions of the component that is
+  not a `Statement::Call`: the functions in MIR's order, and the edges of each
+  in ADR 0123's order. It is a `sym` operand ("The rule").
+- **The cycle** is the shortest one that holds that edge: the edge, then the
+  shortest path from the function it names back to the function that holds it,
+  through functions of the component only, found breadth first with the edges
+  of each function in order. The path is empty when the two are one function.
+- **It is written from its first function in MIR's order**, as the other cycles
+  of ADRs 0120 and 0123 are: the names in the message, the labels and the note
+  start there.
+
+Here the edge is the `sym` in `tramp`, the cycle is `fact` → `tramp` → `fact`,
+and the error is "`fact` and `tramp` reach each other through assembly, so the
+stack has no bound", with a label on the call of `tramp` and one on the `sym`.
+A component that holds one cycle only reports as ADR 0123 says.
+
+Apart from which cycle is shown, ADR 0123's error stays as it is: its forms of
+message, its labels, its note, and no help.
 
 ### Conformance tests
 
@@ -161,6 +263,17 @@ The messages of the other cycles do not change.
     calls: no diagnostic, and the naked function's depth unbounded;
   - a component that holds a call and a `sym` edge, that no part reaches:
     `analysis::stack-cycle` with ADR 0123's message;
+  - the program of "The cycle shown beside a `sym` operand", whose component no
+    part reaches and whose first function also calls itself:
+    `analysis::stack-cycle`, "`fact` and `tramp` reach each other through
+    assembly, so the stack has no bound", a label on the call of `tramp` and
+    one on the `sym`, none on `fact(n - 1)`, and the note "the cycle: `fact` →
+    `tramp` → `fact`";
+  - the program of "The rule" in which a constant reaches the panic function,
+    which calls itself: `analysis::stack-cycle`, "`on_panic` calls itself in
+    code the stack bound reaches, so the stack has no bound", the note "the
+    cycle: `on_panic` → `on_panic`" and "the stack bound reaches `on_panic`
+    through `on_panic`", the help, and no total;
   - a program with a cycle of calls that no part reaches and a stack too
     small: `analysis::stack-overflow`.
 - **ui (analysis), `--emit=stack`, on both targets:** the report of a program
@@ -175,10 +288,20 @@ The messages of the other cycles do not change.
 
 ## Consequences
 
-- A program that ADR 0120 accepts for a recursion at compile time can be built,
-  and ADR 0149's promise for requirements holds for a whole build.
-- **No program that builds today is rejected**: the change only removes
-  errors, and rewords the one of a reached cycle of calls.
+- A cycle of calls that no part reaches, which ADR 0120 lets pass for compile
+  time, no longer stops a build, so ADR 0149's promise, that a function only
+  requirements call may recurse, holds past `--emit=mir`. The other errors of a
+  build stay, and such a program may still meet them. The bound rejects a cycle
+  that a part reaches and one with a `sym` operand among its edges, though
+  ADR 0120 can accept both: it does not see `sym`, as in the program of "The
+  cycle shown beside a `sym` operand", and it no longer counts the panic
+  function as a root once compile time reaches it ("The rule"). And code
+  generation still refuses a function that LLVM made, whose frame the bound
+  cannot place (ADR 0123).
+- **No program that builds today is rejected**: the change removes errors,
+  rewords the one of a reached cycle of calls, and, among functions with a `sym`
+  operand between them, may show another cycle than today, so another message
+  and other labels.
 - The soundness of the bound is unchanged: the total counts what the parts
   reach, and a cycle there is still an error. What C runs was the program's
   word already (ADR 0122), and stays so.
@@ -198,13 +321,15 @@ The messages of the other cycles do not change.
 ## Alternatives considered
 
 The first four are choices this ADR makes beyond "fix the stack bound", for
-the user to correct when accepting it.
+the user to correct when accepting it. The four after them are about the cycle
+shown beside a `sym` operand; which edge it goes through and which function it
+is written from are choices for the user to correct too.
 
 - **ADR 0123's message for a reached cycle of calls too** ("reaches itself
   through assembly") — nothing new to write, but the cycle shown is of calls
-  alone, and the program may have no `sym` that leads to it in the labels. The
-  note of the new message says how the bound reaches it, which the old one
-  does not.
+  alone, so no `sym` is in its labels, and the program may write none that
+  leads to it. The note of the new message says how the bound reaches it, which
+  the old one does not.
 - **`depth unknown` for a recursion too** — no new form of a line, but one
   word for two causes that call for different fixes: a missing `#[stack(N)]`
   is fixed by writing it, a recursion only by removing it. The reader would
@@ -215,9 +340,23 @@ the user to correct when accepting it.
   recursion that no part reaches would be rejected, which is today's behavior.
   ADR 0123 already counts such a recursion in `N`.
 - **No error for any cycle that no part reaches**, those through `sym` too —
-  one condition, but ADR 0120 allows recursion at compile time, which runs no
-  assembly: a cycle through `sym` is never one it allows, and ADR 0123 reports
-  it whether or not something reaches it.
+  one condition, but what ADRs 0120 and 0149 allow is a recursion that compile
+  time runs, and compile time runs no assembly: it never follows a `sym`
+  operand, so no recursion it runs needs one. ADR 0120 does not see `sym`, so
+  it accepts a program with such a cycle, and leaves the cycle to ADR 0123,
+  which reports it whether or not something reaches it.
+- **ADR 0123's cycle, the shortest from the component's first function**, beside
+  a `sym` operand too — nothing to change, but it may show calls alone, which on
+  their own may be accepted, and no `sym`.
+- **That cycle, with one more label on a `sym` operand** — the `sym` is then in
+  sight, but the labels and the note no longer describe one cycle.
+- **The shortest of the cycles through any `sym` operand of the component** —
+  the report may be shorter, but it takes a search for each `sym` and a rule
+  for cycles of one length. The first edge needs neither.
+- **Writing the new cycle from the function that holds the `sym`** — the note
+  would start at the cause, but every other cycle of ADRs 0120 and 0123 starts
+  at its first function in the program, and writing it so keeps the report of a
+  component that holds one cycle only as it is.
 - **Keeping the rejection, and requiring `comptime fn`** (ADR 0147) for a
   recursion that runs at compile time, with a better message — no change to the
   bound, but it takes back what ADR 0120 and 0149 allow, and `--emit=mir` and
