@@ -918,3 +918,34 @@ fn portable_items_are_checked_against_the_files() {
     assert!(call_of("pub fn id() u32").is_err());
     assert!(call_of("pub fn id(x: u32) -> u32").is_err());
 }
+
+/// The first `rust` code block of `README.md` is `tests/e2e/readme_hello.ers`
+/// without its header (the comments up to the first blank line), so the
+/// example the README shows is one that `e2e` builds and runs on QEMU.
+#[test]
+fn the_readme_example_is_an_e2e_program() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let readme = fs::read_to_string(root.join("README.md"))
+        .unwrap()
+        .replace("\r\n", "\n");
+    let program = fs::read_to_string(root.join("tests/e2e/readme_hello.ers"))
+        .unwrap()
+        .replace("\r\n", "\n");
+
+    let start = readme
+        .find("```rust\n")
+        .expect("README.md has a `rust` code block")
+        + 8;
+    let end = start
+        + readme[start..]
+            .find("```")
+            .expect("the code block is closed");
+    let (_header, body) = program
+        .split_once("\n\n")
+        .expect("the program has a header");
+    assert_eq!(
+        &readme[start..end],
+        body,
+        "README.md's example and tests/e2e/readme_hello.ers differ"
+    );
+}

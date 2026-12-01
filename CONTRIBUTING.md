@@ -279,4 +279,9 @@ qemu-system-arm --version
 
 On Linux, the equivalent is LLVM 22 from <https://apt.llvm.org>
 (`llvm-22-dev`, `libpolly-22-dev`, `lld-22`), `LLVM_SYS_221_PREFIX=/usr/lib/llvm-22`
-and `qemu-system-misc` (riscv32) and `qemu-system-arm`.
+and `qemu-system-misc` (riscv32) and `qemu-system-arm`. The repository's
+`.cargo/config.toml` sets the Windows target for every build, and Cargo has
+no way to make that depend on the host, so on Linux override it with the
+environment, which takes precedence over the file:
+`export CARGO_BUILD_TARGET=x86_64-unknown-linux-gnu`. The compiler is then
+`target/x86_64-unknown-linux-gnu/debug/erebos`.

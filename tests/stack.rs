@@ -468,11 +468,12 @@ fn disassemble(elf: &Path) -> String {
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
-/// The fewest transfers a build of `tests/e2e` shows: the smallest program has
-/// three (riscv32 at `-O`). Fewer means that the output of `llvm-objdump` is no
-/// longer read as it was written for, and the oracle would pass with nothing
-/// checked.
-const MIN_TRANSFERS: usize = 3;
+/// The fewest transfers a build of `tests/e2e` shows: the smallest program,
+/// `readme_hello.ers`, has two at `-O` (`_start` calls `main`, and jumps to
+/// the trap handler), its UART method inlined into `main`. Fewer means that the
+/// output of `llvm-objdump` is no longer read as it was written for, and the
+/// oracle would pass with nothing checked.
+const MIN_TRANSFERS: usize = 2;
 
 /// The oracle must have looked at something: the reset entry is among the
 /// functions read, and there are calls and jumps.

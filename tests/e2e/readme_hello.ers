@@ -1,0 +1,54 @@
+// The program at the top of README.md, kept here so that the suite fails if
+// the README's example stops compiling or printing what the README shows.
+// `the_readme_example_is_an_e2e_program` in `tests/e2e.rs` checks that
+// everything after the header is the README's code block.
+// Only on riscv32 (ADR 0077, reason 3): like `memory_map.ers`, it declares its
+// own `memory` block and devices, laid out for `virt`, and no board module.
+// targets: riscv32imac-unknown-none-elf
+// expect-output: Hello from Erebos!
+// expect-exit: 0
+
+// Where code, data and the stack go: the linker script is generated from this.
+memory {
+    region FLASH { origin: 0x8000_0000, size: 0x0400_0000 }
+    region RAM { origin: 0x8400_0000, size: 0x0400_0000 }
+    code in FLASH;
+    data in RAM;
+    stack in RAM { size: 0x1_0000 }
+}
+
+// A 16550 UART, declared in the language: registers at offsets, with access modes.
+peripheral Uart16550 {
+    write thr: u8 at 0x00,
+    read lsr: u8 at 0x05,
+}
+
+peripheral UART0: Uart16550 at 0x1000_0000;
+
+impl Uart16550 {
+    fn write(&mut self, s: &[u8]) {
+        let mut i: usize = 0;
+        while i < len(s) {
+            while (self.lsr & 0x20) == 0 {} // wait until the transmitter is empty
+            self.thr = s[i];                // a volatile write, always
+            i += 1;
+        }
+    }
+}
+
+// QEMU's test device: writing 0x5555 stops the machine with success.
+peripheral Finisher {
+    write cmd: u32 at 0x0,
+}
+
+peripheral FINISHER: Finisher at 0x0010_0000;
+
+entry fn main() -> ! {
+    UART0.write(&b"Hello from Erebos!\n");
+    FINISHER.cmd = 0x5555;
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}
