@@ -1,0 +1,72 @@
+// emit: typeck
+// The rejected instances of `Ring` of `tests/e2e/requirements.ers` (ADR
+// 0149): a ring of length 0, and `sum` of a ring of structs, a ring that has
+// its other functions. A ring of what is no copy type fails the first
+// requirement of the maker.
+fn Ring(comptime T: type, comptime N: usize) -> type
+    where is_copy(T), N > 0
+{
+    struct {
+        slots: [T; N],
+        next: usize,
+
+        pub fn new(fill: T) -> Self {
+            Self { slots: [fill; N], next: 0 }
+        }
+
+        pub fn push(&mut self, value: T) {
+            self.slots[self.next] = value;
+            self.next = (self.next + 1) % N;
+        }
+
+        pub fn newest(&self) -> T {
+            self.slots[(self.next + N - 1) % N]
+        }
+
+        pub fn sum(&self) -> u32
+            where is_integer(T)
+        {
+            let mut total: u32 = 0;
+            let mut i: usize = 0;
+            while i < N {
+                total += self.slots[i] as u32;
+                i += 1;
+            }
+            total
+        }
+    }
+}
+
+#[copy]
+struct Entry {
+    id: u32,
+    value: u32,
+}
+
+struct Owned {
+    id: u32,
+}
+
+const History: type = Ring(Entry, 2);
+
+// A length of 0, in a type position and in a path through a call.
+fn empty(ring: &Ring(u16, 0)) {
+    Ring(u8, 0)::new(0);
+}
+
+fn not_copy(ring: &Ring(Owned, 2)) {}
+
+// `newest` is accepted; `sum` is not, and its body, which casts an `Entry`, is
+// not checked.
+fn summed(history: &History) -> u32 {
+    history.newest();
+    history.sum()
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

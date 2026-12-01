@@ -1,0 +1,238 @@
+// emit: typeck
+// The rejected instances of the driver generic over a bus (ADR 0147 to 0149),
+// with `is_bus`, the driver and `Sensor` of `tests/e2e/requirements.ers`. Each
+// type here differs from a bus in one thing, for each query `is_bus` asks and
+// each part of the two signatures, so each call is `ty::requirement-not-met`
+// for that thing alone. Each `&&` guards what follows it: no call is
+// `eval::member-query`. `Bus` has none of the faults, and its calls are
+// accepted but for `accesses`, which only a bus that counts has.
+comptime fn is_bus(comptime B: type) -> bool {
+    has_field(B, regs)
+        && is_array(field_type(B, regs))
+        && has_fn(B, read)
+        && !is_generic_fn(B, read)
+        && fn_params(B, read) == 2
+        && fn_param(B, read, 0) == &mut B
+        && fn_param(B, read, 1) == u8
+        && fn_return(B, read) == u8
+        && has_fn(B, write)
+        && !is_generic_fn(B, write)
+        && fn_params(B, write) == 3
+        && fn_param(B, write, 0) == &mut B
+        && fn_param(B, write, 1) == u8
+        && fn_param(B, write, 2) == u8
+        && fn_return(B, write) == ()
+}
+
+fn read_word(comptime B: type, bus: &mut B, at: u8) -> u16
+    where is_bus(B)
+{
+    let hi: u16 = bus.read(at) as u16;
+    let lo: u16 = bus.read(at + 1) as u16;
+    (hi << 8) | lo
+}
+
+fn write_word(comptime B: type, bus: &mut B, at: u8, value: u16)
+    where is_bus(B)
+{
+    bus.write(at, (value >> 8) as u8);
+    bus.write(at + 1, value as u8);
+}
+
+fn Sensor(comptime B: type) -> type
+    where is_bus(B)
+{
+    struct {
+        bus: B,
+        at: u8,
+
+        pub fn new(bus: B, at: u8) -> Self {
+            Self { bus: bus, at: at }
+        }
+
+        pub fn sample(&mut self) -> u16 {
+            read_word(B, &mut self.bus, self.at)
+        }
+
+        pub fn accesses(&self) -> u32
+            where
+                has_field(B, reads),
+                field_type(B, reads) == u32,
+                has_field(B, writes),
+                field_type(B, writes) == u32,
+        {
+            self.bus.reads + self.bus.writes
+        }
+    }
+}
+
+struct Bus { regs: [u8; 4] }
+impl Bus {
+    fn read(&mut self, at: u8) -> u8 { self.regs[at as usize] }
+    fn write(&mut self, at: u8, value: u8) { self.regs[at as usize] = value; }
+}
+
+struct NoRegs { data: [u8; 4] }
+impl NoRegs {
+    fn read(&mut self, at: u8) -> u8 { at }
+    fn write(&mut self, at: u8, value: u8) {}
+}
+
+struct OneReg { regs: u8 }
+impl OneReg {
+    fn read(&mut self, at: u8) -> u8 { at }
+    fn write(&mut self, at: u8, value: u8) {}
+}
+
+struct NoRead { regs: [u8; 4] }
+impl NoRead {
+    fn write(&mut self, at: u8, value: u8) {}
+}
+
+struct GenericRead { regs: [u8; 4] }
+impl GenericRead {
+    fn read(&mut self, comptime AT: u8) -> u8 { AT }
+    fn write(&mut self, at: u8, value: u8) {}
+}
+
+struct NoAddress { regs: [u8; 4] }
+impl NoAddress {
+    fn read(&mut self) -> u8 { 0 }
+    fn write(&mut self, at: u8, value: u8) {}
+}
+
+struct SharedRead { regs: [u8; 4] }
+impl SharedRead {
+    fn read(&self, at: u8) -> u8 { at }
+    fn write(&mut self, at: u8, value: u8) {}
+}
+
+struct WideAddress { regs: [u8; 4] }
+impl WideAddress {
+    fn read(&mut self, at: u16) -> u8 { 0 }
+    fn write(&mut self, at: u8, value: u8) {}
+}
+
+struct WideRead { regs: [u8; 4] }
+impl WideRead {
+    fn read(&mut self, at: u8) -> u16 { 0 }
+    fn write(&mut self, at: u8, value: u8) {}
+}
+
+struct NoWrite { regs: [u8; 4] }
+impl NoWrite {
+    fn read(&mut self, at: u8) -> u8 { at }
+}
+
+struct GenericWrite { regs: [u8; 4] }
+impl GenericWrite {
+    fn read(&mut self, at: u8) -> u8 { at }
+    fn write(&mut self, at: u8, comptime VALUE: u8) {}
+}
+
+struct NoValue { regs: [u8; 4] }
+impl NoValue {
+    fn read(&mut self, at: u8) -> u8 { at }
+    fn write(&mut self, at: u8) {}
+}
+
+struct SharedWrite { regs: [u8; 4] }
+impl SharedWrite {
+    fn read(&mut self, at: u8) -> u8 { at }
+    fn write(&self, at: u8, value: u8) {}
+}
+
+struct WideWriteAddress { regs: [u8; 4] }
+impl WideWriteAddress {
+    fn read(&mut self, at: u8) -> u8 { at }
+    fn write(&mut self, at: u16, value: u8) {}
+}
+
+struct WideValue { regs: [u8; 4] }
+impl WideValue {
+    fn read(&mut self, at: u8) -> u8 { at }
+    fn write(&mut self, at: u8, value: u16) {}
+}
+
+struct AnsweringWrite { regs: [u8; 4] }
+impl AnsweringWrite {
+    fn read(&mut self, at: u8) -> u8 { at }
+    fn write(&mut self, at: u8, value: u8) -> bool { true }
+}
+
+fn calls(
+    bus: &mut Bus,
+    no_regs: &mut NoRegs,
+    one_reg: &mut OneReg,
+    no_read: &mut NoRead,
+    generic_read: &mut GenericRead,
+    no_address: &mut NoAddress,
+    shared_read: &mut SharedRead,
+    wide_address: &mut WideAddress,
+    wide_read: &mut WideRead,
+    no_write: &mut NoWrite,
+    generic_write: &mut GenericWrite,
+    no_value: &mut NoValue,
+    shared_write: &mut SharedWrite,
+    wide_write_address: &mut WideWriteAddress,
+    wide_value: &mut WideValue,
+    answering_write: &mut AnsweringWrite,
+) {
+    read_word(Bus, bus, 0);
+    write_word(Bus, bus, 0, 1);
+
+    read_word(NoRegs, no_regs, 0);
+    read_word(OneReg, one_reg, 0);
+    read_word(NoRead, no_read, 0);
+    read_word(GenericRead, generic_read, 0);
+    read_word(NoAddress, no_address, 0);
+    read_word(SharedRead, shared_read, 0);
+    read_word(WideAddress, wide_address, 0);
+    read_word(WideRead, wide_read, 0);
+    write_word(NoWrite, no_write, 0, 1);
+    write_word(GenericWrite, generic_write, 0, 1);
+    write_word(NoValue, no_value, 0, 1);
+    write_word(SharedWrite, shared_write, 0, 1);
+    write_word(WideWriteAddress, wide_write_address, 0, 1);
+    write_word(WideValue, wide_value, 0, 1);
+    write_word(AnsweringWrite, answering_write, 0, 1);
+    // No struct at all.
+    read_word(u32, 0, 0);
+}
+
+// The maker of the made type has the requirement too: in a type position and in
+// a path through a call.
+fn sensors(sensor: &Sensor(NoRegs)) {
+    Sensor(NoRead)::new(0, 0);
+}
+
+// A function of the made type with requirements on the maker's parameter: the
+// first false one is reported, and those after it, which could not be asked,
+// are not evaluated.
+fn accesses(plain: &Sensor(Bus)) -> u32 {
+    plain.accesses()
+}
+
+struct ReadsOnly { regs: [u8; 4], reads: u32 }
+impl ReadsOnly {
+    fn read(&mut self, at: u8) -> u8 { at }
+    fn write(&mut self, at: u8, value: u8) {}
+}
+
+struct NarrowCount { regs: [u8; 4], reads: u8 }
+impl NarrowCount {
+    fn read(&mut self, at: u8) -> u8 { at }
+    fn write(&mut self, at: u8, value: u8) {}
+}
+
+fn half_counted(half: &Sensor(ReadsOnly), narrow: &Sensor(NarrowCount)) -> u32 {
+    half.accesses() + narrow.accesses()
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

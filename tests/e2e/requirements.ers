@@ -1,0 +1,380 @@
+// Requirements on the arguments of generic functions (ADR 0147 to 0149): a
+// driver generic over a bus. The program has
+// - `is_bus(B)`, a compile-time function that asks every query on fields and
+//   functions (ADR 0148): a field `regs` of an array type, and `read(&mut self,
+//   u8) -> u8` and `write(&mut self, u8, u8)` part by part;
+// - two buses in memory, so that compile time can run them: `RegisterFile`, and
+//   `CountingBus`, whose `read` and `write` count accesses;
+// - the driver, `read_word` and `write_word`, 16-bit words in two registers,
+//   the high byte first, `where is_bus(B)`;
+// - `Sensor(B)`, a made struct for a word of a bus, whose maker has the same
+//   requirement; its `accesses` has requirements of its own on `B`, so only a
+//   sensor on a bus that counts has it;
+// - `log_words`, generic over the bus too, which stores five words through a
+//   sensor and logs what it reads back;
+// - `Ring(T, N)`, the latest `N` values, `where is_copy(T), N > 0`, whose
+//   `sum` exists only `where is_integer(T)`: it keeps the words of the log, and
+//   structs, of which it has no sum;
+// - `power_of_two`, a compile-time function that recurses, which gives the
+//   lengths of the registers, of the ring of the log and of a table filled and
+//   summed at run time.
+// The rejected instances are `tests/ui/typeck_requirement_bus.ers` and
+// `tests/ui/typeck_requirement_ring.ers`.
+// Each result is printed and compared with the same computation evaluated
+// under `comptime`.
+// The last of five words, the word one register later and the sum of the four
+// words kept:
+// expect-output: 1290 2560 3612
+// The same on the bus that counts, then its reads, writes and `accesses`:
+// expect-output: 1290 2560 3612 12 10 22
+// The newest of three structs pushed into a ring of two:
+// expect-output: 3 300
+// The length of the table and the sum of the squares in it:
+// expect-output: 32 10416
+// The sizes of the two buses:
+// expect-output: 8 24
+// expect-output: ok
+// expect-exit: 0
+mod board;
+use board::{exit, print, print_u32, putc};
+
+// 2 to the power `n`. It recurses, which only code that compile time alone
+// runs may do (ADR 0147, 0150).
+comptime fn power_of_two(n: u32) -> usize {
+    if n == 0 {
+        1
+    } else {
+        2 * power_of_two(n - 1)
+    }
+}
+
+// What the driver needs of a bus. Each `&&` keeps the queries after it from
+// being run on a type of which they cannot be asked.
+comptime fn is_bus(comptime B: type) -> bool {
+    has_field(B, regs)
+        && is_array(field_type(B, regs))
+        && has_fn(B, read)
+        && !is_generic_fn(B, read)
+        && fn_params(B, read) == 2
+        && fn_param(B, read, 0) == &mut B
+        && fn_param(B, read, 1) == u8
+        && fn_return(B, read) == u8
+        && has_fn(B, write)
+        && !is_generic_fn(B, write)
+        && fn_params(B, write) == 3
+        && fn_param(B, write, 0) == &mut B
+        && fn_param(B, write, 1) == u8
+        && fn_param(B, write, 2) == u8
+        && fn_return(B, write) == ()
+}
+
+struct RegisterFile {
+    regs: [u8; power_of_two(3)],
+}
+
+impl RegisterFile {
+    fn new() -> Self {
+        Self { regs: [0; power_of_two(3)] }
+    }
+
+    fn read(&mut self, at: u8) -> u8 {
+        self.regs[at as usize]
+    }
+
+    fn write(&mut self, at: u8, value: u8) {
+        self.regs[at as usize] = value;
+    }
+}
+
+struct CountingBus {
+    regs: [u8; power_of_two(4)],
+    reads: u32,
+    writes: u32,
+}
+
+impl CountingBus {
+    fn new() -> Self {
+        Self { regs: [0; power_of_two(4)], reads: 0, writes: 0 }
+    }
+
+    fn read(&mut self, at: u8) -> u8 {
+        self.reads += 1;
+        self.regs[at as usize]
+    }
+
+    fn write(&mut self, at: u8, value: u8) {
+        self.writes += 1;
+        self.regs[at as usize] = value;
+    }
+}
+
+// The driver: a word is two registers, the high byte first.
+fn read_word(comptime B: type, bus: &mut B, at: u8) -> u16
+    where is_bus(B)
+{
+    let hi: u16 = bus.read(at) as u16;
+    let lo: u16 = bus.read(at + 1) as u16;
+    (hi << 8) | lo
+}
+
+fn write_word(comptime B: type, bus: &mut B, at: u8, value: u16)
+    where is_bus(B)
+{
+    bus.write(at, (value >> 8) as u8);
+    bus.write(at + 1, value as u8);
+}
+
+// The word of a device that starts at the register `at` of its bus.
+fn Sensor(comptime B: type) -> type
+    where is_bus(B)
+{
+    struct {
+        bus: B,
+        at: u8,
+
+        pub fn new(bus: B, at: u8) -> Self {
+            Self { bus: bus, at: at }
+        }
+
+        // Puts a value in the word, as the device would.
+        pub fn store(&mut self, value: u16) {
+            write_word(B, &mut self.bus, self.at, value);
+        }
+
+        pub fn sample(&mut self) -> u16 {
+            read_word(B, &mut self.bus, self.at)
+        }
+
+        // The word one register later: the low byte of the sensor's word and
+        // the register after it.
+        pub fn sample_next(&mut self) -> u16 {
+            read_word(B, &mut self.bus, self.at + 1)
+        }
+
+        // Each requirement may assume those before it: the type of a field is
+        // asked only once the field is there.
+        pub fn accesses(&self) -> u32
+            where
+                has_field(B, reads),
+                field_type(B, reads) == u32,
+                has_field(B, writes),
+                field_type(B, writes) == u32,
+        {
+            self.bus.reads + self.bus.writes
+        }
+    }
+}
+
+// The latest `N` values pushed.
+fn Ring(comptime T: type, comptime N: usize) -> type
+    where is_copy(T), N > 0
+{
+    struct {
+        slots: [T; N],
+        next: usize,
+
+        pub fn new(fill: T) -> Self {
+            Self { slots: [fill; N], next: 0 }
+        }
+
+        pub fn push(&mut self, value: T) {
+            self.slots[self.next] = value;
+            self.next = (self.next + 1) % N;
+        }
+
+        pub fn newest(&self) -> T {
+            self.slots[(self.next + N - 1) % N]
+        }
+
+        // Only a ring of integers has a sum.
+        pub fn sum(&self) -> u32
+            where is_integer(T)
+        {
+            let mut total: u32 = 0;
+            let mut i: usize = 0;
+            while i < N {
+                total += self.slots[i] as u32;
+                i += 1;
+            }
+            total
+        }
+    }
+}
+
+#[copy]
+struct Entry {
+    id: u32,
+    value: u32,
+}
+
+const WordLog: type = Ring(u16, power_of_two(2));
+const History: type = Ring(Entry, 2);
+
+// What the driver finds on a bus. The last three are filled in only for a bus
+// that counts.
+#[copy]
+struct Report {
+    last: u32,
+    next: u32,
+    sum: u32,
+    reads: u32,
+    writes: u32,
+    accesses: u32,
+}
+
+// Five words stored and read back, of which the log keeps the last four: 1290
+// is the last, 2560 the word one register later and 3612 the sum of the log.
+fn log_words(comptime B: type, sensor: &mut Sensor(B)) -> Report
+    where is_bus(B)
+{
+    let mut log: WordLog = WordLog::new(0);
+    let mut k: u16 = 1;
+    while k <= 5 {
+        // The two bytes differ, so that their order shows.
+        sensor.store(k * 0x0102);
+        log.push(sensor.sample());
+        k += 1;
+    }
+    Report {
+        last: log.newest() as u32,
+        next: sensor.sample_next() as u32,
+        sum: log.sum(),
+        reads: 0,
+        writes: 0,
+        accesses: 0,
+    }
+}
+
+fn on_registers() -> Report {
+    let mut sensor: Sensor(RegisterFile) = Sensor(RegisterFile)::new(RegisterFile::new(), 2);
+    log_words(RegisterFile, &mut sensor)
+}
+
+// Ten writes for five words, and twelve reads for six.
+fn on_counting() -> Report {
+    let mut sensor: Sensor(CountingBus) = Sensor(CountingBus)::new(CountingBus::new(), 2);
+    let mut report: Report = log_words(CountingBus, &mut sensor);
+    report.reads = sensor.bus.reads;
+    report.writes = sensor.bus.writes;
+    report.accesses = sensor.accesses();
+    report
+}
+
+// A ring of structs: it has no `sum`, whose body would not check for them.
+fn history() -> Entry {
+    let mut ring: History = History::new(Entry { id: 0, value: 0 });
+    let mut id: u32 = 1;
+    while id <= 3 {
+        ring.push(Entry { id: id, value: id * 100 });
+        id += 1;
+    }
+    ring.newest()
+}
+
+#[copy]
+struct Table {
+    length: u32,
+    sum: u32,
+}
+
+// The squares of the indices of an array as long as the recursion says.
+fn squares() -> Table {
+    let mut table: [u32; power_of_two(5)] = [0; power_of_two(5)];
+    let mut i: usize = 0;
+    while i < len(&table) {
+        table[i] = (i * i) as u32;
+        i += 1;
+    }
+    let mut sum: u32 = 0;
+    let mut k: usize = 0;
+    while k < len(&table) {
+        sum += table[k];
+        k += 1;
+    }
+    Table { length: len(&table) as u32, sum: sum }
+}
+
+// A comparison with the same computation evaluated at compile time failed.
+fn check(same: bool) {
+    if !same {
+        putc(b'X');
+        putc(b'\n');
+        exit(1);
+    }
+}
+
+fn space() {
+    putc(b' ');
+}
+
+fn line() {
+    putc(b'\n');
+}
+
+fn print_found(r: Report) {
+    print_u32(r.last);
+    space();
+    print_u32(r.next);
+    space();
+    print_u32(r.sum);
+}
+
+fn print_pair(first: u32, second: u32) {
+    print_u32(first);
+    space();
+    print_u32(second);
+    line();
+}
+
+fn same(a: Report, b: Report) -> bool {
+    a.last == b.last
+        && a.next == b.next
+        && a.sum == b.sum
+        && a.reads == b.reads
+        && a.writes == b.writes
+        && a.accesses == b.accesses
+}
+
+entry fn main() -> ! {
+    let plain: Report = on_registers();
+    print_found(plain);
+    line();
+    check(same(plain, comptime on_registers()));
+
+    let counted: Report = on_counting();
+    print_found(counted);
+    space();
+    print_u32(counted.reads);
+    space();
+    print_u32(counted.writes);
+    space();
+    print_u32(counted.accesses);
+    line();
+    check(same(counted, comptime on_counting()));
+
+    let newest: Entry = history();
+    print_pair(newest.id, newest.value);
+    check(newest.id == (comptime history()).id);
+    check(newest.value == (comptime history()).value);
+
+    let table: Table = squares();
+    print_pair(table.length, table.sum);
+    check(table.length == (comptime squares()).length);
+    check(table.sum == (comptime squares()).sum);
+    check(table.length as usize == comptime power_of_two(5));
+
+    // A bus is its registers, and the one that counts has two counters
+    // besides: the sizes show the lengths that the recursion gave.
+    print_pair(size_of(RegisterFile) as u32, size_of(CountingBus) as u32);
+    check(size_of(RegisterFile) == comptime power_of_two(3));
+    check(size_of(CountingBus) == comptime power_of_two(4) + 2 * size_of(u32));
+
+    print(&b"ok");
+    line();
+    exit(0)
+}
+
+panic fn on_panic() -> ! {
+    putc(b'p');
+    exit(1)
+}

@@ -1,0 +1,259 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_requirement_bus.ers
+---
+--- errors ---
+ty::requirement-not-met
+
+  × the call `read_word(NoRegs)` does not meet the requirement `is_bus(B)`
+     ╭─[typeck_requirement_bus.ers:184:5]
+ 183 │ 
+ 184 │     read_word(NoRegs, no_regs, 0);
+     ·     ──────────────┬──────────────
+     ·                   ╰── requirement not met
+ 185 │     read_word(OneReg, one_reg, 0);
+     ╰────
+
+  required at typeck_requirement_bus.ers:28:11
+ty::requirement-not-met
+
+  × the call `read_word(OneReg)` does not meet the requirement `is_bus(B)`
+     ╭─[typeck_requirement_bus.ers:185:5]
+ 184 │     read_word(NoRegs, no_regs, 0);
+ 185 │     read_word(OneReg, one_reg, 0);
+     ·     ──────────────┬──────────────
+     ·                   ╰── requirement not met
+ 186 │     read_word(NoRead, no_read, 0);
+     ╰────
+
+  required at typeck_requirement_bus.ers:28:11
+ty::requirement-not-met
+
+  × the call `read_word(NoRead)` does not meet the requirement `is_bus(B)`
+     ╭─[typeck_requirement_bus.ers:186:5]
+ 185 │     read_word(OneReg, one_reg, 0);
+ 186 │     read_word(NoRead, no_read, 0);
+     ·     ──────────────┬──────────────
+     ·                   ╰── requirement not met
+ 187 │     read_word(GenericRead, generic_read, 0);
+     ╰────
+
+  required at typeck_requirement_bus.ers:28:11
+ty::requirement-not-met
+
+  × the call `read_word(GenericRead)` does not meet the requirement `is_bus(B)`
+     ╭─[typeck_requirement_bus.ers:187:5]
+ 186 │     read_word(NoRead, no_read, 0);
+ 187 │     read_word(GenericRead, generic_read, 0);
+     ·     ───────────────────┬───────────────────
+     ·                        ╰── requirement not met
+ 188 │     read_word(NoAddress, no_address, 0);
+     ╰────
+
+  required at typeck_requirement_bus.ers:28:11
+ty::requirement-not-met
+
+  × the call `read_word(NoAddress)` does not meet the requirement `is_bus(B)`
+     ╭─[typeck_requirement_bus.ers:188:5]
+ 187 │     read_word(GenericRead, generic_read, 0);
+ 188 │     read_word(NoAddress, no_address, 0);
+     ·     ─────────────────┬─────────────────
+     ·                      ╰── requirement not met
+ 189 │     read_word(SharedRead, shared_read, 0);
+     ╰────
+
+  required at typeck_requirement_bus.ers:28:11
+ty::requirement-not-met
+
+  × the call `read_word(SharedRead)` does not meet the requirement `is_bus(B)`
+     ╭─[typeck_requirement_bus.ers:189:5]
+ 188 │     read_word(NoAddress, no_address, 0);
+ 189 │     read_word(SharedRead, shared_read, 0);
+     ·     ──────────────────┬──────────────────
+     ·                       ╰── requirement not met
+ 190 │     read_word(WideAddress, wide_address, 0);
+     ╰────
+
+  required at typeck_requirement_bus.ers:28:11
+ty::requirement-not-met
+
+  × the call `read_word(WideAddress)` does not meet the requirement `is_bus(B)`
+     ╭─[typeck_requirement_bus.ers:190:5]
+ 189 │     read_word(SharedRead, shared_read, 0);
+ 190 │     read_word(WideAddress, wide_address, 0);
+     ·     ───────────────────┬───────────────────
+     ·                        ╰── requirement not met
+ 191 │     read_word(WideRead, wide_read, 0);
+     ╰────
+
+  required at typeck_requirement_bus.ers:28:11
+ty::requirement-not-met
+
+  × the call `read_word(WideRead)` does not meet the requirement `is_bus(B)`
+     ╭─[typeck_requirement_bus.ers:191:5]
+ 190 │     read_word(WideAddress, wide_address, 0);
+ 191 │     read_word(WideRead, wide_read, 0);
+     ·     ────────────────┬────────────────
+     ·                     ╰── requirement not met
+ 192 │     write_word(NoWrite, no_write, 0, 1);
+     ╰────
+
+  required at typeck_requirement_bus.ers:28:11
+ty::requirement-not-met
+
+  × the call `write_word(NoWrite)` does not meet the requirement `is_bus(B)`
+     ╭─[typeck_requirement_bus.ers:192:5]
+ 191 │     read_word(WideRead, wide_read, 0);
+ 192 │     write_word(NoWrite, no_write, 0, 1);
+     ·     ─────────────────┬─────────────────
+     ·                      ╰── requirement not met
+ 193 │     write_word(GenericWrite, generic_write, 0, 1);
+     ╰────
+
+  required at typeck_requirement_bus.ers:36:11
+ty::requirement-not-met
+
+  × the call `write_word(GenericWrite)` does not meet the requirement `is_bus(B)`
+     ╭─[typeck_requirement_bus.ers:193:5]
+ 192 │     write_word(NoWrite, no_write, 0, 1);
+ 193 │     write_word(GenericWrite, generic_write, 0, 1);
+     ·     ──────────────────────┬──────────────────────
+     ·                           ╰── requirement not met
+ 194 │     write_word(NoValue, no_value, 0, 1);
+     ╰────
+
+  required at typeck_requirement_bus.ers:36:11
+ty::requirement-not-met
+
+  × the call `write_word(NoValue)` does not meet the requirement `is_bus(B)`
+     ╭─[typeck_requirement_bus.ers:194:5]
+ 193 │     write_word(GenericWrite, generic_write, 0, 1);
+ 194 │     write_word(NoValue, no_value, 0, 1);
+     ·     ─────────────────┬─────────────────
+     ·                      ╰── requirement not met
+ 195 │     write_word(SharedWrite, shared_write, 0, 1);
+     ╰────
+
+  required at typeck_requirement_bus.ers:36:11
+ty::requirement-not-met
+
+  × the call `write_word(SharedWrite)` does not meet the requirement `is_bus(B)`
+     ╭─[typeck_requirement_bus.ers:195:5]
+ 194 │     write_word(NoValue, no_value, 0, 1);
+ 195 │     write_word(SharedWrite, shared_write, 0, 1);
+     ·     ─────────────────────┬─────────────────────
+     ·                          ╰── requirement not met
+ 196 │     write_word(WideWriteAddress, wide_write_address, 0, 1);
+     ╰────
+
+  required at typeck_requirement_bus.ers:36:11
+ty::requirement-not-met
+
+  × the call `write_word(WideWriteAddress)` does not meet the requirement `is_bus(B)`
+     ╭─[typeck_requirement_bus.ers:196:5]
+ 195 │     write_word(SharedWrite, shared_write, 0, 1);
+ 196 │     write_word(WideWriteAddress, wide_write_address, 0, 1);
+     ·     ───────────────────────────┬──────────────────────────
+     ·                                ╰── requirement not met
+ 197 │     write_word(WideValue, wide_value, 0, 1);
+     ╰────
+
+  required at typeck_requirement_bus.ers:36:11
+ty::requirement-not-met
+
+  × the call `write_word(WideValue)` does not meet the requirement `is_bus(B)`
+     ╭─[typeck_requirement_bus.ers:197:5]
+ 196 │     write_word(WideWriteAddress, wide_write_address, 0, 1);
+ 197 │     write_word(WideValue, wide_value, 0, 1);
+     ·     ───────────────────┬───────────────────
+     ·                        ╰── requirement not met
+ 198 │     write_word(AnsweringWrite, answering_write, 0, 1);
+     ╰────
+
+  required at typeck_requirement_bus.ers:36:11
+ty::requirement-not-met
+
+  × the call `write_word(AnsweringWrite)` does not meet the requirement `is_bus(B)`
+     ╭─[typeck_requirement_bus.ers:198:5]
+ 197 │     write_word(WideValue, wide_value, 0, 1);
+ 198 │     write_word(AnsweringWrite, answering_write, 0, 1);
+     ·     ────────────────────────┬────────────────────────
+     ·                             ╰── requirement not met
+ 199 │     // No struct at all.
+     ╰────
+
+  required at typeck_requirement_bus.ers:36:11
+ty::requirement-not-met
+
+  × the call `read_word(u32)` does not meet the requirement `is_bus(B)`
+     ╭─[typeck_requirement_bus.ers:200:5]
+ 199 │     // No struct at all.
+ 200 │     read_word(u32, 0, 0);
+     ·     ──────────┬─────────
+     ·               ╰── requirement not met
+ 201 │ }
+     ╰────
+
+  required at typeck_requirement_bus.ers:28:11
+ty::requirement-not-met
+
+  × the call `Sensor(NoRegs)` does not meet the requirement `is_bus(B)`
+     ╭─[typeck_requirement_bus.ers:205:21]
+ 204 │ // a path through a call.
+ 205 │ fn sensors(sensor: &Sensor(NoRegs)) {
+     ·                     ───────┬──────
+     ·                            ╰── requirement not met
+ 206 │     Sensor(NoRead)::new(0, 0);
+     ╰────
+
+  required at typeck_requirement_bus.ers:43:11
+ty::requirement-not-met
+
+  × the call `Sensor(NoRead)` does not meet the requirement `is_bus(B)`
+     ╭─[typeck_requirement_bus.ers:206:5]
+ 205 │ fn sensors(sensor: &Sensor(NoRegs)) {
+ 206 │     Sensor(NoRead)::new(0, 0);
+     ·     ───────┬──────
+     ·            ╰── requirement not met
+ 207 │ }
+     ╰────
+
+  required at typeck_requirement_bus.ers:43:11
+ty::requirement-not-met
+
+  × the call `Sensor(Bus)::accesses` does not meet the requirement `has_field(B, reads)`
+     ╭─[typeck_requirement_bus.ers:213:5]
+ 212 │ fn accesses(plain: &Sensor(Bus)) -> u32 {
+ 213 │     plain.accesses()
+     ·     ────────┬───────
+     ·             ╰── requirement not met
+ 214 │ }
+     ╰────
+
+  required at typeck_requirement_bus.ers:59:17
+ty::requirement-not-met
+
+  × the call `Sensor(ReadsOnly)::accesses` does not meet the requirement `has_field(B, writes)`
+     ╭─[typeck_requirement_bus.ers:229:5]
+ 228 │ fn half_counted(half: &Sensor(ReadsOnly), narrow: &Sensor(NarrowCount)) -> u32 {
+ 229 │     half.accesses() + narrow.accesses()
+     ·     ───────┬───────
+     ·            ╰── requirement not met
+ 230 │ }
+     ╰────
+
+  required at typeck_requirement_bus.ers:61:17
+ty::requirement-not-met
+
+  × the call `Sensor(NarrowCount)::accesses` does not meet the requirement `field_type(B, reads)
+  │ == u32`
+     ╭─[typeck_requirement_bus.ers:229:23]
+ 228 │ fn half_counted(half: &Sensor(ReadsOnly), narrow: &Sensor(NarrowCount)) -> u32 {
+ 229 │     half.accesses() + narrow.accesses()
+     ·                       ────────┬────────
+     ·                               ╰── requirement not met
+ 230 │ }
+     ╰────
+
+  required at typeck_requirement_bus.ers:60:17

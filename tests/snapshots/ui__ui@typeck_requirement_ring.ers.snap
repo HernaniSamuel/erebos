@@ -1,0 +1,54 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_requirement_ring.ers
+---
+--- errors ---
+ty::requirement-not-met
+
+  × the call `Ring(u16, 0)` does not meet the requirement `N > 0`
+    ╭─[typeck_requirement_ring.ers:53:17]
+ 52 │ // A length of 0, in a type position and in a path through a call.
+ 53 │ fn empty(ring: &Ring(u16, 0)) {
+    ·                 ──────┬─────
+    ·                       ╰── requirement not met
+ 54 │     Ring(u8, 0)::new(0);
+    ╰────
+
+  required at typeck_requirement_ring.ers:7:23
+ty::requirement-not-met
+
+  × the call `Ring(u8, 0)` does not meet the requirement `N > 0`
+    ╭─[typeck_requirement_ring.ers:54:5]
+ 53 │ fn empty(ring: &Ring(u16, 0)) {
+ 54 │     Ring(u8, 0)::new(0);
+    ·     ─────┬─────
+    ·          ╰── requirement not met
+ 55 │ }
+    ╰────
+
+  required at typeck_requirement_ring.ers:7:23
+ty::requirement-not-met
+
+  × the call `Ring(Owned, 2)` does not meet the requirement `is_copy(T)`
+    ╭─[typeck_requirement_ring.ers:57:20]
+ 56 │ 
+ 57 │ fn not_copy(ring: &Ring(Owned, 2)) {}
+    ·                    ───────┬──────
+    ·                           ╰── requirement not met
+ 58 │ 
+    ╰────
+
+  required at typeck_requirement_ring.ers:7:11
+ty::requirement-not-met
+
+  × the call `Ring(Entry, 2)::sum` does not meet the requirement `is_integer(T)`
+    ╭─[typeck_requirement_ring.ers:63:5]
+ 62 │     history.newest();
+ 63 │     history.sum()
+    ·     ──────┬──────
+    ·           ╰── requirement not met
+ 64 │ }
+    ╰────
+
+  required at typeck_requirement_ring.ers:27:19
