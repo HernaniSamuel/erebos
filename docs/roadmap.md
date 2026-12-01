@@ -2324,8 +2324,8 @@ Documentation owed:
   signature, which gives one `ty::instantiation-depth` for each instance past
   the depth, against ADR 0142; two cases where a diagnostic's chain or place
   follows the symbol of a body or the order of the calls; and where the words
-  of ADR 0127, 0028 and 0149 differ from what the compiler does. The plan,
-  `.claude/plans/M6.5.md`, keeps the decisions of each step.
+  of ADR 0028, 0127, 0130 and 0149 differ from what the compiler does. The
+  plan, `.claude/plans/M6.5.md`, keeps the decisions of each step.
 - **M6 done.** Types are values and `comptime` parameters make generics, in the
   Zig model, monomorphized (ADR 0027, 0124): the steps are under "M6 steps".
   No later milestone is defined yet: what is agreed as useful and not

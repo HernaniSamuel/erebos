@@ -1150,6 +1150,18 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   function of a made type is checked, `unsafe` included, with no instance, as
   ADR 0148 requires. `docs/reference.md` says so; the ADRs are accepted, so
   their sentences are the user's to amend. (M6.5, step 5)
+- ADR 0149, "A requirement is a compile-time body", says that an ordinary
+  function that only requirements (and other compile-time bodies) call may
+  recurse, and of `comptime` expressions only that a requirement is not one
+  of a run-time body, which exempts nothing (ADR 0135). A `comptime`
+  expression written in a requirement exempts nothing either: with a
+  recursive `fact` that nothing else calls,
+  `fn f(comptime N: u32) where comptime fact(N) > 0 {}` and a call `f(3)`
+  give `analysis::recursion` ("`fact` calls itself"), while
+  `where fact(N) > 0` is accepted. The evaluator drops the body of the
+  expression (ADR 0120), so no body in MIR calls `fact`.
+  `docs/reference.md`, "No recursion", says what the compiler does. The ADR
+  is accepted, so its sentence is the user's to amend. (M6.5, step 7)
 - `docs/reference.md`: two paragraphs of the M3.4a text are wrapped wider
   than 75 columns ("A name of nothing after `over`..." and the line
   "against the length first (see ..."), and the bullet "A `step` is the

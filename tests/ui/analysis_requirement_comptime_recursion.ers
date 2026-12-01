@@ -1,0 +1,18 @@
+// emit: mir
+// A `comptime` expression written in a requirement exempts nothing from ADR
+// 0120, as one in any other body does not: the evaluator runs it and drops its
+// body, so no body in MIR calls `fact`, which is then a root of the call graph
+// and may not recurse. Without the keyword the requirement's own body calls the
+// function, which may recurse (`analysis_requirement_recursion.ers`).
+fn fact(n: u32) -> u32 {
+    if n <= 1 { 1 } else { n * fact(n - 1) }
+}
+
+fn f(comptime N: u32) where comptime fact(N) > 0 {}
+
+entry fn main() -> ! {
+    f(3);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }
