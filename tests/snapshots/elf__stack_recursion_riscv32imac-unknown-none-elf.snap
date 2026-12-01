@@ -1,0 +1,20 @@
+---
+source: tests/elf.rs
+expression: "errors[0]"
+---
+analysis::stack-cycle
+
+  × `fact` calls itself in code the stack bound reaches, so the stack has no bound
+    ╭─[reached_recursion.ers:9:53]
+  8 │ 
+  9 │ fn fact(n: u32) -> u32 { if n <= 1 { 1 } else { n * fact(n - 1) } }
+    ·                                                     ─────┬─────
+    ·                                                          ╰── `fact` calls itself here
+ 10 │ const F: u32 = fact(5);
+    ╰────
+  help: a function that runs on the target may not reach itself, so that its stack has a bound;
+        write the recursion as a loop, or keep the running program from reaching it, through `sym`
+        or any other way
+
+  the cycle: `fact` → `fact`
+  the stack bound reaches `fact` through `_start` → `main` → `trampoline` → `fact`

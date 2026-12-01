@@ -10,13 +10,18 @@
 //! worst case is the sum of four parts, one per context that can preempt
 //! another (ADR 0078, 0084, 0085).
 //!
+//! A cycle of the graph without its checks is an error, except one made of
+//! calls alone that no part reaches: a recursion that only compile time runs,
+//! which ADR 0120 lets pass. The bodies in such a cycle, and those that reach
+//! one, have an unbounded depth (ADR 0150).
+//!
 //! The frames are plain numbers: the analysis names nothing of code
 //! generation (ADR 0123, "Where it runs").
 
 use std::ptr;
 
 use super::bits::{reachable, shown};
-use super::call_graph::{Call, Edges, Reach, Site, components, cycle};
+use super::call_graph::{Call, Component, Edges, Reach, Site, components, cycle, cycle_through};
 use crate::diag::{Diagnostic, Diagnostics};
 use crate::mir::{AsmSym, Body, BodyId, InlineAsm, Mir, Statement, Terminator, VectorWord};
 use crate::span::Span;
@@ -273,9 +278,14 @@ pub struct Report {
     /// computed.
     pub parts: Vec<Part>,
     /// The depth of each body before a panic, by body id; `None` for a body
-    /// run only at compile time, for one that reaches a function whose stack
-    /// is not known, and for all of them when the graph has a cycle.
+    /// run only at compile time, for one whose depth is unknown or unbounded,
+    /// and for all of them when the bound found `analysis::stack-cycle`.
     pub depths: Vec<Option<u64>>,
+    /// Whether the depth of the body is unbounded, by body id: it is in a
+    /// cycle of calls that is no error, or it reaches one (ADR 0150,
+    /// "Depths"). A body with no depth that is not here has an unknown one: it
+    /// reaches a function whose stack is not known.
+    pub unbounded: Vec<bool>,
     /// Whether some part reaches the body, by body id (ADR 0123, "The
     /// report").
     pub reached: Vec<bool>,
@@ -293,10 +303,11 @@ impl Report {
     /// and the declared size, each part with its deepest path, and a line for
     /// every body that is not `comptime`, in MIR's order, with its symbol, its
     /// frame (from `frames`, by body id), its `N` if it has one, its depth
-    /// before a panic, `not reached` when no part reaches it, and the bodies
-    /// its edges reach (`inserted calls` for the inserted functions). The
-    /// symbols of the lines are written as the linker sees them, with their
-    /// dots, which the paths of the parts write `::`.
+    /// before a panic (a number, `unknown` or `unbounded`), `not reached`
+    /// when no part reaches it, and the bodies its edges reach (`inserted
+    /// calls` for the inserted functions). The symbols of the lines are
+    /// written as the linker sees them, with their dots, which the paths of
+    /// the parts write `::`.
     pub fn render(&self, mir: &Mir, frames: &[u64]) -> String {
         let mut out = String::new();
         match (self.total, self.declared) {
@@ -328,6 +339,7 @@ impl Report {
             }
             match self.depths.get(at).copied().flatten() {
                 Some(depth) => out += &format!(", depth {depth}"),
+                None if self.unbounded.get(at) == Some(&true) => out += ", depth unbounded",
                 None => out += ", depth unknown",
             }
             if !self.reached.get(at).copied().unwrap_or(false) {
@@ -370,19 +382,19 @@ pub fn bound(
     let mut report = Report {
         declared: mir.memory.as_ref().map(|map| map.stack_size),
         depths: vec![None; scans.len()],
+        unbounded: vec![false; scans.len()],
         reached: vec![false; scans.len()],
         calls: scans.iter().map(Scan::callees).collect(),
         inserted: scans.iter().map(Scan::inserts).collect(),
         ..Report::default()
     };
-    let nodes: Vec<bool> = mir.bodies().map(|(_, body)| !body.comptime).collect();
-    let cycles = report_cycles(mir, &scans, &nodes, diags);
-
     let roots = roots(mir);
     let reach = Reach::search(&scans, &roots, Edges::CallsAndPanics, false);
     for (id, _) in mir.bodies() {
         report.reached[id.0 as usize] = reach.reaches(id);
     }
+    let nodes: Vec<bool> = mir.bodies().map(|(_, body)| !body.comptime).collect();
+    let cycles = report_cycles(mir, &scans, &nodes, &reach, diags);
     let missing = report_missing(mir, &scans, &reach, diags);
     if cycles {
         return report;
@@ -391,7 +403,9 @@ pub fn bound(
     let mut depths = Depths::new(mir, &scans, frames);
     for (id, body) in mir.bodies() {
         if !body.comptime {
-            report.depths[id.0 as usize] = depths.of(id, BEFORE).value;
+            let memo = depths.of(id, BEFORE);
+            report.depths[id.0 as usize] = memo.value;
+            report.unbounded[id.0 as usize] = memo.unbounded;
         }
     }
     if missing {
@@ -480,44 +494,119 @@ fn roots(mir: &Mir) -> Vec<BodyId> {
     roots
 }
 
-/// `analysis::stack-cycle`, one error for each strongly connected component
-/// of the graph without the edges of checks that holds a cycle (ADR 0123,
-/// "Cycles"); whether it found any.
-fn report_cycles(mir: &Mir, scans: &[Scan], nodes: &[bool], diags: &mut Diagnostics) -> bool {
+/// The first edge between two bodies of `component` that is not a call, a
+/// check being no edge here: the bodies in MIR's order, and the edges of each
+/// in their order. It comes as the body that holds it and its index there.
+/// `None` when the component is a cycle of calls (ADR 0150, "The rule").
+fn other_edge(scans: &[Scan], component: &Component) -> Option<(BodyId, usize)> {
+    let inside = |callee: BodyId| {
+        let bodies = &component.bodies;
+        (bodies.binary_search_by_key(&callee.0, |body| body.0)).is_ok()
+    };
+    component.bodies.iter().find_map(|&body| {
+        let scan = &scans[body.0 as usize];
+        (scan.calls.iter().zip(&scan.kinds))
+            .position(|(call, &kind)| !call.check && kind != Kind::Call && inside(call.callee))
+            .map(|at| (body, at))
+    })
+}
+
+/// `analysis::stack-cycle`, one error at most for each strongly connected
+/// component of the graph without the edges of checks that holds a cycle (ADR
+/// 0123, "Cycles"); whether it reported any. A cycle of calls is an error only
+/// when a part reaches it, as `reach` tells; in any other component, the cycle
+/// shown goes through an edge that is not a call (ADR 0150).
+fn report_cycles(
+    mir: &Mir,
+    scans: &[Scan],
+    nodes: &[bool],
+    reach: &Reach,
+    diags: &mut Diagnostics,
+) -> bool {
     let mut found = false;
     for component in components(scans, nodes, Edges::Calls) {
         if !component.cyclic {
             continue;
         }
-        let path = cycle(scans, &component, Edges::Calls);
+        let (path, of_calls) = match other_edge(scans, &component) {
+            Some((holder, at)) => {
+                let path = cycle_through(scans, &component, Edges::Calls, holder, at);
+                (path, false)
+            }
+            // The bodies of a component reach each other, so a part reaches
+            // all of them or none.
+            None if reach.reaches(component.bodies[0]) => {
+                (cycle(scans, &component, Edges::Calls), true)
+            }
+            None => continue,
+        };
+        let Some(&(first, _)) = path.first() else {
+            continue;
+        };
         let name = |id: BodyId| format!("`{}`", shown(&mir.body(id).name));
         let names: Vec<String> = path.iter().map(|&(body, _)| name(body)).collect();
-        let who = match names.as_slice() {
-            [only] => format!("{only} reaches itself"),
-            [first, second] => format!("{first} and {second} reach each other"),
-            [init @ .., last] => format!("{} and {last} reach each other", init.join(", ")),
-            [] => continue,
+        let list = match names.as_slice() {
+            [init @ .., last] if !init.is_empty() => format!("{} and {last}", init.join(", ")),
+            _ => names.concat(),
+        };
+        let who = match (names.len(), of_calls) {
+            (1, false) => format!("{list} reaches itself through assembly"),
+            (_, false) => format!("{list} reach each other through assembly"),
+            (1, true) => format!("{list} calls itself in code the stack bound reaches"),
+            (2, true) => format!("{list} call each other in code the stack bound reaches"),
+            (_, true) => {
+                format!("{list} call each other in a cycle in code the stack bound reaches")
+            }
         };
         found = true;
-        let mut diag = Diagnostic::error(
-            CYCLE,
-            format!("{who} through assembly, so the stack has no bound"),
-        );
+        let mut diag = Diagnostic::error(CYCLE, format!("{who}, so the stack has no bound"));
         for &(body, call) in &path {
             let (from, to) = (name(body), name(call.callee));
             let label = match scans[body.0 as usize].kind_of(call) {
                 Kind::Sym => format!("{from} names {to} with `sym` here"),
                 Kind::Inserted => format!("{from} may call {to}, which the compiler inserts"),
                 Kind::Critical => format!("{from} calls {to} in a `critical` block here"),
+                Kind::Call | Kind::Panic if of_calls && call.callee == body => {
+                    format!("{from} calls itself here")
+                }
                 Kind::Call | Kind::Panic => format!("{from} calls {to} here"),
             };
             diag = diag.label(call.site.span, label);
         }
         let mut order = names.clone();
         order.extend(names.first().cloned());
-        diags.push(diag.note(format!("the cycle: {}", order.join(" \u{2192} "))));
+        diag = diag.note(format!("the cycle: {}", order.join(" \u{2192} ")));
+        if of_calls {
+            diag = diag
+                .note(format!(
+                    "the stack bound reaches {} through {}",
+                    name(first),
+                    path_to(mir, scans, reach, first)
+                ))
+                .help(
+                    "a function that runs on the target may not reach itself, so that its stack \
+                     has a bound; write the recursion as a loop, or keep the running program from \
+                     reaching it, through `sym` or any other way",
+                );
+        }
+        diags.push(diag);
     }
     found
+}
+
+/// The shortest path from the start of a part to `body`, which `reach`
+/// reaches, as a diagnostic shows it: each body by its name, the start first
+/// and `body` last.
+fn path_to(mir: &Mir, scans: &[Scan], reach: &Reach, body: BodyId) -> String {
+    let name = |id: BodyId| format!("`{}`", shown(&mir.body(id).name));
+    let mut path: Vec<String> = Vec::new();
+    if let Some(root) = reach.root(body) {
+        path.push(name(root));
+    }
+    for (from, k) in reach.steps(body) {
+        path.push(name(scans[from.0 as usize].calls[k].callee));
+    }
+    path.join(" \u{2192} ")
 }
 
 /// `analysis::missing-stack`, one error for each body some context reaches
@@ -539,14 +628,6 @@ fn report_missing(mir: &Mir, scans: &[Scan], reach: &Reach, diags: &mut Diagnost
             Need::Asm => "it holds `asm` without `nostack`",
             Need::Extern => "it is an `extern fn`",
         };
-        let mut path: Vec<String> = Vec::new();
-        if let Some(root) = reach.root(id) {
-            path.push(format!("`{}`", shown(&mir.body(root).name)));
-        }
-        for (from, k) in reach.steps(id) {
-            let callee = scans[from.0 as usize].calls[k].callee;
-            path.push(format!("`{}`", shown(&mir.body(callee).name)));
-        }
         diags.push(
             Diagnostic::error(
                 MISSING,
@@ -555,7 +636,7 @@ fn report_missing(mir: &Mir, scans: &[Scan], reach: &Reach, diags: &mut Diagnost
             .label(body.span, "its stack is not declared")
             .note(format!(
                 "the stack bound reaches it through {}",
-                path.join(" \u{2192} ")
+                path_to(mir, scans, reach, id)
             ))
             .help(
                 "declare it with `#[stack(N)]`, the bytes it uses that the compiler does not \
@@ -567,11 +648,14 @@ fn report_missing(mir: &Mir, scans: &[Scan], reach: &Reach, diags: &mut Diagnost
 }
 
 /// The memo of one body in one state: its depth, or `None` when it reaches a
-/// function whose stack is not known; and the edge that gives the depth, the
-/// first of those with the largest target.
+/// function whose stack is not known or a cycle; whether it reaches a cycle,
+/// which makes the depth unbounded whatever else it reaches (ADR 0150,
+/// "Depths"); and the edge that gives the depth, the first of those with the
+/// largest target.
 #[derive(Clone, Copy)]
 struct Memo {
     value: Option<u64>,
+    unbounded: bool,
     next: Option<usize>,
 }
 
@@ -581,8 +665,10 @@ struct Depths<'a> {
     scans: &'a [Scan],
     frames: &'a [u64],
     memo: Vec<[Option<Memo>; 2]>,
-    /// The pairs being computed, to refuse a cycle instead of following it
-    /// (there is none once `analysis::stack-cycle` is clear).
+    /// The pairs being computed, each reached from the one opened before it:
+    /// an edge to one of them closes a cycle, which is not followed and makes
+    /// the depth unbounded. Once `analysis::stack-cycle` is clear, no pair
+    /// the parts reach is in a cycle; the others may be (ADR 0150).
     open: Vec<[bool; 2]>,
 }
 
@@ -661,8 +747,16 @@ impl<'a> Depths<'a> {
             let cost = self.cost(b, s);
             let mut best: Option<(u64, usize)> = None;
             let mut known = cost.is_some();
+            let mut unbounded = false;
             for (k, call) in self.edges(b, s).iter().enumerate() {
-                match self.memo[call.callee.0 as usize][child].and_then(|memo| memo.value) {
+                let Some(target) = self.memo[call.callee.0 as usize][child] else {
+                    // Only a pair still open has no memo here: the edge
+                    // closes a cycle.
+                    unbounded = true;
+                    continue;
+                };
+                unbounded |= target.unbounded;
+                match target.value {
                     // An edge to a depth of 0 adds nothing, and a path
                     // would end in a body that costs nothing: it is not
                     // followed.
@@ -675,12 +769,14 @@ impl<'a> Depths<'a> {
                 }
             }
             let memo = match cost {
-                Some(cost) if known => Memo {
+                Some(cost) if known && !unbounded => Memo {
                     value: Some(cost.saturating_add(best.map_or(0, |(most, _)| most))),
+                    unbounded,
                     next: best.map(|(_, k)| k),
                 },
                 _ => Memo {
                     value: None,
+                    unbounded,
                     next: None,
                 },
             };
@@ -690,6 +786,7 @@ impl<'a> Depths<'a> {
         }
         self.memo[body.0 as usize][state].unwrap_or(Memo {
             value: None,
+            unbounded: false,
             next: None,
         })
     }
@@ -1304,6 +1401,451 @@ panic fn on_panic() -> ! { loop {} }
             diags[0].message,
             "`spin` reaches itself through assembly, so the stack has no bound"
         );
+    }
+
+    /// A recursive function and the constant that calls it, the only caller of
+    /// its own that compile time or run time has (ADR 0150).
+    const FACT: &str = "
+fn fact(n: u32) -> u32 { if n <= 1 { 1 } else { n * fact(n - 1) } }
+const F: u32 = fact(5);
+";
+
+    /// A naked function that names `fact`.
+    const TRAMPOLINE: &str = "
+#[naked]
+#[stack(0)]
+fn jump() { asm(\"j {}\", sym fact, options(noreturn)) }
+";
+
+    const IDLE: &str = "
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }
+";
+
+    /// The entry function calls the naked function `jump`.
+    const JUMPS: &str = "
+entry fn main() -> ! { unsafe { jump(); } loop {} }
+panic fn on_panic() -> ! { loop {} }
+";
+
+    /// The depth of `name`: its bytes, if it has any, and whether it is
+    /// unbounded.
+    fn depth(mir: &Mir, report: &Report, name: &str) -> (Option<u64>, bool) {
+        let at = id(mir, name);
+        (report.depths[at], report.unbounded[at])
+    }
+
+    const UNBOUNDED: (Option<u64>, bool) = (None, true);
+    const UNKNOWN: (Option<u64>, bool) = (None, false);
+
+    #[test]
+    fn a_recursion_only_a_constant_calls_is_no_error_and_its_depth_is_unbounded() {
+        let named = [("main", 100), ("on_panic", 30), ("fact", 5000)];
+        let without = mir_of(&RISCV32IMAC, with_stack(4096, IDLE));
+        let (base, diags) = run(&without, &RISCV32IMAC, &named, 0);
+        assert!(diags.is_empty(), "{diags:?}");
+        let mir = mir_of(&RISCV32IMAC, with_stack(4096, &format!("{FACT}{IDLE}")));
+        let (report, diags) = run(&mir, &RISCV32IMAC, &named, 0);
+        assert!(diags.is_empty(), "{diags:?}");
+        assert!(report.total.is_some());
+        assert_eq!(report.total, base.total);
+        assert_eq!(report.parts, base.parts);
+        assert_eq!(depth(&mir, &report, "fact"), UNBOUNDED);
+        assert!(!report.reached[id(&mir, "fact")]);
+        // Nothing else is unbounded.
+        assert_eq!(report.unbounded.iter().filter(|&&is| is).count(), 1);
+        let text = report.render(&mir, &frames(&mir, &named));
+        assert_eq!(
+            line(&text, "fact"),
+            "fact: frame 5000, depth unbounded, not reached; calls fact, inserted calls"
+        );
+    }
+
+    #[test]
+    fn what_reaches_a_recursion_is_unbounded_and_what_it_reaches_is_not() {
+        let mir = mir_of(
+            &RISCV32IMAC,
+            "
+fn leaf() {}
+fn even(n: u32) -> bool { leaf(); if n == 0 { true } else { odd(n - 1) } }
+fn odd(n: u32) -> bool { if n == 0 { false } else { even(n - 1) } }
+fn start(n: u32) -> bool { even(n) }
+const K: bool = start(4);
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }
+",
+        );
+        let (report, diags) = run(&mir, &RISCV32IMAC, &[("leaf", 24), ("even", 8)], 0);
+        assert!(diags.is_empty(), "{diags:?}");
+        for name in ["even", "odd", "start"] {
+            assert_eq!(depth(&mir, &report, name), UNBOUNDED, "{name}");
+            assert!(!report.reached[id(&mir, name)], "{name}");
+        }
+        assert_eq!(depth(&mir, &report, "leaf"), (Some(24), false));
+    }
+
+    #[test]
+    fn a_recursion_wins_over_a_stack_that_is_not_declared() {
+        // `outside` runs only for a number that no constant passes.
+        let program = |both: &str| {
+            format!(
+                "
+fn spin(n: u32) -> u32 {{ if n == 0 {{ 0 }} else {{ spin(n - 1) }} }}
+extern fn outside() -> u32;
+fn both(n: u32) -> u32 {{ if n == 100 {{ {both} }} else {{ 0 }} }}
+const K: u32 = both(1) + spin(2);
+{IDLE}"
+            )
+        };
+        let report_of = |both: &str| {
+            let mir = mir_of(&RISCV32IMAC, Box::leak(program(both).into_boxed_str()));
+            let (report, diags) = run(&mir, &RISCV32IMAC, &[], 0);
+            assert!(diags.is_empty(), "{diags:?}");
+            assert_eq!(depth(&mir, &report, "outside"), UNKNOWN);
+            depth(&mir, &report, "both")
+        };
+        // Whichever of the two edges comes first.
+        assert_eq!(report_of("spin(n) + unsafe { outside() }"), UNBOUNDED);
+        assert_eq!(report_of("(unsafe { outside() }) + spin(n)"), UNBOUNDED);
+        assert_eq!(report_of("unsafe { outside() }"), UNKNOWN);
+    }
+
+    #[test]
+    fn the_depths_around_a_cycle_do_not_depend_on_the_order_of_the_bodies() {
+        let a = "fn a(n: u32) -> u32 { if n == 0 { 0 } else { b(n - 1) } }\n";
+        let b = "fn b(n: u32) -> u32 { out(); if n == 0 { 0 } else { c(n - 1) } }\n";
+        let c = "fn c(n: u32) -> u32 { if n == 0 { 0 } else { a(n - 1) } }\n";
+        let depths_of = |cycle: [&str; 3]| {
+            let text = format!(
+                "{}fn out() {{}}\nfn into(n: u32) -> u32 {{ c(n) }}\nconst K: u32 = into(7);\n{IDLE}",
+                cycle.concat()
+            );
+            let mir = mir_of(&RISCV32IMAC, Box::leak(text.into_boxed_str()));
+            let (report, diags) = run(&mir, &RISCV32IMAC, &[("out", 8), ("a", 16)], 0);
+            assert!(diags.is_empty(), "{diags:?}");
+            ["a", "b", "c", "into", "out", "main"].map(|name| depth(&mir, &report, name))
+        };
+        let written = depths_of([a, b, c]);
+        assert_eq!(written[..4], [UNBOUNDED; 4]);
+        assert_eq!(written[4], (Some(8), false));
+        assert!(written[5].0.is_some() && !written[5].1);
+        assert_eq!(depths_of([c, b, a]), written);
+    }
+
+    /// The one diagnostic of `mir`, an `analysis::stack-cycle` that stops the
+    /// worst case from being computed. The stack the programs declare is too
+    /// small for the frame given to the entry function.
+    fn cycle_of(mir: &Mir) -> Diagnostic {
+        let (report, mut diags) = run(mir, &RISCV32IMAC, &[("main", 1000)], 0);
+        assert_eq!(codes(&diags), [CYCLE]);
+        assert_eq!(report.total, None);
+        assert!(report.parts.is_empty());
+        diags.remove(0)
+    }
+
+    fn labels(diag: &Diagnostic) -> Vec<&str> {
+        (diag.labels.iter())
+            .map(|label| label.message.as_str())
+            .collect()
+    }
+
+    const REACHED_HELP: &str = "a function that runs on the target may not reach itself, so that \
+         its stack has a bound; write the recursion as a loop, or keep the running program from \
+         reaching it, through `sym` or any other way";
+
+    #[test]
+    fn a_recursion_that_sym_lets_a_part_reach_is_a_stack_cycle_of_calls() {
+        let program = with_stack(16, &format!("{FACT}{TRAMPOLINE}{JUMPS}"));
+        let diag = cycle_of(&mir_of(&RISCV32IMAC, program));
+        assert_eq!(
+            diag.message,
+            "`fact` calls itself in code the stack bound reaches, so the stack has no bound"
+        );
+        assert_eq!(labels(&diag), ["`fact` calls itself here"]);
+        assert_eq!(
+            diag.notes,
+            [
+                "the cycle: `fact` \u{2192} `fact`",
+                "the stack bound reaches `fact` through `_start` \u{2192} `main` \u{2192} `jump` \
+                 \u{2192} `fact`"
+            ]
+        );
+        assert_eq!(diag.help.as_deref(), Some(REACHED_HELP));
+        assert_eq!(diag.instance(), None);
+    }
+
+    #[test]
+    fn a_sym_that_nothing_reaches_leaves_the_recursion_accepted() {
+        let program = with_stack(4096, &format!("{FACT}{TRAMPOLINE}{IDLE}"));
+        let mir = mir_of(&RISCV32IMAC, program);
+        let (report, diags) = run(&mir, &RISCV32IMAC, &[], 0);
+        assert!(diags.is_empty(), "{diags:?}");
+        assert!(report.total.is_some());
+        assert_eq!(depth(&mir, &report, "jump"), UNBOUNDED);
+        assert_eq!(depth(&mir, &report, "fact"), UNBOUNDED);
+    }
+
+    #[test]
+    fn a_cycle_with_a_sym_among_its_edges_is_an_error_even_when_nothing_reaches_it() {
+        let program = format!(
+            "
+fn walk(n: u32) {{ if n > 0 {{ unsafe {{ back(); }} }} }}
+#[naked]
+#[stack(0)]
+fn back() {{ asm(\"j {{}}\", sym walk, options(noreturn)) }}
+{IDLE}"
+        );
+        let diag = cycle_of(&mir_of(&RISCV32IMAC, with_stack(16, &program)));
+        assert_eq!(
+            diag.message,
+            "`walk` and `back` reach each other through assembly, so the stack has no bound"
+        );
+        assert_eq!(
+            labels(&diag),
+            [
+                "`walk` calls `back` here",
+                "`back` names `walk` with `sym` here"
+            ]
+        );
+        assert_eq!(
+            diag.notes,
+            ["the cycle: `walk` \u{2192} `back` \u{2192} `walk`"]
+        );
+        assert!(diag.help.is_none());
+    }
+
+    #[test]
+    fn the_cycle_shown_beside_a_sym_goes_through_it_and_starts_at_its_first_function() {
+        // `fact` also calls itself, the shortest cycle from it; `tramp`, which
+        // holds the `sym`, comes second. No part reaches either.
+        let program = format!(
+            "
+fn fact(n: u32) -> u32 {{
+    if n == 0 {{
+        1
+    }} else if n == 1000 {{
+        unsafe {{ tramp() }};
+        0
+    }} else {{
+        fact(n - 1)
+    }}
+}}
+#[naked]
+#[stack(0)]
+fn tramp() {{ asm(\"j {{}}\", sym fact, options(noreturn)); }}
+const G: u32 = if false {{ fact(5) }} else {{ 1 }};
+{IDLE}"
+        );
+        let diag = cycle_of(&mir_of(&RISCV32IMAC, with_stack(16, &program)));
+        assert_eq!(
+            diag.message,
+            "`fact` and `tramp` reach each other through assembly, so the stack has no bound"
+        );
+        assert_eq!(
+            labels(&diag),
+            [
+                "`fact` calls `tramp` here",
+                "`tramp` names `fact` with `sym` here"
+            ]
+        );
+        assert_eq!(
+            diag.notes,
+            ["the cycle: `fact` \u{2192} `tramp` \u{2192} `fact`"]
+        );
+    }
+
+    #[test]
+    fn of_two_sym_operands_the_cycle_goes_through_the_first_not_the_shortest() {
+        // `hub`, `short`, `hub` is the shortest cycle, through the second
+        // `sym`.
+        let program = format!(
+            "
+fn hub(n: u32) {{
+    if n > 1 {{
+        relay();
+    }} else if n == 1 {{
+        unsafe {{ short(); }}
+    }}
+}}
+fn relay() {{ unsafe {{ far(); }} }}
+#[naked]
+#[stack(0)]
+fn far() {{ asm(\"j {{}}\", sym hub, options(noreturn)) }}
+#[naked]
+#[stack(0)]
+fn short() {{ asm(\"j {{}}\", sym hub, options(noreturn)) }}
+{IDLE}"
+        );
+        let diag = cycle_of(&mir_of(&RISCV32IMAC, with_stack(16, &program)));
+        assert_eq!(
+            diag.message,
+            "`hub`, `relay` and `far` reach each other through assembly, so the stack has no bound"
+        );
+        assert_eq!(
+            labels(&diag),
+            [
+                "`hub` calls `relay` here",
+                "`relay` calls `far` here",
+                "`far` names `hub` with `sym` here"
+            ]
+        );
+        assert_eq!(
+            diag.notes,
+            ["the cycle: `hub` \u{2192} `relay` \u{2192} `far` \u{2192} `hub`"]
+        );
+    }
+
+    #[test]
+    fn a_recursion_of_the_panic_function_that_compile_time_reaches_is_a_stack_cycle() {
+        // ADR 0120 accepts it, since compile time reaches the panic function,
+        // and no `sym` is written.
+        let program = "
+panic fn on_panic() -> ! { on_panic() }
+fn f(x: u32) -> u32 { if x > 10 { on_panic() } x }
+const K: u32 = f(1);
+entry fn main() -> ! { loop {} }
+";
+        let diag = cycle_of(&mir_of(&RISCV32IMAC, with_stack(16, program)));
+        assert_eq!(
+            diag.message,
+            "`on_panic` calls itself in code the stack bound reaches, so the stack has no bound"
+        );
+        assert_eq!(labels(&diag), ["`on_panic` calls itself here"]);
+        assert_eq!(
+            diag.notes,
+            [
+                "the cycle: `on_panic` \u{2192} `on_panic`",
+                "the stack bound reaches `on_panic` through `on_panic`"
+            ]
+        );
+        assert_eq!(diag.help.as_deref(), Some(REACHED_HELP));
+    }
+
+    #[test]
+    fn a_check_inside_a_cycle_of_calls_leaves_it_one() {
+        // The panic function divides by what is known only when it runs: the
+        // check is an edge from it to itself, between two bodies of the cycle,
+        // and the rule is of the graph without it (ADR 0150, "The rule").
+        let program = "
+static mut Z: u32 = 1;
+panic fn on_panic() -> ! { let d: u32 = Z; let q: u32 = 10 / d; on_panic() }
+fn f(x: u32) -> u32 { if x > 10 { on_panic() } x }
+const K: u32 = f(1);
+entry fn main() -> ! { loop {} }
+";
+        let mir = mir_of(&RISCV32IMAC, with_stack(16, program));
+        let at = id(&mir, "on_panic");
+        let own = &graph(&mir)[at].calls;
+        assert!((own.iter()).any(|call| call.check && call.callee.0 as usize == at));
+        let diag = cycle_of(&mir);
+        assert_eq!(
+            diag.message,
+            "`on_panic` calls itself in code the stack bound reaches, so the stack has no bound"
+        );
+        assert_eq!(labels(&diag), ["`on_panic` calls itself here"]);
+        assert_eq!(
+            diag.notes,
+            [
+                "the cycle: `on_panic` \u{2192} `on_panic`",
+                "the stack bound reaches `on_panic` through `on_panic`"
+            ]
+        );
+        assert_eq!(diag.help.as_deref(), Some(REACHED_HELP));
+    }
+
+    #[test]
+    fn a_reached_cycle_of_two_functions_says_they_call_each_other() {
+        let program = "
+fn even(n: u32) -> bool { if n == 0 { true } else { odd(n - 1) } }
+fn odd(n: u32) -> bool { if n == 0 { false } else { even(n - 1) } }
+const K: bool = even(4);
+#[naked]
+#[stack(0)]
+fn jump() { asm(\"j {}\", sym even, options(noreturn)) }
+";
+        let program = with_stack(16, &format!("{program}{JUMPS}"));
+        let diag = cycle_of(&mir_of(&RISCV32IMAC, program));
+        assert_eq!(
+            diag.message,
+            "`even` and `odd` call each other in code the stack bound reaches, so the stack has \
+             no bound"
+        );
+        assert_eq!(
+            labels(&diag),
+            ["`even` calls `odd` here", "`odd` calls `even` here"]
+        );
+        assert_eq!(
+            diag.notes[0],
+            "the cycle: `even` \u{2192} `odd` \u{2192} `even`"
+        );
+    }
+
+    #[test]
+    fn a_reached_cycle_of_three_starts_at_its_first_function_however_it_is_reached() {
+        // The `sym` names `b`: the path to `a`, the first, goes through it.
+        let program = "
+fn a(n: u32) -> u32 { if n == 0 { 0 } else { b(n - 1) } }
+fn b(n: u32) -> u32 { if n == 0 { 0 } else { c(n - 1) } }
+fn c(n: u32) -> u32 { if n == 0 { 0 } else { a(n - 1) } }
+const K: u32 = a(7);
+#[naked]
+#[stack(0)]
+fn jump() { asm(\"j {}\", sym b, options(noreturn)) }
+";
+        let program = with_stack(16, &format!("{program}{JUMPS}"));
+        let diag = cycle_of(&mir_of(&RISCV32IMAC, program));
+        assert_eq!(
+            diag.message,
+            "`a`, `b` and `c` call each other in a cycle in code the stack bound reaches, so the \
+             stack has no bound"
+        );
+        assert_eq!(
+            diag.notes,
+            [
+                "the cycle: `a` \u{2192} `b` \u{2192} `c` \u{2192} `a`",
+                "the stack bound reaches `a` through `_start` \u{2192} `main` \u{2192} `jump` \
+                 \u{2192} `b` \u{2192} `c` \u{2192} `a`"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_declared_handler_or_the_panic_function_alone_reaches_a_recursion() {
+        let handler = "
+use core::arch::Vector;
+interrupt fn tick() at Vector::MachineTimer { unsafe { jump(); } }
+";
+        let panic = "
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { unsafe { jump(); } loop {} }
+";
+        let cases = [
+            (format!("{handler}{FACT}{TRAMPOLINE}{IDLE}"), "tick"),
+            (format!("{FACT}{TRAMPOLINE}{panic}"), "on_panic"),
+        ];
+        for (program, start) in cases {
+            let diag = cycle_of(&mir_of(&RISCV32IMAC, with_stack(16, &program)));
+            assert_eq!(
+                diag.message,
+                "`fact` calls itself in code the stack bound reaches, so the stack has no bound"
+            );
+            assert_eq!(
+                diag.notes[1],
+                format!(
+                    "the stack bound reaches `fact` through `{start}` \u{2192} `jump` \u{2192} \
+                     `fact`"
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn a_recursion_that_nothing_reaches_does_not_hide_an_overflow() {
+        let program = with_stack(16, &format!("{FACT}{IDLE}"));
+        let mir = mir_of(&RISCV32IMAC, program);
+        let (report, diags) = run(&mir, &RISCV32IMAC, &[("main", 1000)], 0);
+        assert_eq!(codes(&diags), [OVERFLOW]);
+        assert!(report.total.is_some_and(|total| total > 1000));
     }
 
     #[test]

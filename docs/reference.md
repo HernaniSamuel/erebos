@@ -9061,8 +9061,13 @@ fails inside the panic function does re-enter it; the guard of the panic
 function stops that second entry (see "Panic information"). `sym` in `asm`, an
 `extern fn` and the calls that code generation or LLVM inserts (`memcpy`,
 `__aeabi_uldivmod`) are no edges here, so this rule does not see a cycle
-through C or assembly; the stack bound rejects one through assembly and counts
-one through C in the `extern fn`'s `#[stack(N)]` (see "The stack bound").
+through C or assembly; the stack bound rejects one with a `sym` operand among
+the cycle's edges and counts one through C in the `extern fn`'s `#[stack(N)]`
+(see "The stack bound"). Of a cycle of calls alone, which this rule lets pass
+when compile time runs it, the stack bound reports an error only when one of
+its parts reaches the cycle, whatever `sym` outside the cycle names one of its
+functions: a `sym` operand in code that no part reaches leaves the program
+accepted.
 
 **The error.** One error for each strongly connected component of the graph that
 holds a cycle (a function that calls itself is one of a single function). It
@@ -9136,7 +9141,7 @@ fn print_u32(n: u32) {
 A walk that needs a stack of its own, such as one over a tree, keeps the
 stack in a fixed-size array and an index into it.
 
-### The stack bound (ADR 0121 to 0123)
+### The stack bound (ADR 0121 to 0123, 0150)
 
 A program declares the size of its stack in `memory` (see "Memory maps") and
 has no other memory that grows. `erebos build` computes the **worst-case depth**
@@ -9176,12 +9181,74 @@ through calls, `critical` blocks and `sym` operands (the **inserted closure**),
 which are `core`'s code written to need no inserted call. An `extern fn` has no
 other edges either: its `N` counts what it calls.
 
-**Cycles.** ADR 0120 rejects every cycle of calls, so a cycle in this graph
-without its panic edges goes through a `sym` operand or an inserted call:
-`analysis::stack-cycle`, one error for each group of functions that reach each
-other, with a label on each call or `sym` of the shortest cycle and a note with
-the cycle ("`ping` and `pong` reach each other through assembly, so the stack
-has no bound"), for these two functions, called from the entry function:
+**Cycles.** The bound looks for cycles in this graph without its panic edges, in
+each group of functions that reach each other. A group whose edges to each other
+are all calls is a **cycle of calls**. ADR 0120 has rejected every one that code
+running on the target reaches through calls (see "No recursion"). It lets pass a
+recursion that only compile time runs, whose functions are compiled for the
+target like any other. A function is **reached** when a part of the bound (see
+"What preempts" below) reaches it, from the reset entry, a declared handler or
+the panic function, along edges of any kind, the checks included; the report
+writes `not reached` on the others. So (ADR 0150):
+
+| Group with a cycle | Result |
+|--------------------|--------|
+| a cycle of calls that no part reaches | no error |
+| a cycle of calls that a part reaches | `analysis::stack-cycle` |
+| any other, which has a `sym` operand among its edges, reached or not | `analysis::stack-cycle` |
+
+Only the edges between the functions of a group make it one kind or the other: a
+`sym` operand outside it that names one of them matters only to whether the
+group is reached. A part reaches a cycle of calls through a `sym` operand, since
+assembly may call what it names, or from the panic function when compile time
+calls that function too, which ADR 0120 then no longer counts as code that runs
+on the target.
+
+There is one error for each group. For a **cycle of calls** that is reached, it
+shows the shortest cycle from the group's first function in the order of MIR,
+with a label on each call. The message is "`fact` calls itself in code the stack
+bound reaches, so the stack has no bound", "`even` and `odd` call each other in
+code the stack bound reaches, so the stack has no bound" or, for three or more,
+"`a`, `b` and `c` call each other in a cycle in code the stack bound reaches, so
+the stack has no bound". One note gives the cycle and another how the bound
+reaches its first function, by the shortest path from the start of a part, and a
+help says to write the recursion as a loop or to keep the running program from
+reaching it. The error carries no chain of instances. This program, whose
+recursion a constant runs, is rejected because the entry function calls the
+naked function that names it:
+
+```
+fn fact(n: u32) -> u32 {
+    if n <= 1 { 1 } else { n * fact(n - 1) }
+}
+
+const F: u32 = fact(5);
+
+#[naked]
+#[stack(0)]
+fn jump() {
+    asm("j {}", sym fact, options(noreturn));
+}
+
+entry fn main() -> ! {
+    unsafe { jump(); }
+    loop {}
+}
+```
+
+with the notes "the cycle: `fact` → `fact`" and "the stack bound reaches `fact`
+through `_start` → `main` → `jump` → `fact`". Without the call of `jump` in
+`main`, no part reaches `fact`, and the program builds.
+
+For **any other group**, the cycle shown goes through the first edge between its
+functions that is not a call (the functions in the order of MIR, and the edges
+of each in the order of the graph), which is a `sym` operand: it is the shortest
+cycle that holds that edge, written from its first function in the order of MIR.
+It may be longer than another cycle of the group, such as one of calls alone.
+The error has a label on each call or `sym` of that cycle and a note with the
+cycle ("`ping` and `pong` reach each other through assembly, so the stack has no
+bound", or "`spin` reaches itself through assembly, so the stack has no bound"),
+for these two functions, called from the entry function:
 
 ```
 #[naked]
@@ -9286,8 +9353,13 @@ _start: frame 0, stack 0, depth 752; calls core.arch.__erebos_trap, main
   a path of `core` (`core.arch.__erebos_trap`), and gives its frame, its `stack`
   if it has `#[stack(N)]`, its depth, `not reached` when no part reaches it, and
   the functions its edges reach (`inserted calls` for the assumed ones). The
-  depth of a function that no part reaches is computed all the same, and is
-  `unknown` when it reaches a function that needs `#[stack(N)]` and has none.
+  depth of a function that no part reaches is computed all the same. It is a
+  number, or one of two words. `depth unbounded` is the depth of a function that
+  is in a cycle of calls that is no error, or reaches one, which only a function
+  that no part reaches can be: no `#[stack(N)]` would give it a number.
+  `depth unknown` is the depth of a function that reaches one that needs
+  `#[stack(N)]` and has none. A function of which both hold is `unbounded`
+  (ADR 0150).
 - Without a `memory` block the line reads `worst case: N bytes`, with no
   comparison (`erebos build` has `link::no-memory-map` instead).
 - When the bound reports an error (any code below, `analysis::stack-overflow`
@@ -9358,7 +9430,9 @@ extern fn crc32(data: *const u8, len: usize) -> u32;
   external function, its frame and everything it calls, Erebos functions that it
   calls back included, since the compiler sees none of those calls. The report
   gives the depth of such an Erebos function, even when no part reaches it, which
-  is the number to add to the C function's own.
+  is the number to add to the C function's own. For one whose depth is
+  `unbounded` it gives no number: if C runs its recursion, how deep that goes is
+  part of `N` too, and nothing checks it (ADR 0150).
 - **Where it is required.** On each function the bound reaches that is naked,
   that holds an `asm` expression without `nostack` in a block reachable from its
   start, or that is an `extern fn`: without it, `analysis::missing-stack`, one
@@ -11286,7 +11360,7 @@ Every error has a stable code, shown with the message.
 | `analysis::recursion` | a cycle in the call graph of the code that runs on the target: a function that reaches itself through calls, directly or through others, in a body the compiler builds for the target that compile time does not alone reach; one error per strongly connected component, naming the functions of one cycle, with a label on each call of it and the cycle in a note; a check that calls the panic function is no call here; a function that only a constant, a static, an array length (written without the `comptime` keyword) or a top-level `comptime { }` item calls is exempt; one that only a `comptime` expression calls is not, inside a function or inside an array length (ADR 0120) |
 | `analysis::stack-overflow` | the worst-case stack of the program is more than the stack `memory` declares; found by `erebos build` and `--emit=stack`, after code generation, at the `stack` placement, with the bytes of each context and its deepest path in a note; not reported with one of the next two (ADR 0123) |
 | `analysis::missing-stack` | a function the stack bound reaches that is naked, holds an `asm` without `nostack`, or is an `extern fn`, and has no `#[stack(N)]`; one error per function, with the path that reaches it in a note (ADR 0122, 0123) |
-| `analysis::stack-cycle` | a cycle in the stack bound's graph, through a `sym` operand or a call the compiler inserts; one error per group of functions that reach each other, with a label on each call or `sym` of the shortest cycle and the cycle in a note (ADR 0123) |
+| `analysis::stack-cycle` | a cycle in the stack bound's graph without its checks: one with a `sym` operand among its edges, or a cycle of calls alone that a part of the bound reaches (one that no part reaches is no error); one error per group of functions that reach each other, with a label on each call or `sym` of the cycle shown and the cycle in a note. The cycle shown is the shortest one through the group's first `sym` operand; for a cycle of calls it is the shortest from its first function, and a second note says how the bound reaches it, with a help (ADR 0123, 0150) |
 | `codegen::asm` | an instruction LLVM's assembler rejects, at the `asm` expression with the assembler's message, or without a label when the error exists only in the whole object (a non-local label defined twice by inlining, no register left for the operands) |
 | `codegen::llvm` | LLVM rejected the target, or reported an error that is not about inline assembly; an environment problem; or LLVM made a function the program does not have (a specialized copy, an outlined sequence), which the stack bound cannot place (ADR 0123) |
 | `link::no-memory-map` | building an executable, or printing its linker script, for a program without a `memory` block |

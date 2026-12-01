@@ -241,6 +241,45 @@ pub(super) fn cycle<'a, C: AsRef<[Call]>>(
     let Some(&start) = component.bodies.first() else {
         return Vec::new();
     };
+    shortest(calls, component, edges, start, start)
+}
+
+/// The shortest cycle of `component` that holds one call, the one at index
+/// `at` of the calls of `holder`, whose callee is in the component too: that
+/// call, then the shortest path from its callee back to `holder`, found as
+/// [`cycle`] finds one, and empty when the two are one body. The cycle is
+/// written as [`cycle`] writes one, from its first body in the order of the
+/// bodies, which need not be the component's first (ADR 0150, "The cycle shown
+/// beside a `sym` operand").
+pub(super) fn cycle_through<'a, C: AsRef<[Call]>>(
+    calls: &'a [C],
+    component: &Component,
+    edges: Edges,
+    holder: BodyId,
+    at: usize,
+) -> Vec<(BodyId, &'a Call)> {
+    let through = &calls[holder.0 as usize].as_ref()[at];
+    let mut path = vec![(holder, through)];
+    if through.callee != holder {
+        path.extend(shortest(calls, component, edges, through.callee, holder));
+    }
+    let first = (path.iter().enumerate())
+        .min_by_key(|(_, (body, _))| body.0)
+        .map_or(0, |(index, _)| index);
+    path.rotate_left(first);
+    path
+}
+
+/// The shortest path of one call or more from `start` to `goal`, two bodies of
+/// `component` that may be one, through bodies of the component only, found
+/// breadth first with each body's calls in order.
+fn shortest<'a, C: AsRef<[Call]>>(
+    calls: &'a [C],
+    component: &Component,
+    edges: Edges,
+    start: BodyId,
+    goal: BodyId,
+) -> Vec<(BodyId, &'a Call)> {
     let mut inside = vec![false; calls.len()];
     for body in &component.bodies {
         inside[body.0 as usize] = true;
@@ -254,7 +293,7 @@ pub(super) fn cycle<'a, C: AsRef<[Call]>>(
             if (edges == Edges::Calls && call.check) || !inside[call.callee.0 as usize] {
                 continue;
             }
-            if call.callee.0 == start.0 {
+            if call.callee == goal {
                 let mut path = vec![(body, &calls[body.0 as usize].as_ref()[k])];
                 let mut at = body;
                 while let Some((from, j)) = via[at.0 as usize] {
@@ -436,6 +475,53 @@ mod tests {
         let all = components(&calls, &nodes, Edges::Calls);
         let found = cycle(&calls, &all[0], Edges::Calls);
         assert!(std::ptr::eq(found[0].1, &calls[0][0]));
+    }
+
+    /// The cycle through the call at index `at` of `holder`, in the
+    /// component of `holder`, as pairs of the body that calls and the callee.
+    fn cycle_through_of(calls: &[Vec<Call>], holder: u32, at: usize) -> Vec<(u32, u32)> {
+        let nodes = vec![true; calls.len()];
+        let all = components(calls, &nodes, Edges::Calls);
+        let component = all
+            .iter()
+            .find(|c| c.bodies.iter().any(|b| b.0 == holder))
+            .unwrap();
+        cycle_through(calls, component, Edges::Calls, BodyId(holder), at)
+            .iter()
+            .map(|(from, call)| (from.0, call.callee.0))
+            .collect()
+    }
+
+    #[test]
+    fn a_cycle_through_a_call_holds_it_and_starts_at_its_first_body() {
+        // 0 calls itself and 1; 1 calls 2 first and then 3; 2 calls 3, and 3
+        // calls 0. The shortest way back from 3 to 1 is 3, 0, 1.
+        let calls = vec![
+            vec![call(0, false), call(1, false)],
+            vec![call(2, false), call(3, false)],
+            vec![call(3, false)],
+            vec![call(0, false)],
+        ];
+        // Through the second call of 1, to 3: written from 0, not from 1.
+        assert_eq!(cycle_through_of(&calls, 1, 1), [(0, 1), (1, 3), (3, 0)]);
+        // Through the first call of 1, to 2: the longer cycle, which holds it.
+        assert_eq!(
+            cycle_through_of(&calls, 1, 0),
+            [(0, 1), (1, 2), (2, 3), (3, 0)]
+        );
+        // A body that calls itself: that call alone.
+        assert_eq!(cycle_through_of(&calls, 0, 0), [(0, 0)]);
+    }
+
+    #[test]
+    fn a_cycle_through_a_call_need_not_hold_the_first_body_of_the_component() {
+        // 0 calls 1 and 1 calls 0; 1 calls 2 too, and 2 calls 1.
+        let calls = vec![
+            vec![call(1, false)],
+            vec![call(0, false), call(2, false)],
+            vec![call(1, false)],
+        ];
+        assert_eq!(cycle_through_of(&calls, 2, 0), [(1, 2), (2, 1)]);
     }
 
     #[test]

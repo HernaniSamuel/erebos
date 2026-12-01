@@ -898,6 +898,48 @@ panic fn on_panic() -> ! {{ loop {{}} }}
     }
 }
 
+/// A recursive function that only a constant calls builds, since no part of
+/// the bound reaches it. With a naked function that the entry function calls
+/// and that names it with `sym`, one does: `analysis::stack-cycle`, with the
+/// calls and how the bound reaches them (ADR 0150).
+#[test]
+fn recursion_that_only_compile_time_runs_builds_until_sym_reaches_it() {
+    const RECURSION: &str = "\
+fn fact(n: u32) -> u32 { if n <= 1 { 1 } else { n * fact(n - 1) } }
+const F: u32 = fact(5);
+
+panic fn on_panic() -> ! { loop {} }
+";
+    for target in TARGETS {
+        let jump = jump(target);
+        let accepted = format!("{RECURSION}entry fn main() -> ! {{ loop {{}} }}\n");
+        let rejected = format!(
+            "{RECURSION}#[naked]
+#[stack(0)]
+fn trampoline() {{ asm(\"{jump} {{}}\", sym fact, options(noreturn)) }}
+entry fn main() -> ! {{
+    unsafe {{ trampoline(); }}
+    loop {{}}
+}}
+"
+        );
+        // The error is of MIR alone, so it is the same at both levels.
+        let mut errors = Vec::new();
+        for opt in [OptLevel::None, OptLevel::Speed] {
+            let name = format!("recursion {} at {opt:?}", target.name);
+            let error = build_with_stack("recursion", 0x1_0000, &accepted, target, opt);
+            assert_eq!(error, None, "{name}");
+            let error = build_with_stack("reached_recursion", 0x1_0000, &rejected, target, opt)
+                .unwrap_or_else(|| panic!("{name}: built"));
+            assert_eq!(error.matches("analysis::").count(), 1, "{error}");
+            assert!(error.starts_with("analysis::stack-cycle\n"), "{error}");
+            errors.push(error);
+        }
+        assert_eq!(errors[0], errors[1]);
+        insta::assert_snapshot!(format!("stack_recursion_{}", target.name), errors[0]);
+    }
+}
+
 /// Functions and statics of modules, named by their paths joined by dots,
 /// and an `#[export]` function, named by its own name (ADR 0051).
 const MODULES: &str = "\

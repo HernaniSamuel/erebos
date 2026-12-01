@@ -917,17 +917,21 @@ fn the_report_is_read_back() {
          tick: frame 0, depth 208; calls inserted calls\n\
          leaf: frame 0, stack 8, depth 8\n\
          divide: frame 16, depth unknown, not reached; calls on_panic, inserted calls\n\
+         fact: frame 32, depth unbounded, not reached; calls fact, inserted calls\n\
          core.arch.__erebos_trap: frame 0, stack 64, depth 64\n",
     )
     .unwrap();
     assert_eq!(report.total, Some(1120));
-    assert_eq!(report.bodies.len(), 4);
+    assert_eq!(report.bodies.len(), 5);
     let tick = &report.bodies["tick"];
     assert!(tick.inserted && tick.calls.is_empty() && tick.depth == Some(208));
     assert_eq!(report.bodies["leaf"].stack, Some(8));
     let divide = &report.bodies["divide"];
     assert_eq!((divide.frame, divide.depth), (16, None));
     assert_eq!(divide.calls, ["on_panic"]);
+    let fact = &report.bodies["fact"];
+    assert_eq!((fact.frame, fact.depth), (32, None));
+    assert_eq!(fact.calls, ["fact"]);
     assert!(report.bodies.contains_key("core.arch.__erebos_trap"));
     assert_eq!(
         Report::parse("worst case: unknown\nbodies:\n")

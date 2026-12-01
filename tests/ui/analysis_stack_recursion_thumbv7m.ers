@@ -1,0 +1,38 @@
+// emit: stack
+// target: thumbv7m-none-eabi
+// `analysis_stack_recursion.ers` on thumbv7m (ADR 0150): `fact`, which a
+// constant calls, and the instance `count(u8)`, which a top-level `comptime`
+// item calls, have an unbounded depth and are no error; `double`, which calls
+// neither, has a number.
+memory {
+    region ROM { origin: 0x0800_0000, size: 0x1_0000 }
+    region RAM { origin: 0x2000_0000, size: 0x1_0000 }
+    code in ROM;
+    data in RAM;
+    stack in RAM { size: 4096 }
+}
+
+fn fact(n: u32) -> u32 {
+    if n <= 1 { 1 } else { n * fact(n - 1) }
+}
+
+fn count(comptime T: type, n: u32) -> u32 {
+    if n == 0 { 0 } else { 1 + count(T, n - 1) }
+}
+
+const FACT: u32 = fact(5);
+
+comptime {
+    assert(count(u8, 3) == 3);
+}
+
+fn double(x: u32) -> u32 {
+    x + x
+}
+
+entry fn main() -> ! {
+    let x: u32 = double(FACT);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }
