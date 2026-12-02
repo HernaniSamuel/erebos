@@ -1,0 +1,13 @@
+// emit: ast
+// A string literal inside an operand of `asm` is not where `asm` takes one:
+// the error does not say that strings exist only inside `asm`, which would be
+// false there. A string outside `asm` keeps its own message (see
+// `string_outside_asm.ers`), also after an `asm` that ended.
+fn f(x: u32) {
+    asm("nop", in(reg) "text");
+    asm("nop", sym "name");
+    asm("nop", in(reg) g("argument", x));
+    let a: u32 = "after";
+}
+
+fn g(s: u32, x: u32) -> u32 { x }

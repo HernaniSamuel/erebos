@@ -907,8 +907,8 @@ pub enum AsmOperandKind {
 pub enum SymTarget {
     /// An item, by its path.
     Path(Path),
-    /// `entry`, the entry function, with the span of the keyword.
-    Entry(Span),
+    /// `entry`, the entry function.
+    Entry,
 }
 
 /// Where an operand lives: `reg`, a register the compiler chooses, or the

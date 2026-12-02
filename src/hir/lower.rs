@@ -708,7 +708,7 @@ fn reachability(
     for from in 0..modules.len() {
         let from = ModuleId(from as u32);
         let mut seen = vec![false; modules.len()];
-        let mut pending = if from.0 >= core_root.0 {
+        let mut pending = if from.in_core(core_root) {
             vec![core_root]
         } else {
             vec![core_root, ModuleId::ROOT]
@@ -1454,8 +1454,8 @@ impl<'a> Items<'a> {
         // The built-in types are in every module (ADR 0029, 0049): in M6,
         // `Option(u32)` is a call resolved there (ADR 0045). `core` declares
         // the functions `Option` and `Result` (ADR 0139), the only items that
-        // have these names.
-        if !in_core && is_builtin_type(name) {
+        // have the name of a built-in type.
+        if is_builtin_type(name) && !(in_core && BuiltinEnum::from_name(name).is_some()) {
             diags.push(
                 Diagnostic::error(
                     "resolve::duplicate-type",
@@ -1648,7 +1648,7 @@ enum Lookup {
 /// the program named `_start` is reserved, `core`'s own is exempt. The bodies
 /// include those computing constants and statics, named after them.
 fn check_start(fns: &[Fn], statics: &[StaticDef], core_root: ModuleId, diags: &mut Diagnostics) {
-    let in_program = |module: ModuleId| module.0 < core_root.0;
+    let in_program = |module: ModuleId| !module.in_core(core_root);
     let bodies = (fns.iter())
         .filter(|f| in_program(f.module))
         .map(|f| (f.name.as_str(), f.name_span));
@@ -1698,7 +1698,7 @@ fn check_symbols(
     core_root: ModuleId,
     diags: &mut Diagnostics,
 ) {
-    let in_core = |module: ModuleId| module.0 >= core_root.0;
+    let in_core = |module: ModuleId| module.in_core(core_root);
     // Whether the item holds its name in its module, and is not an item of
     // the program with a reserved name.
     let checked = |module: ModuleId, name: &str, def: Def| {
@@ -2075,6 +2075,11 @@ mod tests {
 
     /// The codes `program` reports when lowered with `core` as its `core`.
     fn lower_codes(program: &str, core: &str) -> Vec<&'static str> {
+        lowered(program, core).iter().map(|d| d.code).collect()
+    }
+
+    /// What `program` reports when lowered with `core` as its `core`.
+    fn lowered(program: &str, core: &str) -> Vec<Diagnostic> {
         let mut sources = SourceMap::default();
         let mut diags = Diagnostics::default();
         let mut parse = |name: &str, text: &str, diags: &mut Diagnostics| {
@@ -2089,7 +2094,7 @@ mod tests {
             .map(|file| FileDef::new(&file.name, &file.text))
             .collect();
         lower(&program, &core, files, core_file.index(), &mut diags);
-        diags.into_vec().iter().map(|d| d.code).collect()
+        diags.into_vec()
     }
 
     /// Inside `core`, at its root and in its modules, `crate` is `core`'s
@@ -2127,5 +2132,79 @@ mod tests {
             fn limit() -> u32 { crate::LIMIT }
         ";
         assert_eq!(lower_codes(program, core), ["resolve::unknown-name"]);
+    }
+
+    /// A path through a constant whose type has an array length the lexer
+    /// rejected has no help of ADR 0137, which says the type is computed: the
+    /// length is lowered as a known one, and the lexer reported it alone.
+    #[test]
+    fn a_rejected_array_length_is_not_a_computed_type() {
+        let core = "
+            pub struct PanicInfo { pub line: u32 }
+            pub enum PanicReason: u8 { DivisionByZero = 0 }
+            pub fn Option(comptime T: type) -> type { enum: u8 { None = 0, Some(T) = 1 } }
+            pub fn Result(comptime T: type, comptime E: type) -> type {
+                enum: u8 { Ok(T) = 0, Err(E) = 1 }
+            }
+            mod arch {
+                pub enum Vector: u32 { Tick = 1 }
+                fn _start() -> ! { loop {} }
+                fn __critical_enter() -> u32 { 0 }
+                fn __critical_exit(was: u32) {}
+            }
+        ";
+        let program = "
+            entry fn main() -> ! { loop {} }
+            panic fn on_panic() -> ! { loop {} }
+            const Rejected: [u8; 99999999999999999999] = [0; 4];
+            fn f() { let a: Rejected::Element() = 0; }
+        ";
+        let diags = lowered(program, core);
+        let codes: Vec<_> = diags.iter().map(|d| d.code).collect();
+        assert_eq!(codes, ["lexer::int-too-large", "resolve::not-an-enum"]);
+        assert!(
+            !diags[1]
+                .help
+                .as_deref()
+                .unwrap_or_default()
+                .contains("ADR 0137")
+        );
+        // A length that is not a literal is computed, and has the help.
+        let program = program.replace("99999999999999999999", "Len");
+        let program = program.replace("const Rejected", "const Len: usize = 4; const Rejected");
+        let diags = lowered(&program, core);
+        assert!(
+            diags
+                .iter()
+                .any(|d| d.help.as_deref().is_some_and(|h| h.contains("ADR 0137")))
+        );
+    }
+
+    /// `core` declares `Option` and `Result` (ADR 0139), and no other name of
+    /// a built-in type: a `core` that gave one is `resolve::duplicate-type`
+    /// as a program that did.
+    #[test]
+    fn core_declares_no_built_in_type_but_option_and_result() {
+        let core = "
+            pub struct PanicInfo { pub line: u32 }
+            pub enum PanicReason: u8 { DivisionByZero = 0 }
+            pub fn Option(comptime T: type) -> type { enum: u8 { None = 0, Some(T) = 1 } }
+            pub fn Result(comptime T: type, comptime E: type) -> type {
+                enum: u8 { Ok(T) = 0, Err(E) = 1 }
+            }
+            mod arch {
+                pub enum Vector: u32 { Tick = 1 }
+                fn _start() -> ! { loop {} }
+                fn __critical_enter() -> u32 { 0 }
+                fn __critical_exit(was: u32) {}
+            }
+        ";
+        let program = "
+            entry fn main() -> ! { loop {} }
+            panic fn on_panic() -> ! { loop {} }
+        ";
+        assert_eq!(lower_codes(program, core), Vec::<&str>::new());
+        let core = core.to_owned() + "pub struct u8 { pub a: u32 }";
+        assert_eq!(lower_codes(program, &core), ["resolve::duplicate-type"]);
     }
 }

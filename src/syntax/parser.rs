@@ -26,6 +26,7 @@ pub fn parse(text: &str, tokens: &[Token], diags: &mut Diagnostics) -> File {
         no_struct: false,
         depth: 0,
         module_depth: None,
+        in_asm: 0,
     };
     parser.file()
 }
@@ -76,6 +77,9 @@ struct Parser<'a> {
     /// Inside the body of a module, the `depth` of its items: a `}` met
     /// there while recovering closes the module.
     module_depth: Option<usize>,
+    /// How many `asm` expressions the parser is inside the arguments of,
+    /// where a stray string literal is reported with another message.
+    in_asm: usize,
 }
 
 impl Parser<'_> {
@@ -292,6 +296,20 @@ impl Parser<'_> {
     /// takes (ADR 0079); a byte string is the text of the rest of the
     /// language (ADR 0016, 0031). The caller skips it, or recovers.
     fn string_outside_asm(&mut self, span: Span) -> Reported {
+        if self.in_asm > 0 {
+            // Inside the arguments of an `asm`, in an operand: the strings
+            // that `asm` takes are read by `asm_string`, so this one is not
+            // where one goes.
+            self.diags.push(
+                Diagnostic::error(
+                    "parser::string-outside-asm",
+                    "a string literal is not valid in an operand of `asm`",
+                )
+                .label(span, "not valid here")
+                .help("`asm` takes a string only as a template, the name of a register or the name of an ABI; elsewhere text is bytes: write a byte string, `b\"...\"` (ADR 0016, 0031, 0079)"),
+            );
+            return Reported;
+        }
         self.diags.push(
             Diagnostic::error(
                 "parser::string-outside-asm",
@@ -436,7 +454,12 @@ impl Parser<'_> {
             TokenKind::Unsafe => {
                 // Reported; the item after it parses as without `unsafe`.
                 let unsafe_ = self.bump();
-                self.misplaced_unsafe(unsafe_);
+                // `unsafe comptime entry fn`: the `comptime` is what is
+                // wrong, not a block that `unsafe` stands before; it is
+                // reported by the item after.
+                if !(self.at(TokenKind::Comptime) && self.peek_second() != TokenKind::LBrace) {
+                    self.misplaced_unsafe(unsafe_);
+                }
                 if self.item_noun().is_none() {
                     return Err(Reported);
                 }
@@ -758,7 +781,6 @@ impl Parser<'_> {
     /// `None` for what is reported as not being one (ADR 0113). With `made`, an
     /// item of a made type, after its fields or variants (ADR 0130).
     fn impl_item(&mut self, made: bool) -> PResult<Option<FnDecl>> {
-        let first = self.peek().span;
         let (attrs, vis) = self.attrs_and_vis()?;
         if self.at(TokenKind::Fn)
             || self.at_comptime_fn()
@@ -777,6 +799,12 @@ impl Parser<'_> {
         if self.at(TokenKind::Unsafe) {
             // Reported; what follows is then reported as what it is.
             let unsafe_ = self.bump();
+            // `unsafe comptime entry fn`: the `comptime` is what is wrong,
+            // not a block that `unsafe` stands before.
+            if self.at(TokenKind::Comptime) && self.peek_second() != TokenKind::LBrace {
+                self.bump();
+                return Err(self.after_comptime("`fn`"));
+            }
             self.misplaced_unsafe(unsafe_);
             if self.item_noun().is_none() {
                 return Err(Reported);
@@ -789,7 +817,7 @@ impl Parser<'_> {
                 // from the end of the function before it.
                 return Err(self.report_unexpected_help(
                     "`fn` or `}`",
-                    first,
+                    token.span,
                     "the fields or variants of a made type come before its functions, and a function is not followed by one: move this one up, before the first `fn` (ADR 0130)",
                 ));
             }
@@ -839,6 +867,21 @@ impl Parser<'_> {
             }
         }
         let external = self.eat(TokenKind::Extern).is_some();
+        // `extern entry fn`, `extern panic fn` and `extern interrupt fn` are
+        // reported at the keyword, which is skipped so that the declaration
+        // parses as an `extern fn` and adds no second error; the vector of
+        // an `interrupt` is skipped with it.
+        let mut stray_vector = false;
+        if external
+            && matches!(
+                self.peek().kind,
+                TokenKind::Entry | TokenKind::Panic | TokenKind::Interrupt
+            )
+            && self.peek_second() == TokenKind::Fn
+        {
+            self.error_expected("`fn`");
+            stray_vector = self.bump().kind == TokenKind::Interrupt;
+        }
         let mut interrupt = false;
         let kind = if external {
             FnKind::Plain
@@ -864,6 +907,10 @@ impl Parser<'_> {
         };
         let where_clause = self.where_clause()?;
         if external {
+            if stray_vector && self.at_word("at") {
+                self.bump();
+                self.path()?;
+            }
             let semi = self.expect(TokenKind::Semi)?;
             return Ok(FnDecl {
                 attrs,
@@ -1424,7 +1471,9 @@ impl Parser<'_> {
             | TokenKind::Struct
             | TokenKind::Enum
             | TokenKind::Comptime => true,
-            _ => false,
+            // Words recognized by their text, which no field is named in
+            // front of a `{` or a name (`memory: u8`).
+            _ => self.at_memory() || self.at_peripheral(),
         }
     }
 
@@ -3272,7 +3321,10 @@ impl Parser<'_> {
             operands: Vec::new(),
             options: Vec::new(),
         };
-        let end = match self.asm_args(&mut asm) {
+        self.in_asm += 1;
+        let args = self.asm_args(&mut asm);
+        self.in_asm -= 1;
+        let end = match args {
             Ok(close) => close.span,
             Err(Reported) => self.recover_asm(open),
         };
@@ -3410,7 +3462,7 @@ impl Parser<'_> {
                 // `entry` is a keyword, so no path means it and nothing
                 // follows it (ADR 0083).
                 match self.eat(TokenKind::Entry) {
-                    Some(token) => AsmOperandKind::Sym(SymTarget::Entry(token.span)),
+                    Some(_) => AsmOperandKind::Sym(SymTarget::Entry),
                     None => AsmOperandKind::Sym(SymTarget::Path(self.path()?)),
                 }
             }

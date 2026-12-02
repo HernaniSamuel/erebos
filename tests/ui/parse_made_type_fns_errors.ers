@@ -82,6 +82,20 @@ fn Misplaced(comptime T: type) -> type {
     }
 }
 
+// `memory` and `peripheral` blocks are items, found by their text, and a
+// field named `memory` is still a field.
+fn MemoryAfter() -> type {
+    struct {
+        memory: u8,
+        peripheral: u8,
+
+        memory { region ram { origin: 0x2000_0000, size: 4 } }
+        peripheral Uart { }
+
+        fn first() {}
+    }
+}
+
 // The last one: after the error the rest of the file is skipped to the next item.
 fn NoComma() -> type {
     struct {

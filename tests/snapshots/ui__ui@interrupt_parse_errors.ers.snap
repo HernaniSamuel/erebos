@@ -62,16 +62,6 @@ parser::unexpected-token
     ╰────
 parser::unexpected-token
 
-  × expected `{`, found `;`
-    ╭─[interrupt_parse_errors.ers:15:50]
- 14 │ 
- 15 │ extern interrupt fn external() at Vector::SysTick;
-    ·                                                  ┬
-    ·                                                  ╰── expected `{`
- 16 │ 
-    ╰────
-parser::unexpected-token
-
   × expected identifier, found `.`
     ╭─[interrupt_parse_errors.ers:17:29]
  16 │ 

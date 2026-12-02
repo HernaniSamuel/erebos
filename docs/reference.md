@@ -147,7 +147,8 @@ block.
   errors of a byte string, and exists only inside the parentheses of `asm`,
   as a template, the name of a register or the name of an ABI (see "Inline
   assembly"). It has no type and no value. Anywhere else, a string literal is
-  `parser::string-outside-asm`, whose help shows `b"..."`.
+  `parser::string-outside-asm`, whose help shows `b"..."`; so is one in an
+  operand of `asm`, with a message of its own.
 - There are no `char`, text or floating-point values; a byte string is
   bytes, not Unicode text (ADR 0016).
 
@@ -11642,7 +11643,7 @@ Every error has a stable code, shown with the message.
 | `parser::enum-without-type` | an enum without `: Type` |
 | `parser::variant-without-value` | a variant without `= value` |
 | `parser::empty-payload` | a variant written `V()`, a payload without types |
-| `parser::string-outside-asm` | a string literal anywhere but inside `asm`; use `b"..."` for bytes |
+| `parser::string-outside-asm` | a string literal anywhere but where `asm` takes one (a template, the name of a register or of an ABI); use `b"..."` for bytes |
 | `resolve::module-file` | the file of `mod name;` does not exist, cannot be read, has a name that differs in case, or is the root file |
 | `resolve::unknown-name` | a name, or a path's last segment, that names no value where one is expected, also in a pattern; an enum's or struct's name alone; a name only a module around the current one has; the path of a `sym` operand that names nothing; in the members of a made type, a variable of the function (ADR 0129) |
 | `resolve::unknown-type` | a type, or the struct of a literal, whose name or last path segment names nothing or an item of another kind; a variable in the arguments of `Option` or `Result`, as in `Option(x)` in a type position or before `::` in an expression (they are read as types); `Self::V(..)` in a type position naming a variant of a made enum (ADR 0140) |

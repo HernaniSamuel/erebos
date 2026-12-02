@@ -59,13 +59,8 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   build and link succeed, not the values, and writes to a fixed directory
   (`erebos-codegen-div64`) that two concurrent test processes would share.
   (M3.5)
-- `src/syntax/parser.rs` (`report_unexpected`, `report_unexpected_help`): a
-  string literal met inside an `asm` where the operand takes none
-  (`in(reg) "str"`, `sym "x"`) is `parser::string-outside-asm` ("string
-  literals exist only inside `asm`"), which misleads there; the step 1
-  Decisions say `asm` uses its own `asm_expected`, true only for its direct
-  arguments. Also the lexer's "unterminated string literal" message and its
-  `asm` help are pinned by no snapshot (a unit test checks the code only);
+- `src/syntax/parser.rs`: the lexer's "unterminated string literal" message and
+  its `asm` help are pinned by no snapshot (a unit test checks the code only);
   `quoted` picks the help with `open.starts_with('b')`. (M4.1)
 - `src/mir/mod.rs` (`Body::for_each_asm`): clones and `Box::leak`s the
   `InlineAsm` of every `noreturn` terminator on each call, and `leave_out`
@@ -87,21 +82,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
 - A template that makes LLVM call `report_fatal_error` still ends the
   compiler: the diagnostic handler of ADR 0082 does not see it, and a
   process-wide fatal error handler would need an ADR. (M4.1)
-- `check_start` (`src/hir/lower.rs`, around line 1033) asks whether an
-  item is in the program with `module.0 < core_root.0`, and
-  `check_symbols` asks the same through its `in_core` helper (`>=`); one
-  helper would say it once. (M4.2)
-- `ast::SymTarget::Entry(Span)` keeps a span that nothing reads: it is
-  there for symmetry with `Path`, and a lint on it would mean dropping
-  the span. (M4.2)
-- `extern interrupt fn external() at Vector::SysTick;` gives a second,
-  misleading parser error ("expected `{`, found `;`") after the right one
-  ("expected `fn`, found `interrupt`"): `recover_to_item` stops at
-  `interrupt fn` and the rest is parsed as a handler with a body. One
-  error would be enough; `extern entry fn` recovers cleanly. (M4.3)
-- The doc comment of `Hir::dump` in `src/hir/mod.rs` runs past 100 columns
-  after `chip_interrupts` was added to its list; `rustfmt` does not reflow
-  comments. (M4.4)
 - `Interrupt::span` in `src/svd/mod.rs` is filled in by the parser and read
   by nothing (`name_span` is used everywhere); clippy does not warn since
   the field is `pub`. (M4.4)
@@ -461,22 +441,13 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   expression as the operand of `comptime` (`--emit=ast` shows
   `Comptime(Binary(Add, (X), self.f()))` for `comptime(X) + self.f()`), so
   `self.f()` is lowered as compile-time code (`Lowerer::comptime_operand`).
+  This is the precedence of ADR 0029 (`comptime` has the lowest, like `return`:
+  `comptime f(1) + y` is `comptime (f(1) + y)`), so the parser is right and the
+  diagnostic is what is poor: a help that says to write `(comptime X) + ..`
+  would need a decision of the user. Left open on purpose in batch 3.
   Reproducer: `const X: u32 = 2; struct S { n: u32 } impl S { fn f(&self) -> u32
   { self.n } fn g(&self) -> u32 { 1 + comptime(X) + self.f() } }`. Found by the
   review of step 12, outside it; step 13 does not touch it. (M6.2, step 12)
-- The functions after a made type's members are recognized by token kind
-  (`at_made_type_item` in `src/syntax/parser.rs`), which leaves out
-  `memory { .. }` and `peripheral X`, recognized by text. `struct { a: u8,
-  memory { region ram: 0x2000_0000 size 4 } fn f() {} }` gives a misleading
-  `parser::unexpected-token` ("expected `:`, found `{`") and a second "expected
-  an item, found `}`", where the same `memory {}` after a function is
-  `parser::impl-item`. Diagnostic only, no panic. Found by the review of step
-  11. (M6.2, step 11)
-- A field or variant written after a function of a made type
-  (`parser::unexpected-token`, "expected `fn` or `}`") labels `pub` but names
-  the token after it ("found identifier"): `report_unexpected_help` is given the
-  span of the first token, taken before `attrs_and_vis` runs, and the text of
-  the current one. Cosmetic. (M6.2, step 11)
 - The scopes that a function of a made type hides (`made_info` in
   `src/hir/lower/item.rs`) are those of the immediate maker. In a made function
   that makes a type itself, a variable of the outermost function gets the plain
@@ -512,12 +483,9 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   that only debug builds see. `src/hir/mod.rs`: `param_type_spans` is
   written with the full path `std::collections::HashMap`.
   (M6.2-comptime-type-param)
-- `written_needs_computing` (`src/hir/lower/expr.rs`) takes `Int(None)`, a
-  literal the lexer rejected, as needing computing, while `comptime_int` lowers
-  it as a known length of 0: `const Z: [u8; 99999999999999999999]` gets the help
-  of ADR 0137 as well as `lexer::int-too-large`. The help of a parameter says
-  "not found in the root module" as its label, wording that is not new and
-  misleads for a `comptime` parameter. (M6.2-comptime-type-param)
+- The help of a parameter (ADR 0137) says "not found in the root module" as its
+  label, wording that is not new and misleads for a `comptime` parameter.
+  (M6.2-comptime-type-param)
 - Every checked `comptime` argument now makes a signature and an edge, even for
   `comptime T: type`, and a new signature scans the written-type records
   (`report_signature_types`). The suite stays in its usual time; a program near
@@ -525,10 +493,7 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   compiles. (M6.2-comptime-type-param)
 - `src/ty/usefulness.rs`: the doc comment of `missing` (around lines 299 to 306)
   is rewrapped raggedly; reflow it. (M6.3)
-- `src/hir/lower.rs`, `declare`: `!in_core && is_builtin_type(name)` skips
-  `resolve::duplicate-type` for any item of `core` with a built-in type name,
-  not only `Option` and `Result`; only the shipped `core` is affected. The
-  `resolve::type-argument-count` label for a call in an expression position
+- The `resolve::type-argument-count` label for a call in an expression position
   (`const A: type = core::Option(u8, u8)`) reads "in this type". (M6.3)
 - The `Ty::Applied` arm of `ty::copy_value` and the `false` for `Option` and
   `Result` in `lacks_layout` were kept when their copy moved to `core`'s
@@ -727,9 +692,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
 - The help of `ty::type-in-memory` and that of `ty::type-at-run-time`
   (`src/ty/types.rs`) name a type function as where a type may be held, and not
   a compile-time function, whose body may hold one too. (M6.5)
-- `unsafe comptime entry fn` gets `parser::misplaced-unsafe`, which speaks of a
-  `comptime` block that is not there, before the right "expected `fn` or `{`".
-  (M6.5)
 - A `comptime fn` takes part in `resolve::duplicate-symbol`, as a type function
   does, though ADR 0147 says it has no symbol: one in the root module and an
   `extern fn` of its name in another clash. Leaving both kinds out of the check

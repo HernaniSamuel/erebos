@@ -471,7 +471,9 @@ impl Lowerer<'_> {
             ast::TyKind::Ref { referent, .. } => self.written_needs_computing(referent),
             ast::TyKind::Slice(elem) => self.written_needs_computing(elem),
             ast::TyKind::Array { elem, len } => {
-                !matches!(len.kind, ast::ExprKind::Int(Some(value)) if value <= IntTy::Usize.max())
+                // A literal the lexer rejected is lowered as a known length
+                // (`comptime_int`), and reported by the lexer alone.
+                !matches!(len.kind, ast::ExprKind::Int(value) if value.is_none_or(|value| value <= IntTy::Usize.max()))
                     || self.written_needs_computing(elem)
             }
             ast::TyKind::Named(path) => {
@@ -1374,7 +1376,7 @@ impl Lowerer<'_> {
                     ast::AsmOperandKind::Sym(ast::SymTarget::Path(path)) => {
                         AsmOperandKind::Sym(self.asm_sym(path))
                     }
-                    ast::AsmOperandKind::Sym(ast::SymTarget::Entry(_)) => {
+                    ast::AsmOperandKind::Sym(ast::SymTarget::Entry) => {
                         AsmOperandKind::Sym(AsmSym::Entry)
                     }
                     ast::AsmOperandKind::Const(value) => {

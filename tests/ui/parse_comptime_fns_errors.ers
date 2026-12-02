@@ -9,6 +9,10 @@ unsafe comptime fn b() {}
 
 pub unsafe comptime fn c() {}
 
+unsafe comptime entry fn e() -> ! {
+    loop {}
+}
+
 comptime extern fn d();
 
 comptime entry fn f() -> ! {
@@ -34,6 +38,8 @@ impl S {
 
     unsafe comptime fn b(&self) {}
 
+    unsafe comptime entry fn e() {}
+
     comptime extern fn c();
 
     fn last(&self) {}
@@ -46,6 +52,8 @@ fn Made() -> type {
         comptime unsafe fn a(&self) {}
 
         unsafe comptime fn b(&self) {}
+
+        unsafe comptime entry fn e() {}
 
         fn last(&self) {}
     }

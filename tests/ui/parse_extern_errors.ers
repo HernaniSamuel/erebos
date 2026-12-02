@@ -1,3 +1,7 @@
 // An `extern fn` has no body, and cannot be the entry or panic function.
 extern fn with_body() { }
 extern entry fn start() -> !;
+// The keyword after `extern` is reported once, whatever follows it.
+extern panic fn on_panic() -> !;
+extern interrupt fn external() at Vector::SysTick;
+extern interrupt fn no_vector();

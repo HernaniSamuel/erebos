@@ -59,9 +59,7 @@ File {
                                                 AsmOperand {
                                                     name: None,
                                                     kind: Sym(
-                                                        Entry(
-                                                            223..228,
-                                                        ),
+                                                        Entry,
                                                     ),
                                                     span: 219..228,
                                                 },
@@ -94,9 +92,7 @@ File {
                                                         },
                                                     ),
                                                     kind: Sym(
-                                                        Entry(
-                                                            262..267,
-                                                        ),
+                                                        Entry,
                                                     ),
                                                     span: 251..267,
                                                 },
@@ -124,9 +120,7 @@ File {
                                                 AsmOperand {
                                                     name: None,
                                                     kind: Sym(
-                                                        Entry(
-                                                            290..295,
-                                                        ),
+                                                        Entry,
                                                     ),
                                                     span: 286..295,
                                                 },
@@ -218,9 +212,7 @@ File {
                                                         },
                                                     ),
                                                     kind: Sym(
-                                                        Entry(
-                                                            377..382,
-                                                        ),
+                                                        Entry,
                                                     ),
                                                     span: 369..382,
                                                 },
@@ -248,9 +240,7 @@ File {
                                                 AsmOperand {
                                                     name: None,
                                                     kind: Sym(
-                                                        Entry(
-                                                            405..410,
-                                                        ),
+                                                        Entry,
                                                     ),
                                                     span: 401..410,
                                                 },

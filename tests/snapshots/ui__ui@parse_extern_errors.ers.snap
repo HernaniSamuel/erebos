@@ -22,13 +22,34 @@ parser::unexpected-token
  3 │ extern entry fn start() -> !;
    ·        ──┬──
    ·          ╰── expected `fn`
+ 4 │ // The keyword after `extern` is reported once, whatever follows it.
    ╰────
 parser::unexpected-token
 
-  × expected `{`, found `;`
-   ╭─[parse_extern_errors.ers:3:29]
- 2 │ extern fn with_body() { }
- 3 │ extern entry fn start() -> !;
-   ·                             ┬
-   ·                             ╰── expected `{`
+  × expected `fn`, found `panic`
+   ╭─[parse_extern_errors.ers:5:8]
+ 4 │ // The keyword after `extern` is reported once, whatever follows it.
+ 5 │ extern panic fn on_panic() -> !;
+   ·        ──┬──
+   ·          ╰── expected `fn`
+ 6 │ extern interrupt fn external() at Vector::SysTick;
+   ╰────
+parser::unexpected-token
+
+  × expected `fn`, found `interrupt`
+   ╭─[parse_extern_errors.ers:6:8]
+ 5 │ extern panic fn on_panic() -> !;
+ 6 │ extern interrupt fn external() at Vector::SysTick;
+   ·        ────┬────
+   ·            ╰── expected `fn`
+ 7 │ extern interrupt fn no_vector();
+   ╰────
+parser::unexpected-token
+
+  × expected `fn`, found `interrupt`
+   ╭─[parse_extern_errors.ers:7:8]
+ 6 │ extern interrupt fn external() at Vector::SysTick;
+ 7 │ extern interrupt fn no_vector();
+   ·        ────┬────
+   ·            ╰── expected `fn`
    ╰────

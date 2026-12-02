@@ -1,0 +1,54 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/string_in_asm_operand.ers
+---
+--- errors ---
+parser::string-outside-asm
+
+  × a string literal is not valid in an operand of `asm`
+   ╭─[string_in_asm_operand.ers:7:24]
+ 6 │ fn f(x: u32) {
+ 7 │     asm("nop", in(reg) "text");
+   ·                        ───┬──
+   ·                           ╰── not valid here
+ 8 │     asm("nop", sym "name");
+   ╰────
+  help: `asm` takes a string only as a template, the name of a register or the name of an ABI;
+        elsewhere text is bytes: write a byte string, `b"..."` (ADR 0016, 0031, 0079)
+parser::string-outside-asm
+
+  × a string literal is not valid in an operand of `asm`
+   ╭─[string_in_asm_operand.ers:8:20]
+ 7 │     asm("nop", in(reg) "text");
+ 8 │     asm("nop", sym "name");
+   ·                    ───┬──
+   ·                       ╰── not valid here
+ 9 │     asm("nop", in(reg) g("argument", x));
+   ╰────
+  help: `asm` takes a string only as a template, the name of a register or the name of an ABI;
+        elsewhere text is bytes: write a byte string, `b"..."` (ADR 0016, 0031, 0079)
+parser::string-outside-asm
+
+  × a string literal is not valid in an operand of `asm`
+    ╭─[string_in_asm_operand.ers:9:26]
+  8 │     asm("nop", sym "name");
+  9 │     asm("nop", in(reg) g("argument", x));
+    ·                          ─────┬────
+    ·                               ╰── not valid here
+ 10 │     let a: u32 = "after";
+    ╰────
+  help: `asm` takes a string only as a template, the name of a register or the name of an ABI;
+        elsewhere text is bytes: write a byte string, `b"..."` (ADR 0016, 0031, 0079)
+parser::string-outside-asm
+
+  × string literals exist only inside `asm`
+    ╭─[string_in_asm_operand.ers:10:18]
+  9 │     asm("nop", in(reg) g("argument", x));
+ 10 │     let a: u32 = "after";
+    ·                  ───┬───
+    ·                     ╰── not valid here
+ 11 │ }
+    ╰────
+  help: text is bytes outside `asm`: write a byte string, `b"..."`, with the same escapes (ADR
+        0016, 0031, 0079)

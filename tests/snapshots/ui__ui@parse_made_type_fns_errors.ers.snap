@@ -91,11 +91,11 @@ parser::unexpected-token
 parser::unexpected-token
 
   × expected `fn` or `}`, found identifier
-    ╭─[parse_made_type_fns_errors.ers:61:9]
+    ╭─[parse_made_type_fns_errors.ers:61:13]
  60 │ 
  61 │         pub b: u8,
-    ·         ─┬─
-    ·          ╰── expected `fn` or `}`
+    ·             ┬
+    ·             ╰── expected `fn` or `}`
  62 │     }
     ╰────
   help: the fields or variants of a made type come before its functions, and a function is not
@@ -148,23 +148,47 @@ parser::impl-item
     ╰────
   help: a made type holds its fields or variants, then functions with a body, `fn` and `pub fn`;
         declare other items outside it, in the module (ADR 0130)
+parser::impl-item
+
+  × a `memory` block cannot be declared inside a made type
+    ╭─[parse_made_type_fns_errors.ers:92:9]
+ 91 │ 
+ 92 │         memory { region ram { origin: 0x2000_0000, size: 4 } }
+    ·         ───┬──
+    ·            ╰── inside a made type
+ 93 │         peripheral Uart { }
+    ╰────
+  help: a made type holds its fields or variants, then functions with a body, `fn` and `pub fn`;
+        declare other items outside it, in the module (ADR 0130)
+parser::impl-item
+
+  × a peripheral item cannot be declared inside a made type
+    ╭─[parse_made_type_fns_errors.ers:93:9]
+ 92 │         memory { region ram { origin: 0x2000_0000, size: 4 } }
+ 93 │         peripheral Uart { }
+    ·         ─────┬────
+    ·              ╰── inside a made type
+ 94 │ 
+    ╰────
+  help: a made type holds its fields or variants, then functions with a body, `fn` and `pub fn`;
+        declare other items outside it, in the module (ADR 0130)
 parser::unexpected-token
 
   × expected `}`, found `fn`
-    ╭─[parse_made_type_fns_errors.ers:88:14]
- 87 │     struct {
- 88 │         a: u8
-    ·              ▲
-    ·              ╰── expected `}`
- 89 │         fn first() {}
-    ╰────
+     ╭─[parse_made_type_fns_errors.ers:102:14]
+ 101 │     struct {
+ 102 │         a: u8
+     ·              ▲
+     ·              ╰── expected `}`
+ 103 │         fn first() {}
+     ╰────
 parser::unexpected-token
 
   × expected an item, found `}`
-    ╭─[parse_made_type_fns_errors.ers:90:5]
- 89 │         fn first() {}
- 90 │     }
-    ·     ┬
-    ·     ╰── expected an item
- 91 │ }
-    ╰────
+     ╭─[parse_made_type_fns_errors.ers:104:5]
+ 103 │         fn first() {}
+ 104 │     }
+     ·     ┬
+     ·     ╰── expected an item
+ 105 │ }
+     ╰────

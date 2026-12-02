@@ -69,6 +69,13 @@ pub struct ModuleId(pub u32);
 
 impl ModuleId {
     pub const ROOT: ModuleId = ModuleId(0);
+
+    /// Whether the module is in `core` and not in the program: `core`'s
+    /// modules are numbered after the program's, from `core_root` on (ADR
+    /// 0052).
+    pub fn in_core(self, core_root: ModuleId) -> bool {
+        self.0 >= core_root.0
+    }
 }
 
 /// Where an item is visible: in its module and the modules inside it, or,
@@ -308,9 +315,9 @@ impl Hir {
     /// The HIR of the program, as `--emit=hir` shows it: `core` left out
     /// (ADR 0052). Its fields are those of `Hir`, in its order, but for
     /// those about `core` (where it starts, the ids of `PanicInfo` and
-    /// `PanicReason`, `Vector`, `chip_interrupts`), the table of files, which only turns the spans
-    /// shown into lines and columns, `handlers`, which the `kind` of
-    /// each function says, `array_types`, `reference_types`,
+    /// `PanicReason`, `Vector`, `chip_interrupts`), the table of files, which
+    /// only turns the spans shown into lines and columns, `handlers`, which
+    /// the `kind` of each function says, `array_types`, `reference_types`,
     /// `param_type_spans` and `comptime_branches`.
     pub fn dump(&self) -> String {
         struct Hir<'a> {

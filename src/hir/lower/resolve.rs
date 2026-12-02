@@ -44,7 +44,7 @@ impl Lowerer<'_> {
 
     /// Whether `module` is a module of `core` (ADR 0052).
     pub(super) fn in_core(&self, module: ModuleId) -> bool {
-        module.0 >= self.core_root.0
+        module.in_core(self.core_root)
     }
 
     /// The root of the tree `module` is in, which `crate` names there: the
