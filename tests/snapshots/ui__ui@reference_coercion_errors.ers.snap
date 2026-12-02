@@ -8,7 +8,7 @@ ty::mismatched-types
 
   × mismatched types
     ╭─[reference_coercion_errors.ers:15:15]
- 14 │ fn errors(a: &u32, b: &mut u32, c: &mut i32, mut x: u32) {
+ 14 │ fn errors(a: &u32, b: &mut u32, c: &mut i32, mut x: u32, f: &i32) {
  15 │     takes_mut(a);
     ·               ┬
     ·               ╰── expected `&mut u32`, found `&u32`
@@ -57,3 +57,13 @@ ty::mismatched-types
  22 │     takes_shared(&mut x);
     ╰────
   help: a `&` reference never becomes `&mut`; borrow the place with `&mut` if it may be written
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[reference_coercion_errors.ers:24:15]
+ 23 │     // The referents differ as well: no help says that borrowing would do.
+ 24 │     takes_mut(f);
+    ·               ┬
+    ·               ╰── expected `&mut u32`, found `&i32`
+ 25 │ }
+    ╰────

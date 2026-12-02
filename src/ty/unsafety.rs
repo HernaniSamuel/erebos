@@ -59,6 +59,16 @@ impl Access {
             Access::Borrow => "borrowing",
         }
     }
+
+    /// The verb of "this ... a place", in the present tense.
+    fn verb(self) -> &'static str {
+        match self {
+            Access::Read => "reads",
+            Access::Write => "writes",
+            Access::Update => "reads and writes",
+            Access::Borrow => "borrows",
+        }
+    }
 }
 
 impl Operation {
@@ -98,13 +108,7 @@ impl Operation {
             Operation::CallsExternFn(_) => "this calls an `extern fn`".to_owned(),
             Operation::CallsNakedFn(_) => "this calls a naked function".to_owned(),
             Operation::ExternStatic(_, how) => {
-                let verb = match how {
-                    Access::Read => "reads",
-                    Access::Write => "writes",
-                    Access::Update => "reads and writes",
-                    Access::Borrow => "borrows",
-                };
-                format!("this {verb} an `extern static`")
+                format!("this {} an `extern static`", how.verb())
             }
             Operation::RawPointer(_) => "this dereferences a raw pointer".to_owned(),
         }

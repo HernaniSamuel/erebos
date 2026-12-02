@@ -66,7 +66,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 
   in `written(1)`, called at typeck_generic_instantiated_errors.ers:21:5
 ty::unsized

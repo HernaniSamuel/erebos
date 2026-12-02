@@ -16,8 +16,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   `core`'s ids must be known before the program is lowered, and the number
   of values only after, so keeping them stable means renumbering after
   lowering; left until the shifts hurt. (M2.6, M6.3)
-- The `ty::step-too-small` label in `src/query/hardware.rs` reads "each
-  element of `u8` takes 1 bytes"; the plural is wrong for 1. (M3.4a)
 - The overlap check of ADR 0064 costs about the shorter length per pair of
   entries, so a user-written `[T; 0x7FFF_FFFF]` stalls the compiler for
   minutes; the ADR accepts it, but `docs/reference.md` does not say so.
@@ -178,10 +176,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   textual and dates from the analysis of moves (ADR 0097, 0099). (M5.4a)
 - References have no debug type (`&T` named in the pointer type): there is no
   debug-info emission in `src/codegen/` to attach it to. (M5.4a)
-- `src/ty.rs` (around lines 959-966): the help "a `&` reference never becomes
-  `&mut`..." is also given when the referents differ (`&i32` where `&mut u32`
-  is expected), where it misleads; add `want.referent == have.referent` to the
-  condition. (M5.4a)
 - `src/mir/build.rs`: `argument` falls back to `self.expr` when
   `self.current` is `None`, a path that cannot happen and that no Decision
   records; `is_mut_variable` takes `&mut self` only because `ty_of` does.
@@ -224,15 +218,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
 - `src/analysis/call_graph.rs`: `Reach::search` and `path` take `C:
   AsRef<[Call]>` so that `Scan` and a plain `Vec<Vec<Call>>` both serve;
   CONTRIBUTING prefers plain data before generics. (M5.4c, step 3)
-- `src/ty/method.rs`, `method_call` (about lines 83 to 98): with `fn g(s: &&S)
-  -> u32 { s.f() }` the compiler reports `ty::reference-position` and then
-  `ty::unknown-method` ("`&S` has no method `f`"), a cascade of the first
-  error. A `Ty::Ref` referent could be taken as `Ty::Error` there; `s.n` on
-  such a base may do the same and was not checked. (M5.5)
-- `src/ty/place.rs`, the doc comment of `dereferenced` (around line 641) says
-  the base "is read as the operand of `*` is", but the function reads
-  nothing: it records the base in `Tables::derefed` and builds the place.
-  (M5.5, step 2)
 - `src/hir/lower/resolve.rs`, `no_function`: the help "its functions are ..."
   also lists reserved or already-reported names, such as `__bad` in
   `Q::missing()`. `use self;` in a module gives `resolve::use-cycle`
@@ -284,9 +269,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   `Return` blocks with the same borrow span and the same "returned here" span,
   and it is redundant for the borrow's span, which is already in the labels.
   (M5.8, step 2)
-- `src/ty/unsafety.rs` (around lines 95-103): `Operation::label` repeats the
-  verb table of `Access::gerund` for `ExternStatic`; one small helper on
-  `Access` would remove it. (M5.9)
 - `tests/snapshots/ui__ui@naked_unsafe_block.ers.snap`, case
   `block_after_the_asm`: the `unsafe` block is labelled "not allowed here",
   while the other two cases say "an `unsafe` block, not needed on a naked
@@ -454,12 +436,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   `resolve::unknown-name` or `resolve::unknown-function`, not the help that says
   a made type does not see the function's variables. Still an error; the
   resolve snapshot has no nested case. (M6.2, step 11)
-- `Queries::instances_with_args` (`src/query/instances.rs`) now means
-  "instances of generic functions", which may have no arguments
-  (`Point3().sum`); a name such as `generic_instances_of` would say so. (M6.2,
-  step 12)
-- The field help of `ty::unknown-method` through a type value reads "read it as
-  `x.x`" when the field is named `x`; correct, but odd. (M6.2, step 13)
 - `a_cycle_of_copy_conditions_is_named_from_the_first_whatever_asked_first` in
   `tests/ui.rs` joins lines in its `flip` closure with a string literal that
   holds a real line break; `"\n"` would read better. (M6.2, step 15)
@@ -474,15 +450,10 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   all of them. Fixing it means a rule for computed types, with the positions
   that take a peripheral type (a pointee, a cluster's array), and what lowering
   records for it. The user decided on 2026-11-23 to leave it. (M6.2-comptime-type-param)
-- `src/query/instances.rs`: `reaches` answers `ReportScope::InSignature` in an
-  early return and again in a match arm that nothing reaches (a comment or an
-  `unreachable!` would say so); `PerNode<T>` (`src/query.rs`) is a small
-  generic with two `Index` impls where plain data would do, and `chain_node`
-  has redundant parentheses in its `return`; `known_body_key` now reaches the
-  `debug_assert!` on the length of the context through `body_args`, a change
-  that only debug builds see. `src/hir/mod.rs`: `param_type_spans` is
-  written with the full path `std::collections::HashMap`.
-  (M6.2-comptime-type-param)
+- `PerNode<T>` (`src/query.rs`) is a small generic with two `Index` impls
+  where plain data would do; `known_body_key` now reaches the `debug_assert!`
+  on the length of the context through `body_args`, a change that only debug
+  builds see. (M6.2-comptime-type-param)
 - The help of a parameter (ADR 0137) says "not found in the root module" as its
   label, wording that is not new and misleads for a `comptime` parameter.
   (M6.2-comptime-type-param)
@@ -491,8 +462,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   (`report_signature_types`). The suite stays in its usual time; a program near
   10,000 instances was not measured. Worth a look if M6.4 or M7 sees slow
   compiles. (M6.2-comptime-type-param)
-- `src/ty/usefulness.rs`: the doc comment of `missing` (around lines 299 to 306)
-  is rewrapped raggedly; reflow it. (M6.3)
 - The `resolve::type-argument-count` label for a call in an expression position
   (`const A: type = core::Option(u8, u8)`) reads "in this type". (M6.3)
 - The `Ty::Applied` arm of `ty::copy_value` and the `false` for `Option` and
@@ -616,10 +585,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   inside the argument is still evaluated and reported, and so is one inside an
   `if comptime false` of the argument, whose branches are never checked. Only
   code that is already wrong in an unusual way sees it. (M6.4b)
-- The doc comment of `Queries::unsafe_blocks` (`src/query.rs`) says it holds
-  the `unsafe` blocks of generic functions with whether some instance uses
-  each. It also holds the branches of an `if comptime` inside each block that
-  no instance has checked (ADR 0143). (M6.4b)
 - A known departure from ADR 0142, whose Consequences say that a mistake gives
   one `ty::instantiation-depth`: a recursion that goes from signature to
   signature gives one for each instance past the depth, 191 for the program
@@ -689,9 +654,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   ```
 
   (M6.5)
-- The help of `ty::type-in-memory` and that of `ty::type-at-run-time`
-  (`src/ty/types.rs`) name a type function as where a type may be held, and not
-  a compile-time function, whose body may hold one too. (M6.5)
 - A `comptime fn` takes part in `resolve::duplicate-symbol`, as a type function
   does, though ADR 0147 says it has no symbol: one in the root module and an
   `extern fn` of its name in another clash. Leaving both kinds out of the check
@@ -701,10 +663,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   why, while `comptime fn` rejects the four (`resolve::misplaced-attribute`).
   ADR 0147 calls them the same function. Rejecting them on the plain form too
   is a language decision. (M6.5)
-- The comments of `src/query/computed.rs` and `src/query/made.rs` that say
-  "Every number's size is at most `MAX_TYPE_SIZE`, so the sum cannot overflow"
-  give a reason that no longer holds: `field_type` numbers a field's type with
-  no limit. (M6.5)
 - The label of `eval::member-query` says to guard with `&&` or `if comptime`.
   In the type of a parameter neither can be written; a type function that asks
   `has_field` in a plain `if` works there, which the label does not say and no

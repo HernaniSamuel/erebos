@@ -913,7 +913,8 @@ impl Queries<'_> {
                             "the size of an element, which is more than 2³² bytes".to_owned(),
                         )
                     } else {
-                        (format!("{size} bytes"), size.to_string())
+                        let unit = if size == 1 { "byte" } else { "bytes" };
+                        (format!("{size} {unit}"), size.to_string())
                     };
                     self.diags.push(
                         Diagnostic::error(

@@ -1,6 +1,5 @@
 ---
 source: tests/ui.rs
-assertion_line: 24
 expression: output
 input_file: tests/ui/typeck_member_queries_errors.ers
 ---
@@ -16,7 +15,8 @@ ty::type-at-run-time
  8 │ 
    ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -28,7 +28,8 @@ ty::type-at-run-time
  11 │ }
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -40,7 +41,8 @@ ty::type-at-run-time
  15 │ }
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -52,7 +54,8 @@ ty::type-at-run-time
  18 │ 
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -64,7 +67,8 @@ ty::type-at-run-time
  22 │ 
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 
   in `generic(Uart)`, called at typeck_member_queries_errors.ers:23:21
 ty::type-at-run-time
@@ -78,7 +82,8 @@ ty::type-at-run-time
  27 │     if (comptime has_field(Uart, regs)) {}
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::mismatched-types
 
   × mismatched types

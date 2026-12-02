@@ -166,8 +166,9 @@ impl Queries<'_> {
                     && !self.is_in_requirement(generic, span)
             }
             ReportScope::Members(made) => members == Some(made),
-            ReportScope::InSignature(part) => contains(part, span),
-            ReportScope::Branch(_) => false,
+            // Both were answered above: a `Branch` whose span holds `span`
+            // is the branch `comptime_branch_at` found.
+            ReportScope::InSignature(_) | ReportScope::Branch(_) => false,
         }
     }
 
@@ -234,7 +235,7 @@ impl Queries<'_> {
 
     /// The instances of function `id` that are of a generic function, sorted by
     /// symbol (ADR 0126): the function has no instance of its own.
-    pub fn instances_with_args(&self, id: FnId) -> Vec<InstanceId> {
+    pub fn generic_instances_of(&self, id: FnId) -> Vec<InstanceId> {
         let mut found: Vec<(String, InstanceId)> = (self.fn_instances.iter().enumerate())
             .filter(|(_, instance)| instance.fn_id == id)
             .map(|(index, _)| InstanceId(index as u32))
@@ -506,7 +507,10 @@ impl Queries<'_> {
                 fn_id: function.generic_of?,
                 args: instance.args.clone(),
             };
-            return (self.signature_ids.get(&signature)).map(|&id| Node::Signature(id));
+            return self
+                .signature_ids
+                .get(&signature)
+                .map(|&id| Node::Signature(id));
         }
         self.generic_instance(id)
             .filter(|&whole| self.is_generic_instance(whole))

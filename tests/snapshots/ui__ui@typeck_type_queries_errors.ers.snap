@@ -15,7 +15,8 @@ ty::type-at-run-time
  6 │ fn signed() -> bool { is_signed(i8) }
    ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -27,7 +28,8 @@ ty::type-at-run-time
  7 │ fn pointer() -> bool { is_pointer(*const u8) }
    ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -39,7 +41,8 @@ ty::type-at-run-time
  8 │ fn reference() -> bool { is_reference(&u8) }
    ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -51,7 +54,8 @@ ty::type-at-run-time
  9 │ fn array() -> bool { is_array([u8; 4]) }
    ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -63,7 +67,8 @@ ty::type-at-run-time
  10 │ fn slice_pointer() -> bool { is_slice(*const [u8]) }
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -75,7 +80,8 @@ ty::type-at-run-time
  11 │ fn structure() -> bool { is_struct(core::PanicInfo) }
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -87,7 +93,8 @@ ty::type-at-run-time
  12 │ fn enumeration() -> bool { is_enum(Option(u8)) }
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -99,7 +106,8 @@ ty::type-at-run-time
  13 │ 
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -111,7 +119,8 @@ ty::type-at-run-time
  17 │ 
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 
   in `generic(u8)`, called at typeck_type_queries_errors.ers:18:21
 ty::type-at-run-time
@@ -125,7 +134,8 @@ ty::type-at-run-time
  22 │     if (comptime is_enum(u8)) {}
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::mismatched-types
 
   × mismatched types

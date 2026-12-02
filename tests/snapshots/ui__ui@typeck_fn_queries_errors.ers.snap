@@ -1,6 +1,5 @@
 ---
 source: tests/ui.rs
-assertion_line: 24
 expression: output
 input_file: tests/ui/typeck_fn_queries_errors.ers
 ---
@@ -16,7 +15,8 @@ ty::type-at-run-time
  12 │ 
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -28,7 +28,8 @@ ty::type-at-run-time
  14 │ 
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -40,7 +41,8 @@ ty::type-at-run-time
  16 │ 
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -52,7 +54,8 @@ ty::type-at-run-time
  19 │     fn_return(Uart, read);
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -64,7 +67,8 @@ ty::type-at-run-time
  20 │ }
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -76,7 +80,8 @@ ty::type-at-run-time
  23 │ 
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -88,7 +93,8 @@ ty::type-at-run-time
  27 │ }
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 
   in `generic(Uart)`, called at typeck_fn_queries_errors.ers:29:22
 ty::type-at-run-time
@@ -102,7 +108,8 @@ ty::type-at-run-time
  27 │ }
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 
   in `generic(Uart)`, called at typeck_fn_queries_errors.ers:29:22
 ty::type-at-run-time
@@ -116,7 +123,8 @@ ty::type-at-run-time
  35 │ }
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::mismatched-types
 
   × mismatched types

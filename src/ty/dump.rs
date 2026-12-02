@@ -171,7 +171,7 @@ pub fn dump(q: &mut Queries) -> String {
             let instance = q.own_instance(fn_id);
             dump_fn(q, &mut out, instance, f);
         }
-        for instance in q.instances_with_args(fn_id) {
+        for instance in q.generic_instances_of(fn_id) {
             dump_fn(q, &mut out, instance, f);
         }
         // The types it made, by how they are shown, with their members

@@ -158,7 +158,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::division-by-zero
 
   × division by zero
@@ -306,7 +306,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 
   in `generic(2)`, called at typeck_if_comptime_taken.ers:111:5
 ty::division-by-zero

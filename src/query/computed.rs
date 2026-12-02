@@ -467,12 +467,13 @@ impl<'h> Queries<'h> {
             return Err(ty::MadeTypeFailure::TooDeep);
         }
         // One more than the sum of the operands' sizes (ADR 0133), kept with
-        // the numbers like the depths. Every number's size is at most
-        // `MAX_TYPE_SIZE`, so the sum cannot overflow.
-        let size = 1 + operands
-            .iter()
-            .map(|&operand| self.type_sizes[operand as usize])
-            .sum::<u32>();
+        // the numbers like the depths. A number's size is not always within
+        // `MAX_TYPE_SIZE`: `number_of` numbers a type written out in full,
+        // such as the type of a field, with no limit, and saturates. So the
+        // sum saturates too, which is past the limit.
+        let size = operands.iter().fold(1u32, |sum, &operand| {
+            sum.saturating_add(self.type_sizes[operand as usize])
+        });
         if size > ty::MAX_TYPE_SIZE {
             return Err(ty::MadeTypeFailure::TooLarge);
         }

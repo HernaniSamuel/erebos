@@ -1,6 +1,5 @@
 ---
 source: tests/ui.rs
-assertion_line: 24
 expression: output
 input_file: tests/ui/typeck_comptime_param_positions.ers
 ---
@@ -59,7 +58,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 
   in `w_type_array`, called at typeck_comptime_param_positions.ers:71:5
 ty::type-in-memory
@@ -74,7 +73,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 
   in `w_type_pointer`, called at typeck_comptime_param_positions.ers:72:5
 ty::unsized
@@ -217,7 +216,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 
   in `t_type_array`, called at typeck_comptime_param_positions.ers:85:5
 ty::type-in-memory
@@ -232,7 +231,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 
   in `t_type_pointer`, called at typeck_comptime_param_positions.ers:86:5
 ty::type-in-memory
@@ -247,7 +246,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 
   in `t_type_option`, called at typeck_comptime_param_positions.ers:87:5
 ty::unsized

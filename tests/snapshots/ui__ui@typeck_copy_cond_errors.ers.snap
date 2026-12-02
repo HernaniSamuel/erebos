@@ -164,7 +164,8 @@ ty::type-at-run-time
  120 │ 
      ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -176,7 +177,8 @@ ty::type-at-run-time
  122 │ 
      ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 
   in `generic_at_run_time(u8)`, called at typeck_copy_cond_errors.ers:123:29
 ty::mismatched-types

@@ -29,7 +29,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 
   in `written_in_memory`, called at typeck_requirement_types.ers:66:5
 ty::type-in-memory
@@ -44,7 +44,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 
   in `computed_in_memory`, called at typeck_requirement_types.ers:68:5
 ty::unsized
@@ -144,7 +144,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 
   in `each_list`, called at typeck_requirement_types.ers:76:5
 ty::unsized

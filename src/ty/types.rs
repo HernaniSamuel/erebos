@@ -256,7 +256,7 @@ fn type_depth(span: Span) -> Diagnostic {
 fn type_in_memory(span: Span, what: &str) -> Diagnostic {
     Diagnostic::error("ty::type-in-memory", "`type` is not a type of memory")
         .label(span, format!("`type` as {what}"))
-        .help("a value of type `type` exists only while the program is compiled, so no field, element, payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of a type function may be one (ADR 0125)")
+        .help("a value of type `type` exists only while the program is compiled, so no field, element, payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of a type function or of a compile-time function may be one (ADR 0125, 0147)")
 }
 
 impl Checker<'_, '_> {
@@ -576,7 +576,7 @@ fn type_at_run_time(span: Span, what: &str) -> Diagnostic {
         "a type is a value only at compile time",
     )
     .label(span, what.to_owned())
-    .help("the program that runs holds no types: use one where it is required at compile time, in a type position, in `comptime`, in a constant or in a type function (ADR 0125)")
+    .help("the program that runs holds no types: use one where it is required at compile time, in a type position, in `comptime`, in a constant, in a type function or in a compile-time function (ADR 0125, 0147)")
 }
 
 /// The kind of body that computes a type.

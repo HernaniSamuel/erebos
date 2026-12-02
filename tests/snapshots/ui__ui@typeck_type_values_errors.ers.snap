@@ -16,7 +16,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -29,7 +29,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -42,7 +42,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -55,7 +55,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -68,7 +68,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -81,7 +81,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -94,7 +94,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -107,7 +107,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -120,7 +120,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -133,7 +133,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -194,7 +194,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -206,7 +206,8 @@ ty::type-at-run-time
  30 │ 
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::mismatched-types
 
   × mismatched types
@@ -228,7 +229,8 @@ ty::type-at-run-time
  36 │     let m: Mode = Mode;
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::mismatched-types
 
   × mismatched types
@@ -250,7 +252,8 @@ ty::type-at-run-time
  37 │ }
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a parameter of type `type` must be `comptime`
@@ -274,7 +277,8 @@ ty::type-at-run-time
  43 │     let same: bool = Byte == u8;
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -286,7 +290,8 @@ ty::type-at-run-time
  44 │     let made: u32 = size_of(Reg(true)) as u32;
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-at-run-time
 
   × a type is a value only at compile time
@@ -298,7 +303,8 @@ ty::type-at-run-time
  46 │     let sized: usize = size_of(type) + align_of(type);
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -311,7 +317,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -324,7 +330,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::invalid-operand
 
   × `<` needs integers or pointers, found `type`
@@ -512,7 +518,8 @@ ty::type-at-run-time
  77 │     let n: u32 = 1;
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::mismatched-types
 
   × mismatched types
@@ -536,7 +543,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -549,7 +556,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -562,7 +569,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -575,7 +582,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -588,7 +595,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -601,7 +608,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -614,7 +621,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -627,7 +634,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -640,7 +647,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -653,7 +660,7 @@ ty::type-in-memory
      ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -666,7 +673,7 @@ ty::type-in-memory
      ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::type-in-memory
 
   × `type` is not a type of memory
@@ -679,7 +686,7 @@ ty::type-in-memory
      ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 ty::unsized
 
   × `[u8]` has no size known at compile time

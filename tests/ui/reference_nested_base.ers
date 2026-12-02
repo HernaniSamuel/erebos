@@ -1,0 +1,32 @@
+// emit: typeck
+// A reference to a reference is reported once, as `ty::reference-position`,
+// where it is written (ADR 0105). What a method call, a field, an index or a
+// range takes from it is not reported again: the base refers to `{error}`.
+struct Cell {
+    n: u32,
+}
+
+impl Cell {
+    fn get(&self) -> u32 {
+        self.n
+    }
+}
+
+fn method(r: &&Cell) -> u32 {
+    r.get()
+}
+
+fn field(r: &&Cell) -> u32 {
+    r.n
+}
+
+fn index(a: &&[u32; 2]) -> u32 {
+    a[0]
+}
+
+fn range(a: &&[u32; 2]) -> usize {
+    len(&a[0..1])
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

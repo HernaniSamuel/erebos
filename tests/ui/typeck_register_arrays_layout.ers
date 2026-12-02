@@ -3,7 +3,8 @@
 // element's width; `Step6` a step of 6 for a `u32`, which is not a multiple
 // of 4; `ClusterStep` a cluster array whose step is not a multiple of the
 // cluster's alignment, and `ClusterSmall` one smaller than its extent;
-// `Zero` a step of 0 for a `u32`; `Dims` an array of arrays; `Held` a
+// `Zero` a step of 0 for a `u32`, and `OneByte` one for a `u8`, whose label
+// says "1 byte"; `Dims` an array of arrays; `Held` a
 // register of a peripheral type, and `HeldArray` of an array of one.
 // `Step2` has a step of 2 for a `u32`, misaligned and too small: two
 // errors. Neither is a failed value, so `step2_division` is still checked
@@ -81,6 +82,10 @@ peripheral Huge {
 }
 
 peripheral HUGE: Huge at 0;
+
+peripheral OneByte {
+    read write a: [u8; 4] at 0 step 0,
+}
 
 entry fn main() -> ! { loop {} }
 panic fn on_panic() -> ! { loop {} }

@@ -1341,7 +1341,7 @@ fn calls() {{ R(1)::f([0; 2]); }}
             .find(|(_, f)| f.name == "f" && f.made_type().is_some())
             .expect("the function of the made type");
         // `f` has the one instance that its call makes.
-        assert_eq!(queries.instances_with_args(f).len(), 1);
+        assert_eq!(queries.generic_instances_of(f).len(), 1);
         // The lengths: of the signature of each type asked about, and of the
         // instance.
         let mut lengths: Vec<(String, bool, bool)> = (0..queries.fn_instances.len())
@@ -1535,5 +1535,56 @@ fn calls() {{ {calls} }}"
         // first arguments fails.
         assert_eq!(forwards, [division, too_many_signatures(20, "F", 19)]);
         assert_eq!(forwards, backwards);
+    }
+
+    /// `number_of` numbers a type written out in full with no limit on its
+    /// size, so a number's size can be as large as `u32` holds (a field's type
+    /// of a few million names, written in a large source). The sizes that
+    /// `make_type` and `make_made` add up saturate, so that a type made of
+    /// such numbers is `TooLarge`, and no sum overflows (ADR 0133).
+    #[test]
+    fn the_size_of_a_type_made_of_numbers_that_are_past_the_limit_saturates() {
+        let source = "fn M(comptime A: type, comptime B: type) -> type { struct { a: A, b: B } }
+const Z: usize = size_of(M(u8, u8));";
+        queried(source, false, |q| {
+            let byte = hir::Ty::Int(hir::IntTy::U8);
+            let huge = q.type_value(hir::Ty::array(byte, 12345), 1, u32::MAX);
+            let leaf = q.type_value(byte, 0, 1);
+            let ptr = mir::TypeForm::Ptr {
+                mutable: false,
+                volatile: false,
+            };
+            assert_eq!(
+                q.make_type(ptr, &[huge]),
+                Err(ty::MadeTypeFailure::TooLarge)
+            );
+            assert_eq!(
+                q.make_type(mir::TypeForm::Result, &[huge, huge]),
+                Err(ty::MadeTypeFailure::TooLarge)
+            );
+            // The instance `M(u8, u8)` is made again with arguments whose sizes
+            // add up past `u32`.
+            let instance = (0..q.fn_instances.len())
+                .map(|index| InstanceId(index as u32))
+                .find(|&id| {
+                    let def = q.instance_def(id);
+                    q.hir.fn_(def.fn_id).name == "M" && def.args.len() == 2
+                })
+                .expect("the instance is there");
+            let mut args = q.instance_def(instance).args.clone();
+            args[0] = InstanceArg::Type(huge);
+            args[1] = InstanceArg::Type(huge);
+            let again = q.intern_instance(Instance {
+                queried: false,
+                fn_id: q.instance_fn(instance),
+                args,
+            });
+            assert_eq!(
+                q.make_made(hir::MadeTypeId(0), again),
+                Err(ty::MadeTypeFailure::TooLarge)
+            );
+            // A leaf is still a leaf.
+            assert_eq!(q.type_sizes[leaf as usize], 1);
+        });
     }
 }

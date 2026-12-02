@@ -111,9 +111,7 @@ impl Checker<'_, '_> {
         .label(ty_span, format!("`{ty}`, named here"));
         let (functions, variants) = self.names_of(ty);
         let help = if self.has_field(ty, name) {
-            format!(
-                "`{name}` is a field of `{ty}`, not a function, and a field is not called; read it as `x.{name}` (ADR 0114)"
-            )
+            super::method::field_not_called(ty, name)
         } else if self.type_fns_exist(ty) {
             let mut listed = Vec::new();
             if !functions.is_empty() {

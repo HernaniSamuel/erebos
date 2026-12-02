@@ -505,16 +505,16 @@ impl<'h> Queries<'h> {
         made: hir::MadeTypeId,
         instance: InstanceId,
     ) -> Result<u64, ty::MadeTypeFailure> {
-        let (mut depth, mut size) = (0, 1);
+        let (mut depth, mut size) = (0, 1u32);
         for arg in &self.instance_def(instance).args {
             if let InstanceArg::Type(number) = arg {
                 depth = depth.max(self.type_depths[*number as usize]);
-                size += self.type_sizes[*number as usize];
+                size = size.saturating_add(self.type_sizes[*number as usize]);
             }
         }
         // One more than the deepest argument that is a type, and one when it
-        // has none (ADR 0129). Every number's size is at most `MAX_TYPE_SIZE`,
-        // as for `make_type`, so the sum cannot overflow.
+        // has none (ADR 0129). A number's size may be past `MAX_TYPE_SIZE`,
+        // as for `make_type`, so the sum saturates.
         let depth = 1 + depth;
         if depth > ty::MAX_TYPE_DEPTH {
             return Err(ty::MadeTypeFailure::TooDeep);

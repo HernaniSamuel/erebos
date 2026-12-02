@@ -515,7 +515,8 @@ pub struct Queries<'h> {
     /// The span of each generic function, to tell what is written in one.
     generic_spans: Vec<(Span, FnId)>,
     /// The `unsafe` blocks of generic functions, with whether some instance
-    /// uses each (ADR 0127).
+    /// uses each (ADR 0127), and the branches of an `if comptime` inside each
+    /// that no instance has checked (ADR 0143).
     pub unsafe_blocks: ty::UnsafeBlocks,
     /// What type checking found out about the expressions of each instance.
     pub tables: PerInstance<Tables>,

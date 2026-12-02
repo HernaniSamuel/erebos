@@ -1208,7 +1208,14 @@ impl Checker<'_, '_> {
                 diag = diag.help(
                     "a volatile reference never becomes one that is not, nor the other way: it would hide whether accesses are volatile (ADR 0110)",
                 );
-            } else if want.mutable && !have.mutable {
+            } else if want.mutable
+                && !have.mutable
+                && (want.referent == have.referent
+                    || matches!((*want.referent, *have.referent),
+                        (Ty::Slice(slice), Ty::Array(elem, _)) if slice == elem))
+            {
+                // The referents are the same, or an array that becomes a
+                // slice (ADR 0108): a `&mut` borrow would do.
                 diag = diag.help(
                     "a `&` reference never becomes `&mut`; borrow the place with `&mut` if it may be written",
                 );

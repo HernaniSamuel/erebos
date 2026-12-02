@@ -298,12 +298,11 @@ pub fn useful<'p>(
 
 /// The first `limit` values that no row matches, the values of an enum
 /// being only its variants that have a value (ADR 0036, 0138): each as a
-/// pattern per column,
-/// without or-patterns, in the order ADR 0040 finds them. The search stops
-/// once it has found `limit` (ADR 0043), since their number can grow
-/// exponentially with the patterns. With `examine`, a first column of type
-/// `bool` or enum lists its values even when no row remains, as for a
-/// `match` without arms (ADR 0037).
+/// pattern per column, without or-patterns, in the order ADR 0040 finds
+/// them. The search stops once it has found `limit` (ADR 0043), since their
+/// number can grow exponentially with the patterns. With `examine`, a first
+/// column of type `bool` or enum lists its values even when no row remains,
+/// as for a `match` without arms (ADR 0037).
 pub fn missing<'p>(
     search: &Search,
     columns: &[Column],

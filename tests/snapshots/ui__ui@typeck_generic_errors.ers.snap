@@ -85,7 +85,8 @@ ty::type-at-run-time
  37 │ }
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 
   in `id(type)`, called at typeck_generic_errors.ers:47:5
 ty::type-in-memory
@@ -100,7 +101,7 @@ ty::type-in-memory
     ╰────
   help: a value of type `type` exists only while the program is compiled, so no field, element,
         payload, pointee or static holds one; a constant, a `comptime` parameter and a variable of
-        a type function may be one (ADR 0125)
+        a type function or of a compile-time function may be one (ADR 0125, 0147)
 
   in `arrays(type)`, called at typeck_generic_errors.ers:49:5
 ty::type-at-run-time
@@ -114,7 +115,8 @@ ty::type-at-run-time
  48 │     // An array of `type`.
     ╰────
   help: the program that runs holds no types: use one where it is required at compile time, in a
-        type position, in `comptime`, in a constant or in a type function (ADR 0125)
+        type position, in `comptime`, in a constant, in a type function or in a compile-time
+        function (ADR 0125, 0147)
 ty::mismatched-types
 
   × mismatched types

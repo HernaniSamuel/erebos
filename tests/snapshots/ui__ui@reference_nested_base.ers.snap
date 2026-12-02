@@ -1,0 +1,58 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/reference_nested_base.ers
+---
+--- errors ---
+ty::reference-position
+
+  × a reference cannot be the referent of a reference
+    ╭─[reference_nested_base.ers:15:15]
+ 14 │ 
+ 15 │ fn method(r: &&Cell) -> u32 {
+    ·               ──┬──
+    ·                 ╰── `&Cell` is a reference
+ 16 │     r.get()
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+ty::reference-position
+
+  × a reference cannot be the referent of a reference
+    ╭─[reference_nested_base.ers:19:14]
+ 18 │ 
+ 19 │ fn field(r: &&Cell) -> u32 {
+    ·              ──┬──
+    ·                ╰── `&Cell` is a reference
+ 20 │     r.n
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+ty::reference-position
+
+  × a reference cannot be the referent of a reference
+    ╭─[reference_nested_base.ers:23:14]
+ 22 │ 
+ 23 │ fn index(a: &&[u32; 2]) -> u32 {
+    ·              ────┬────
+    ·                  ╰── `&[u32; 2]` is a reference
+ 24 │     a[0]
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+ty::reference-position
+
+  × a reference cannot be the referent of a reference
+    ╭─[reference_nested_base.ers:27:14]
+ 26 │ 
+ 27 │ fn range(a: &&[u32; 2]) -> usize {
+    ·              ────┬────
+    ·                  ╰── `&[u32; 2]` is a reference
+ 28 │     len(&a[0..1])
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`

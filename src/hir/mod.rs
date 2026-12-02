@@ -161,7 +161,7 @@ pub struct Hir {
     /// positions over, for a `comptime` parameter (ADR 0136) and for one that
     /// a query asks the type of (ADR 0148). Left out of the dump, like
     /// `array_types`.
-    pub param_type_spans: std::collections::HashMap<Span, Span>,
+    pub param_type_spans: HashMap<Span, Span>,
     /// The branches of each `if comptime`, in the order of the functions
     /// whose bodies hold the `if`s (ADR 0143): what is written in one is
     /// left out of the work done, and the reports made, over the code around

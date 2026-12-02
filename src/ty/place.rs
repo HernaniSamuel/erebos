@@ -638,14 +638,18 @@ impl Checker<'_, '_> {
     }
 
     /// The base `base` of a field, an index or a range in an index, or the
-    /// receiver of a method call, of the
-    /// reference type `r`, dereferenced there (ADR 0114): the type of what it
-    /// refers to, and the place `(*base)`, with its mutability, volatility
-    /// and checks. The base is read as the operand of `*` is, and
-    /// recorded for MIR building.
+    /// receiver of a method call, of the reference type `r`, dereferenced
+    /// there (ADR 0114): the type of what it refers to, and the place
+    /// `(*base)`, with its mutability and volatility. It reads nothing: the
+    /// base is only recorded in `Tables::derefed` for MIR building. A
+    /// reference to a reference refers to `{error}`: the nested reference was
+    /// reported as `ty::reference-position`, where it was written or made.
     pub(super) fn dereferenced(&mut self, base: &Expr, r: hir::Ref) -> (Ty, PlaceInfo) {
         self.q.tables[self.instance].derefed.insert(base.id);
-        let place = PlaceInfo::through_ref(r, base.span);
+        let mut place = PlaceInfo::through_ref(r, base.span);
+        if is_reference(place.ty) {
+            place.ty = Ty::Error;
+        }
         (place.ty, place)
     }
 

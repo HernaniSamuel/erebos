@@ -8,6 +8,16 @@ use crate::span::Span;
 use super::place::Unmovable;
 use super::{Checker, PlaceInfo, is_copy};
 
+/// The help of `ty::unknown-method` for the field `name` of `ty`, which is
+/// called as if it were a function.
+pub(super) fn field_not_called(ty: Ty, name: &str) -> String {
+    // A value named like the field would read oddly (`x.x`).
+    let value = if name == "x" { "v" } else { "x" };
+    format!(
+        "`{name}` is a field of `{ty}`, not a function, and a field is not called; read it as `{value}.{name}` (ADR 0114)"
+    )
+}
+
 impl Checker<'_, '_> {
     /// `receiver.name(args)` (ADR 0114). The type is that of `receiver`, or
     /// of what it refers to when it is a reference, whose place is then
@@ -231,9 +241,7 @@ impl Checker<'_, '_> {
                 "a raw pointer is never followed to a method, as its dereference is the one access the compiler does not check; write it: `(*p).{name}(...)` (ADR 0114)"
             )
         } else if self.has_field(ty, name) {
-            format!(
-                "`{name}` is a field of `{ty}`, not a function, and a field is not called; read it as `x.{name}` (ADR 0114)"
-            )
+            field_not_called(ty, name)
         } else if self.q.type_fns(ty, from).is_none() {
             "only a struct, a bit-field struct, an enum or a peripheral type has functions, declared in an `impl` block (ADR 0113)".to_owned()
         } else if methods.is_empty() {
