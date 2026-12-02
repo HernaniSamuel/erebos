@@ -3100,6 +3100,27 @@ mod cases {
         rejects(newing(Ty::Struct(transfer()), &[PlaceElem::Field(5)]), "T1");
     }
 
+    /// The L1 violation for a bad projection names the place up to it in the
+    /// form of the dump, not the `Debug` form of the projection.
+    #[test]
+    fn l1_names_the_place_in_the_dump_form() {
+        let to = ptr(true, false, Ty::Struct(transfer()));
+        let mut body = valid();
+        body.locals.push(decl(to));
+        let n = body.locals.len() as u32 - 1;
+        statement_of(
+            &mut body,
+            Statement::New(projected(n, &[PlaceElem::Deref]), span()),
+        );
+        let texts: Vec<String> = check_body(&body)
+            .into_iter()
+            .filter(|violation| violation.rule == "L1")
+            .map(|violation| violation.text)
+            .collect();
+        let expected = format!("`new` of a place through `(*_{n})`, not a field or a payload");
+        assert_eq!(texts, [expected]);
+    }
+
     /// The rules broken by `end` of `projection` of a new local of type `ty`.
     fn ending(ty: Ty, projection: &[PlaceElem]) -> Vec<&'static str> {
         let mut body = valid();

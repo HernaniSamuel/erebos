@@ -98,7 +98,7 @@ impl Builder<'_, '_> {
         let bits = self.bits(id, index);
         let mut value = self.expr(value_expr);
         // Read now if evaluating the place could assign it (ADR 0018).
-        if matches!(value, Operand::Copy(_)) && !is_simple(base) {
+        if value.place().is_some() && !is_simple(base) {
             value = self.temp(bits.ty, Rvalue::Use(value));
         }
         self.check_field_value(value_expr, value, bits, id, index, name);
@@ -129,7 +129,7 @@ impl Builder<'_, '_> {
         let bits = self.bits(id, index);
         let mut value = self.expr(value_expr);
         // Read now if evaluating the place could assign it (ADR 0018).
-        if matches!(value, Operand::Copy(_)) && !is_simple(base) {
+        if value.place().is_some() && !is_simple(base) {
             value = self.temp(self.operand_ty(value), Rvalue::Use(value));
         }
         let place = self.place(base);
@@ -170,7 +170,7 @@ impl Builder<'_, '_> {
             let bits = self.bits(s.id, *index);
             let mut field = self.expr(init);
             // Read now if a later value could assign it (ADR 0018).
-            if matches!(field, Operand::Copy(_))
+            if field.place().is_some()
                 && !fields[i + 1..].iter().all(|(_, _, init)| is_simple(init))
             {
                 field = self.temp(bits.ty, Rvalue::Use(field));

@@ -16,6 +16,18 @@ fn same(_1: *mut [u8]) -> *mut u8 {
     }
 }
 
+fn weaker(_1: *mut [u8]) -> *const u8 {
+    let _0: *const u8;
+    let _1: *mut [u8]; // s
+    let _2: *const u8;
+
+    bb0: {
+        _2 = address(_1);
+        _0 = copy _2;
+        return;
+    }
+}
+
 fn other_pointee(_1: *const [u8]) -> *mut u16 {
     let _0: *mut u16;
     let _1: *const [u8]; // s

@@ -25,7 +25,8 @@ fn volatile_read(regs: *const volatile [u32], i: usize) -> u32 {
     unsafe { (*regs)[i] }
 }
 
-// The slice is read before the index is evaluated (ADR 0018).
+// The slice and its length are read before the index is evaluated (ADR 0018,
+// 0109).
 fn order(s: *const [u8], t: *const [u8]) -> u8 {
     let mut p: *const [u8] = s;
     unsafe { (*p)[{ p = t; 0 }] }

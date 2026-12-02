@@ -33,9 +33,9 @@ fn sum(_1: &[u32]) -> u32 {
     }
 
     bb2: {
-        _7 = copy _3;
-        _8 = len(_1);
-        _9 = Lt(copy _7, copy _8);
+        _7 = len(_1);
+        _8 = copy _3;
+        _9 = Lt(copy _8, copy _7);
         if copy _9 -> [true: bb4, false: bb5];
     }
 
@@ -45,7 +45,7 @@ fn sum(_1: &[u32]) -> u32 {
     }
 
     bb4: {
-        _10 = copy (*_1)[_7];
+        _10 = copy (*_1)[_8];
         _2 = Add(copy _2, copy _10);
         _3 = Add(copy _3, const 1_usize);
         goto -> bb1;
@@ -124,19 +124,19 @@ fn write_in_a_buffer() -> u32 {
         _2 = copy _8;
         _9 = &mut (*_2);
         _3 = move _9;
-        _10 = const 1_usize;
-        _11 = len(_3);
-        _12 = Lt(copy _10, copy _11);
+        _10 = len(_3);
+        _11 = const 1_usize;
+        _12 = Lt(copy _11, copy _10);
         if copy _12 -> [true: bb4, false: bb5];
     }
 
     bb4: {
-        (*_3)[_10] = const 7_u32;
+        (*_3)[_11] = const 7_u32;
         _13 = len(_3);
         _14 = copy _13 as u32;
-        _15 = const 2_usize;
-        _16 = len(_3);
-        _17 = Lt(copy _15, copy _16);
+        _15 = len(_3);
+        _16 = const 2_usize;
+        _17 = Lt(copy _16, copy _15);
         if copy _17 -> [true: bb6, false: bb7];
     }
 
@@ -145,7 +145,7 @@ fn write_in_a_buffer() -> u32 {
     }
 
     bb6: {
-        (*_3)[_15] = copy _14;
+        (*_3)[_16] = copy _14;
         _18 = copy _1[1];
         _19 = copy _18;
         _20 = copy _1[2];

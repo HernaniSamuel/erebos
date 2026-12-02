@@ -14,14 +14,14 @@ fn read(_1: &[u8], _2: usize) -> u8 {
     let _6: u8;
 
     bb0: {
-        _3 = copy _2;
-        _4 = len(_1);
-        _5 = Lt(copy _3, copy _4);
+        _3 = len(_1);
+        _4 = copy _2;
+        _5 = Lt(copy _4, copy _3);
         if copy _5 -> [true: bb1, false: bb2];
     }
 
     bb1: {
-        _6 = copy (*_1)[_3];
+        _6 = copy (*_1)[_4];
         _0 = copy _6;
         return;
     }
@@ -41,14 +41,14 @@ fn write(_1: &mut [u8], _2: usize, _3: u8) -> () {
     let _6: bool;
 
     bb0: {
-        _4 = copy _2;
-        _5 = len(_1);
-        _6 = Lt(copy _4, copy _5);
+        _4 = len(_1);
+        _5 = copy _2;
+        _6 = Lt(copy _5, copy _4);
         if copy _6 -> [true: bb1, false: bb2];
     }
 
     bb1: {
-        (*_1)[_4] = copy _3;
+        (*_1)[_5] = copy _3;
         return;
     }
 
@@ -68,15 +68,15 @@ fn read_raw(_1: *const [u8], _2: usize) -> u8 {
     let _7: u8;
 
     bb0: {
-        _3 = copy _2;
-        _4 = len(_1);
-        _5 = Lt(copy _3, copy _4);
+        _3 = len(_1);
+        _4 = copy _2;
+        _5 = Lt(copy _4, copy _3);
         if copy _5 -> [true: bb1, false: bb2];
     }
 
     bb1: {
         _6 = address(_1);
-        _7 = copy (*(_6 + _3));
+        _7 = copy (*(_6 + _4));
         _0 = copy _7;
         return;
     }
@@ -170,18 +170,18 @@ fn element(_1: &mut [u32], _2: usize) -> () {
     let _14: *const [u32];
 
     bb0: {
-        _6 = copy _2;
-        _7 = len(_1);
-        _8 = Lt(copy _6, copy _7);
+        _6 = len(_1);
+        _7 = copy _2;
+        _8 = Lt(copy _7, copy _6);
         if copy _8 -> [true: bb1, false: bb2];
     }
 
     bb1: {
-        _9 = &mut (*_1)[_6];
+        _9 = &mut (*_1)[_7];
         _3 = move _9;
-        _10 = const 1_usize;
-        _11 = len(_1);
-        _12 = Lt(copy _10, copy _11);
+        _10 = len(_1);
+        _11 = const 1_usize;
+        _12 = Lt(copy _11, copy _10);
         if copy _12 -> [true: bb3, false: bb4];
     }
 
@@ -190,7 +190,7 @@ fn element(_1: &mut [u32], _2: usize) -> () {
     }
 
     bb3: {
-        _13 = &raw const (*_1)[_10];
+        _13 = &raw const (*_1)[_11];
         _4 = copy _13;
         _14 = &raw const (*_1);
         _5 = copy _14;

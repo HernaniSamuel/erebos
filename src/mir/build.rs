@@ -878,6 +878,9 @@ impl Builder<'_, '_> {
             hir::ExprKind::Local(local)
                 if self.is_mut_variable(arg)
                     && self.q.tables[self.instance].coercion(arg.id).is_none()
+                    // An earlier argument that does not finish (`f(return, r)`)
+                    // leaves no block: nothing is lent then, and no dead
+                    // temporary is declared.
                     && self.current.is_some() =>
             {
                 let outer = std::mem::replace(&mut self.span, arg.span);
@@ -2378,10 +2381,12 @@ impl Builder<'_, '_> {
             // The address part has the slice's own pointee, mutability and
             // volatility; another pointer type is a cast of that (ADR 0095, T5).
             (Operand::Copy(place) | Operand::Move(place, _), Some(address_ty), None) => {
-                let address = self.temp(address_ty, Rvalue::SliceAddress(place));
-                if address_ty == ty {
-                    address
+                if pointer_fits(address_ty, ty) {
+                    // `*mut T` is wanted as `*const T`: the address needs no
+                    // `Cast` of its own (ADR 0024, 0095 T5).
+                    self.temp(ty, Rvalue::SliceAddress(place))
                 } else {
+                    let address = self.temp(address_ty, Rvalue::SliceAddress(place));
                     self.temp(ty, Rvalue::Cast(address, ty))
                 }
             }
@@ -3170,9 +3175,10 @@ impl Builder<'_, '_> {
         at: Span,
     ) -> Place {
         let slice = self.pointer_place(slice, later_writes);
-        let index = self.fixed_index(index);
         let slice_ty = self.place_ty(slice);
+        // The length is read before the index is evaluated (ADR 0109).
         let len = self.temp(Ty::Int(hir::IntTy::Usize), Rvalue::SliceLen(slice));
+        let index = self.fixed_index(index);
         let in_bounds = self.temp(
             Ty::Bool,
             Rvalue::Binary(BinOp::Lt, Operand::Copy(Place::local(index)), len),
@@ -3199,8 +3205,9 @@ impl Builder<'_, '_> {
         at: Span,
     ) -> Place {
         let slice = self.pointer_place(slice, later_writes);
-        let index = self.fixed_index(index);
+        // The length is read before the index is evaluated (ADR 0109).
         let len = self.temp(Ty::Int(hir::IntTy::Usize), Rvalue::SliceLen(slice));
+        let index = self.fixed_index(index);
         let in_bounds = self.temp(
             Ty::Bool,
             Rvalue::Binary(BinOp::Lt, Operand::Copy(Place::local(index)), len),
@@ -3436,6 +3443,20 @@ fn reference_array_len(ty: Ty) -> Option<u64> {
 
 fn usize_const(value: u64) -> Operand {
     Operand::Const(Const::Int(value, hir::IntTy::Usize))
+}
+
+/// Whether a value of the pointer type `from` is accepted where `to` is
+/// wanted without a `Cast`: the same type, or `*mut T` for `*const T` with the
+/// same volatility (ADR 0024). Other types do not fit.
+fn pointer_fits(from: Ty, to: Ty) -> bool {
+    match (from, to) {
+        (Ty::Ptr(from), Ty::Ptr(to)) => {
+            from.pointee == to.pointee
+                && from.volatile == to.volatile
+                && (from.mutable || !to.mutable)
+        }
+        _ => false,
+    }
 }
 
 /// The type of the place one projection `elem` reaches from a place of

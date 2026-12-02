@@ -32,9 +32,9 @@ fn sum(_1: &[u8]) -> u32 {
     }
 
     bb2: {
-        _7 = copy _3;
-        _8 = len(_1);
-        _9 = Lt(copy _7, copy _8);
+        _7 = len(_1);
+        _8 = copy _3;
+        _9 = Lt(copy _8, copy _7);
         if copy _9 -> [true: bb4, false: bb5];
     }
 
@@ -44,7 +44,7 @@ fn sum(_1: &[u8]) -> u32 {
     }
 
     bb4: {
-        _10 = copy (*_1)[_7];
+        _10 = copy (*_1)[_8];
         _11 = copy _10 as u32;
         _2 = Add(copy _2, copy _11);
         _3 = Add(copy _3, const 1_usize);
@@ -161,14 +161,14 @@ fn written_through_a_mutable_slice() -> u32 {
         _2 = move _7;
         _8 = &mut (*_2)[0..3];
         _3 = move _8;
-        _9 = const 2_usize;
-        _10 = len(_3);
-        _11 = Lt(copy _9, copy _10);
+        _9 = len(_3);
+        _10 = const 2_usize;
+        _11 = Lt(copy _10, copy _9);
         if copy _11 -> [true: bb4, false: bb5];
     }
 
     bb4: {
-        (*_3)[_9] = const 5_u8;
+        (*_3)[_10] = const 5_u8;
         (*_2)[0] = const 1_u8;
         _12 = copy _1[0];
         _13 = copy _12 as u32;

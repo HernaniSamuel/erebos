@@ -125,14 +125,14 @@ fn borrow(_1: &Ring, _2: &mut Ring) -> usize {
         (*_5) = const 1_u8;
         _12 = &mut (*_2).0[0..4];
         _6 = move _12;
-        _13 = const 0_usize;
-        _14 = len(_6);
-        _15 = Lt(copy _13, copy _14);
+        _13 = len(_6);
+        _14 = const 0_usize;
+        _15 = Lt(copy _14, copy _13);
         if copy _15 -> [true: bb1, false: bb2];
     }
 
     bb1: {
-        (*_6)[_13] = const 2_u8;
+        (*_6)[_14] = const 2_u8;
         _16 = &(*_1).2;
         _7 = copy _16;
         _17 = &mut (*_2).2.0;
@@ -222,18 +222,18 @@ fn slices(_1: &[u8], _2: &mut [u8], _3: &[u32; 4], _4: &mut [u32; 4]) -> u8 {
     let _55: u8;
 
     bb0: {
-        _10 = const 0_usize;
-        _11 = len(_1);
-        _12 = Lt(copy _10, copy _11);
+        _10 = len(_1);
+        _11 = const 0_usize;
+        _12 = Lt(copy _11, copy _10);
         if copy _12 -> [true: bb1, false: bb2];
     }
 
     bb1: {
-        _13 = copy (*_1)[_10];
+        _13 = copy (*_1)[_11];
         _5 = copy _13;
-        _14 = const 1_usize;
-        _15 = len(_2);
-        _16 = Lt(copy _14, copy _15);
+        _14 = len(_2);
+        _15 = const 1_usize;
+        _16 = Lt(copy _15, copy _14);
         if copy _16 -> [true: bb3, false: bb4];
     }
 
@@ -242,10 +242,10 @@ fn slices(_1: &[u8], _2: &mut [u8], _3: &[u32; 4], _4: &mut [u32; 4]) -> u8 {
     }
 
     bb3: {
-        (*_2)[_14] = copy _5;
-        _17 = const 3_usize;
-        _18 = len(_1);
-        _19 = Lt(copy _17, copy _18);
+        (*_2)[_15] = copy _5;
+        _17 = len(_1);
+        _18 = const 3_usize;
+        _19 = Lt(copy _18, copy _17);
         if copy _19 -> [true: bb5, false: bb6];
     }
 
@@ -254,10 +254,10 @@ fn slices(_1: &[u8], _2: &mut [u8], _3: &[u32; 4], _4: &mut [u32; 4]) -> u8 {
     }
 
     bb5: {
-        _20 = copy (*_1)[_17];
-        _21 = const 2_usize;
-        _22 = len(_2);
-        _23 = Lt(copy _21, copy _22);
+        _20 = copy (*_1)[_18];
+        _21 = len(_2);
+        _22 = const 2_usize;
+        _23 = Lt(copy _22, copy _21);
         if copy _23 -> [true: bb7, false: bb8];
     }
 
@@ -266,7 +266,7 @@ fn slices(_1: &[u8], _2: &mut [u8], _3: &[u32; 4], _4: &mut [u32; 4]) -> u8 {
     }
 
     bb7: {
-        (*_2)[_21] = Add(copy (*_2)[_21], copy _20);
+        (*_2)[_22] = Add(copy (*_2)[_22], copy _20);
         _24 = len(_1);
         _25 = const 1_usize;
         _26 = copy _24;
@@ -313,9 +313,9 @@ fn slices(_1: &[u8], _2: &mut [u8], _3: &[u32; 4], _4: &mut [u32; 4]) -> u8 {
     bb15: {
         _35 = &mut (*_2)[_31.._32];
         _7 = move _35;
-        _36 = const 0_usize;
-        _37 = len(_6);
-        _38 = Lt(copy _36, copy _37);
+        _36 = len(_6);
+        _37 = const 0_usize;
+        _38 = Lt(copy _37, copy _36);
         if copy _38 -> [true: bb17, false: bb18];
     }
 
@@ -324,10 +324,10 @@ fn slices(_1: &[u8], _2: &mut [u8], _3: &[u32; 4], _4: &mut [u32; 4]) -> u8 {
     }
 
     bb17: {
-        _39 = copy (*_6)[_36];
-        _40 = const 0_usize;
-        _41 = len(_7);
-        _42 = Lt(copy _40, copy _41);
+        _39 = copy (*_6)[_37];
+        _40 = len(_7);
+        _41 = const 0_usize;
+        _42 = Lt(copy _41, copy _40);
         if copy _42 -> [true: bb19, false: bb20];
     }
 
@@ -336,7 +336,7 @@ fn slices(_1: &[u8], _2: &mut [u8], _3: &[u32; 4], _4: &mut [u32; 4]) -> u8 {
     }
 
     bb19: {
-        (*_7)[_40] = copy _39;
+        (*_7)[_41] = copy _39;
         _43 = copy (*_3)[0];
         (*_4)[3] = copy _43;
         _44 = &(*_3)[1..3];
@@ -349,9 +349,9 @@ fn slices(_1: &[u8], _2: &mut [u8], _3: &[u32; 4], _4: &mut [u32; 4]) -> u8 {
         _50 = len(_8);
         _51 = Add(copy _49, copy _50);
         _9 = copy _51;
-        _52 = copy _9;
-        _53 = len(_1);
-        _54 = Lt(copy _52, copy _53);
+        _52 = len(_1);
+        _53 = copy _9;
+        _54 = Lt(copy _53, copy _52);
         if copy _54 -> [true: bb21, false: bb22];
     }
 
@@ -360,7 +360,7 @@ fn slices(_1: &[u8], _2: &mut [u8], _3: &[u32; 4], _4: &mut [u32; 4]) -> u8 {
     }
 
     bb21: {
-        _55 = copy (*_1)[_52];
+        _55 = copy (*_1)[_53];
         _0 = copy _55;
         return;
     }
@@ -593,19 +593,19 @@ fn implicit(_1: &mut Ring, _2: &mut [u8], _3: usize) -> u8 {
         (*_1).1 = Add(copy (*_1).1, copy _6);
         (*_1).2.0 = const 1_u32;
         _7 = copy (*_1).0[0];
-        _8 = copy _3;
-        _9 = len(_2);
-        _10 = Lt(copy _8, copy _9);
+        _8 = len(_2);
+        _9 = copy _3;
+        _10 = Lt(copy _9, copy _8);
         if copy _10 -> [true: bb1, false: bb2];
     }
 
     bb1: {
-        (*_2)[_8] = copy _7;
+        (*_2)[_9] = copy _7;
         _11 = &mut (*_1).0[1..3];
         _4 = move _11;
-        _12 = const 0_usize;
-        _13 = len(_2);
-        _14 = Lt(copy _12, copy _13);
+        _12 = len(_2);
+        _13 = const 0_usize;
+        _14 = Lt(copy _13, copy _12);
         if copy _14 -> [true: bb3, false: bb4];
     }
 
@@ -614,10 +614,10 @@ fn implicit(_1: &mut Ring, _2: &mut [u8], _3: usize) -> u8 {
     }
 
     bb3: {
-        _15 = copy (*_2)[_12];
-        _16 = const 0_usize;
-        _17 = len(_4);
-        _18 = Lt(copy _16, copy _17);
+        _15 = copy (*_2)[_13];
+        _16 = len(_4);
+        _17 = const 0_usize;
+        _18 = Lt(copy _17, copy _16);
         if copy _18 -> [true: bb5, false: bb6];
     }
 
@@ -626,10 +626,10 @@ fn implicit(_1: &mut Ring, _2: &mut [u8], _3: usize) -> u8 {
     }
 
     bb5: {
-        (*_4)[_16] = copy _15;
-        _19 = const 1_usize;
-        _20 = len(_2);
-        _21 = Lt(copy _19, copy _20);
+        (*_4)[_17] = copy _15;
+        _19 = len(_2);
+        _20 = const 1_usize;
+        _21 = Lt(copy _20, copy _19);
         if copy _21 -> [true: bb7, false: bb8];
     }
 
@@ -638,7 +638,7 @@ fn implicit(_1: &mut Ring, _2: &mut [u8], _3: usize) -> u8 {
     }
 
     bb7: {
-        _22 = copy (*_2)[_19];
+        _22 = copy (*_2)[_20];
         _0 = copy _22;
         return;
     }
@@ -680,19 +680,19 @@ fn spelled_out(_1: &mut Ring, _2: &mut [u8], _3: usize) -> u8 {
         (*_1).1 = Add(copy (*_1).1, copy _6);
         (*_1).2.0 = const 1_u32;
         _7 = copy (*_1).0[0];
-        _8 = copy _3;
-        _9 = len(_2);
-        _10 = Lt(copy _8, copy _9);
+        _8 = len(_2);
+        _9 = copy _3;
+        _10 = Lt(copy _9, copy _8);
         if copy _10 -> [true: bb1, false: bb2];
     }
 
     bb1: {
-        (*_2)[_8] = copy _7;
+        (*_2)[_9] = copy _7;
         _11 = &mut (*_1).0[1..3];
         _4 = move _11;
-        _12 = const 0_usize;
-        _13 = len(_2);
-        _14 = Lt(copy _12, copy _13);
+        _12 = len(_2);
+        _13 = const 0_usize;
+        _14 = Lt(copy _13, copy _12);
         if copy _14 -> [true: bb3, false: bb4];
     }
 
@@ -701,10 +701,10 @@ fn spelled_out(_1: &mut Ring, _2: &mut [u8], _3: usize) -> u8 {
     }
 
     bb3: {
-        _15 = copy (*_2)[_12];
-        _16 = const 0_usize;
-        _17 = len(_4);
-        _18 = Lt(copy _16, copy _17);
+        _15 = copy (*_2)[_13];
+        _16 = len(_4);
+        _17 = const 0_usize;
+        _18 = Lt(copy _17, copy _16);
         if copy _18 -> [true: bb5, false: bb6];
     }
 
@@ -713,10 +713,10 @@ fn spelled_out(_1: &mut Ring, _2: &mut [u8], _3: usize) -> u8 {
     }
 
     bb5: {
-        (*_4)[_16] = copy _15;
-        _19 = const 1_usize;
-        _20 = len(_2);
-        _21 = Lt(copy _19, copy _20);
+        (*_4)[_17] = copy _15;
+        _19 = len(_2);
+        _20 = const 1_usize;
+        _21 = Lt(copy _20, copy _19);
         if copy _21 -> [true: bb7, false: bb8];
     }
 
@@ -725,7 +725,7 @@ fn spelled_out(_1: &mut Ring, _2: &mut [u8], _3: usize) -> u8 {
     }
 
     bb7: {
-        _22 = copy (*_2)[_19];
+        _22 = copy (*_2)[_20];
         _0 = copy _22;
         return;
     }

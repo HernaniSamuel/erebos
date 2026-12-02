@@ -58,14 +58,14 @@ fn write(_1: &mut Uart, _2: &[u8]) -> () {
     }
 
     bb6: {
-        _10 = copy _3;
-        _11 = len(_2);
-        _12 = Lt(copy _10, copy _11);
+        _10 = len(_2);
+        _11 = copy _3;
+        _12 = Lt(copy _11, copy _10);
         if copy _12 -> [true: bb7, false: bb8];
     }
 
     bb7: {
-        _13 = copy (*_2)[_10];
+        _13 = copy (*_2)[_11];
         (*_1).1 = copy _13;
         _3 = Add(copy _3, const 1_usize);
         goto -> bb1;

@@ -158,7 +158,7 @@ impl Builder<'_, '_> {
     /// could assign it.
     fn asm_value(&mut self, expr: &hir::Expr, later: &[&hir::Expr]) -> Operand {
         let value = self.expr(expr);
-        if matches!(value, Operand::Copy(_)) && !later.iter().all(|e| is_simple(e)) {
+        if value.place().is_some() && !later.iter().all(|e| is_simple(e)) {
             let ty = self.operand_ty(value);
             return self.temp(ty, Rvalue::Use(value));
         }

@@ -103,28 +103,11 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   `handlers` (the maskable roots, used only for `is_empty`) sits next to
   `handler: &Context`; a name like `maskable_roots` would not be confused
   with it. (M4.5)
-- In `src/mir/validate.rs`, `volatile_after` has a `_ => from.volatile` arm
-  (as `Builder::is_volatile` does), so a new projection that crosses a
-  pointer compiles without setting volatility, while the module header says
-  the `PlaceElem` matches have no `_` arm. Reword the header or name the
-  projections. (M5.1)
-- In `src/mir/validate.rs`, `binary` has two arms with the same result
-  (`Unit | Never | Array | Slice | Struct` and `Enum | Peripheral`); they
-  could be one. (M5.1)
-- `Builder::cast` in `src/mir/build.rs` builds a `SliceAddress` plus a
-  `Cast` for `*mut [u8]` to `*const u8`, which `fits` would accept without
-  the `Cast` (ADR 0024); using `fits` there keeps the earlier MIR for that
-  case. Harmless as it is. (M5.1)
-- `report` in `src/mir/validate.rs` formats with a string holding a raw
-  newline and two spaces instead of `format!("\n  {violation}")`; the
-  output is the same, but the form is harder to read and no `Decisions`
-  entry records it. (M5.1)
-- The `Display` arm of `Location::Program` in `src/mir/validate.rs` is never
-  reached, since `Violation::fmt` returns early for it; drop its text or say
-  that it is a placeholder. (M5.1)
-- `src/mir/build/asm.rs` and `src/mir/build/bit_struct.rs` still test
-  `matches!(.., Operand::Copy(_))`; they only see integers and pointers, so it
-  is harmless, but the plan says to use `Operand::place()`. (M5.2)
+- `pointer_fits` in `src/mir/build.rs` repeats the rule of `fits` in
+  `src/mir/validate.rs` (the validator computes its own types, so the two are
+  kept apart on purpose); `linear_place`'s L1 message now prints the place in
+  the dump form, but the `Ref` check (R3) and the `move` check in the same file
+  still print `{elem:?}` of a `PlaceElem`. (batch 1 of the open findings)
 - `diagnostic` in `src/analysis/moves.rs` names the first site by span when a
   fault is reached by sites of different depth (`a.f.g` and `a` moved, `a.f`
   used), which may not be the place that holds the use; `describe` can name a
@@ -148,9 +131,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
 - `report_made_arrays` in `src/ty/linear.rs` walks the whole type of every
   expression of a program with a `#[linear]` struct; quadratic in the worst
   case. (M5.3)
-- The L1 violation for a bad projection in `linear_place`
-  (`src/mir/validate.rs`) prints the `Debug` form of `PlaceElem`, where other
-  violations print the MIR dump form. (M5.3)
 - `hop_labels` in `src/analysis/linear.rs` compares the description with
   `THIS` to tell "moved here" from "moved into `x` here"; the local's
   `name.is_none()` would not depend on `describe`. `type Key` there repeats
@@ -176,9 +156,8 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   textual and dates from the analysis of moves (ADR 0097, 0099). (M5.4a)
 - References have no debug type (`&T` named in the pointer type): there is no
   debug-info emission in `src/codegen/` to attach it to. (M5.4a)
-- `src/mir/build.rs`: `argument` falls back to `self.expr` when
-  `self.current` is `None`, a path that cannot happen and that no Decision
-  records; `is_mut_variable` takes `&mut self` only because `ty_of` does.
+- `src/mir/build.rs`: `is_mut_variable` takes `&mut self` only because `ty_of`
+  does.
   The `Const` guard of step 2 (a use of a constant of reference type has type
   `{error}`) is redundant with the return check; it is kept because
   `read_constant` fails without it. (M5.4a)
@@ -199,10 +178,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   reads "`buf` is borrowed here" like the converted `&buf`; `&raw const
   (*v)[n..]` through a volatile pointer has a non-volatile type, as `&raw
   const (*v)[n]` does. (M5.4b)
-- `src/mir/build.rs`: `slice_index` and `reference_slice_index` evaluate the
-  index before reading `len(s)`, where ADR 0109 writes `len(s)` first
-  (ranges do it as the ADR says); observable only through a raw-slice
-  variable reassigned inside the index. (M5.4b)
 - `src/ty/reference.rs`: ADR 0110 asks for a label "the value of a `break`
   out of a `critical` block"; the code puts that wording in the message, as
   the other `ty::reference-position` cases do, and keeps the tail case's
@@ -253,11 +228,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   } else { other(&buf) }; buf[0] = 1; *b`) repeats the label "the borrow is
   used later here" once per site, at the same `*b`; the older snapshots with
   several sites do the same, so it was left. (M5.8, step 6)
-- `src/mir/validate.rs`, R5: the message for two or more reference parameters
-  reads "returns the shared reference `T`, but has 2 reference parameters,
-  `_1` (...), `_2` (...), not at most one"; "has 2 reference parameters (...),
-  but at most one is allowed" reads better. The tests match substrings only.
-  (M5.8, step 1)
 - `src/analysis/borrows.rs`, `call_def_of`: it takes `args.first()` and drops
   any other reference argument without saying so. It is sound only because R5
   and P3 leave at most one for a callee that returns a reference; a
@@ -280,9 +250,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   copy of `src/analysis/mod.rs` and of two `tests/ui/recursion_*.ers` files
   has CRLF line endings; Git normalizes them on commit
   (`.gitattributes`), so only the editor is at fault. (M5.10, step 3)
-- The doc comment of `Mir::inserted` (`src/mir/mod.rs`) says "on thumbv7m the
-  `__aeabi_` functions"; the `__aeabi_mem*` functions exist on both targets and
-  only `__aeabi_uldivmod` and `__aeabi_ldivmod` are thumbv7m's. (M5.11, step 3)
 - `codegen::diagnostics::handle` turns every warning's description into a
   `String` before it asks whether it is a frame warning; testing `contains` on
   the borrowed text first would keep the conversion for errors only. (M5.11,

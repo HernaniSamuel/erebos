@@ -190,14 +190,14 @@ fn first_byte(_1: &[u8]) -> u8 {
     let _5: u8;
 
     bb0: {
-        _2 = const 0_usize;
-        _3 = len(_1);
-        _4 = Lt(copy _2, copy _3);
+        _2 = len(_1);
+        _3 = const 0_usize;
+        _4 = Lt(copy _3, copy _2);
         if copy _4 -> [true: bb1, false: bb2];
     }
 
     bb1: {
-        _5 = copy (*_1)[_2];
+        _5 = copy (*_1)[_3];
         _0 = copy _5;
         return;
     }

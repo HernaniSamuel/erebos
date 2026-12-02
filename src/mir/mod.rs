@@ -92,7 +92,8 @@ pub struct Mir {
     /// The inserted functions (ADR 0123): the `#[export]` functions of `core`
     /// other than `_start`, in the order of their bodies. They are what the
     /// compiler and the linker call without a call in MIR (`memcpy`,
-    /// `memset`, `memmove`, and on thumbv7m the `__aeabi_` functions), apart
+    /// `memset`, `memmove`, the `__aeabi_mem*` functions, and on thumbv7m
+    /// `__aeabi_uldivmod` and `__aeabi_ldivmod`), apart
     /// from the two of a `critical` block, which `critical_enter` and
     /// `critical_exit` name. Empty once `core` is left out.
     pub inserted: Vec<BodyId>,

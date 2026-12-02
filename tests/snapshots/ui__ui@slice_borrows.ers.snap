@@ -62,21 +62,21 @@ fn one_after_the_other(_1: &mut [u8]) -> () {
     let _24: &u8;
 
     bb0: {
-        _2 = const 0_usize;
-        _3 = len(_1);
-        _4 = Lt(copy _2, copy _3);
+        _2 = len(_1);
+        _3 = const 0_usize;
+        _4 = Lt(copy _3, copy _2);
         if copy _4 -> [true: bb1, false: bb2];
     }
 
     bb1: {
-        _5 = &mut (*_1)[_2];
+        _5 = &mut (*_1)[_3];
         _6 = move _5;
         _7 = const 0_u8;
         _8 = &_7;
         call touch(move _6, copy _8);
-        _9 = const 1_usize;
-        _10 = len(_1);
-        _11 = Lt(copy _9, copy _10);
+        _9 = len(_1);
+        _10 = const 1_usize;
+        _11 = Lt(copy _10, copy _9);
         if copy _11 -> [true: bb3, false: bb4];
     }
 
@@ -85,11 +85,11 @@ fn one_after_the_other(_1: &mut [u8]) -> () {
     }
 
     bb3: {
-        _12 = &(*_1)[_9];
+        _12 = &(*_1)[_10];
         _13 = copy _12;
-        _14 = const 2_usize;
-        _15 = len(_1);
-        _16 = Lt(copy _14, copy _15);
+        _14 = len(_1);
+        _15 = const 2_usize;
+        _16 = Lt(copy _15, copy _14);
         if copy _16 -> [true: bb5, false: bb6];
     }
 
@@ -98,11 +98,11 @@ fn one_after_the_other(_1: &mut [u8]) -> () {
     }
 
     bb5: {
-        _17 = &(*_1)[_14];
+        _17 = &(*_1)[_15];
         call both(copy _13, copy _17);
-        _18 = const 3_usize;
-        _19 = len(_1);
-        _20 = Lt(copy _18, copy _19);
+        _18 = len(_1);
+        _19 = const 3_usize;
+        _20 = Lt(copy _19, copy _18);
         if copy _20 -> [true: bb7, false: bb8];
     }
 
@@ -111,7 +111,7 @@ fn one_after_the_other(_1: &mut [u8]) -> () {
     }
 
     bb7: {
-        _21 = &mut (*_1)[_18];
+        _21 = &mut (*_1)[_19];
         _22 = move _21;
         _23 = const 0_u8;
         _24 = &_23;
@@ -181,17 +181,17 @@ fn write_through(_1: &mut [u8]) -> () {
     let _11: bool;
 
     bb0: {
-        _2 = const 0_usize;
-        _3 = len(_1);
-        _4 = Lt(copy _2, copy _3);
+        _2 = len(_1);
+        _3 = const 0_usize;
+        _4 = Lt(copy _3, copy _2);
         if copy _4 -> [true: bb1, false: bb2];
     }
 
     bb1: {
-        (*_1)[_2] = const 1_u8;
-        _5 = const 0_usize;
-        _6 = len(_1);
-        _7 = Lt(copy _5, copy _6);
+        (*_1)[_3] = const 1_u8;
+        _5 = len(_1);
+        _6 = const 0_usize;
+        _7 = Lt(copy _6, copy _5);
         if copy _7 -> [true: bb3, false: bb4];
     }
 
@@ -200,10 +200,10 @@ fn write_through(_1: &mut [u8]) -> () {
     }
 
     bb3: {
-        _8 = copy (*_1)[_5];
-        _9 = const 1_usize;
-        _10 = len(_1);
-        _11 = Lt(copy _9, copy _10);
+        _8 = copy (*_1)[_6];
+        _9 = len(_1);
+        _10 = const 1_usize;
+        _11 = Lt(copy _10, copy _9);
         if copy _11 -> [true: bb5, false: bb6];
     }
 
@@ -212,7 +212,7 @@ fn write_through(_1: &mut [u8]) -> () {
     }
 
     bb5: {
-        (*_1)[_9] = copy _8;
+        (*_1)[_10] = copy _8;
         return;
     }
 

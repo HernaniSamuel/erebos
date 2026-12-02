@@ -7,7 +7,10 @@
 //! another rule found invalid is skipped for that input, so that one fault is
 //! one violation. The `match`es on `Statement`, `Terminator`, `Rvalue`,
 //! `Operand`, `PlaceElem` and `AsmOperandKind` name every variant and have
-//! no `_` arm, so that a new variant fails to compile here. The rules M1 to M4
+//! no `_` arm, so that a new variant fails to compile here; the exceptions are
+//! `volatile_after` and `register_after`, whose `_` arm keeps the flag of the
+//! place before the projection, which is right for any projection that does
+//! not cross a pointer or a peripheral. The rules M1 to M4
 //! of ADR 0098 come after the rules of types, and L1 to L4 of ADR 0103 after
 //! them. R1 of ADR 0107 is checked through the types of locals and statics,
 //! R2 and R3 where the places they concern are: those written, and those a
@@ -62,6 +65,8 @@ impl Location {
 impl fmt::Display for Location {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            // `Violation::fmt` leaves the location out for it; this is for
+            // anyone who prints a `Location` alone.
             Location::Program => f.write_str("program"),
             Location::Body => f.write_str("body"),
             Location::Block(block) => write!(f, "{block}"),
@@ -136,10 +141,7 @@ fn report(violations: &[Violation]) -> String {
         violations.len()
     );
     for violation in violations {
-        text += &format!(
-            "
-  {violation}"
-        );
+        text += &format!("\n  {violation}");
     }
     text
 }
@@ -884,7 +886,7 @@ impl<'a> Checker<'a> {
                 self.violation(
                     "R5",
                     format!(
-                        "the body returns the {shape} reference `{}`, but has {} reference parameters, {}, not at most one",
+                        "the body returns the {shape} reference `{}`, but has {} reference parameters ({}), where at most one is allowed",
                         body.ret,
                         many.len(),
                         named.join(", ")
@@ -1231,7 +1233,7 @@ impl<'a> Checker<'a> {
                 ),
             );
         }
-        for elem in place.projection {
+        for (at, elem) in place.projection.iter().enumerate() {
             match elem {
                 PlaceElem::Field(_) | PlaceElem::Payload { .. } => {}
                 PlaceElem::Deref
@@ -1243,9 +1245,14 @@ impl<'a> Checker<'a> {
                 | PlaceElem::Element(..)
                 | PlaceElem::ConstElement(..)
                 | PlaceElem::Tag => {
+                    // The place up to the projection, in the form of the dump.
+                    let through = Place {
+                        local: place.local,
+                        projection: &place.projection[..=at],
+                    };
                     self.violation(
                         "L1",
-                        format!("{what} of a place through `{elem:?}`, not a field or a payload"),
+                        format!("{what} of a place through `{through}`, not a field or a payload"),
                     );
                     break;
                 }
@@ -1572,8 +1579,13 @@ impl<'a> Checker<'a> {
                 Ty::Int(_) => true,
                 Ty::Bool => matches!(op, BinOp::Eq | BinOp::Ne),
                 Ty::Ptr(ptr) => thin(&ptr),
-                Ty::Unit | Ty::Never | Ty::Array(..) | Ty::Slice(_) | Ty::Struct(_) => false,
-                Ty::Enum(_) | Ty::Peripheral(_) => false,
+                Ty::Unit
+                | Ty::Never
+                | Ty::Array(..)
+                | Ty::Slice(_)
+                | Ty::Struct(_)
+                | Ty::Enum(_)
+                | Ty::Peripheral(_) => false,
                 // Types are told apart, never ordered (ADR 0125).
                 Ty::Type => matches!(op, BinOp::Eq | BinOp::Ne),
                 // Neither the values nor the addresses are meant (ADR 0105).

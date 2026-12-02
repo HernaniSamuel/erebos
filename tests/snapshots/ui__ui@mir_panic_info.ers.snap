@@ -155,9 +155,9 @@ fn indexes(_1: [u32; 4], _2: *const [u32], _3: [[u8; 2]; 3], _4: usize, _5: usiz
     bb1: {
         _8 = copy _1[_6];
         _9 = copy _8;
-        _10 = copy _4;
-        _11 = len(_2);
-        _12 = Lt(copy _10, copy _11);
+        _10 = len(_2);
+        _11 = copy _4;
+        _12 = Lt(copy _11, copy _10);
         if copy _12 -> [true: bb3, false: bb4];
     }
 
@@ -167,7 +167,7 @@ fn indexes(_1: [u32; 4], _2: *const [u32], _3: [[u8; 2]; 3], _4: usize, _5: usiz
 
     bb3: {
         _13 = address(_2);
-        _14 = copy (*(_13 + _10));
+        _14 = copy (*(_13 + _11));
         _15 = Add(copy _9, copy _14);
         _16 = copy _15;
         _17 = copy _4;

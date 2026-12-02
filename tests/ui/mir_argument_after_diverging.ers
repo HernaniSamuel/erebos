@@ -1,0 +1,16 @@
+// emit: mir
+// A `&mut` variable is lent to a call by a reborrow (ADR 0094, 0107), but not
+// when an argument before it does not finish: nothing runs after the
+// `return`, so no temporary is declared for the reborrow.
+fn take(a: u8, r: &mut u8) {}
+
+fn diverges(r: &mut u8) {
+    take(return, r);
+}
+
+fn lent(r: &mut u8) {
+    take(1, r);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }
