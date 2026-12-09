@@ -248,7 +248,7 @@ design not yet agreed, the second needs tier 3 for its full form.
 | Step | Delivers | Program on QEMU |
 |------|----------|-----------------|
 | **M7.1** ✅ `for` and loop labels | `for i in a..b` over integer ranges, without general iterators: the bounds evaluated once, `i` not assignable in the body, so the loop always ends; labels on `loop`, `while` and `for`, with `break` and `continue` naming one | counting loops written with `for`, a nested search left with a labelled `break`, each result compared with the same computation under `comptime` |
-| **M7.2** Loop variants | `decreases e` on a `while`, as SPARK Ada and Dafny have it: `e`, an unsigned integer, must decrease at every iteration, checked at run time like division (ADR 0007); a loop with a variant ends or calls the panic function, and never hangs silently | loops with variants that end, compared with `comptime`, and one whose variant does not decrease, which calls the panic function, checked by its output and exit code |
+| **M7.2** Loop variants | `decreases e` on a `while` or a `loop`, as SPARK Ada and Dafny have it: `e`, an unsigned integer, must decrease at every iteration, checked at run time like division (ADR 0007); a loop with a variant ends or calls the panic function, and never hangs silently | loops with variants that end, compared with `comptime`, and one whose variant does not decrease, which calls the panic function, checked by its output and exit code |
 | **M7.3** Variants proved | an analysis over MIR (ADR 0093) that proves a variant decreases where it can, as `i = i + 1` with `n` fixed under `decreases n - i`, and removes those checks; the others stay | the programs of M7.2 unchanged, the same output, with a test that the proved checks are gone from the code and the others are still there, at both levels |
 
 Agreed so far (the entries the steps came from):
@@ -258,7 +258,8 @@ Agreed so far (the entries the steps came from):
   division: a failure calls the panic function.
 - A check the compiler proves is removed; the program means the same with or
   without it.
-- A `loop` is infinite on purpose and needs no variant.
+- A `loop` is infinite on purpose and needs no variant, but may carry one
+  (ADR 0154).
 
 Questions for the ADRs of each step (open unless marked settled):
 
@@ -267,7 +268,7 @@ Questions for the ADRs of each step (open unless marked settled):
   inclusive one too; whether `for` at compile time counts against the
   evaluator's limits as `while` does; the syntax of a label, and whether a
   labelled block (not a loop) can be left with `break`.
-- M7.2: where the check runs (at the end of each iteration, or before each
+- M7.2 (settled by ADR 0154, 2026-12-09): where the check runs (at the end of each iteration, or before each
   test of the condition) and what `continue` does to it; whether `loop` with a
   `break` may carry a variant; whether a variant may be required, for example
   in a handler or under a requirement of the effect system later; the message
@@ -287,8 +288,8 @@ Agreed as useful, not yet scheduled:
   whose condition reads nothing the body can change (no assignment to
   its variables, no call, no write through a pointer, no volatile read),
   and a `while` from which no path leaves, as one whose body always
-  enters a `loop` without `break`. A `loop` is infinite on purpose and a
-  volatile read may change from outside, so neither is warned about.
+  enters a `loop` without `break`. A `loop` is infinite on purpose (but may
+  carry a variant, ADR 0154) and a volatile read may change from outside, so neither is warned about.
 - Handlers with a frame: a handler that receives the interrupted state
   (the stacked `pc` on thumbv7m, `mepc` and the saved registers on
   riscv32), so that a fault handler can report where it happened, or repair
@@ -317,7 +318,8 @@ Agreed as useful, not yet scheduled:
   default and annotations only restricting, it can be added without
   changing existing programs, so it can wait. The one effect needed soon,
   which statics an interrupt handler reaches, belongs to the concurrency
-  model of M4 and M5.
+  model of M4 and M5. Requiring a loop variant (ADR 0154), in an interrupt
+  handler or under an effect, belongs here too; ADR 0154 deferred it.
 - A generator of random valid programs, as Csmith does for C, feeding the
   differential tests: each program runs at compile time and on QEMU at
   `-O0` and `-O`, and the outputs must agree. Today's fuzzing only checks

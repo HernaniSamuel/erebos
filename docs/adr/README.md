@@ -61,7 +61,7 @@ Do not write one for local implementation details that the code already explains
 | 0029 | [Constants and comptime expressions](0029-constants-and-comptime-syntax.md) | Accepted, amended by 0030, 0031, 0034, 0049, 0131 |
 | 0030 | [Statics and startup initialization](0030-statics-and-startup-initialization.md) | Accepted, amended by 0034, 0051, 0057, 0074, 0083, 0085, 0086 |
 | 0031 | [Byte strings and slices](0031-byte-strings-and-slices.md) | Accepted, amended by 0053, 0108, 0116 |
-| 0032 | [Checks on values known at compile time](0032-checks-on-values-known-at-compile-time.md) | Accepted, amended by 0035, 0037, 0039, 0059, 0108 |
+| 0032 | [Checks on values known at compile time](0032-checks-on-values-known-at-compile-time.md) | Accepted, amended by 0035, 0037, 0039, 0059, 0108, 0154 |
 | 0033 | [The compiler pipeline with compile-time evaluation](0033-compiler-pipeline-with-evaluation.md) | Accepted, amended by 0063, 0094 |
 | 0034 | [`!` is not a type of memory](0034-never-is-not-a-type-of-memory.md) | Accepted, amended by 0039, 0138 |
 | 0035 | [Enums with explicit discriminants](0035-enums-with-explicit-discriminants.md) | Accepted, amended by 0038, 0039, 0044, 0049, 0059 |
@@ -82,7 +82,7 @@ Do not write one for local implementation details that the code already explains
 | 0050 | [Visibility](0050-visibility.md) | Accepted, amended by 0054, 0059, 0113 |
 | 0051 | [Symbol names](0051-symbol-names.md) | Accepted, amended by 0113 |
 | 0052 | [The `core` module](0052-the-core-module.md) | Accepted, amended by 0056, 0080, 0083, 0084, 0086, 0139 |
-| 0053 | [Panic information](0053-panic-information.md) | Accepted, amended by 0059, 0085, 0116 |
+| 0053 | [Panic information](0053-panic-information.md) | Accepted, amended by 0059, 0085, 0116, 0154 |
 | 0054 | [Only `_` covers an enum that is not reachable](0054-only-wildcards-cover-unreachable-enums.md) | Accepted |
 | 0055 | [Repeat counts and dead arms under failed values](0055-repeat-counts-and-dead-arms-under-failed-values.md) | Accepted |
 | 0056 | [`rt` is reserved in the root module](0056-rt-is-reserved-in-the-root-module.md) | Accepted |
@@ -183,3 +183,4 @@ Do not write one for local implementation details that the code already explains
 | 0151 | [One report past a signature, and type values that hold a reference](0151-one-report-past-a-signature-and-type-values.md) | Accepted |
 | 0152 | [`for` over integer ranges](0152-for-over-integer-ranges.md) | Accepted |
 | 0153 | [Loop labels](0153-loop-labels.md) | Accepted |
+| 0154 | [Loop variants: `decreases`](0154-loop-variants.md) | Accepted |
