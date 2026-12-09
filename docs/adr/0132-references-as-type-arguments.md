@@ -1,6 +1,6 @@
 # 0132. References as type arguments
 
-- Status: Accepted; amended by 0136 (positions checked on the types of `comptime` parameters too)
+- Status: Accepted; amended by 0136 (positions checked on the types of `comptime` parameters too), 0151 (a type that comes as a value is checked only where a layout of it is needed)
 - Date: 2026-11-18
 - Amends: 0105 (a reference type may be the argument of a `comptime`
   parameter of type `type`; the positions of "Where a reference may be" are

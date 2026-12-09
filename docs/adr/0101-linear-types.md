@@ -1,7 +1,8 @@
 # 0101. Linear types and `#[linear]`
 
 - Status: Accepted; amended by 0105 (no linear value written through a
-  reference)
+  reference), 0151 (an array of linear elements in a type value is reported
+  where a layout of it is needed)
 - Date: 2026-11-10
 
 ## Context

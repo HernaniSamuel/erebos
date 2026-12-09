@@ -130,11 +130,11 @@ Do not write one for local implementation details that the code already explains
 | 0098 | [Moves in MIR](0098-moves-in-mir.md) | Accepted, amended by 0103, 0107 |
 | 0099 | [The analyses of one body](0099-analyses-of-one-body.md) | Accepted, amended by 0100, 0103, 0107 |
 | 0100 | [Moves as built in M5.2](0100-moves-as-built.md) | Accepted |
-| 0101 | [Linear types and `#[linear]`](0101-linear-types.md) | Accepted, amended by 0105 |
+| 0101 | [Linear types and `#[linear]`](0101-linear-types.md) | Accepted, amended by 0105, 0151 |
 | 0102 | [Consuming linear values, and `end`](0102-consuming-linear-values.md) | Accepted, amended by 0113 |
 | 0103 | [Linear values in MIR, and their analysis](0103-linear-values-in-mir.md) | Accepted |
 | 0104 | [Variant values in MIR](0104-variant-values-in-mir.md) | Accepted |
-| 0105 | [References](0105-references.md) | Accepted, amended by 0108, 0110, 0114, 0116, 0118, 0119, 0132 |
+| 0105 | [References](0105-references.md) | Accepted, amended by 0108, 0110, 0114, 0116, 0118, 0119, 0132, 0151 |
 | 0106 | [The borrow check](0106-the-borrow-check.md) | Accepted, amended 2026-11-11, amended by 0108, 0111, 0118 |
 | 0107 | [References in MIR, and the borrow analysis](0107-references-in-mir-and-the-borrow-analysis.md) | Accepted, amended 2026-11-11, amended by 0109, 0112, 0118 |
 | 0108 | [Slices behind references](0108-slices-behind-references.md) | Accepted, amended by 0110, 0116, 0118 |
@@ -161,7 +161,7 @@ Do not write one for local implementation details that the code already explains
 | 0129 | [Types made by functions](0129-types-made-by-functions.md) | Accepted, amended by 0139, 0141, 0142 |
 | 0130 | [Functions of a made type, and paths through type values](0130-functions-of-a-made-type-and-paths-through-type-values.md) | Accepted, amended by 0137, 0140 |
 | 0131 | [Copy computed at compile time: `#[copy(cond)]` and `is_copy`](0131-copy-computed-at-compile-time.md) | Accepted, amended by 0138 |
-| 0132 | [References as type arguments](0132-references-as-type-arguments.md) | Accepted, amended by 0136 |
+| 0132 | [References as type arguments](0132-references-as-type-arguments.md) | Accepted, amended by 0136, 0151 |
 | 0133 | [Size of the types built at compile time](0133-size-of-the-types-built-at-compile-time.md) | Accepted |
 | 0134 | [Pointers to types that reach a failed value stay erroneous](0134-pointers-to-failed-types-stay-erroneous.md) | Accepted |
 | 0135 | [`comptime` expressions in run-time bodies exempt nothing from ADR 0120](0135-comptime-expressions-exempt-nothing-from-recursion.md) | Accepted |
@@ -171,7 +171,7 @@ Do not write one for local implementation details that the code already explains
 | 0139 | [`Option` and `Result` defined in `core`](0139-option-and-result-in-core.md) | Accepted |
 | 0140 | [Paths through a call that gives a type](0140-paths-through-a-call-that-gives-a-type.md) | Accepted |
 | 0141 | [Nesting of compile-time evaluations](0141-nesting-of-compile-time-evaluations.md) | Accepted |
-| 0142 | [Instances past the depth, and the members of their types](0142-instances-past-the-depth.md) | Accepted |
+| 0142 | [Instances past the depth, and the members of their types](0142-instances-past-the-depth.md) | Accepted, amended by 0151 |
 | 0143 | [Branches at compile time: `if comptime`](0143-branches-at-compile-time.md) | Accepted |
 | 0144 | [`compile_error`](0144-compile-error.md) | Accepted |
 | 0145 | [Queries on types](0145-queries-on-types.md) | Accepted |
@@ -180,3 +180,4 @@ Do not write one for local implementation details that the code already explains
 | 0148 | [Queries on the fields and functions of a type](0148-queries-on-fields-and-functions.md) | Accepted |
 | 0149 | [Requirements on the arguments of a generic function: `where`](0149-requirements.md) | Accepted |
 | 0150 | [The stack bound and recursion that only compile time runs](0150-compile-time-recursion-and-the-stack-bound.md) | Accepted |
+| 0151 | [One report past a signature, and type values that hold a reference](0151-one-report-past-a-signature-and-type-values.md) | Accepted |

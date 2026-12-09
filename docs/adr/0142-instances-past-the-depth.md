@@ -1,6 +1,6 @@
 # 0142. Instances past the depth, and the members of their types
 
-- Status: Accepted
+- Status: Accepted; amended by 0151 (one report for the instances past a signature past the limit)
 - Date: 2026-11-24
 - Amends: 0126 (which instances past the depth are reported), 0129 (the members
   of a type whose instance is held are computed when something needs them)
