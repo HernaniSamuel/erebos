@@ -275,7 +275,10 @@ impl Checker<'_, '_> {
         let own = arg.declared_locals();
         let mut loops: HashSet<ExprId> = HashSet::new();
         arg.walk(&mut |e| {
-            if matches!(e.kind, ExprKind::Loop(_) | ExprKind::While { .. }) {
+            if matches!(
+                e.kind,
+                ExprKind::Loop(_) | ExprKind::While { .. } | ExprKind::For { .. }
+            ) {
                 loops.insert(e.id);
             }
         });

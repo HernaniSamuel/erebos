@@ -1,0 +1,35 @@
+// emit: ast
+// `for NAME: TYPE in START..END { .. }` (ADR 0152): the variable, its type,
+// and the two bounds, which are read as the condition of a `while` is. `..`
+// binds more loosely than every operator and `as`. A `for` is block-like: it
+// stands as a statement without `;`, and as an expression, where its value is
+// `()`.
+struct S { f: u32 }
+
+fn forms(n: u32, a: u32, s: S) -> u32 {
+    for i: u32 in 0..10 {
+        let x: u32 = i;
+    }
+    // The bounds are whole expressions: `..` is looser than `+` and `as`.
+    for j: u32 in a + 1..n as u32 {}
+    // A struct literal in a bound needs parentheses.
+    for k: u32 in (S { f: 1 }).f..n {}
+    // A `for` in the position of an expression.
+    let unit: () = for l: u8 in 0..3 {};
+    // A statement without `;`, and then another.
+    for m: usize in 0..4 {}
+    for p: i64 in -2..2 {}
+    // `in` is an identifier elsewhere, even as the name of a variable.
+    let in: u32 = 1;
+    for in: u8 in 0..2 {}
+    n
+}
+
+fn nested() {
+    for i: u8 in 0..3 {
+        for j: u8 in i..3 {
+            if j == 1 { continue; }
+            break;
+        }
+    }
+}

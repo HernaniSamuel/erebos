@@ -50,6 +50,18 @@ const CLOSED_RANGE_HELP: &str = "a range in an index is half-open: `base[a..b]` 
 /// The help of `..` alone in an index (ADR 0108).
 const WHOLE_RANGE_HELP: &str = "a range in an index needs a bound: write `&*s` for the whole of a slice `s`, or let a reference to an array convert to a `&[T]` (ADR 0108)";
 
+/// The help of a `for` without `: TYPE` or `in` (ADR 0152).
+const FOR_HELP: &str = "a `for` states the type of its variable and walks a half-open range: `for i: u32 in a..b` (ADR 0008, 0152)";
+
+/// The help of `..=` in the head of a `for` (ADR 0152).
+const FOR_CLOSED_RANGE_HELP: &str = "a range in a `for` is half-open; write `a..b + 1` to include `b`, or a `while` loop to reach the largest value of the type (ADR 0152)";
+
+/// The help of a `for` whose bounds are not a range (ADR 0152).
+const FOR_RANGE_HELP: &str = "a `for` takes a range, `a..b`; to walk a slice `s`, write `for i: usize in 0..len(s)` (ADR 0152)";
+
+/// The help of a `for` that leaves a bound of its range out (ADR 0152).
+const FOR_BOUND_HELP: &str = "a range in a `for` has both bounds, `a..b`, as the variable runs from `a` up to but not including `b` (ADR 0152)";
+
 /// The help of the errors in the bits of a bit field (ADR 0059).
 const BITS_HELP: &str = "a bit field's bits are one bit, as `at 7`, or a range with both ends included, lowest first, as `at 0..=1` (ADR 0059)";
 
@@ -2347,6 +2359,7 @@ impl Parser<'_> {
             TokenKind::LBrace
                 | TokenKind::If
                 | TokenKind::While
+                | TokenKind::For
                 | TokenKind::Loop
                 | TokenKind::Critical
                 | TokenKind::Unsafe
@@ -2607,6 +2620,7 @@ impl Parser<'_> {
                 | TokenKind::Match
                 | TokenKind::Underscore
                 | TokenKind::While
+                | TokenKind::For
                 | TokenKind::Ident
                 | TokenKind::Crate
                 | TokenKind::Super
@@ -2730,6 +2744,70 @@ impl Parser<'_> {
         })
     }
 
+    /// `for NAME: TYPE in START..END BLOCK`, at `for` (ADR 0152). Both
+    /// bounds are read as a `while`'s condition is, so a `{` after one begins
+    /// the body, and `..` binds more loosely than every operator and `as`,
+    /// as in an index (ADR 0108). Only `..` is accepted: no `..=`, no bound
+    /// left out, no operand that is not a range.
+    fn for_expr(&mut self) -> PResult<Expr> {
+        let keyword = self.bump();
+        let name = self.ident()?;
+        if !self.at(TokenKind::Colon) {
+            return Err(self.error_expected_help("`:`", FOR_HELP));
+        }
+        self.bump();
+        let ty = self.ty()?;
+        self.expect_word("in", FOR_HELP)?;
+        if self.at(TokenKind::DotDot) || self.at(TokenKind::DotDotEq) {
+            let dots = self.peek();
+            return Err(self.report_unexpected_help(
+                "the start of a range",
+                dots.span,
+                FOR_BOUND_HELP,
+            ));
+        }
+        let start = self.condition()?;
+        let dots = self.peek();
+        match dots.kind {
+            TokenKind::DotDot => {
+                self.bump();
+            }
+            TokenKind::DotDotEq => {
+                return Err(self.report_unexpected_help("`..`", dots.span, FOR_CLOSED_RANGE_HELP));
+            }
+            _ => {
+                let at = self.missing_token_span();
+                return Err(self.report_unexpected_help("`..`", at, FOR_RANGE_HELP));
+            }
+        }
+        // A `{` here is the body, not a block that is the upper bound:
+        // that one needs parentheses.
+        if self.at(TokenKind::LBrace) {
+            let at = self.missing_token_span();
+            return Err(self.report_unexpected_help("the end of a range", at, FOR_BOUND_HELP));
+        }
+        let end = self.condition()?;
+        if self.at(TokenKind::DotDot) || self.at(TokenKind::DotDotEq) {
+            let again = self.peek();
+            return Err(self.report_unexpected_help(
+                "`{`",
+                again.span,
+                "a range has two bounds, `a..b`; a `for` takes one range (ADR 0152)",
+            ));
+        }
+        let body = self.block()?;
+        Ok(Expr {
+            span: keyword.span.to(body.span),
+            kind: ExprKind::For {
+                name,
+                ty,
+                start: Box::new(start),
+                end: Box::new(end),
+                body,
+            },
+        })
+    }
+
     fn primary(&mut self) -> PResult<Expr> {
         let token = self.peek();
         let text = &self.text[token.span.range()];
@@ -2810,6 +2888,7 @@ impl Parser<'_> {
                     kind: ExprKind::While { cond, body },
                 });
             }
+            TokenKind::For => return self.for_expr(),
             TokenKind::Ident
             | TokenKind::Crate
             | TokenKind::Super

@@ -202,6 +202,24 @@ impl Builder<'_, '_> {
         }
     }
 
+    /// Whether the body of a `for` over `start..end` may run, if checks are
+    /// on (ADR 0152, "Checks on known values"): not when both bounds are
+    /// known and `start >= end`, as the body of a `while` whose condition is
+    /// known `false` does not. The variable is never known, so nothing else
+    /// in the body is.
+    pub(super) fn for_can_run(&mut self, start: &hir::Expr, end: &hir::Expr) -> bool {
+        if !self.checks {
+            return true;
+        }
+        let ty = self.ty_of(start);
+        match (self.known(start), self.known(end)) {
+            (Known::Value(start), Known::Value(end)) => {
+                eval::compare_ints(BinOp::Lt, ty, start, end)
+            }
+            _ => true,
+        }
+    }
+
     /// The arm a `match` takes when its scrutinee is known and checks are
     /// on (ADR 0032, 0037): `Some(Some(i))`, or `Some(None)` if no arm
     /// matches, so that none can run; `None` if any arm may run. `values`

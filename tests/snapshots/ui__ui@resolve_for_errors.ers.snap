@@ -1,0 +1,37 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/resolve_for_errors.ers
+---
+--- errors ---
+resolve::break-value-in-for
+
+  × `break` with a value is only allowed in `loop`
+   ╭─[resolve_for_errors.ers:8:15]
+ 7 │     for i: u32 in 0..3 {
+ 8 │         break 5;
+   ·               ┬
+   ·               ╰── a `for` loop has no value
+ 9 │     }
+   ╰────
+  help: use `loop` with an `if` to break with a value (ADR 0152)
+resolve::outside-loop
+
+  × `break` outside of a loop
+    ╭─[resolve_for_errors.ers:13:33]
+ 12 │ fn in_a_bound() {
+ 13 │     for i: u32 in 0..(if true { break } else { 5 }) {}
+    ·                                 ──┬──
+    ·                                   ╰── not inside `loop`, `while` or `for`
+ 14 │     for j: u32 in (if true { continue } else { 1 })..2 {}
+    ╰────
+resolve::outside-loop
+
+  × `continue` outside of a loop
+    ╭─[resolve_for_errors.ers:14:30]
+ 13 │     for i: u32 in 0..(if true { break } else { 5 }) {}
+ 14 │     for j: u32 in (if true { continue } else { 1 })..2 {}
+    ·                              ────┬───
+    ·                                  ╰── not inside `loop`, `while` or `for`
+ 15 │ }
+    ╰────

@@ -1,0 +1,158 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/parse_for_errors.ers
+---
+--- errors ---
+parser::unexpected-token
+
+  × expected `:`, found identifier
+   ╭─[parse_for_errors.ers:7:11]
+ 6 │ fn without_type(n: u32) {
+ 7 │     for i in 0..n {}
+   ·           ─┬
+   ·            ╰── expected `:`
+ 8 │ }
+   ╰────
+  help: a `for` states the type of its variable and walks a half-open range: `for i: u32 in a..b`
+        (ADR 0008, 0152)
+parser::unexpected-token
+
+  × expected `..`, found `..=`
+    ╭─[parse_for_errors.ers:11:20]
+ 10 │ fn closed(n: u32) {
+ 11 │     for i: u32 in 0..=n {}
+    ·                    ─┬─
+    ·                     ╰── expected `..`
+ 12 │ }
+    ╰────
+  help: a range in a `for` is half-open; write `a..b + 1` to include `b`, or a `while` loop to
+        reach the largest value of the type (ADR 0152)
+parser::unexpected-token
+
+  × expected the end of a range, found `{`
+    ╭─[parse_for_errors.ers:15:23]
+ 14 │ fn no_end(a: u32) {
+ 15 │     for i: u32 in a.. {}
+    ·                       ┬
+    ·                       ╰── expected the end of a range
+ 16 │ }
+    ╰────
+  help: a range in a `for` has both bounds, `a..b`, as the variable runs from `a` up to but not
+        including `b` (ADR 0152)
+parser::unexpected-token
+
+  × expected the start of a range, found `..`
+    ╭─[parse_for_errors.ers:19:19]
+ 18 │ fn no_start(b: u32) {
+ 19 │     for i: u32 in ..b {}
+    ·                   ─┬
+    ·                    ╰── expected the start of a range
+ 20 │ }
+    ╰────
+  help: a range in a `for` has both bounds, `a..b`, as the variable runs from `a` up to but not
+        including `b` (ADR 0152)
+parser::unexpected-token
+
+  × expected the start of a range, found `..`
+    ╭─[parse_for_errors.ers:23:19]
+ 22 │ fn no_bounds() {
+ 23 │     for i: u32 in .. {}
+    ·                   ─┬
+    ·                    ╰── expected the start of a range
+ 24 │ }
+    ╰────
+  help: a range in a `for` has both bounds, `a..b`, as the variable runs from `a` up to but not
+        including `b` (ADR 0152)
+parser::unexpected-token
+
+  × expected identifier, found `_`
+    ╭─[parse_for_errors.ers:27:9]
+ 26 │ fn wildcard(n: u32) {
+ 27 │     for _: u32 in 0..n {}
+    ·         ┬
+    ·         ╰── expected identifier
+ 28 │ }
+    ╰────
+  help: `_` is the wildcard pattern of `match`, and cannot be a name or a value (ADR 0037)
+parser::unexpected-token
+
+  × expected `..`, found `{`
+    ╭─[parse_for_errors.ers:33:21]
+ 32 │ fn literal_bound(n: u32) {
+ 33 │     for i: u32 in S { x: 1 }.x..n {}
+    ·                     ┬
+    ·                     ╰── expected `..`
+ 34 │ }
+    ╰────
+  help: a `for` takes a range, `a..b`; to walk a slice `s`, write `for i: usize in 0..len(s)` (ADR
+        0152)
+parser::unexpected-token
+
+  × expected `;`, found `:`
+    ╭─[parse_for_errors.ers:37:27]
+ 36 │ fn literal_end(n: u32) {
+ 37 │     for i: u32 in n..S { x: 1 }.x {}
+    ·                           ┬
+    ·                           ╰── expected `;`
+ 38 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected `..`, found `{`
+    ╭─[parse_for_errors.ers:41:21]
+ 40 │ fn not_a_range(n: u32) {
+ 41 │     for i: u32 in n {}
+    ·                     ┬
+    ·                     ╰── expected `..`
+ 42 │ }
+    ╰────
+  help: a `for` takes a range, `a..b`; to walk a slice `s`, write `for i: usize in 0..len(s)` (ADR
+        0152)
+parser::unexpected-token
+
+  × expected `..`, found `{`
+    ╭─[parse_for_errors.ers:45:20]
+ 44 │ fn over_a_slice(s: &[u8]) {
+ 45 │     for x: u8 in s {}
+    ·                    ┬
+    ·                    ╰── expected `..`
+ 46 │ }
+    ╰────
+  help: a `for` takes a range, `a..b`; to walk a slice `s`, write `for i: usize in 0..len(s)` (ADR
+        0152)
+parser::unexpected-token
+
+  × expected `{`, found `..`
+    ╭─[parse_for_errors.ers:49:23]
+ 48 │ fn two_ranges(a: u32, b: u32, c: u32) {
+ 49 │     for i: u32 in a..b..c {}
+    ·                       ─┬
+    ·                        ╰── expected `{`
+ 50 │ }
+    ╰────
+  help: a range has two bounds, `a..b`; a `for` takes one range (ADR 0152)
+parser::unexpected-token
+
+  × expected `in`, found integer literal
+    ╭─[parse_for_errors.ers:53:16]
+ 52 │ fn no_in(n: u32) {
+ 53 │     for i: u32 0..n {}
+    ·                ┬
+    ·                ╰── expected `in`
+ 54 │ }
+    ╰────
+  help: a `for` states the type of its variable and walks a half-open range: `for i: u32 in a..b`
+        (ADR 0008, 0152)
+parser::unexpected-token
+
+  × expected the start of a range, found `..=`
+    ╭─[parse_for_errors.ers:57:19]
+ 56 │ fn closed_start(n: u32) {
+ 57 │     for i: u32 in ..=n {}
+    ·                   ─┬─
+    ·                    ╰── expected the start of a range
+ 58 │ }
+    ╰────
+  help: a range in a `for` has both bounds, `a..b`, as the variable runs from `a` up to but not
+        including `b` (ADR 0152)

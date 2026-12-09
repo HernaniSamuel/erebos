@@ -1,0 +1,32 @@
+// emit: mir
+// A `for` at compile time (ADR 0152): the evaluator runs it as the MIR of the
+// block it stands for, so the bounds are evaluated once and the sum is
+// right. A `continue` skips a value, a `break` leaves the loop.
+const SUM: u32 = comptime {
+    let mut sum: u32 = 0;
+    for i: u32 in 0..10 {
+        if i == 3 { continue; }
+        if i == 8 { break; }
+        sum = sum + i;
+    }
+    sum
+};
+
+const ACROSS_ZERO: i32 = comptime {
+    let mut sum: i32 = 0;
+    for i: i32 in -3..3 {
+        sum = sum + i;
+    }
+    sum
+};
+
+const LAST: u8 = comptime {
+    let mut count: u8 = 0;
+    for i: u8 in 0..255 {
+        count = i;
+    }
+    count
+};
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

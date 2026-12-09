@@ -2099,6 +2099,16 @@ pub enum ExprKind {
         body: Block,
     },
     Loop(Block),
+    /// `for NAME: TYPE in start..end { body }` (ADR 0152): `local` is the
+    /// variable, declared for the body only, and the bounds are checked
+    /// against its type, written at `ty_span`. Its value is `()`.
+    For {
+        local: LocalId,
+        ty_span: Span,
+        start: Box<Expr>,
+        end: Box<Expr>,
+        body: Block,
+    },
     /// `match scrutinee { arms }` (ADR 0037), with the span of the keyword,
     /// where the check of an enum's value is located (ADR 0053).
     Match {
@@ -2106,7 +2116,7 @@ pub enum ExprKind {
         arms: Vec<Arm>,
         keyword: Span,
     },
-    /// Leaves the loop expression `target` (a `loop` or `while`).
+    /// Leaves the loop expression `target` (a `loop`, `while` or `for`).
     Break {
         target: ExprId,
         value: Option<Box<Expr>>,
@@ -2512,6 +2522,13 @@ impl Expr {
                 cond.walk_checked(taken, f);
                 body.walk_checked(taken, f);
             }
+            ExprKind::For {
+                start, end, body, ..
+            } => {
+                start.walk_checked(taken, f);
+                end.walk_checked(taken, f);
+                body.walk_checked(taken, f);
+            }
             ExprKind::Match {
                 scrutinee, arms, ..
             } => {
@@ -2585,6 +2602,12 @@ impl Expr {
             | ExprKind::Unsafe(block)
             | ExprKind::Loop(block)
             | ExprKind::While { body: block, .. } => block.declare_into(declared),
+            // The variable is declared for the body, and is a local of the
+            // function like those of a `let`.
+            ExprKind::For { local, body, .. } => {
+                declared.insert(*local);
+                body.declare_into(declared);
+            }
             // An `else` block is an expression of its own.
             ExprKind::If { then, else_, .. } => {
                 if let (Some(then), _) = taken.branches(self.id, then, else_.as_deref()) {

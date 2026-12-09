@@ -35,6 +35,8 @@ pub enum TokenKind {
     Extern,
     False,
     Fn,
+    /// `for`, which starts a loop over an integer range (ADR 0152).
+    For,
     If,
     /// `impl`, which declares the functions of a type (ADR 0113).
     Impl,
@@ -158,6 +160,7 @@ impl TokenKind {
             "extern" => TokenKind::Extern,
             "false" => TokenKind::False,
             "fn" => TokenKind::Fn,
+            "for" => TokenKind::For,
             "if" => TokenKind::If,
             "impl" => TokenKind::Impl,
             "interrupt" => TokenKind::Interrupt,
@@ -211,6 +214,7 @@ impl TokenKind {
             TokenKind::Extern => "`extern`",
             TokenKind::False => "`false`",
             TokenKind::Fn => "`fn`",
+            TokenKind::For => "`for`",
             TokenKind::If => "`if`",
             TokenKind::Impl => "`impl`",
             TokenKind::Interrupt => "`interrupt`",

@@ -1432,6 +1432,69 @@ impl Builder<'_, '_> {
                 self.current = Some(exit);
                 Operand::Const(Const::Unit)
             }
+            // The blocks of ADR 0152, "Meaning": `next` and `end` are locals
+            // that no name reaches; the step comes before the body, so a
+            // `continue`, which goes to the head, never skips it.
+            hir::ExprKind::For {
+                local,
+                start,
+                end,
+                body,
+                ..
+            } => {
+                let variable = Place::local(self.hir_locals[local]);
+                let Ty::Int(int) = self.place_ty(variable) else {
+                    // Type checking rejected any other type.
+                    return Operand::Const(Const::Unit);
+                };
+                let next = Place::local(self.new_local(Ty::Int(int), None));
+                let last = Place::local(self.new_local(Ty::Int(int), None));
+                // `START` is stored before `END` is evaluated, as in the
+                // block the loop stands for.
+                let first_value = self.expr(start);
+                self.assign(next, Rvalue::Use(first_value));
+                let last_value = self.expr(end);
+                self.assign(last, Rvalue::Use(last_value));
+                if self.current.is_none() {
+                    return Operand::Const(Const::Unit);
+                }
+                let can_run = self.for_can_run(start, end);
+                let head = self.new_block();
+                self.terminate(Terminator::Goto(head));
+                self.current = Some(head);
+                let more = self.temp(
+                    Ty::Bool,
+                    Rvalue::Binary(BinOp::Lt, Operand::Copy(next), Operand::Copy(last)),
+                );
+                let body_bb = self.new_block();
+                let exit = self.new_block();
+                self.terminate(Terminator::If {
+                    cond: more,
+                    then: body_bb,
+                    else_: exit,
+                });
+                self.current = Some(body_bb);
+                self.checked_if(can_run, |this| {
+                    this.assign(variable, Rvalue::Use(Operand::Copy(next)));
+                    // `next < end`, so the step does not wrap.
+                    this.assign(
+                        next,
+                        Rvalue::Binary(
+                            BinOp::Add,
+                            Operand::Copy(next),
+                            Operand::Const(Const::Int(1, int)),
+                        ),
+                    );
+                    this.in_loop(expr.id, head, Some(exit), None, |this| {
+                        this.block(body);
+                    })
+                });
+                if self.current.is_some() {
+                    self.terminate(Terminator::Goto(head));
+                }
+                self.current = Some(exit);
+                Operand::Const(Const::Unit)
+            }
             hir::ExprKind::Loop(body) => {
                 let result = self.result_place(ty);
                 let head = self.new_block();

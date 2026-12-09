@@ -11730,6 +11730,7 @@ Every error has a stable code, shown with the message.
 | `resolve::over-itself` | a peripheral naming itself after `over` |
 | `resolve::outside-loop` | `break`/`continue` outside a loop |
 | `resolve::break-value-in-while` | `break value` in a `while` |
+| `resolve::break-value-in-for` | `break value` in a `for` |
 | `resolve::return-in-comptime` | `return` or `?` in code run at compile time on its own: a `comptime` expression or block, the initializer of a constant or static, a variant's value, an array length, a repeat count, an `#[align(N)]` argument, a value of a `memory` block, a register's offset, a peripheral's address or a requirement |
 | `ty::mismatched-types` | a value of the wrong type, a `&T` where a `&mut T` is expected, a reference to an array that does not convert (another element type, a `&[T; N]` for a `&mut [T]`, a raw slice for a reference), a volatile reference where one that is not is expected and the other way (neither converts to the other, with a help), a method called on a volatile place with `&self` or `&mut self`, which no receiver takes (with a help), a bound of a range that is not a `usize`, a reference given to `slice`, an `assert` message that is not a `&[u8]` or does not convert to one (with a help naming `&b"..."`, `&p` or `&*msg` when it is a raw slice or a pointer to an array of `u8`), a `.V` where the expected type, or the position's type, is not an enum, a condition of `#[copy]` or of an `if comptime`, or a requirement, that is not a `bool`, an argument of a query on types, or the first of a query on fields and functions, that is not a type, or a third argument of `fn_param` that is not a `usize` |
 | `ty::untyped-literal` | a literal or array literal with no expected type |
@@ -11756,6 +11757,7 @@ Every error has a stable code, shown with the message.
 | `ty::not-a-struct` | a struct literal `A { .. }` through a constant or a `comptime` parameter of type `type` (ADR 0130) whose type is not a struct: an enum, a bit-field struct, an integer, a pointer, `type` |
 | `ty::write-through-const` | assignment through a `*const` pointer or a `&` reference |
 | `ty::not-assignable` | assignment to something that is not a place, or to part of a temporary; an `inout` operand of `asm` without `=>` whose expression is not a place |
+| `ty::for-variable-type` | the variable of a `for` with a type that is not an integer type |
 | `ty::assign-immutable` | assignment to a variable without `mut`, a `static`, an `extern static` without `mut`, or a byte string |
 | `ty::not-a-place` | `&raw` of a value that is not a place, or of a constant or any element, range or field of it |
 | `ty::address-of-immutable` | `&raw mut` of a place that cannot be written, one through a `&` reference included |

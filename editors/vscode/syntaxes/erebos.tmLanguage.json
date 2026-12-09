@@ -191,7 +191,7 @@
       "patterns": [
         {
           "name": "keyword.control.erebos",
-          "match": "\\b(if|else|match|while|loop|break|continue|return)\\b"
+          "match": "\\b(if|else|match|while|for|loop|break|continue|return)\\b"
         },
         {
           "name": "keyword.control.erebos",

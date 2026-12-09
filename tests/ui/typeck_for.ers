@@ -1,0 +1,83 @@
+// emit: typeck
+// `for` is checked (ADR 0152): the variable's type is an integer type, both
+// bounds have it, the body has the variable, and the loop has type `()`. The
+// variable is read, borrowed with `&` and shadowed by a `let`, and a `break`,
+// a `continue` and a read of it are accepted in the argument of a `comptime`
+// parameter and in a `comptime` block that hold their own `for`.
+fn sums(n: u32) -> u32 {
+    let mut sum: u32 = 0;
+    for i: u32 in 0..n {
+        sum = sum + i;
+    }
+    sum
+}
+
+fn signed() -> i32 {
+    let mut sum: i32 = 0;
+    for i: i32 in -3..3 {
+        sum = sum + i;
+    }
+    for k: u8 in 250..255 {}
+    sum
+}
+
+fn reads_and_borrows(s: &[u8]) -> u8 {
+    let mut total: u8 = 0;
+    for i: usize in 0..len(s) {
+        let r: &usize = &i;
+        let again: usize = *r;
+        total = total + s[again];
+        // Shadowed by a `let`, which may be `mut`.
+        let mut i: u8 = 0;
+        i = i + 1;
+        total = total + i;
+    }
+    total
+}
+
+fn show(comptime N: usize) -> usize { N }
+
+// The loop is inside the argument, so a `break`, a `continue` and a read of the
+// variable stay inside it.
+fn in_an_argument() -> usize {
+    show({
+        let mut sum: usize = 0;
+        for i: usize in 0..5 {
+            if i == 1 { continue; }
+            if i == 4 { break; }
+            sum = sum + i;
+        }
+        sum
+    })
+}
+
+const TOTAL: usize = comptime {
+    let mut sum: usize = 0;
+    for i: usize in 0..4 {
+        if i == 2 { continue; }
+        sum = sum + i;
+    }
+    sum
+};
+
+// The bounds may be of any expression of the type, evaluated once.
+fn bounds(a: u8, b: u8) -> u8 {
+    let mut n: u8 = 0;
+    for i: u8 in a + 1..b * 2 {
+        n = n + 1;
+    }
+    n
+}
+
+// In a generic function, in an instance whose type is an integer.
+fn generic(comptime T: type, end: T) {
+    for i: T in end..end {}
+}
+
+fn instance() {
+    generic(u8, 3);
+    generic(i64, 3);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

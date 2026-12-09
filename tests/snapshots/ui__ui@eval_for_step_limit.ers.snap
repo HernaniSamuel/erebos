@@ -1,0 +1,24 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/eval_for_step_limit.ers
+---
+--- errors ---
+eval::step-limit
+
+  × the evaluation did not finish within 10000000 steps
+    ╭─[eval_for_step_limit.ers:8:9]
+  4 │     // end.
+  5 │ ╭─▶ const TOO_LONG: u64 = comptime {
+  6 │ │       let mut count: u64 = 0;
+  7 │ │       for i: u64 in 0..1 << 40 {
+  8 │ │           count = count + 1;
+    · │           ────────┬────────
+    · │                   ╰── still running here
+  9 │ │       }
+ 10 │ │       count
+ 11 │ ├─▶ };
+    · ╰──── while evaluating this `comptime` expression
+ 12 │     
+    ╰────
+  help: this code runs at compile time (ADR 0027)

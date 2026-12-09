@@ -1243,6 +1243,9 @@ impl Checker<'_, '_> {
             diag =
                 diag.help("a `while` loop can finish even with `true`; use `loop` to run forever");
         }
+        if expected == Ty::Never && matches!(expr.kind, ExprKind::For { .. }) {
+            diag = diag.help("a `for` loop finishes; use `loop` to run forever");
+        }
         self.q.diags.push(diag);
     }
 
@@ -1630,6 +1633,39 @@ impl Checker<'_, '_> {
                 self.in_loop(expr.id, None, |this| this.block(f, body, Some(Ty::Unit)));
                 // The condition is not evaluated at compile time, so even
                 // `while true` may finish.
+                Ty::Unit
+            }
+            // The bounds are checked against the variable's type, an integer;
+            // outside the loop, so a `break` there names the loop around
+            // (ADR 0152).
+            ExprKind::For {
+                local,
+                ty_span,
+                start,
+                end,
+                body,
+            } => {
+                let ty = self.local_ty(f, *local);
+                let bound = match ty {
+                    Ty::Int(_) | Ty::Error => ty,
+                    other => {
+                        self.q.diags.push(
+                            Diagnostic::error(
+                                "ty::for-variable-type",
+                                format!("the variable of a `for` needs an integer type, found `{other}`"),
+                            )
+                            .label(*ty_span, "not an integer type")
+                            .help("a `for` counts over a range of integers: write `u8`, `u16`, `u32`, `u64`, `usize`, `i8`, `i16`, `i32`, `i64` or `isize` (ADR 0152)"),
+                        );
+                        // The bounds are not reported again.
+                        Ty::Error
+                    }
+                };
+                self.check(f, start, Some(bound));
+                self.check(f, end, Some(bound));
+                self.in_loop(expr.id, None, |this| this.block(f, body, Some(Ty::Unit)));
+                // The bounds are not evaluated at compile time: a `for` ends,
+                // but the compiler does not use that.
                 Ty::Unit
             }
             ExprKind::Loop(body) => {

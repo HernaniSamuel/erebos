@@ -15,7 +15,7 @@ use crate::span::Span;
 use crate::syntax::ast;
 
 use super::resolve::{MadeName, MadeUse};
-use super::{Def, Lowerer, Named, last_segment, made_type_of, plain_name, written};
+use super::{Def, LoopKind, Lowerer, Named, last_segment, made_type_of, plain_name, written};
 
 impl Lowerer<'_> {
     /// `Name { field: value, ... }`: every field exactly once, in any order;
@@ -1249,13 +1249,42 @@ impl Lowerer<'_> {
             },
             ast::ExprKind::While { cond, body } => {
                 let cond = self.boxed(cond);
-                self.loops.push((id, true));
+                self.loops.push((id, LoopKind::While));
                 let body = self.block(body);
                 self.loops.pop();
                 ExprKind::While { cond, body }
             }
+            // The bounds are resolved outside the loop and before the
+            // variable exists, so `for n: u32 in 0..n` reads an outer `n`;
+            // the variable is in a scope of its own around the body, where a
+            // `let` of the body may shadow it (ADR 0152).
+            ast::ExprKind::For {
+                name,
+                ty,
+                start,
+                end,
+                body,
+            } => {
+                let start = self.boxed(start);
+                let end = self.boxed(end);
+                let ty_span = ty.span;
+                let ty = self.binding_ty(ty, UnsizedPosition::Variable, false);
+                self.scopes.push(HashMap::new());
+                let local = self.declare(name, ty, false);
+                self.loops.push((id, LoopKind::For));
+                let body = self.block(body);
+                self.loops.pop();
+                self.scopes.pop();
+                ExprKind::For {
+                    local,
+                    ty_span,
+                    start,
+                    end,
+                    body,
+                }
+            }
             ast::ExprKind::Loop(body) => {
-                self.loops.push((id, false));
+                self.loops.push((id, LoopKind::Loop));
                 let body = self.block(body);
                 self.loops.pop();
                 ExprKind::Loop(body)
@@ -1275,15 +1304,28 @@ impl Lowerer<'_> {
             }
             ast::ExprKind::Break(value) => {
                 let target = self.loop_target(expr.span, "break");
-                if let (Some((_, true)), Some(value)) = (self.loops.last(), value) {
-                    self.diags.push(
-                        Diagnostic::error(
-                            "resolve::break-value-in-while",
-                            "`break` with a value is only allowed in `loop`",
-                        )
-                        .label(value.span, "a `while` loop has no value")
-                        .help("use `loop` with an `if` to break with a value"),
-                    );
+                match (self.loops.last(), value) {
+                    (Some((_, LoopKind::While)), Some(value)) => {
+                        self.diags.push(
+                            Diagnostic::error(
+                                "resolve::break-value-in-while",
+                                "`break` with a value is only allowed in `loop`",
+                            )
+                            .label(value.span, "a `while` loop has no value")
+                            .help("use `loop` with an `if` to break with a value"),
+                        );
+                    }
+                    (Some((_, LoopKind::For)), Some(value)) => {
+                        self.diags.push(
+                            Diagnostic::error(
+                                "resolve::break-value-in-for",
+                                "`break` with a value is only allowed in `loop`",
+                            )
+                            .label(value.span, "a `for` loop has no value")
+                            .help("use `loop` with an `if` to break with a value (ADR 0152)"),
+                        );
+                    }
+                    _ => {}
                 }
                 ExprKind::Break {
                     target,
@@ -1463,7 +1505,7 @@ impl Lowerer<'_> {
                         "resolve::outside-loop",
                         format!("`{keyword}` outside of a loop"),
                     )
-                    .label(span, "not inside `loop` or `while`"),
+                    .label(span, "not inside `loop`, `while` or `for`"),
                 );
                 ExprId(0)
             }

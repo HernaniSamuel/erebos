@@ -557,6 +557,12 @@ fn injected_f(comptime injected_n: usize) {}"
         "fn injected_f() {\n    while true {\n        break 1;\n    }\n}"
     ),
     s!(
+        "resolve::break-value-in-for",
+        Hir,
+        Items,
+        "fn injected_f() {\n    for injected_i: u32 in 0..3 {\n        break 1;\n    }\n}"
+    ),
+    s!(
         "resolve::return-in-comptime",
         Hir,
         Items,
@@ -662,6 +668,12 @@ fn injected_f(comptime injected_n: usize) {}"
         "let injected_n: u32 = 1;\nlet injected_p: *const u32 = &raw const injected_n;\nunsafe { *injected_p = 2; }"
     ),
     s!("ty::not-assignable", Mir, Statements, "1 = 2;"),
+    s!(
+        "ty::for-variable-type",
+        Mir,
+        Statements,
+        "for injected_i: bool in 0..2 {\n}"
+    ),
     s!(
         "ty::assign-immutable",
         Mir,

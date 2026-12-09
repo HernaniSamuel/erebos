@@ -1,0 +1,41 @@
+// emit: hir
+// `for` in HIR (ADR 0152): the variable is a local of the body, and the loop
+// is a node of its own. The bounds are resolved outside the loop: in
+// `for n: u32 in 0..n` the bound is the outer `n`, and a `break` in a bound
+// names the loop around the `for`. The forms are those of `parse_for`.
+fn counting(n: u32) -> u32 {
+    let mut sum: u32 = 0;
+    for i: u32 in 0..n {
+        sum = sum + i;
+    }
+    // The bound is the parameter, and `n` in the body is the variable.
+    for n: u32 in 0..n {
+        sum = sum + n;
+    }
+    // A `let` of the body shadows the variable.
+    for i: u32 in 0..3 {
+        let i: u32 = i + 1;
+        sum = sum + i;
+    }
+    sum
+}
+
+fn nested() {
+    for i: u8 in 0..3 {
+        for j: u8 in i..3 {
+            if j == 1 { continue; }
+            break;
+        }
+        break;
+    }
+}
+
+fn jump_in_a_bound() {
+    loop {
+        for i: u32 in 0..(if true { break } else { 5 }) {}
+        for j: u32 in (if true { continue } else { 1 })..2 {}
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

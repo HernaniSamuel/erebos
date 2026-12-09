@@ -1,0 +1,177 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_for_errors.ers
+---
+--- errors ---
+ty::for-variable-type
+
+  × the variable of a `for` needs an integer type, found `bool`
+    ╭─[typeck_for_errors.ers:10:12]
+  9 │ fn not_integers(s: S, p: *const u8) {
+ 10 │     for a: bool in 0..2 {}
+    ·            ──┬─
+    ·              ╰── not an integer type
+ 11 │     for b: S in s..s {}
+    ╰────
+  help: a `for` counts over a range of integers: write `u8`, `u16`, `u32`, `u64`, `usize`, `i8`,
+        `i16`, `i32`, `i64` or `isize` (ADR 0152)
+ty::for-variable-type
+
+  × the variable of a `for` needs an integer type, found `S`
+    ╭─[typeck_for_errors.ers:11:12]
+ 10 │     for a: bool in 0..2 {}
+ 11 │     for b: S in s..s {}
+    ·            ┬
+    ·            ╰── not an integer type
+ 12 │     for c: *const u8 in p..p {}
+    ╰────
+  help: a `for` counts over a range of integers: write `u8`, `u16`, `u32`, `u64`, `usize`, `i8`,
+        `i16`, `i32`, `i64` or `isize` (ADR 0152)
+ty::for-variable-type
+
+  × the variable of a `for` needs an integer type, found `*const u8`
+    ╭─[typeck_for_errors.ers:12:12]
+ 11 │     for b: S in s..s {}
+ 12 │     for c: *const u8 in p..p {}
+    ·            ────┬────
+    ·                ╰── not an integer type
+ 13 │ }
+    ╰────
+  help: a `for` counts over a range of integers: write `u8`, `u16`, `u32`, `u64`, `usize`, `i8`,
+        `i16`, `i32`, `i64` or `isize` (ADR 0152)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_for_errors.ers:16:22]
+ 15 │ fn bounds(n: u32, m: u8, flag: bool) {
+ 16 │     for a: u32 in 0..m {}
+    ·                      ┬
+    ·                      ╰── expected `u32`, found `u8`
+ 17 │     for b: u32 in flag..n {}
+    ╰────
+  help: integer types never convert implicitly; use `as u32` (ADR 0008)
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_for_errors.ers:17:19]
+ 16 │     for a: u32 in 0..m {}
+ 17 │     for b: u32 in flag..n {}
+    ·                   ──┬─
+    ·                     ╰── expected `u32`, found `bool`
+ 18 │     for c: u8 in 0..300 {}
+    ╰────
+ty::literal-out-of-range
+
+  × literal out of range for `u8`
+    ╭─[typeck_for_errors.ers:18:21]
+ 17 │     for b: u32 in flag..n {}
+ 18 │     for c: u8 in 0..300 {}
+    ·                     ─┬─
+    ·                      ╰── `300` does not fit in `u8`
+ 19 │     for d: i8 in 0..128 {}
+    ╰────
+ty::literal-out-of-range
+
+  × literal out of range for `i8`
+    ╭─[typeck_for_errors.ers:19:21]
+ 18 │     for c: u8 in 0..300 {}
+ 19 │     for d: i8 in 0..128 {}
+    ·                     ─┬─
+    ·                      ╰── `128` does not fit in `i8`
+ 20 │     for e: u8 in -1..3 {}
+    ╰────
+ty::negate-unsigned
+
+  × cannot negate a value of unsigned type `u8`
+    ╭─[typeck_for_errors.ers:20:18]
+ 19 │     for d: i8 in 0..128 {}
+ 20 │     for e: u8 in -1..3 {}
+    ·                  ─┬
+    ·                   ╰── unsigned
+ 21 │ }
+    ╰────
+  help: for a wrapping negation, write `0 - x`
+ty::assign-immutable
+
+  × cannot assign to `i`, which is not `mut`
+    ╭─[typeck_for_errors.ers:25:9]
+ 23 │ fn writes() {
+ 24 │     for i: u32 in 0..3 {
+    ·         ┬
+    ·         ╰── help: declare it `let mut i`
+ 25 │         i = 1;
+    ·         ┬
+    ·         ╰── assigned here
+ 26 │         i += 1;
+    ╰────
+ty::assign-immutable
+
+  × cannot assign to `i`, which is not `mut`
+    ╭─[typeck_for_errors.ers:26:9]
+ 23 │ fn writes() {
+ 24 │     for i: u32 in 0..3 {
+    ·         ┬
+    ·         ╰── help: declare it `let mut i`
+ 25 │         i = 1;
+ 26 │         i += 1;
+    ·         ┬
+    ·         ╰── assigned here
+ 27 │         let r: &mut u32 = &mut i;
+    ╰────
+ty::mut-borrow-of-immutable
+
+  × cannot borrow `i` as `&mut`, which is not `mut`
+    ╭─[typeck_for_errors.ers:27:32]
+ 23 │ fn writes() {
+ 24 │     for i: u32 in 0..3 {
+    ·         ┬
+    ·         ╰── help: declare it `let mut i`
+ 25 │         i = 1;
+ 26 │         i += 1;
+ 27 │         let r: &mut u32 = &mut i;
+    ·                                ┬
+    ·                                ╰── borrowed here
+ 28 │         let p: *mut u32 = &raw mut i;
+    ╰────
+ty::address-of-immutable
+
+  × cannot take a `*mut` address of `i`, which is not `mut`
+    ╭─[typeck_for_errors.ers:28:36]
+ 23 │ fn writes() {
+ 24 │     for i: u32 in 0..3 {
+    ·         ┬
+    ·         ╰── help: declare it `let mut i`
+ 25 │         i = 1;
+ 26 │         i += 1;
+ 27 │         let r: &mut u32 = &mut i;
+ 28 │         let p: *mut u32 = &raw mut i;
+    ·                                    ┬
+    ·                                    ╰── address taken here
+ 29 │     }
+    ╰────
+ty::for-variable-type
+
+  × the variable of a `for` needs an integer type, found `bool`
+    ╭─[typeck_for_errors.ers:33:12]
+ 32 │ fn generic(comptime T: type, end: T) {
+ 33 │     for i: T in end..end {}
+    ·            ┬
+    ·            ╰── not an integer type
+ 34 │ }
+    ╰────
+  help: a `for` counts over a range of integers: write `u8`, `u16`, `u32`, `u64`, `usize`, `i8`,
+        `i16`, `i32`, `i64` or `isize` (ADR 0152)
+
+  in `generic(bool)`, called at typeck_for_errors.ers:38:5
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_for_errors.ers:43:5]
+ 42 │ fn never() -> ! {
+ 43 │     for i: u32 in 0..3 {}
+    ·     ──────────┬──────────
+    ·               ╰── expected `!`, found `()`
+ 44 │ }
+    ╰────
+  help: a `for` loop finishes; use `loop` to run forever

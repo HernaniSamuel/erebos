@@ -768,6 +768,15 @@ pub enum ExprKind {
         body: Block,
     },
     Loop(Block),
+    /// `for name: Type in start..end { .. }` (ADR 0152): the variable, its
+    /// type, the half-open range and the body.
+    For {
+        name: Ident,
+        ty: Ty,
+        start: Box<Expr>,
+        end: Box<Expr>,
+        body: Block,
+    },
     /// `match scrutinee { pattern => expr, ... }` (ADR 0037), with the span
     /// of the keyword, where the check of an enum's value is located
     /// (ADR 0053).
@@ -1008,6 +1017,7 @@ impl ExprKind {
                 | ExprKind::Unsafe(_)
                 | ExprKind::If { .. }
                 | ExprKind::While { .. }
+                | ExprKind::For { .. }
                 | ExprKind::Loop(_)
                 | ExprKind::Match { .. }
         )

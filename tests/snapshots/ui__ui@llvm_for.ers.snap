@@ -1,0 +1,88 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/llvm_for.ers
+---
+--- llvm-ir ---
+; ModuleID = 'erebos'
+source_filename = "erebos"
+target datalayout = "e-m:e-p:32:32-i64:64-n32-S128"
+target triple = "riscv32-unknown-none-elf"
+
+@__erebos_panicking = internal global i8 0, align 1
+
+; Function Attrs: nounwind null_pointer_is_valid
+define i32 @sum(i32 %0) #0 {
+bb0:
+  br label %bb1
+
+bb1:                                              ; preds = %bb2, %bb0
+  %_2.0 = phi i32 [ 0, %bb0 ], [ %3, %bb2 ]
+  %_4.0 = phi i32 [ 0, %bb0 ], [ %2, %bb2 ]
+  %1 = icmp ult i32 %_4.0, %0
+  br i1 %1, label %bb2, label %bb3
+
+bb2:                                              ; preds = %bb1
+  %2 = add i32 %_4.0, 1
+  %3 = add i32 %_2.0, %_4.0
+  br label %bb1
+
+bb3:                                              ; preds = %bb1
+  ret i32 %_2.0
+}
+
+; Function Attrs: nounwind null_pointer_is_valid
+define i32 @signed_sum(i32 %0, i32 %1) #0 {
+bb0:
+  br label %bb1
+
+bb1:                                              ; preds = %bb2, %bb0
+  %_3.0 = phi i32 [ 0, %bb0 ], [ %4, %bb2 ]
+  %_5.0 = phi i32 [ %0, %bb0 ], [ %3, %bb2 ]
+  %2 = icmp slt i32 %_5.0, %1
+  br i1 %2, label %bb2, label %bb3
+
+bb2:                                              ; preds = %bb1
+  %3 = add i32 %_5.0, 1
+  %4 = add i32 %_3.0, %_5.0
+  br label %bb1
+
+bb3:                                              ; preds = %bb1
+  ret i32 %_3.0
+}
+
+; Function Attrs: noreturn nounwind null_pointer_is_valid
+define void @main() #1 {
+bb0:
+  %0 = call i32 @sum(i32 4)
+  %1 = call i32 @signed_sum(i32 -2, i32 2)
+  br label %bb1
+
+bb1:                                              ; preds = %bb1, %bb0
+  br label %bb1
+}
+
+; Function Attrs: noinline noreturn nounwind null_pointer_is_valid
+define void @on_panic() #2 {
+guard:
+  %panicking = load volatile i8, ptr @__erebos_panicking, align 1
+  %second = icmp ne i8 %panicking, 0
+  br i1 %second, label %spin, label %first
+
+spin:                                             ; preds = %spin, %guard
+  br label %spin
+
+first:                                            ; preds = %guard
+  store volatile i8 1, ptr @__erebos_panicking, align 1
+  br label %bb0
+
+bb0:                                              ; preds = %first
+  br label %bb1
+
+bb1:                                              ; preds = %bb1, %bb0
+  br label %bb1
+}
+
+attributes #0 = { nounwind null_pointer_is_valid }
+attributes #1 = { noreturn nounwind null_pointer_is_valid }
+attributes #2 = { noinline noreturn nounwind null_pointer_is_valid }

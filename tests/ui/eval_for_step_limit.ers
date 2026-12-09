@@ -1,0 +1,14 @@
+// emit: mir
+// A `for` that ends is still stopped by the step limit (ADR 0152, "Compile
+// time"): it counts as a `while` does, with no exception for a loop known to
+// end.
+const TOO_LONG: u64 = comptime {
+    let mut count: u64 = 0;
+    for i: u64 in 0..1 << 40 {
+        count = count + 1;
+    }
+    count
+};
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

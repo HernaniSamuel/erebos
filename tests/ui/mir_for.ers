@@ -1,0 +1,61 @@
+// emit: mir
+// `for` is built as the blocks of ADR 0152, "Meaning": `START` then `END` are
+// stored, the head compares `next < end` (signed for `i32`), and the body
+// starts with the variable taking `next` and the step `next + 1`, so that a
+// `continue`, which goes to the head, never skips it. The bounds of a `for`
+// that cannot run are known, and its body is not checked by the rules on
+// known values; the variable is never known, so `x / i` keeps its run-time
+// check and so does `a[i]`.
+fn bytes(end: u8) -> u8 {
+    let mut sum: u8 = 0;
+    for i: u8 in 0..end {
+        if i == 3 { continue; }
+        sum = sum + i;
+    }
+    sum
+}
+
+fn signed(a: i32, b: i32) -> i32 {
+    let mut sum: i32 = 0;
+    for i: i32 in a..b {
+        sum = sum + i;
+    }
+    sum
+}
+
+// Two calls: `START` and then `END`.
+fn first() -> u32 { 1 }
+fn last() -> u32 { 4 }
+
+fn calls() -> u32 {
+    let mut sum: u32 = 0;
+    for i: u32 in first()..last() {
+        sum = sum + i;
+    }
+    sum
+}
+
+// Never run, so the division by zero is not reported.
+fn empty_ranges() {
+    for i: u32 in 5..5 {
+        let q: u32 = 7 / 0;
+    }
+    for j: i32 in -1..-3 {
+        let q: i32 = 7 / 0;
+    }
+}
+
+// The variable is not known, so these keep their checks, run-time ones.
+fn checks_stay(x: u32, a: [u8; 4]) -> u32 {
+    let mut sum: u32 = 0;
+    for i: u32 in 0..3 {
+        sum = sum + x / i;
+    }
+    for k: usize in 0..4 {
+        sum = sum + a[k] as u32;
+    }
+    sum
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

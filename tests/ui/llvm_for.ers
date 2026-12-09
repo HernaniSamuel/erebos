@@ -1,0 +1,26 @@
+// emit: llvm-ir
+// A `for` at `-O0`: the step `next + 1` is a plain `add`, with no `nsw` or
+// `nuw` (ADR 0007), since the loop's own test keeps it from wrapping.
+fn sum(n: u32) -> u32 {
+    let mut total: u32 = 0;
+    for i: u32 in 0..n {
+        total = total + i;
+    }
+    total
+}
+
+// The compare is signed for a signed type.
+fn signed_sum(a: i32, b: i32) -> i32 {
+    let mut total: i32 = 0;
+    for i: i32 in a..b {
+        total = total + i;
+    }
+    total
+}
+
+entry fn main() -> ! {
+    let s: u32 = sum(4);
+    let t: i32 = signed_sum(-2, 2);
+    loop {}
+}
+panic fn on_panic() -> ! { loop {} }

@@ -11,7 +11,7 @@ resolve::outside-loop
  2 │ fn errors() {
  3 │     break;
    ·     ──┬──
-   ·       ╰── not inside `loop` or `while`
+   ·       ╰── not inside `loop`, `while` or `for`
  4 │     continue;
    ╰────
 resolve::outside-loop
@@ -21,7 +21,7 @@ resolve::outside-loop
  3 │     break;
  4 │     continue;
    ·     ────┬───
-   ·         ╰── not inside `loop` or `while`
+   ·         ╰── not inside `loop`, `while` or `for`
  5 │     while true {
    ╰────
 resolve::break-value-in-while

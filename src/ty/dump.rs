@@ -409,6 +409,7 @@ fn expr_label(q: &Queries, instance: InstanceId, f: &Fn, expr: &Expr) -> String 
         }
         ExprKind::If { .. } => "if".to_owned(),
         ExprKind::While { .. } => "while".to_owned(),
+        ExprKind::For { local, .. } => format!("for {}", f.local(*local).name),
         ExprKind::Break { .. } => "break".to_owned(),
         ExprKind::Continue { .. } => "continue".to_owned(),
         ExprKind::Return(_) => "return".to_owned(),

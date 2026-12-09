@@ -1,0 +1,1061 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/hir_for.ers
+---
+--- hir ---
+Hir {
+    modules: [
+        ModuleDef {
+            name: "",
+            path: "",
+            name_span: None,
+            parent: None,
+            vis: Pub,
+        },
+    ],
+    structs: [],
+    bit_structs: [],
+    enums: [],
+    fns: [
+        Fn {
+            name: "counting",
+            path: "counting",
+            symbol: Some(
+                "counting",
+            ),
+            name_span: 313..321,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Int(
+                U32,
+            ),
+            ret_span: Some(
+                333..336,
+            ),
+            param_count: 1,
+            locals: [
+                Local {
+                    name: "n",
+                    ty: Int(
+                        U32,
+                    ),
+                    mutable: false,
+                    span: 322..323,
+                },
+                Local {
+                    name: "sum",
+                    ty: Int(
+                        U32,
+                    ),
+                    mutable: true,
+                    span: 351..354,
+                },
+                Local {
+                    name: "i",
+                    ty: Int(
+                        U32,
+                    ),
+                    mutable: false,
+                    span: 373..374,
+                },
+                Local {
+                    name: "n",
+                    ty: Int(
+                        U32,
+                    ),
+                    mutable: false,
+                    span: 499..500,
+                },
+                Local {
+                    name: "i",
+                    ty: Int(
+                        U32,
+                    ),
+                    mutable: false,
+                    span: 602..603,
+                },
+                Local {
+                    name: "i",
+                    ty: Int(
+                        U32,
+                    ),
+                    mutable: false,
+                    span: 631..632,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [
+                        Let {
+                            local: LocalId(
+                                1,
+                            ),
+                            init: Expr {
+                                id: ExprId(
+                                    0,
+                                ),
+                                kind: Int(
+                                    0,
+                                ),
+                                span: 362..363,
+                            },
+                        },
+                        Expr {
+                            expr: Expr {
+                                id: ExprId(
+                                    1,
+                                ),
+                                kind: For {
+                                    local: LocalId(
+                                        2,
+                                    ),
+                                    ty_span: 376..379,
+                                    start: Expr {
+                                        id: ExprId(
+                                            2,
+                                        ),
+                                        kind: Int(
+                                            0,
+                                        ),
+                                        span: 383..384,
+                                    },
+                                    end: Expr {
+                                        id: ExprId(
+                                            3,
+                                        ),
+                                        kind: Local(
+                                            LocalId(
+                                                0,
+                                            ),
+                                        ),
+                                        span: 386..387,
+                                    },
+                                    body: Block {
+                                        stmts: [
+                                            Expr {
+                                                expr: Expr {
+                                                    id: ExprId(
+                                                        4,
+                                                    ),
+                                                    kind: Assign(
+                                                        Expr {
+                                                            id: ExprId(
+                                                                5,
+                                                            ),
+                                                            kind: Local(
+                                                                LocalId(
+                                                                    1,
+                                                                ),
+                                                            ),
+                                                            span: 398..401,
+                                                        },
+                                                        Expr {
+                                                            id: ExprId(
+                                                                6,
+                                                            ),
+                                                            kind: Binary(
+                                                                Add,
+                                                                Expr {
+                                                                    id: ExprId(
+                                                                        7,
+                                                                    ),
+                                                                    kind: Local(
+                                                                        LocalId(
+                                                                            1,
+                                                                        ),
+                                                                    ),
+                                                                    span: 404..407,
+                                                                },
+                                                                Expr {
+                                                                    id: ExprId(
+                                                                        8,
+                                                                    ),
+                                                                    kind: Local(
+                                                                        LocalId(
+                                                                            2,
+                                                                        ),
+                                                                    ),
+                                                                    span: 410..411,
+                                                                },
+                                                                408..409,
+                                                            ),
+                                                            span: 404..411,
+                                                        },
+                                                    ),
+                                                    span: 398..411,
+                                                },
+                                                semi: Some(
+                                                    411..412,
+                                                ),
+                                            },
+                                        ],
+                                        tail: None,
+                                        span: 388..418,
+                                    },
+                                },
+                                span: 369..418,
+                            },
+                            semi: None,
+                        },
+                        Expr {
+                            expr: Expr {
+                                id: ExprId(
+                                    9,
+                                ),
+                                kind: For {
+                                    local: LocalId(
+                                        3,
+                                    ),
+                                    ty_span: 502..505,
+                                    start: Expr {
+                                        id: ExprId(
+                                            10,
+                                        ),
+                                        kind: Int(
+                                            0,
+                                        ),
+                                        span: 509..510,
+                                    },
+                                    end: Expr {
+                                        id: ExprId(
+                                            11,
+                                        ),
+                                        kind: Local(
+                                            LocalId(
+                                                0,
+                                            ),
+                                        ),
+                                        span: 512..513,
+                                    },
+                                    body: Block {
+                                        stmts: [
+                                            Expr {
+                                                expr: Expr {
+                                                    id: ExprId(
+                                                        12,
+                                                    ),
+                                                    kind: Assign(
+                                                        Expr {
+                                                            id: ExprId(
+                                                                13,
+                                                            ),
+                                                            kind: Local(
+                                                                LocalId(
+                                                                    1,
+                                                                ),
+                                                            ),
+                                                            span: 524..527,
+                                                        },
+                                                        Expr {
+                                                            id: ExprId(
+                                                                14,
+                                                            ),
+                                                            kind: Binary(
+                                                                Add,
+                                                                Expr {
+                                                                    id: ExprId(
+                                                                        15,
+                                                                    ),
+                                                                    kind: Local(
+                                                                        LocalId(
+                                                                            1,
+                                                                        ),
+                                                                    ),
+                                                                    span: 530..533,
+                                                                },
+                                                                Expr {
+                                                                    id: ExprId(
+                                                                        16,
+                                                                    ),
+                                                                    kind: Local(
+                                                                        LocalId(
+                                                                            3,
+                                                                        ),
+                                                                    ),
+                                                                    span: 536..537,
+                                                                },
+                                                                534..535,
+                                                            ),
+                                                            span: 530..537,
+                                                        },
+                                                    ),
+                                                    span: 524..537,
+                                                },
+                                                semi: Some(
+                                                    537..538,
+                                                ),
+                                            },
+                                        ],
+                                        tail: None,
+                                        span: 514..544,
+                                    },
+                                },
+                                span: 495..544,
+                            },
+                            semi: None,
+                        },
+                        Expr {
+                            expr: Expr {
+                                id: ExprId(
+                                    17,
+                                ),
+                                kind: For {
+                                    local: LocalId(
+                                        4,
+                                    ),
+                                    ty_span: 605..608,
+                                    start: Expr {
+                                        id: ExprId(
+                                            18,
+                                        ),
+                                        kind: Int(
+                                            0,
+                                        ),
+                                        span: 612..613,
+                                    },
+                                    end: Expr {
+                                        id: ExprId(
+                                            19,
+                                        ),
+                                        kind: Int(
+                                            3,
+                                        ),
+                                        span: 615..616,
+                                    },
+                                    body: Block {
+                                        stmts: [
+                                            Let {
+                                                local: LocalId(
+                                                    5,
+                                                ),
+                                                init: Expr {
+                                                    id: ExprId(
+                                                        20,
+                                                    ),
+                                                    kind: Binary(
+                                                        Add,
+                                                        Expr {
+                                                            id: ExprId(
+                                                                21,
+                                                            ),
+                                                            kind: Local(
+                                                                LocalId(
+                                                                    4,
+                                                                ),
+                                                            ),
+                                                            span: 640..641,
+                                                        },
+                                                        Expr {
+                                                            id: ExprId(
+                                                                22,
+                                                            ),
+                                                            kind: Int(
+                                                                1,
+                                                            ),
+                                                            span: 644..645,
+                                                        },
+                                                        642..643,
+                                                    ),
+                                                    span: 640..645,
+                                                },
+                                            },
+                                            Expr {
+                                                expr: Expr {
+                                                    id: ExprId(
+                                                        23,
+                                                    ),
+                                                    kind: Assign(
+                                                        Expr {
+                                                            id: ExprId(
+                                                                24,
+                                                            ),
+                                                            kind: Local(
+                                                                LocalId(
+                                                                    1,
+                                                                ),
+                                                            ),
+                                                            span: 655..658,
+                                                        },
+                                                        Expr {
+                                                            id: ExprId(
+                                                                25,
+                                                            ),
+                                                            kind: Binary(
+                                                                Add,
+                                                                Expr {
+                                                                    id: ExprId(
+                                                                        26,
+                                                                    ),
+                                                                    kind: Local(
+                                                                        LocalId(
+                                                                            1,
+                                                                        ),
+                                                                    ),
+                                                                    span: 661..664,
+                                                                },
+                                                                Expr {
+                                                                    id: ExprId(
+                                                                        27,
+                                                                    ),
+                                                                    kind: Local(
+                                                                        LocalId(
+                                                                            5,
+                                                                        ),
+                                                                    ),
+                                                                    span: 667..668,
+                                                                },
+                                                                665..666,
+                                                            ),
+                                                            span: 661..668,
+                                                        },
+                                                    ),
+                                                    span: 655..668,
+                                                },
+                                                semi: Some(
+                                                    668..669,
+                                                ),
+                                            },
+                                        ],
+                                        tail: None,
+                                        span: 617..675,
+                                    },
+                                },
+                                span: 598..675,
+                            },
+                            semi: None,
+                        },
+                    ],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                28,
+                            ),
+                            kind: Local(
+                                LocalId(
+                                    1,
+                                ),
+                            ),
+                            span: 680..683,
+                        },
+                    ),
+                    span: 337..685,
+                },
+            ),
+            span: 310..685,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "nested",
+            path: "nested",
+            symbol: Some(
+                "nested",
+            ),
+            name_span: 690..696,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Unit,
+            ret_span: None,
+            param_count: 0,
+            locals: [
+                Local {
+                    name: "i",
+                    ty: Int(
+                        U8,
+                    ),
+                    mutable: false,
+                    span: 709..710,
+                },
+                Local {
+                    name: "j",
+                    ty: Int(
+                        U8,
+                    ),
+                    mutable: false,
+                    span: 737..738,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                29,
+                            ),
+                            kind: For {
+                                local: LocalId(
+                                    0,
+                                ),
+                                ty_span: 712..714,
+                                start: Expr {
+                                    id: ExprId(
+                                        30,
+                                    ),
+                                    kind: Int(
+                                        0,
+                                    ),
+                                    span: 718..719,
+                                },
+                                end: Expr {
+                                    id: ExprId(
+                                        31,
+                                    ),
+                                    kind: Int(
+                                        3,
+                                    ),
+                                    span: 721..722,
+                                },
+                                body: Block {
+                                    stmts: [
+                                        Expr {
+                                            expr: Expr {
+                                                id: ExprId(
+                                                    32,
+                                                ),
+                                                kind: For {
+                                                    local: LocalId(
+                                                        1,
+                                                    ),
+                                                    ty_span: 740..742,
+                                                    start: Expr {
+                                                        id: ExprId(
+                                                            33,
+                                                        ),
+                                                        kind: Local(
+                                                            LocalId(
+                                                                0,
+                                                            ),
+                                                        ),
+                                                        span: 746..747,
+                                                    },
+                                                    end: Expr {
+                                                        id: ExprId(
+                                                            34,
+                                                        ),
+                                                        kind: Int(
+                                                            3,
+                                                        ),
+                                                        span: 749..750,
+                                                    },
+                                                    body: Block {
+                                                        stmts: [
+                                                            Expr {
+                                                                expr: Expr {
+                                                                    id: ExprId(
+                                                                        35,
+                                                                    ),
+                                                                    kind: If {
+                                                                        comptime: false,
+                                                                        cond: Expr {
+                                                                            id: ExprId(
+                                                                                36,
+                                                                            ),
+                                                                            kind: Binary(
+                                                                                Eq,
+                                                                                Expr {
+                                                                                    id: ExprId(
+                                                                                        37,
+                                                                                    ),
+                                                                                    kind: Local(
+                                                                                        LocalId(
+                                                                                            1,
+                                                                                        ),
+                                                                                    ),
+                                                                                    span: 768..769,
+                                                                                },
+                                                                                Expr {
+                                                                                    id: ExprId(
+                                                                                        38,
+                                                                                    ),
+                                                                                    kind: Int(
+                                                                                        1,
+                                                                                    ),
+                                                                                    span: 773..774,
+                                                                                },
+                                                                                770..772,
+                                                                            ),
+                                                                            span: 768..774,
+                                                                        },
+                                                                        then: Block {
+                                                                            stmts: [
+                                                                                Expr {
+                                                                                    expr: Expr {
+                                                                                        id: ExprId(
+                                                                                            39,
+                                                                                        ),
+                                                                                        kind: Continue {
+                                                                                            target: ExprId(
+                                                                                                32,
+                                                                                            ),
+                                                                                        },
+                                                                                        span: 777..785,
+                                                                                    },
+                                                                                    semi: Some(
+                                                                                        785..786,
+                                                                                    ),
+                                                                                },
+                                                                            ],
+                                                                            tail: None,
+                                                                            span: 775..788,
+                                                                        },
+                                                                        else_: None,
+                                                                    },
+                                                                    span: 765..788,
+                                                                },
+                                                                semi: None,
+                                                            },
+                                                            Expr {
+                                                                expr: Expr {
+                                                                    id: ExprId(
+                                                                        40,
+                                                                    ),
+                                                                    kind: Break {
+                                                                        target: ExprId(
+                                                                            32,
+                                                                        ),
+                                                                        value: None,
+                                                                    },
+                                                                    span: 801..806,
+                                                                },
+                                                                semi: Some(
+                                                                    806..807,
+                                                                ),
+                                                            },
+                                                        ],
+                                                        tail: None,
+                                                        span: 751..817,
+                                                    },
+                                                },
+                                                span: 733..817,
+                                            },
+                                            semi: None,
+                                        },
+                                        Expr {
+                                            expr: Expr {
+                                                id: ExprId(
+                                                    41,
+                                                ),
+                                                kind: Break {
+                                                    target: ExprId(
+                                                        29,
+                                                    ),
+                                                    value: None,
+                                                },
+                                                span: 826..831,
+                                            },
+                                            semi: Some(
+                                                831..832,
+                                            ),
+                                        },
+                                    ],
+                                    tail: None,
+                                    span: 723..838,
+                                },
+                            },
+                            span: 705..838,
+                        },
+                    ),
+                    span: 699..840,
+                },
+            ),
+            span: 687..840,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "jump_in_a_bound",
+            path: "jump_in_a_bound",
+            symbol: Some(
+                "jump_in_a_bound",
+            ),
+            name_span: 845..860,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Plain,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Unit,
+            ret_span: None,
+            param_count: 0,
+            locals: [
+                Local {
+                    name: "i",
+                    ty: Int(
+                        U32,
+                    ),
+                    mutable: false,
+                    span: 888..889,
+                },
+                Local {
+                    name: "j",
+                    ty: Int(
+                        U32,
+                    ),
+                    mutable: false,
+                    span: 947..948,
+                },
+            ],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                42,
+                            ),
+                            kind: Loop(
+                                Block {
+                                    stmts: [
+                                        Expr {
+                                            expr: Expr {
+                                                id: ExprId(
+                                                    43,
+                                                ),
+                                                kind: For {
+                                                    local: LocalId(
+                                                        0,
+                                                    ),
+                                                    ty_span: 891..894,
+                                                    start: Expr {
+                                                        id: ExprId(
+                                                            44,
+                                                        ),
+                                                        kind: Int(
+                                                            0,
+                                                        ),
+                                                        span: 898..899,
+                                                    },
+                                                    end: Expr {
+                                                        id: ExprId(
+                                                            45,
+                                                        ),
+                                                        kind: If {
+                                                            comptime: false,
+                                                            cond: Expr {
+                                                                id: ExprId(
+                                                                    46,
+                                                                ),
+                                                                kind: Bool(
+                                                                    true,
+                                                                ),
+                                                                span: 905..909,
+                                                            },
+                                                            then: Block {
+                                                                stmts: [],
+                                                                tail: Some(
+                                                                    Expr {
+                                                                        id: ExprId(
+                                                                            47,
+                                                                        ),
+                                                                        kind: Break {
+                                                                            target: ExprId(
+                                                                                42,
+                                                                            ),
+                                                                            value: None,
+                                                                        },
+                                                                        span: 912..917,
+                                                                    },
+                                                                ),
+                                                                span: 910..919,
+                                                            },
+                                                            else_: Some(
+                                                                Expr {
+                                                                    id: ExprId(
+                                                                        48,
+                                                                    ),
+                                                                    kind: Block(
+                                                                        Block {
+                                                                            stmts: [],
+                                                                            tail: Some(
+                                                                                Expr {
+                                                                                    id: ExprId(
+                                                                                        49,
+                                                                                    ),
+                                                                                    kind: Int(
+                                                                                        5,
+                                                                                    ),
+                                                                                    span: 927..928,
+                                                                                },
+                                                                            ),
+                                                                            span: 925..930,
+                                                                        },
+                                                                    ),
+                                                                    span: 925..930,
+                                                                },
+                                                            ),
+                                                        },
+                                                        span: 901..931,
+                                                    },
+                                                    body: Block {
+                                                        stmts: [],
+                                                        tail: None,
+                                                        span: 932..934,
+                                                    },
+                                                },
+                                                span: 884..934,
+                                            },
+                                            semi: None,
+                                        },
+                                    ],
+                                    tail: Some(
+                                        Expr {
+                                            id: ExprId(
+                                                50,
+                                            ),
+                                            kind: For {
+                                                local: LocalId(
+                                                    1,
+                                                ),
+                                                ty_span: 950..953,
+                                                start: Expr {
+                                                    id: ExprId(
+                                                        51,
+                                                    ),
+                                                    kind: If {
+                                                        comptime: false,
+                                                        cond: Expr {
+                                                            id: ExprId(
+                                                                52,
+                                                            ),
+                                                            kind: Bool(
+                                                                true,
+                                                            ),
+                                                            span: 961..965,
+                                                        },
+                                                        then: Block {
+                                                            stmts: [],
+                                                            tail: Some(
+                                                                Expr {
+                                                                    id: ExprId(
+                                                                        53,
+                                                                    ),
+                                                                    kind: Continue {
+                                                                        target: ExprId(
+                                                                            42,
+                                                                        ),
+                                                                    },
+                                                                    span: 968..976,
+                                                                },
+                                                            ),
+                                                            span: 966..978,
+                                                        },
+                                                        else_: Some(
+                                                            Expr {
+                                                                id: ExprId(
+                                                                    54,
+                                                                ),
+                                                                kind: Block(
+                                                                    Block {
+                                                                        stmts: [],
+                                                                        tail: Some(
+                                                                            Expr {
+                                                                                id: ExprId(
+                                                                                    55,
+                                                                                ),
+                                                                                kind: Int(
+                                                                                    1,
+                                                                                ),
+                                                                                span: 986..987,
+                                                                            },
+                                                                        ),
+                                                                        span: 984..989,
+                                                                    },
+                                                                ),
+                                                                span: 984..989,
+                                                            },
+                                                        ),
+                                                    },
+                                                    span: 957..990,
+                                                },
+                                                end: Expr {
+                                                    id: ExprId(
+                                                        56,
+                                                    ),
+                                                    kind: Int(
+                                                        2,
+                                                    ),
+                                                    span: 992..993,
+                                                },
+                                                body: Block {
+                                                    stmts: [],
+                                                    tail: None,
+                                                    span: 994..996,
+                                                },
+                                            },
+                                            span: 943..996,
+                                        },
+                                    ),
+                                    span: 874..1002,
+                                },
+                            ),
+                            span: 869..1002,
+                        },
+                    ),
+                    span: 863..1004,
+                },
+            ),
+            span: 842..1004,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "main",
+            path: "main",
+            symbol: Some(
+                "main",
+            ),
+            name_span: 1015..1019,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Entry,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Never,
+            ret_span: Some(
+                1025..1026,
+            ),
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                57,
+                            ),
+                            kind: Loop(
+                                Block {
+                                    stmts: [],
+                                    tail: None,
+                                    span: 1034..1036,
+                                },
+                            ),
+                            span: 1029..1036,
+                        },
+                    ),
+                    span: 1027..1038,
+                },
+            ),
+            span: 1006..1038,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: None,
+            signature_args: None,
+        },
+        Fn {
+            name: "on_panic",
+            path: "on_panic",
+            symbol: Some(
+                "on_panic",
+            ),
+            name_span: 1048..1056,
+            module: ModuleId(
+                0,
+            ),
+            vis: Private,
+            kind: Panic,
+            is_unsafe: false,
+            is_comptime_fn: false,
+            ret: Never,
+            ret_span: Some(
+                1062..1063,
+            ),
+            param_count: 0,
+            locals: [],
+            body: Some(
+                Block {
+                    stmts: [],
+                    tail: Some(
+                        Expr {
+                            id: ExprId(
+                                58,
+                            ),
+                            kind: Loop(
+                                Block {
+                                    stmts: [],
+                                    tail: None,
+                                    span: 1071..1073,
+                                },
+                            ),
+                            span: 1066..1073,
+                        },
+                    ),
+                    span: 1064..1075,
+                },
+            ),
+            span: 1039..1075,
+            runtime: false,
+            comptime: None,
+            align: None,
+            stack: None,
+            owner: None,
+            comptime_params: [],
+            requirements: [],
+            generic_of: None,
+            signature_args: None,
+        },
+    ],
+    consts: [],
+    statics: [],
+    comptime_blocks: [],
+    memory: None,
+    peripheral_types: [],
+    peripherals: [],
+    never_in_memory: [],
+    types_in_memory: [],
+    computed_uses: [],
+    unsized_types: [],
+    peripherals_by_value: [],
+    volatile_peripherals: [],
+    applications: [],
+    entry: FnId(
+        3,
+    ),
+    panic: FnId(
+        4,
+    ),
+    expr_count: 59,
+}

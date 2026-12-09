@@ -1,0 +1,25 @@
+// emit: hir
+// A `break` with a value in a `for` is `resolve::break-value-in-for`, whether
+// the `for` is the innermost loop or an inner `while` sits in it. A `break`
+// or a `continue` in a bound of a `for` that no loop surrounds is outside a
+// loop: the bounds are not in the loop they start.
+fn with_value() {
+    for i: u32 in 0..3 {
+        break 5;
+    }
+}
+
+fn in_a_bound() {
+    for i: u32 in 0..(if true { break } else { 5 }) {}
+    for j: u32 in (if true { continue } else { 1 })..2 {}
+}
+
+// An inner `loop` takes the value: the `for` around it is not the target.
+fn loop_in_a_for() {
+    for i: u32 in 0..3 {
+        let v: u32 = loop { break 1; };
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

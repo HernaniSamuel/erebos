@@ -1,0 +1,56 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/eval_for.ers
+---
+--- mir ---
+entry fn main() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+comptime fn SUM() -> u32 {
+    let _0: u32;
+
+    bb0: {
+        _0 = const 25_u32;
+        return;
+    }
+}
+
+comptime fn ACROSS_ZERO() -> i32 {
+    let _0: i32;
+
+    bb0: {
+        _0 = const -3_i32;
+        return;
+    }
+}
+
+comptime fn LAST() -> u8 {
+    let _0: u8;
+
+    bb0: {
+        _0 = const 254_u8;
+        return;
+    }
+}

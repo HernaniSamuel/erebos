@@ -33,6 +33,6 @@ resolve::outside-loop
  7 │     loop {
  8 │         let w: u32 = comptime { break; 1 };
    ·                                 ──┬──
-   ·                                   ╰── not inside `loop` or `while`
+   ·                                   ╰── not inside `loop`, `while` or `for`
  9 │     }
    ╰────

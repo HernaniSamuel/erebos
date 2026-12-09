@@ -777,6 +777,13 @@ fn children_of<'a>(expr: &'a Expr, taken: &TakenBranches, out: &mut Vec<&'a Expr
             out.push(cond);
             block(body, out);
         }
+        ExprKind::For {
+            start, end, body, ..
+        } => {
+            out.push(start);
+            out.push(end);
+            block(body, out);
+        }
         ExprKind::Match {
             scrutinee, arms, ..
         } => {

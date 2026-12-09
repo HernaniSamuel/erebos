@@ -1,0 +1,58 @@
+// emit: ast
+// What is not a `for` of ADR 0152, one error in each function: no `: TYPE`,
+// `..=`, a bound left out, `_` as the name, a struct literal as a bound
+// without parentheses, and an operand that is no range, with the help on
+// `for i: u32 in n {` and `for x: u8 in s {`.
+fn without_type(n: u32) {
+    for i in 0..n {}
+}
+
+fn closed(n: u32) {
+    for i: u32 in 0..=n {}
+}
+
+fn no_end(a: u32) {
+    for i: u32 in a.. {}
+}
+
+fn no_start(b: u32) {
+    for i: u32 in ..b {}
+}
+
+fn no_bounds() {
+    for i: u32 in .. {}
+}
+
+fn wildcard(n: u32) {
+    for _: u32 in 0..n {}
+}
+
+struct S { x: u32 }
+
+fn literal_bound(n: u32) {
+    for i: u32 in S { x: 1 }.x..n {}
+}
+
+fn literal_end(n: u32) {
+    for i: u32 in n..S { x: 1 }.x {}
+}
+
+fn not_a_range(n: u32) {
+    for i: u32 in n {}
+}
+
+fn over_a_slice(s: &[u8]) {
+    for x: u8 in s {}
+}
+
+fn two_ranges(a: u32, b: u32, c: u32) {
+    for i: u32 in a..b..c {}
+}
+
+fn no_in(n: u32) {
+    for i: u32 0..n {}
+}
+
+fn closed_start(n: u32) {
+    for i: u32 in ..=n {}
+}

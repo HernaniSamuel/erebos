@@ -140,7 +140,7 @@ fn breaks_out_of(block: &Block, taken: &TakenBranches) -> Vec<ExprId> {
     let mut loops: HashSet<ExprId> = HashSet::new();
     let mut breaks: Vec<(ExprId, ExprId)> = Vec::new();
     block.walk_checked(taken, &mut |expr| match &expr.kind {
-        ExprKind::Loop(_) | ExprKind::While { .. } => {
+        ExprKind::Loop(_) | ExprKind::While { .. } | ExprKind::For { .. } => {
             loops.insert(expr.id);
         }
         ExprKind::Break { target, .. } => breaks.push((expr.id, *target)),

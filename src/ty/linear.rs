@@ -634,6 +634,13 @@ fn operands_of<'a>(
             operands.push(cond);
             blocks.push(body);
         }
+        ExprKind::For {
+            start, end, body, ..
+        } => {
+            operands.push(start);
+            operands.push(end);
+            blocks.push(body);
+        }
         ExprKind::Match {
             scrutinee, arms, ..
         } => {
