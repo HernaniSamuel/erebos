@@ -1,0 +1,395 @@
+// `for` over integer ranges and loop labels (ADR 0152, 0153) on the emulated
+// CPU. The bounds of a `for` are evaluated once, in order, and a body that
+// assigns the variables they read changes nothing; counting loops are written
+// with `for` (a sum, a product, a slice by index, a signed range across zero,
+// empty ranges, a `u8` range that ends at 255, `continue` and `break`); a
+// search over a two-dimensional array is left with `break 'outer`, a
+// `continue 'outer` skips the rest of a row, and a `loop` is left with `break
+// 'outer value` from inside a `for`, from inside a `critical` block too. Each
+// result is printed, must equal the same function evaluated at compile time
+// (`const ..._CT`), and is also written out here, so a result that both
+// computations get wrong still fails.
+// expect-output: sum 45
+// expect-output: product 120
+// expect-output: slice 31
+// expect-output: triangle 15
+// expect-output: signed walk -2736
+// expect-output: skip 127
+// expect-output: skip and break 75
+// expect-output: count 5..5 0
+// expect-output: count 7..3 0
+// expect-output: count -1..1 2
+// expect-output: count -4..4 8
+// expect-output: empty signed 0
+// expect-output: u8 count 255
+// expect-output: u8 sum 32385
+// expect-output: u8 last 254
+// expect-output: u8 from 250 5
+// expect-output: u8 from 255 0
+// expect-output: bounds once 12414
+// expect-output: end assigned, grows 5055
+// expect-output: end assigned, shrinks 5000
+// expect-output: start assigned 414
+// expect-output: find 7 1308
+// expect-output: find 5 2009
+// expect-output: find 1 203
+// expect-output: find 100 9912
+// expect-output: rows 2036
+// expect-output: loop break 8
+// expect-output: loop break none 0
+// expect-output: critical break 8
+// expect-output: critical break none 0
+// expect-output: critical restored
+// expect-exit: 0
+
+mod board;
+use board::{exit, print, print_u32, putc};
+
+// Prints `value` as a signed number.
+fn print_i32(value: i32) {
+    if value < 0 {
+        putc(b'-');
+        print_u32((-value) as u32);
+    } else {
+        print_u32(value as u32);
+    }
+}
+
+// Prints `name value`, and stops with exit code 1 when `value` is not what
+// the compiler computed.
+fn report(name: &[u8], value: u32, compiled: u32) {
+    print(name);
+    putc(b' ');
+    print_u32(value);
+    putc(b'\n');
+    if value != compiled {
+        exit(1)
+    }
+}
+
+fn report_signed(name: &[u8], value: i32, compiled: i32) {
+    print(name);
+    putc(b' ');
+    print_i32(value);
+    putc(b'\n');
+    if value != compiled {
+        exit(1)
+    }
+}
+
+// The sum of 0, 1, ..., n - 1.
+fn sum_to(n: u32) -> u32 {
+    let mut sum: u32 = 0;
+    for i: u32 in 0..n {
+        sum += i;
+    }
+    sum
+}
+
+// The product of a, a + 1, ..., b - 1.
+fn product(a: u32, b: u32) -> u32 {
+    let mut product: u32 = 1;
+    for i: u32 in a..b {
+        product *= i;
+    }
+    product
+}
+
+// The sum of the bytes of a slice, by index.
+fn slice_sum(s: &[u8]) -> u32 {
+    let mut sum: u32 = 0;
+    for i: usize in 0..len(s) {
+        sum += s[i] as u32;
+    }
+    sum
+}
+
+// A loop whose inner range starts at the outer variable: how many pairs.
+fn triangle(n: u32) -> u32 {
+    let mut pairs: u32 = 0;
+    for i: u32 in 0..n {
+        for j: u32 in i..n {
+            pairs += 1;
+        }
+    }
+    pairs
+}
+
+// A signed range across zero; the result depends on the order of the values.
+fn signed_walk(a: i32, b: i32) -> i32 {
+    let mut acc: i32 = 0;
+    for i: i32 in a..b {
+        acc = acc * 3 + i;
+    }
+    acc
+}
+
+// The values of 0..n that `k` does not divide, up to the first one equal to
+// `stop`: `continue` skips values and `break` ends the loop.
+fn skip_until(n: u32, k: u32, stop: u32) -> u32 {
+    let mut sum: u32 = 0;
+    for i: u32 in 0..n {
+        if i == stop {
+            break;
+        }
+        if i % k == 0 {
+            continue;
+        }
+        sum += i;
+    }
+    sum
+}
+
+fn count_u32(a: u32, b: u32) -> u32 {
+    let mut count: u32 = 0;
+    for i: u32 in a..b {
+        count += 1;
+    }
+    count
+}
+
+fn count_i32(a: i32, b: i32) -> u32 {
+    let mut count: u32 = 0;
+    for i: i32 in a..b {
+        count += 1;
+    }
+    count
+}
+
+fn count_u8(a: u8, b: u8) -> u32 {
+    let mut count: u32 = 0;
+    for i: u8 in a..b {
+        count += 1;
+    }
+    count
+}
+
+// The sum of the values of a `u8` range, as `u32`.
+fn sum_u8(a: u8, b: u8) -> u32 {
+    let mut sum: u32 = 0;
+    for i: u8 in a..b {
+        sum += i as u32;
+    }
+    sum
+}
+
+// The last value of a `u8` range, 0 when it is empty.
+fn last_u8(a: u8, b: u8) -> u32 {
+    let mut last: u32 = 0;
+    for i: u8 in a..b {
+        last = i as u32;
+    }
+    last
+}
+
+fn first(log: &mut u32) -> u32 {
+    *log = *log * 10 + 1;
+    2
+}
+
+fn last(log: &mut u32) -> u32 {
+    *log = *log * 10 + 2;
+    6
+}
+
+// `log` is 12 when `first` ran once and then `last` ran once, and the loop
+// runs for 2, 3, 4 and 5. The result is `log * 1000 + runs * 100 + sum`.
+fn bounds_once() -> u32 {
+    let mut log: u32 = 0;
+    let mut runs: u32 = 0;
+    let mut sum: u32 = 0;
+    for i: u32 in first(&mut log)..last(&mut log) {
+        runs += 1;
+        sum += i;
+    }
+    log * 1000 + runs * 100 + sum
+}
+
+// The body makes the end larger: the loop still runs 5 times. The result is
+// `runs * 1000 + limit`.
+fn end_grows() -> u32 {
+    let mut limit: u32 = 5;
+    let mut runs: u32 = 0;
+    for i: u32 in 0..limit {
+        limit += 10;
+        runs += 1;
+    }
+    runs * 1000 + limit
+}
+
+// The body sets the end to 0: the loop still runs 5 times.
+fn end_shrinks() -> u32 {
+    let mut limit: u32 = 5;
+    let mut runs: u32 = 0;
+    for i: u32 in 0..limit {
+        limit = 0;
+        runs += 1;
+    }
+    runs * 1000 + limit
+}
+
+// The body assigns the variable the start read: the values are still 2, 3, 4
+// and 5. The result is `runs * 100 + sum`.
+fn start_moves() -> u32 {
+    let mut from: u32 = 2;
+    let mut runs: u32 = 0;
+    let mut sum: u32 = 0;
+    for i: u32 in from..6 {
+        from = 0;
+        runs += 1;
+        sum += i;
+    }
+    runs * 100 + sum
+}
+
+// Where `key` is in a grid, left with `break 'outer`: `row * 1000 + column *
+// 100 + visited`, or `9900 + visited` when it is not there. `visited` counts
+// the cells read.
+fn find(key: u8) -> u32 {
+    let grid: [[u8; 4]; 3] = [[3, 8, 1, 6], [4, 9, 2, 7], [5, 0, 7, 2]];
+    let mut at: u32 = 99;
+    let mut visited: u32 = 0;
+    'outer: for r: usize in 0..3 {
+        for c: usize in 0..4 {
+            visited += 1;
+            if grid[r][c] == key {
+                at = (r * 10 + c) as u32;
+                break 'outer;
+            }
+        }
+    }
+    at * 100 + visited
+}
+
+// Adds the cells of each row of the grid up to the first one larger than
+// `limit`, and 1000 for a row with none: `continue 'rows` skips the 1000.
+fn rows(limit: u8) -> u32 {
+    let grid: [[u8; 4]; 3] = [[3, 8, 1, 6], [4, 9, 2, 7], [5, 0, 7, 2]];
+    let mut total: u32 = 0;
+    'rows: for r: usize in 0..3 {
+        for c: usize in 0..4 {
+            if grid[r][c] > limit {
+                continue 'rows;
+            }
+            total += grid[r][c] as u32;
+        }
+        total += 1000;
+    }
+    total
+}
+
+// The first `i` below 100 with `i * i > limit`, or 0: a `loop` left with a
+// value from inside a `for`.
+fn square_over(limit: u32) -> u32 {
+    'outer: loop {
+        for i: u32 in 0..100 {
+            if i * i > limit {
+                break 'outer i;
+            }
+        }
+        break 'outer 0;
+    }
+}
+
+// The same, with the `break` inside a `critical` block that it leaves.
+fn square_over_critical(limit: u32) -> u32 {
+    'outer: loop {
+        for i: u32 in 0..100 {
+            critical {
+                if i * i > limit {
+                    break 'outer i;
+                }
+            }
+        }
+        break 'outer 0;
+    }
+}
+
+static DATA: [u8; 8] = [3, 1, 4, 1, 5, 9, 2, 6];
+
+const SUM_CT: u32 = sum_to(10);
+const PRODUCT_CT: u32 = product(1, 6);
+const SLICE_CT: u32 = slice_sum(&DATA);
+const TRIANGLE_CT: u32 = triangle(5);
+const SIGNED_CT: i32 = signed_walk(-3, 4);
+const SKIP_CT: u32 = skip_until(20, 3, 100);
+const SKIP_BREAK_CT: u32 = skip_until(20, 3, 15);
+const COUNT_5_5_CT: u32 = count_u32(5, 5);
+const COUNT_7_3_CT: u32 = count_u32(7, 3);
+const COUNT_M1_1_CT: u32 = count_i32(-1, 1);
+const COUNT_M4_4_CT: u32 = count_i32(-4, 4);
+const EMPTY_SIGNED_CT: u32 = count_i32(3, -3);
+const U8_COUNT_CT: u32 = count_u8(0, 255);
+const U8_SUM_CT: u32 = sum_u8(0, 255);
+const U8_LAST_CT: u32 = last_u8(0, 255);
+const U8_FROM_250_CT: u32 = count_u8(250, 255);
+const U8_FROM_255_CT: u32 = count_u8(255, 255);
+const BOUNDS_ONCE_CT: u32 = bounds_once();
+const END_GROWS_CT: u32 = end_grows();
+const END_SHRINKS_CT: u32 = end_shrinks();
+const START_MOVES_CT: u32 = start_moves();
+const FIND_7_CT: u32 = find(7);
+const FIND_5_CT: u32 = find(5);
+const FIND_1_CT: u32 = find(1);
+const FIND_100_CT: u32 = find(100);
+const ROWS_CT: u32 = rows(8);
+const LOOP_BREAK_CT: u32 = square_over(50);
+const LOOP_BREAK_NONE_CT: u32 = square_over(10000);
+
+fn enabled() -> bool {
+    core::arch::interrupts_enabled()
+}
+
+entry fn main() -> ! {
+    // In the entry function, outside every `critical` block (ADR 0119).
+    unsafe { core::arch::enable_interrupts(); }
+
+    report(&b"sum", sum_to(10), SUM_CT);
+    report(&b"product", product(1, 6), PRODUCT_CT);
+    report(&b"slice", slice_sum(&DATA), SLICE_CT);
+    report(&b"triangle", triangle(5), TRIANGLE_CT);
+    report_signed(&b"signed walk", signed_walk(-3, 4), SIGNED_CT);
+    report(&b"skip", skip_until(20, 3, 100), SKIP_CT);
+    report(&b"skip and break", skip_until(20, 3, 15), SKIP_BREAK_CT);
+
+    report(&b"count 5..5", count_u32(5, 5), COUNT_5_5_CT);
+    report(&b"count 7..3", count_u32(7, 3), COUNT_7_3_CT);
+    report(&b"count -1..1", count_i32(-1, 1), COUNT_M1_1_CT);
+    report(&b"count -4..4", count_i32(-4, 4), COUNT_M4_4_CT);
+    report(&b"empty signed", count_i32(3, -3), EMPTY_SIGNED_CT);
+
+    report(&b"u8 count", count_u8(0, 255), U8_COUNT_CT);
+    report(&b"u8 sum", sum_u8(0, 255), U8_SUM_CT);
+    report(&b"u8 last", last_u8(0, 255), U8_LAST_CT);
+    report(&b"u8 from 250", count_u8(250, 255), U8_FROM_250_CT);
+    report(&b"u8 from 255", count_u8(255, 255), U8_FROM_255_CT);
+
+    report(&b"bounds once", bounds_once(), BOUNDS_ONCE_CT);
+    report(&b"end assigned, grows", end_grows(), END_GROWS_CT);
+    report(&b"end assigned, shrinks", end_shrinks(), END_SHRINKS_CT);
+    report(&b"start assigned", start_moves(), START_MOVES_CT);
+
+    report(&b"find 7", find(7), FIND_7_CT);
+    report(&b"find 5", find(5), FIND_5_CT);
+    report(&b"find 1", find(1), FIND_1_CT);
+    report(&b"find 100", find(100), FIND_100_CT);
+    report(&b"rows", rows(8), ROWS_CT);
+
+    report(&b"loop break", square_over(50), LOOP_BREAK_CT);
+    report(&b"loop break none", square_over(10000), LOOP_BREAK_NONE_CT);
+    // `critical` blocks do not run at compile time: the plain loops above
+    // are what these are compared with.
+    report(&b"critical break", square_over_critical(50), LOOP_BREAK_CT);
+    report(&b"critical break none", square_over_critical(10000), LOOP_BREAK_NONE_CT);
+    // Both `break`s left their `critical` block, and it put the state back.
+    if !enabled() {
+        exit(2)
+    }
+    print(&b"critical restored\n");
+
+    exit(0)
+}
+
+panic fn on_panic() -> ! {
+    exit(1)
+}
