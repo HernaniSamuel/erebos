@@ -20,7 +20,13 @@
 //!   signed type, so `MIN / -1` is reached. The unknown operands of a
 //!   program are its parameters and what is computed from them.
 //! - Loops run a count of times fixed by their counter, which the body
-//!   never assigns.
+//!   never assigns: a `while` and a `loop` by one the body steps at its end,
+//!   a `for` (ADR 0152) by its literal bounds, which give at most four
+//!   iterations. No `continue` skips the step of a counter: a generated
+//!   `continue` (ADR 0153) names a `for` only, whose variable steps on its
+//!   own, and a `break` may name any enclosing loop. A jump is under a
+//!   condition that is not known at compile time, so that the code after it
+//!   is not dead.
 //!
 //! The generator records which operators, types and constructs it used in
 //! `Program::uses`, so that a test can demand that a run exercises all of
@@ -198,6 +204,9 @@ pub enum Feature {
     While,
     Loop,
     Break,
+    For,
+    LabelledBreak,
+    LabelledContinue,
     Critical,
     TyU8,
     TyU16,
@@ -252,6 +261,9 @@ impl Feature {
         Feature::While,
         Feature::Loop,
         Feature::Break,
+        Feature::For,
+        Feature::LabelledBreak,
+        Feature::LabelledContinue,
         Feature::Critical,
         Feature::TyU8,
         Feature::TyU16,
@@ -424,6 +436,7 @@ pub fn generate(seed: u64) -> Program {
         vars: Vec::new(),
         counter: 0,
         used: Uses::default(),
+        labels: Vec::new(),
     };
     let mut source = format!("// Generated program, seed {seed} (ADR 0068).\n");
     for ty in Ty::INTS {
@@ -494,6 +507,8 @@ struct Gen {
     vars: Vec<Var>,
     counter: usize,
     used: Uses,
+    /// The labels of the enclosing loops, and whether each is a `for`.
+    labels: Vec<(String, bool)>,
 }
 
 impl Gen {
@@ -687,7 +702,7 @@ panic fn on_panic() -> ! {{
 
     fn stmt(&mut self, depth: u32, indent: usize, out: &mut String) {
         let pad = "    ".repeat(indent);
-        match self.rng.below(22) {
+        match self.rng.below(25) {
             0..=6 => self.let_stmt(&pad, out),
             7..=10 => {
                 let mutable: Vec<Var> = self.vars.iter().filter(|v| v.mutable).cloned().collect();
@@ -709,6 +724,7 @@ panic fn on_panic() -> ! {{
             14..=16 if depth > 0 => self.if_stmt(depth, indent, out),
             17..=19 if depth > 0 => self.loop_stmt(depth, indent, out),
             20..=21 if depth > 0 => self.critical_stmt(depth, indent, out),
+            22..=24 if !self.labels.is_empty() => self.jump_stmt(indent, out),
             _ => self.let_stmt(&pad, out),
         }
     }
@@ -777,10 +793,19 @@ panic fn on_panic() -> ! {{
         let _ = writeln!(out, "{pad}}}");
     }
 
-    /// A `while` or a `loop` run `bound` times by a counter that the body
-    /// can read but not assign.
+    /// A `while`, a `loop` or a `for`, sometimes labelled (ADR 0153). A `while`
+    /// or a `loop` is run `bound` times by a counter that the body can read
+    /// but not assign; a `for` by its bounds.
     fn loop_stmt(&mut self, depth: u32, indent: usize, out: &mut String) {
         let pad = "    ".repeat(indent);
+        let kind = self.rng.below(3);
+        let label = self.rng.chance(1, 3).then(|| self.fresh("'l"));
+        let prefix = label
+            .as_ref()
+            .map_or(String::new(), |label| format!("{label}: "));
+        if kind == 2 {
+            return self.for_stmt(depth, indent, label, &prefix, out);
+        }
         let counter = self.fresh("i");
         let bound = 1 + self.rng.below(4);
         self.use_feature(Ty::U8.feature());
@@ -791,13 +816,13 @@ panic fn on_panic() -> ! {{
             ty: Ty::U8,
             mutable: false,
         });
-        if self.rng.chance(1, 2) {
+        if kind == 0 {
             self.use_feature(Feature::While);
-            let _ = writeln!(out, "{pad}while {counter} < {bound} {{");
+            let _ = writeln!(out, "{pad}{prefix}while {counter} < {bound} {{");
         } else {
             self.use_feature(Feature::Loop);
             self.use_feature(Feature::Break);
-            let _ = writeln!(out, "{pad}loop {{");
+            let _ = writeln!(out, "{pad}{prefix}loop {{");
             // Sometimes inside a `critical` block, so that the `break` leaves
             // it and the exit is on that path (ADR 0086).
             let masked = self.rng.chance(1, 3);
@@ -812,10 +837,88 @@ panic fn on_panic() -> ! {{
                 let _ = writeln!(out, "{pad}    }}");
             }
         }
+        let named = self.labels.len();
+        if let Some(label) = label {
+            self.labels.push((label, false));
+        }
         self.block(depth - 1, indent + 1, out);
+        self.labels.truncate(named);
         let _ = writeln!(out, "{pad}    {counter} += 1;");
         let _ = writeln!(out, "{pad}}}");
         self.vars.truncate(mark);
+    }
+
+    /// `for v: T in start..end`, over a few values of any integer type: from the
+    /// type's minimum, up to its maximum (so that the end is the largest value,
+    /// which the variable never takes), or from a small number; sometimes none.
+    /// The variable can be read by the body, not assigned. `prefix` is the
+    /// label, if any, with its colon.
+    fn for_stmt(
+        &mut self,
+        depth: u32,
+        indent: usize,
+        label: Option<String>,
+        prefix: &str,
+        out: &mut String,
+    ) {
+        let pad = "    ".repeat(indent);
+        let ty = self.rng.pick(&Ty::INTS);
+        let count = self.rng.below(5) as i128;
+        let start = match self.rng.below(4) {
+            0 => ty.min(),
+            1 => ty.max() - count,
+            _ => {
+                let small = self.rng.below(4) as i128;
+                if ty.signed() { small - 2 } else { small }
+            }
+        };
+        let end = start + count;
+        let name = self.fresh("i");
+        self.use_feature(Feature::For);
+        self.use_feature(ty.feature());
+        let _ = writeln!(
+            out,
+            "{pad}{prefix}for {name}: {} in {}..{} {{",
+            ty.name(),
+            literal_text(start),
+            literal_text(end)
+        );
+        let mark = self.vars.len();
+        self.vars.push(Var {
+            name,
+            ty,
+            mutable: false,
+        });
+        let named = self.labels.len();
+        if let Some(label) = label {
+            self.labels.push((label, true));
+        }
+        self.block(depth - 1, indent + 1, out);
+        self.labels.truncate(named);
+        let _ = writeln!(out, "{pad}}}");
+        self.vars.truncate(mark);
+    }
+
+    /// `if c { break 'l; }` or `if c { continue 'l; }` for a label of an
+    /// enclosing loop, under a condition that the body computes. A `continue`
+    /// names a `for` only: the step of a `while` or `loop` counter is at the
+    /// end of its body, and skipping it would never end.
+    fn jump_stmt(&mut self, indent: usize, out: &mut String) {
+        let pad = "    ".repeat(indent);
+        let cond = self.bool_expr(2, true);
+        self.used = self.used.union(cond.uses);
+        let (label, is_for) = self.labels[self.rng.below(self.labels.len())].clone();
+        let verb = if is_for && self.rng.chance(1, 2) {
+            self.use_feature(Feature::LabelledContinue);
+            "continue"
+        } else {
+            self.use_feature(Feature::LabelledBreak);
+            "break"
+        };
+        self.use_feature(Feature::IfStmt);
+        let _ = writeln!(out, "{pad}if {} {{", cond.text);
+        let _ = writeln!(out, "{pad}    {verb} {label};");
+        let _ = writeln!(out, "{pad}}}");
     }
 
     // Expressions.

@@ -2002,6 +2002,26 @@ fn names_a_constant(header: &str) -> bool {
         })
 }
 
+/// Whether the header of a block is that of a `for` whose bounds are integer
+/// literals with the start not below the end: its body never runs, and the
+/// compiler does not check it, as for a `while` on `false` (reference, "Checks
+/// on values known at compile time"). A bound that is anything else is not
+/// looked at: a constant is `names_a_constant`'s, and a variable the compiler
+/// may know is as for a `while` on one.
+fn is_empty_for(header: &str) -> bool {
+    if !header_words(header).any(|w| w == "for") {
+        return false;
+    }
+    let Some((_, range)) = header.split_once(" in ") else {
+        return false;
+    };
+    let Some((start, end)) = range.split_once("..") else {
+        return false;
+    };
+    let literal = |bound: &str| bound.replace(['(', ')', ' '], "").parse::<i128>().ok();
+    matches!((literal(start), literal(end)), (Some(s), Some(e)) if s >= e)
+}
+
 /// Whether the header of a block begins the condition of an `if comptime`, or
 /// is the then-block of one whose condition is written here.
 fn is_if_comptime(header: &str) -> bool {
@@ -2082,7 +2102,8 @@ fn statement_boundaries(text: &str) -> Vec<usize> {
                 stack.push(Block {
                     function,
                     branch: continued || is_if_comptime(&header),
-                    maybe_unchecked: !function && names_a_constant(&header),
+                    maybe_unchecked: !function
+                        && (names_a_constant(&header) || is_empty_for(&header)),
                     dead: false,
                     naked: function && header.contains("#[naked]"),
                     generic: function
@@ -2603,6 +2624,39 @@ fn stop() -> ! {
     // in the `if` on a constant, nor after the call to `stop`, which never
     // returns. The opening of `stop` is a place too.
     assert_eq!(lines, vec![4, 5, 6, 7, 15, 16, 24]);
+}
+
+/// The body of a `for` whose literal bounds leave no iteration is not checked
+/// (the `for` of ADR 0152 with `start >= end`), so no place is inside it; one
+/// that runs, or whose bound is a variable, keeps its places, with a label too.
+#[test]
+fn an_empty_for_has_no_statement_boundaries() {
+    let text = "fn f(n: u32) {
+    for i: u32 in 5..5 {
+        let a = i;
+    }
+    for j: i32 in -1..(-3) {
+        let b = j;
+    }
+    for k: u32 in 0..3 {
+        let c = k;
+    }
+    'l: for m: u32 in 0..n {
+        let d = m;
+    }
+    'e: for p: u8 in 2..1 {
+        let e = p;
+    }
+}
+";
+    let points = statement_boundaries(text);
+    let lines: Vec<usize> = points
+        .iter()
+        .map(|p| text[..*p].matches('\n').count() + 1)
+        .collect();
+    // After the opening of `f`, and after the `let` of the `for` over `0..3`
+    // and of the labelled one over `0..n`.
+    assert_eq!(lines, vec![2, 10, 13]);
 }
 
 /// `?` of a value that is never a success always returns, and a `match` on one
