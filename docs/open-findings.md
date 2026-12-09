@@ -537,18 +537,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   no sentence found in `docs/reference.md` states it. (M6.5)
 - `editors/vscode/examples/sample.ers` does not parse: `enum Command` has no `:
   u8` (`parser::enum-without-type`). It predates M6.5. (M6.5)
-- A compiler panic on user code that predates M7.1 (it reproduces at 2eccc6c):
-  the `debug_assert` of `FieldDefs::deref` (`src/hir/mod.rs:1106`, "the fields
-  of a made struct are read before its members are computed") fires in type
-  checking and MIR building when two functions make structs that point to each
-  other and the program also has a `#[linear]` struct; a release build reads
-  an empty field list and skips the check. The linear check
-  (`linear::report_computed_arrays`) walks the fields of the other made struct
-  while this one is still being computed. The smallest program is in "Left
-  open" of `.claude/plans/M7.1.md`; the injection that found it is
-  `ty::linear-static` into `tests/e2e/nested_evaluations.ers`, with
-  `EREBOS_REJECTED_PROGRAMS=1000`. It breaks "user errors never panic"; a fix
-  needs a step or a decision of its own. (M7.1)
 - `break 'a value` where `'a` is a `while` or a `for` puts the primary label of
   `resolve::break-value-in-while` and `-in-for` on the value and a second one
   on the named loop; ADR 0153 says the diagnostic "points at that loop", which
@@ -564,6 +552,16 @@ M3.1 to M3.3 on 2026-10-28; these remain.
 - `break 'a: loop {}` (`'a:` read as a label definition after `break`) reports
   only "expected an expression, found `:`", with no help on labels. (M7.1)
 
+- Several files of the working copy have CRLF line endings on disk
+  (`docs/reference.md`, `src/syntax/ast.rs`, `src/ty/dump.rs`,
+  `src/ty/linear.rs`, `src/ty/unsafety.rs`, the VS Code grammar and some new
+  `ui` tests). `.gitattributes` has `eol=lf`, so nothing wrong is committed,
+  but git warns on every `add`. A matter of tooling: how agents write files on
+  Windows. (M7.2)
+- The VS Code grammar (`editors/vscode/syntaxes`) guesses `decreases` after
+  the condition of a `while` from the next token: `while n > decreases
+  decreases {` colours the variable as the word, and `decreases if ..` may
+  too. It has no test. (M7.2)
 ## Tests
 
 - `tests/e2e/compile_time_branches.ers` would not notice an `if comptime` in
@@ -989,6 +987,36 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   snapshots do not have. Noise from another insta version or call, harmless.
   (M7.1)
 
+- The header of `tests/ui/mir_loop_variant_panic_info.ers` says the data
+  "holds the reason `LoopVariant`", but the MIR dump shows only the locations
+  (`data0 at file:8:17`, `data1 at file:11:10`); the reason value is seen only
+  by the e2e `panic_loop_variant`. The header should say less. (M7.2)
+- `tests/common/generator.rs`: the doc of `loop_stmt` says the variant is
+  `BOUND - COUNTER`, and the code writes `(BOUND as u8) - COUNTER`. (M7.2)
+- In `tests/e2e/loop_variants.ers`, the `i = 0` store of `leave_by_return` and
+  `leave_by_try` is dead and may be dropped at `-O`, so those two cases tell
+  "no check at the exit" apart at `-O0` only; folding `i` into the printed
+  value would keep it observable. (M7.2)
+- `tests/e2e/loop_variants.ers`, line 160, has a comment line far past the 80
+  columns the file keeps. (M7.2)
+- The `continue` case of `tests/e2e/loop_variants.ers` (`skip_odd`) passes
+  even if `continue` skipped the evaluation of the variant, because a stale
+  `last` is always larger than the next variant; counting the evaluations of
+  the variant through a call would make it tell them apart. (M7.2)
+- No test runs the example of ADR 0154 of a `loop` whose variant is not
+  smaller at the start of the iteration that breaks (`loop decreases n - i {
+  if i >= n { break; } i = i + 2; }` with `n` odd gives `eval::panic` "loop
+  variant did not decrease"); it was checked by hand under `comptime` only.
+  One case in `tests/ui/eval_loop_variant_errors.ers` would pin it. And no
+  run-time test has a variant that increases, as opposed to one that stays
+  equal: that the compare is `Lt` and unsigned is pinned only by the MIR
+  snapshot and by the `icmp ult` of `codegen_loop_variants`. (M7.2)
+- The e2e tests share `target/.../tmp/e2e`. When another `cargo test` runs at
+  the same time, a run fails with about 50 "build failed" and `ld.lld: cannot
+  open ...o` errors, or with `LNK1104` on a test executable; a second run on
+  its own passes. A foreign `cargo test` (parent `rustup`) was seen running
+  during several of these gate runs, in steps 5 and 6. A temporary directory
+  per run, or a lock, would stop it. (M7.2)
 ## Docs
 
 - ADR 0138 says that `fn log(comptime E: type, e: E)` "has no instance with
@@ -1301,3 +1329,11 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   only "a `comptime` operand" and the prose of the labels leaves the argument
   case out because no test pins it. One of the two should follow the other.
   (M7.1)
+- `docs/reference.md` (around lines 452-454) says that in the condition of
+  `if` and `while`, and in the bounds of a `for`, a struct literal needs
+  parentheses, but does not name the variant of a `while` and of a `loop`,
+  where it needs them too. (M7.2)
+- `docs/reference.md`, "Loop variants": the last bullet ("In the compiler")
+  wraps raggedly and reads "the blocks of the block above"; and the `loop`
+  bullet of "Control flow" does not say where `decreases` goes (it points to
+  the subsection). (M7.2)
