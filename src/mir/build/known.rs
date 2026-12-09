@@ -304,6 +304,27 @@ impl Builder<'_, '_> {
         true
     }
 
+    /// A known variant never changes, so it allows one iteration at most
+    /// (ADR 0154, "Checks on known values"): an error, even where the loop
+    /// leaves on its first iteration. Nothing for a variant whose
+    /// computation fails, which is reported where it fails.
+    pub(super) fn check_known_variant(&mut self, variant: &hir::LoopVariant) {
+        if !self.checks {
+            return;
+        }
+        let Known::Value(_) = self.known(&variant.expr) else {
+            return;
+        };
+        self.report(
+            Diagnostic::error("ty::known-variant", "a loop variant known at compile time")
+                .label(variant.expr.span, "this variant never changes")
+                .help(
+                    "a variant that never changes allows only one iteration; use a variant \
+                     that the body changes, or an `if` (ADR 0154)",
+                ),
+        );
+    }
+
     /// A known index must be below the array's length (ADR 0021, 0032).
     pub(super) fn check_index(&mut self, index: &hir::Expr, len: u64) {
         if !self.checks {

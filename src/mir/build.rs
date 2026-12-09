@@ -2882,6 +2882,7 @@ impl Builder<'_, '_> {
     /// (unsigned), then `last = now; first = false;`. `continue` goes to the
     /// head, so it reaches this too.
     fn variant_check(&mut self, variant: &hir::LoopVariant, state: &VariantState) {
+        self.check_known_variant(variant);
         let value = self.expr(&variant.expr);
         let at = variant.keyword;
         self.assign_at(at, state.now, Rvalue::Use(value));

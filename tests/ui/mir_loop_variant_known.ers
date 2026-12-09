@@ -1,0 +1,68 @@
+// emit: mir
+// A variant known at compile time never changes, so it is `ty::known-variant`
+// at the variant (ADR 0154, "Checks on known values"): a constant, a literal
+// cast, a `comptime` expression, an operator on known values, and a
+// `comptime` parameter, reported in its instance, with the call that made it
+// (`by_param` is called with 1 and 2; as every error of an instance, it is
+// told once, with the chain of the first, ADR 0126). A `loop` is reported
+// too, and so is one that leaves with `break` in its first iteration, on
+// purpose. Not reported: a variant with a local in it, a `while` whose
+// condition is known `false`, the branch an `if` never takes. `1 / 0` in a
+// variant is `ty::division-by-zero`, once, and no `ty::known-variant`, since
+// its value is not known.
+const LIMIT: u32 = 8;
+
+fn constant(c: bool) {
+    while c decreases LIMIT {}
+}
+
+fn cast(c: bool) {
+    while c decreases 10 as u32 {}
+}
+
+fn comptime_expr(c: bool) {
+    while c decreases comptime { LIMIT + 1 } {}
+}
+
+fn operators(c: bool) {
+    while c decreases LIMIT - 2 {}
+}
+
+fn by_param(comptime n: u32, c: bool) {
+    while c decreases n {}
+}
+
+fn endless() {
+    loop decreases LIMIT {}
+}
+
+fn leaves_at_once() -> u32 {
+    loop decreases LIMIT {
+        break 1;
+    }
+}
+
+fn with_local(c: bool, i: u32) {
+    while c decreases LIMIT - i {}
+}
+
+fn never_runs() {
+    while false decreases LIMIT {}
+}
+
+fn never_taken(c: bool) {
+    if false {
+        while c decreases LIMIT {}
+    }
+}
+
+fn division(c: bool) {
+    while c decreases (1 as u32) / 0 {}
+}
+
+entry fn main() -> ! {
+    by_param(1, true);
+    by_param(2, true);
+    loop {}
+}
+panic fn on_panic() -> ! { loop {} }

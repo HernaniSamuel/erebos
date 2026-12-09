@@ -1,0 +1,103 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/mir_loop_variant_known.ers
+---
+--- errors ---
+ty::known-variant
+
+  × a loop variant known at compile time
+    ╭─[mir_loop_variant_known.ers:16:23]
+ 15 │ fn constant(c: bool) {
+ 16 │     while c decreases LIMIT {}
+    ·                       ──┬──
+    ·                         ╰── this variant never changes
+ 17 │ }
+    ╰────
+  help: a variant that never changes allows only one iteration; use a variant that the body
+        changes, or an `if` (ADR 0154)
+ty::known-variant
+
+  × a loop variant known at compile time
+    ╭─[mir_loop_variant_known.ers:20:23]
+ 19 │ fn cast(c: bool) {
+ 20 │     while c decreases 10 as u32 {}
+    ·                       ────┬────
+    ·                           ╰── this variant never changes
+ 21 │ }
+    ╰────
+  help: a variant that never changes allows only one iteration; use a variant that the body
+        changes, or an `if` (ADR 0154)
+ty::known-variant
+
+  × a loop variant known at compile time
+    ╭─[mir_loop_variant_known.ers:24:23]
+ 23 │ fn comptime_expr(c: bool) {
+ 24 │     while c decreases comptime { LIMIT + 1 } {}
+    ·                       ───────────┬──────────
+    ·                                  ╰── this variant never changes
+ 25 │ }
+    ╰────
+  help: a variant that never changes allows only one iteration; use a variant that the body
+        changes, or an `if` (ADR 0154)
+ty::known-variant
+
+  × a loop variant known at compile time
+    ╭─[mir_loop_variant_known.ers:28:23]
+ 27 │ fn operators(c: bool) {
+ 28 │     while c decreases LIMIT - 2 {}
+    ·                       ────┬────
+    ·                           ╰── this variant never changes
+ 29 │ }
+    ╰────
+  help: a variant that never changes allows only one iteration; use a variant that the body
+        changes, or an `if` (ADR 0154)
+ty::known-variant
+
+  × a loop variant known at compile time
+    ╭─[mir_loop_variant_known.ers:32:23]
+ 31 │ fn by_param(comptime n: u32, c: bool) {
+ 32 │     while c decreases n {}
+    ·                       ┬
+    ·                       ╰── this variant never changes
+ 33 │ }
+    ╰────
+  help: a variant that never changes allows only one iteration; use a variant that the body
+        changes, or an `if` (ADR 0154)
+
+  in `by_param(1)`, called at mir_loop_variant_known.ers:64:5
+ty::known-variant
+
+  × a loop variant known at compile time
+    ╭─[mir_loop_variant_known.ers:36:20]
+ 35 │ fn endless() {
+ 36 │     loop decreases LIMIT {}
+    ·                    ──┬──
+    ·                      ╰── this variant never changes
+ 37 │ }
+    ╰────
+  help: a variant that never changes allows only one iteration; use a variant that the body
+        changes, or an `if` (ADR 0154)
+ty::known-variant
+
+  × a loop variant known at compile time
+    ╭─[mir_loop_variant_known.ers:40:20]
+ 39 │ fn leaves_at_once() -> u32 {
+ 40 │     loop decreases LIMIT {
+    ·                    ──┬──
+    ·                      ╰── this variant never changes
+ 41 │         break 1;
+    ╰────
+  help: a variant that never changes allows only one iteration; use a variant that the body
+        changes, or an `if` (ADR 0154)
+ty::division-by-zero
+
+  × division by zero
+    ╭─[mir_loop_variant_known.ers:60:36]
+ 59 │ fn division(c: bool) {
+ 60 │     while c decreases (1 as u32) / 0 {}
+    ·                                    ┬
+    ·                                    ╰── this divisor is zero
+ 61 │ }
+    ╰────
+  help: at run time this would call the panic function (ADR 0007)

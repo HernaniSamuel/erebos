@@ -693,6 +693,12 @@ fn injected_f(comptime injected_n: usize) {}"
         "let injected_n: i32 = 1;\nwhile injected_n > 0 decreases injected_n {\n}"
     ),
     s!(
+        "ty::known-variant",
+        Mir,
+        Statements,
+        "let injected_n: u32 = 1;\nwhile injected_n > 0 decreases 5 as u32 {\n}"
+    ),
+    s!(
         "ty::assign-immutable",
         Mir,
         Statements,
