@@ -12,6 +12,7 @@ and ends with a program running on QEMU, verified by an automated test.
 | **M4** ✅ | Interrupt handlers, vector tables, inline `asm`, compiler and hardware fences (ADR 0023), in the steps below. |
 | **M5** (M5.1 to M5.11 ✅) | Moves/ownership, then references and borrow checking (ADR 0009); methods (`impl`, `self`, `&self`, `&mut self`, `x.f()`); references returned when tied to the one reference parameter (ADR 0118); `unsafe` for what the checks do not cover (ADR 0119); no recursion in code that runs on the target (ADR 0120); the stack bound (ADR 0121 to 0123). |
 | **M6** (M6.1 to M6.5 ✅) | Types as values and `comptime` parameters: generics in the Zig model, monomorphized (ADR 0027, 0124), in the steps below. |
+| **M7** | Loops that end: `for` over integer ranges and loop labels, then loop variants checked at run time, then a proof that removes the checks it can, in the steps below. |
 
 ## M2 steps
 
@@ -236,15 +237,49 @@ the user on 2026-11-17):
 - An `unsafe` block of a generic function is unused only when no instance uses
   it; a function's `unsafe` never depends on a `comptime` parameter (ADR 0127).
 
+## M7 steps
+
+M7 takes the first three items of tier 1 of the suggested order below (defined
+with the user on 2026-12-09). Each step ends with its ADRs, the reference
+updated, and a program on QEMU, on both targets. Pre- and postconditions and a
+bound on execution time, the rest of that tier, stay deferred: the first is a
+design not yet agreed, the second needs tier 3 for its full form.
+
+| Step | Delivers | Program on QEMU |
+|------|----------|-----------------|
+| **M7.1** `for` and loop labels | `for i in a..b` over integer ranges, without general iterators: the bounds evaluated once, `i` not assignable in the body, so the loop always ends; labels on `loop`, `while` and `for`, with `break` and `continue` naming one | counting loops written with `for`, a nested search left with a labelled `break`, each result compared with the same computation under `comptime` |
+| **M7.2** Loop variants | `decreases e` on a `while`, as SPARK Ada and Dafny have it: `e`, an unsigned integer, must decrease at every iteration, checked at run time like division (ADR 0007); a loop with a variant ends or calls the panic function, and never hangs silently | loops with variants that end, compared with `comptime`, and one whose variant does not decrease, which calls the panic function, checked by its output and exit code |
+| **M7.3** Variants proved | an analysis over MIR (ADR 0093) that proves a variant decreases where it can, as `i = i + 1` with `n` fixed under `decreases n - i`, and removes those checks; the others stay | the programs of M7.2 unchanged, the same output, with a test that the proved checks are gone from the code and the others are still there, at both levels |
+
+Agreed so far (the entries the steps came from):
+
+- No general iterators: `for` takes an integer range only.
+- A variant is an unsigned integer and its check behaves like the check of a
+  division: a failure calls the panic function.
+- A check the compiler proves is removed; the program means the same with or
+  without it.
+- A `loop` is infinite on purpose and needs no variant.
+
+Questions for the ADRs of each step, not decided:
+
+- M7.1: the type of `i` and of the bounds, with no inference (ADR 0008); a
+  half-open range only, or an inclusive one too; whether `for` at compile time
+  counts against the evaluator's limits as `while` does; the syntax of a
+  label, and whether a labelled block (not a loop) can be left with `break`.
+- M7.2: where the check runs (at the end of each iteration, or before each
+  test of the condition) and what `continue` does to it; whether `loop` with a
+  `break` may carry a variant; whether a variant may be required, for example
+  in a handler or under a requirement of the effect system later; the message
+  of the panic.
+- M7.3: what the proof knows (constants, assignments in the body, the
+  condition), whether it runs at `-O0` too so that both levels keep the same
+  checks, and whether the compiler reports which checks stayed, as the stack
+  bound reports its parts.
+
 ## Deferred ideas
 
 Agreed as useful, not yet scheduled:
 
-- `for i in 0..n` over integer ranges, without general iterators. With
-  `n` evaluated once and `i` not assignable in the body, such a loop
-  always ends, so most counting `while` loops need no termination
-  argument.
-- Loop labels (`'outer: loop`) to break out of nested loops.
 - Warnings (unreachable code, unused variables, private types in public
   signatures, ADR 0050); today there are only errors.
   Among them, loops that certainly never end once entered: a `while`
@@ -253,12 +288,6 @@ Agreed as useful, not yet scheduled:
   and a `while` from which no path leaves, as one whose body always
   enters a `loop` without `break`. A `loop` is infinite on purpose and a
   volatile read may change from outside, so neither is warned about.
-- Loop variants, as SPARK Ada and Dafny have them: `while i < n
-  decreases n - i { ... }`, where the variant, an unsigned integer, must
-  decrease at every iteration. Checked at run time like division
-  (ADR 0007): the loop ends, or calls the panic function, and never hangs
-  silently; checks the compiler can prove, as `i = i + 1` with `n` fixed,
-  are removed.
 - Handlers with a frame: a handler that receives the interrupted state
   (the stacked `pc` on thumbv7m, `mepc` and the saved registers on
   riscv32), so that a fault handler can report where it happened, or repair
@@ -343,7 +372,7 @@ Agreed as useful, not yet scheduled:
   and ceilings above, would be a response-time analysis of the handlers, as
   RTIC's. The language already has the structure such a bound needs: no
   recursion on the target (ADR 0120), so the call graph is finite
-  (ADR 0093), and, once the loop variants above exist, a bound on every
+  (ADR 0093), and, once the loop variants of M7 exist, a bound on every
   loop. Without a variant a loop has no bound and the analysis must say so
   and not guess. Not scheduled; needs a `Proposed` ADR reviewed before any
   implementation. Questions for it:
@@ -377,7 +406,7 @@ Agreed as useful, not yet scheduled:
 - Invariants between fields and registers, and pre- and postconditions as
   SPARK Ada has them: `requires` and `ensures` on a function, checked the
   way division is (ADR 0007), at run time through the panic function, and
-  removed where the compiler proves them, as for the loop variants above.
+  removed where the compiler proves them, as for the loop variants of M7.
   An example is "if `mode` is `Pwm` then `duty <= period`" over the fields
   of a register or of two. Range types (Ada-inspired types, above) bound
   one value; this relates several. Reserved bits are already settled (zero
@@ -557,15 +586,15 @@ before them even when it is lighter.
 **Tier 0: finish M6.** M6.4b (heavy: `if comptime`, `compile_error`, queries
 on types), then M6.5 (medium: requirements, which use those queries).
 
-**Tier 1: the loop family, one chain.**
+**Tier 1: the loop family, one chain.** Items 1 to 3 became M7 on
+2026-12-09 (see "M7 steps"); 4 and 5 stay here.
 
 1. Loop variants (heavy): a run-time check like division (ADR 0007) and a
    proof that removes the checks it can. Everything below that wants a bound
-   waits for it.
+   waits for it. M7.2 and M7.3.
 2. `for i in 0..n` (light): not blocked by the variants, and it makes most
-   counting loops need none; do it first if a light step is wanted before
-   the heavy one.
-3. Loop labels (light): independent of the rest.
+   counting loops need none. M7.1.
+3. Loop labels (light): independent of the rest. M7.1.
 4. Pre- and postconditions, `requires` and `ensures` (heavy): reuse the
    proof that removes checks (item 1); the first question for its ADR is
    whether a `comptime` library can do it.
@@ -2328,5 +2357,6 @@ Documentation owed:
   plan, `.claude/plans/M6.5.md`, keeps the decisions of each step.
 - **M6 done.** Types are values and `comptime` parameters make generics, in the
   Zig model, monomorphized (ADR 0027, 0124): the steps are under "M6 steps".
-  No later milestone is defined yet: what is agreed as useful and not
-  scheduled is under "Deferred ideas", with a suggested order.
+  What is agreed as useful and not scheduled is under "Deferred ideas", with
+  a suggested order; M7 (defined 2026-12-09) takes the first three items of
+  its tier 1, under "M7 steps".
