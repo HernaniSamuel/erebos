@@ -537,6 +537,32 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   no sentence found in `docs/reference.md` states it. (M6.5)
 - `editors/vscode/examples/sample.ers` does not parse: `enum Command` has no `:
   u8` (`parser::enum-without-type`). It predates M6.5. (M6.5)
+- A compiler panic on user code that predates M7.1 (it reproduces at 2eccc6c):
+  the `debug_assert` of `FieldDefs::deref` (`src/hir/mod.rs:1106`, "the fields
+  of a made struct are read before its members are computed") fires in type
+  checking and MIR building when two functions make structs that point to each
+  other and the program also has a `#[linear]` struct; a release build reads
+  an empty field list and skips the check. The linear check
+  (`linear::report_computed_arrays`) walks the fields of the other made struct
+  while this one is still being computed. The smallest program is in "Left
+  open" of `.claude/plans/M7.1.md`; the injection that found it is
+  `ty::linear-static` into `tests/e2e/nested_evaluations.ers`, with
+  `EREBOS_REJECTED_PROGRAMS=1000`. It breaks "user errors never panic"; a fix
+  needs a step or a decision of its own. (M7.1)
+- `break 'a value` where `'a` is a `while` or a `for` puts the primary label of
+  `resolve::break-value-in-while` and `-in-for` on the value and a second one
+  on the named loop; ADR 0153 says the diagnostic "points at that loop", which
+  may also mean the loop as the primary span (a small change in
+  `break_value_check`, `src/hir/lower/expr.rs`, and one snapshot,
+  `resolve_label_errors`). The user decides. The help of
+  `resolve::break-value-in-for` also ends with "(ADR 0152)", which the
+  `while` one does not. (M7.1)
+- The `for` variable is immutable, but `ty::assign-immutable`,
+  `ty::mut-borrow-of-immutable` and `ty::address-of-immutable` still say
+  "declare it `let mut i`" for it, advice that cannot be followed.
+  (M7.1)
+- `break 'a: loop {}` (`'a:` read as a label definition after `break`) reports
+  only "expected an expression, found `:`", with no help on labels. (M7.1)
 
 ## Tests
 
@@ -941,7 +967,27 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   change: in `generated_programs_agree`, seed 6 on riscv32 "did not exit within
   10s" (it passes alone in under 1 s); in `e2e`, `ld.lld` could not open the
   object files of several programs. Load, and two runs sharing `target/`, are
-  the likely causes; neither was proved. (M6.5)
+  the likely causes; neither was proved. (M6.5) Seen again in M7.1, again with
+  no change and with no other run going: `generated_programs_agree` could
+  not write `board.ers` (a missing work directory under
+  `CARGO_TARGET_TMPDIR/generated`), and `e2e` could not find `spin.ld` and
+  `spin.o` for thumbv7m, in the review of step 4 and of step 5; both passed
+  on a fresh run. The programs of one target share `e2e/<target>` as a
+  work directory; whether a test or a scan of the machine removes files
+  there was not looked at. (M7.1)
+- `tests/rejected.rs`, `statement_boundaries`: a line with two labels, such as
+  `'b: loop { break 'a; }`, can be read as a character literal. No base
+  program and no generated program writes one, so nothing fails now; the first
+  base with two labels on a line needs the scanner fixed. (M7.1)
+- A `for` inside the argument of a `comptime` parameter is covered by type
+  checking (`typeck_for`) only; no snapshot of MIR or of the evaluator shows
+  it, and `tests/e2e/for_loops.ers` has none. It builds and evaluates when run
+  by hand. (M7.1)
+- The 15 `--emit=ast` snapshots re-recorded for the shape of `Loop`, `Break`
+  and `Continue` (`critical_parse`, `parse_fns` and others) gained an
+  `assertion_line: 24` line in their header, which 961 of the 1050 `ui`
+  snapshots do not have. Noise from another insta version or call, harmless.
+  (M7.1)
 
 ## Docs
 
@@ -1250,3 +1296,8 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   requirement gives one report for each function. A block requirement without
   parentheses, followed by the body, gives a second one at the second `{`.
   (M6.5)
+- `docs/reference.md`, "`for`", "At compile time": says a `for` in the argument
+  of a `comptime` parameter behaves as a `while` does, where ADR 0152 says
+  only "a `comptime` operand" and the prose of the labels leaves the argument
+  case out because no test pins it. One of the two should follow the other.
+  (M7.1)
