@@ -66,7 +66,7 @@ Hir {
                     vis: Private,
                     ty: Computed(
                         FnId(
-                            71,
+                            72,
                         ),
                     ),
                 },
@@ -76,7 +76,7 @@ Hir {
                     vis: Private,
                     ty: Computed(
                         FnId(
-                            73,
+                            74,
                         ),
                     ),
                 },
@@ -114,12 +114,12 @@ Hir {
                         ty: Array(
                             Computed(
                                 FnId(
-                                    74,
+                                    75,
                                 ),
                             ),
                             Comptime(
                                 FnId(
-                                    75,
+                                    76,
                                 ),
                             ),
                         ),
@@ -309,7 +309,7 @@ Hir {
             is_comptime_fn: false,
             ret: Computed(
                 FnId(
-                    77,
+                    78,
                 ),
             ),
             ret_span: Some(
@@ -321,7 +321,7 @@ Hir {
                     name: "a",
                     ty: Computed(
                         FnId(
-                            79,
+                            80,
                         ),
                     ),
                     mutable: false,
@@ -331,7 +331,7 @@ Hir {
                     name: "b",
                     ty: Computed(
                         FnId(
-                            81,
+                            82,
                         ),
                     ),
                     mutable: false,
@@ -341,7 +341,7 @@ Hir {
                     name: "c",
                     ty: Computed(
                         FnId(
-                            84,
+                            85,
                         ),
                     ),
                     mutable: false,
@@ -351,7 +351,7 @@ Hir {
                     name: "d",
                     ty: Computed(
                         FnId(
-                            87,
+                            88,
                         ),
                     ),
                     mutable: false,
@@ -361,7 +361,7 @@ Hir {
                     name: "e",
                     ty: Computed(
                         FnId(
-                            89,
+                            90,
                         ),
                     ),
                     mutable: false,
@@ -372,7 +372,7 @@ Hir {
                     ty: Array(
                         Computed(
                             FnId(
-                                91,
+                                92,
                             ),
                         ),
                         Known(
@@ -483,7 +483,7 @@ Hir {
             is_comptime_fn: false,
             ret: Computed(
                 FnId(
-                    93,
+                    94,
                 ),
             ),
             ret_span: Some(
@@ -495,7 +495,7 @@ Hir {
                     name: "a",
                     ty: Computed(
                         FnId(
-                            95,
+                            96,
                         ),
                     ),
                     mutable: false,
@@ -505,7 +505,7 @@ Hir {
                     name: "b",
                     ty: Computed(
                         FnId(
-                            97,
+                            98,
                         ),
                     ),
                     mutable: false,
@@ -515,7 +515,7 @@ Hir {
                     name: "c",
                     ty: Computed(
                         FnId(
-                            99,
+                            100,
                         ),
                     ),
                     mutable: false,
@@ -585,7 +585,7 @@ Hir {
             is_comptime_fn: false,
             ret: Computed(
                 FnId(
-                    106,
+                    107,
                 ),
             ),
             ret_span: Some(
@@ -603,7 +603,7 @@ Hir {
                     name: "a",
                     ty: Computed(
                         FnId(
-                            101,
+                            102,
                         ),
                     ),
                     mutable: false,
@@ -613,7 +613,7 @@ Hir {
                     name: "b",
                     ty: Computed(
                         FnId(
-                            104,
+                            105,
                         ),
                     ),
                     mutable: false,
@@ -623,7 +623,7 @@ Hir {
                     name: "c",
                     ty: Computed(
                         FnId(
-                            108,
+                            109,
                         ),
                     ),
                     mutable: false,
@@ -697,7 +697,7 @@ Hir {
             is_comptime_fn: false,
             ret: Computed(
                 FnId(
-                    109,
+                    110,
                 ),
             ),
             ret_span: Some(
@@ -709,7 +709,7 @@ Hir {
                     name: "a",
                     ty: Computed(
                         FnId(
-                            110,
+                            111,
                         ),
                     ),
                     mutable: false,
@@ -719,7 +719,7 @@ Hir {
                     name: "b",
                     ty: Computed(
                         FnId(
-                            112,
+                            113,
                         ),
                     ),
                     mutable: false,
@@ -782,7 +782,7 @@ Hir {
                             args: [
                                 Computed(
                                     FnId(
-                                        114,
+                                        115,
                                     ),
                                 ),
                             ],
@@ -799,12 +799,12 @@ Hir {
                             args: [
                                 Computed(
                                     FnId(
-                                        116,
+                                        117,
                                     ),
                                 ),
                                 Computed(
                                     FnId(
-                                        118,
+                                        119,
                                     ),
                                 ),
                             ],
@@ -860,7 +860,7 @@ Hir {
                     name: "a",
                     ty: Computed(
                         FnId(
-                            120,
+                            121,
                         ),
                     ),
                     mutable: false,
@@ -870,7 +870,7 @@ Hir {
                     name: "b",
                     ty: Computed(
                         FnId(
-                            122,
+                            123,
                         ),
                     ),
                     mutable: false,
@@ -880,7 +880,7 @@ Hir {
                     name: "c",
                     ty: Computed(
                         FnId(
-                            124,
+                            125,
                         ),
                     ),
                     mutable: false,
@@ -1029,7 +1029,7 @@ Hir {
             is_comptime_fn: false,
             ret: Computed(
                 FnId(
-                    127,
+                    128,
                 ),
             ),
             ret_span: Some(
@@ -1055,7 +1055,7 @@ Hir {
                     name: "fill",
                     ty: Computed(
                         FnId(
-                            126,
+                            127,
                         ),
                     ),
                     mutable: false,
@@ -1095,7 +1095,7 @@ Hir {
                                                 },
                                                 Comptime(
                                                     FnId(
-                                                        128,
+                                                        129,
                                                     ),
                                                 ),
                                             ),
@@ -1119,7 +1119,7 @@ Hir {
                 FnOwner {
                     ty: Computed(
                         FnId(
-                            125,
+                            126,
                         ),
                     ),
                     receiver: None,
@@ -1203,7 +1203,7 @@ Hir {
                 FnOwner {
                     ty: Computed(
                         FnId(
-                            129,
+                            130,
                         ),
                     ),
                     receiver: None,
@@ -1328,7 +1328,7 @@ Hir {
                 FnOwner {
                     ty: Computed(
                         FnId(
-                            130,
+                            131,
                         ),
                     ),
                     receiver: None,
@@ -1367,7 +1367,7 @@ Hir {
             is_comptime_fn: false,
             ret: Computed(
                 FnId(
-                    132,
+                    133,
                 ),
             ),
             ret_span: Some(
@@ -1397,7 +1397,7 @@ Hir {
                             volatile: false,
                             referent: Computed(
                                 FnId(
-                                    131,
+                                    132,
                                 ),
                             ),
                         },
@@ -1409,7 +1409,7 @@ Hir {
                     name: "a",
                     ty: Computed(
                         FnId(
-                            133,
+                            134,
                         ),
                     ),
                     mutable: false,
@@ -1489,7 +1489,7 @@ Hir {
                 FnOwner {
                     ty: Computed(
                         FnId(
-                            131,
+                            132,
                         ),
                     ),
                     receiver: Some(
@@ -1658,7 +1658,7 @@ Hir {
             is_comptime_fn: false,
             ret: Computed(
                 FnId(
-                    135,
+                    136,
                 ),
             ),
             ret_span: Some(
@@ -1797,7 +1797,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        70,
+                                        71,
                                     ),
                                 ),
                                 ty_span: 2073..2084,
@@ -1901,7 +1901,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        72,
+                                        73,
                                     ),
                                 ),
                                 ty_span: 2104..2109,
@@ -2129,7 +2129,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        76,
+                                        77,
                                     ),
                                 ),
                                 ty_span: 1440..1451,
@@ -2255,7 +2255,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        78,
+                                        79,
                                     ),
                                 ),
                                 ty_span: 1283..1294,
@@ -2383,7 +2383,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        80,
+                                        81,
                                     ),
                                 ),
                                 ty_span: 1314..1329,
@@ -2509,7 +2509,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        82,
+                                        83,
                                     ),
                                 ),
                                 ty_span: 1349..1360,
@@ -2565,7 +2565,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        83,
+                                        84,
                                     ),
                                 ),
                                 ty_span: 1349..1371,
@@ -2713,7 +2713,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        85,
+                                        86,
                                     ),
                                 ),
                                 ty_span: 1391..1411,
@@ -2769,7 +2769,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        86,
+                                        87,
                                     ),
                                 ),
                                 ty_span: 1391..1422,
@@ -2895,7 +2895,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        88,
+                                        89,
                                     ),
                                 ),
                                 ty_span: 1476..1487,
@@ -3021,7 +3021,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        90,
+                                        91,
                                     ),
                                 ),
                                 ty_span: 1516..1527,
@@ -3125,7 +3125,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        92,
+                                        93,
                                     ),
                                 ),
                                 ty_span: 1636..1641,
@@ -3229,7 +3229,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        94,
+                                        95,
                                     ),
                                 ),
                                 ty_span: 1587..1592,
@@ -3333,7 +3333,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        96,
+                                        97,
                                     ),
                                 ),
                                 ty_span: 1608..1620,
@@ -3437,7 +3437,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        98,
+                                        99,
                                     ),
                                 ),
                                 ty_span: 1666..1671,
@@ -3543,7 +3543,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        100,
+                                        101,
                                     ),
                                 ),
                                 ty_span: 1741..1742,
@@ -3653,7 +3653,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        102,
+                                        103,
                                     ),
                                 ),
                                 ty_span: 1758..1759,
@@ -3713,7 +3713,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        103,
+                                        104,
                                     ),
                                 ),
                                 ty_span: 1758..1770,
@@ -3823,7 +3823,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        105,
+                                        106,
                                     ),
                                 ),
                                 ty_span: 1786..1787,
@@ -3933,7 +3933,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        107,
+                                        108,
                                     ),
                                 ),
                                 ty_span: 1812..1813,
@@ -4140,7 +4140,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        111,
+                                        112,
                                     ),
                                 ),
                                 ty_span: 1886..1898,
@@ -4244,7 +4244,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        113,
+                                        114,
                                     ),
                                 ),
                                 ty_span: 1967..1972,
@@ -4370,7 +4370,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        115,
+                                        116,
                                     ),
                                 ),
                                 ty_span: 2000..2011,
@@ -4474,7 +4474,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        117,
+                                        118,
                                     ),
                                 ),
                                 ty_span: 2024..2029,
@@ -4604,7 +4604,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        119,
+                                        120,
                                     ),
                                 ),
                                 ty_span: 2252..2263,
@@ -4714,7 +4714,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        121,
+                                        122,
                                     ),
                                 ),
                                 ty_span: 2279..2280,
@@ -4826,7 +4826,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        123,
+                                        124,
                                     ),
                                 ),
                                 ty_span: 2296..2301,
@@ -5424,7 +5424,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        134,
+                                        135,
                                     ),
                                 ),
                                 ty_span: 2141..2152,
@@ -5493,7 +5493,7 @@ Hir {
             vis: Private,
             ty: Computed(
                 FnId(
-                    135,
+                    136,
                 ),
             ),
             init: FnId(
@@ -5513,7 +5513,7 @@ Hir {
             span: 2073..2095,
             ty: Computed(
                 FnId(
-                    71,
+                    72,
                 ),
             ),
             position: Memory(
@@ -5529,7 +5529,7 @@ Hir {
             span: 2104..2120,
             ty: Computed(
                 FnId(
-                    73,
+                    74,
                 ),
             ),
             position: Memory(
@@ -5545,7 +5545,7 @@ Hir {
             span: 643..644,
             ty: Computed(
                 FnId(
-                    74,
+                    75,
                 ),
             ),
             position: Memory(
@@ -5561,7 +5561,7 @@ Hir {
             span: 1440..1462,
             ty: Computed(
                 FnId(
-                    77,
+                    78,
                 ),
             ),
             position: Return,
@@ -5571,7 +5571,7 @@ Hir {
             span: 1283..1305,
             ty: Computed(
                 FnId(
-                    79,
+                    80,
                 ),
             ),
             position: Parameter,
@@ -5581,7 +5581,7 @@ Hir {
             span: 1314..1340,
             ty: Computed(
                 FnId(
-                    81,
+                    82,
                 ),
             ),
             position: Parameter,
@@ -5591,7 +5591,7 @@ Hir {
             span: 1349..1382,
             ty: Computed(
                 FnId(
-                    84,
+                    85,
                 ),
             ),
             position: Parameter,
@@ -5601,7 +5601,7 @@ Hir {
             span: 1391..1433,
             ty: Computed(
                 FnId(
-                    87,
+                    88,
                 ),
             ),
             position: Parameter,
@@ -5611,7 +5611,7 @@ Hir {
             span: 1476..1498,
             ty: Computed(
                 FnId(
-                    89,
+                    90,
                 ),
             ),
             position: Variable,
@@ -5621,7 +5621,7 @@ Hir {
             span: 1516..1538,
             ty: Computed(
                 FnId(
-                    91,
+                    92,
                 ),
             ),
             position: Memory(
@@ -5637,7 +5637,7 @@ Hir {
             span: 1636..1652,
             ty: Computed(
                 FnId(
-                    93,
+                    94,
                 ),
             ),
             position: Return,
@@ -5647,7 +5647,7 @@ Hir {
             span: 1587..1603,
             ty: Computed(
                 FnId(
-                    95,
+                    96,
                 ),
             ),
             position: Parameter,
@@ -5657,7 +5657,7 @@ Hir {
             span: 1608..1631,
             ty: Computed(
                 FnId(
-                    97,
+                    98,
                 ),
             ),
             position: Parameter,
@@ -5667,7 +5667,7 @@ Hir {
             span: 1666..1682,
             ty: Computed(
                 FnId(
-                    99,
+                    100,
                 ),
             ),
             position: Variable,
@@ -5677,7 +5677,7 @@ Hir {
             span: 1741..1753,
             ty: Computed(
                 FnId(
-                    101,
+                    102,
                 ),
             ),
             position: Parameter,
@@ -5687,7 +5687,7 @@ Hir {
             span: 1758..1781,
             ty: Computed(
                 FnId(
-                    104,
+                    105,
                 ),
             ),
             position: Parameter,
@@ -5697,7 +5697,7 @@ Hir {
             span: 1786..1798,
             ty: Computed(
                 FnId(
-                    106,
+                    107,
                 ),
             ),
             position: Return,
@@ -5707,7 +5707,7 @@ Hir {
             span: 1812..1824,
             ty: Computed(
                 FnId(
-                    108,
+                    109,
                 ),
             ),
             position: Variable,
@@ -5717,7 +5717,7 @@ Hir {
             span: 1910..1922,
             ty: Computed(
                 FnId(
-                    109,
+                    110,
                 ),
             ),
             position: Return,
@@ -5727,7 +5727,7 @@ Hir {
             span: 1869..1881,
             ty: Computed(
                 FnId(
-                    110,
+                    111,
                 ),
             ),
             position: Parameter,
@@ -5737,7 +5737,7 @@ Hir {
             span: 1886..1905,
             ty: Computed(
                 FnId(
-                    112,
+                    113,
                 ),
             ),
             position: Parameter,
@@ -5747,7 +5747,7 @@ Hir {
             span: 1967..1983,
             ty: Computed(
                 FnId(
-                    114,
+                    115,
                 ),
             ),
             position: Memory(
@@ -5763,7 +5763,7 @@ Hir {
             span: 2000..2022,
             ty: Computed(
                 FnId(
-                    116,
+                    117,
                 ),
             ),
             position: Memory(
@@ -5779,7 +5779,7 @@ Hir {
             span: 2024..2040,
             ty: Computed(
                 FnId(
-                    118,
+                    119,
                 ),
             ),
             position: Memory(
@@ -5795,7 +5795,7 @@ Hir {
             span: 2252..2274,
             ty: Computed(
                 FnId(
-                    120,
+                    121,
                 ),
             ),
             position: Parameter,
@@ -5805,7 +5805,7 @@ Hir {
             span: 2279..2291,
             ty: Computed(
                 FnId(
-                    122,
+                    123,
                 ),
             ),
             position: Parameter,
@@ -5815,7 +5815,7 @@ Hir {
             span: 2296..2312,
             ty: Computed(
                 FnId(
-                    124,
+                    125,
                 ),
             ),
             position: Parameter,
@@ -5825,7 +5825,7 @@ Hir {
             span: 676..677,
             ty: Computed(
                 FnId(
-                    126,
+                    127,
                 ),
             ),
             position: Parameter,
@@ -5835,7 +5835,7 @@ Hir {
             span: 682..686,
             ty: Computed(
                 FnId(
-                    127,
+                    128,
                 ),
             ),
             position: Return,
@@ -5845,7 +5845,7 @@ Hir {
             span: 1004..1019,
             ty: Computed(
                 FnId(
-                    132,
+                    133,
                 ),
             ),
             position: Return,
@@ -5855,7 +5855,7 @@ Hir {
             span: 1041..1056,
             ty: Computed(
                 FnId(
-                    133,
+                    134,
                 ),
             ),
             position: Variable,
@@ -5865,7 +5865,7 @@ Hir {
             span: 2141..2163,
             ty: Computed(
                 FnId(
-                    135,
+                    136,
                 ),
             ),
             position: Memory(
@@ -5890,7 +5890,7 @@ Hir {
                     args: [
                         Computed(
                             FnId(
-                                114,
+                                115,
                             ),
                         ),
                     ],
@@ -5905,12 +5905,12 @@ Hir {
                     args: [
                         Computed(
                             FnId(
-                                116,
+                                117,
                             ),
                         ),
                         Computed(
                             FnId(
-                                118,
+                                119,
                             ),
                         ),
                     ],

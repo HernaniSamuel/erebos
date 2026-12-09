@@ -52,6 +52,7 @@ pub enum PanicReason: u8 {
     NoVariant = 3,
     FieldOutOfRange = 4,
     UnhandledVector = 5,
+    LoopVariant = 6,
 }
 
 // The layout ADR 0053 gives, which `tests/layout` checks against C.

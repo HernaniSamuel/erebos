@@ -74,12 +74,12 @@ Hir {
                         ty: Array(
                             Computed(
                                 FnId(
-                                    71,
+                                    72,
                                 ),
                             ),
                             Comptime(
                                 FnId(
-                                    72,
+                                    73,
                                 ),
                             ),
                         ),
@@ -172,13 +172,13 @@ Hir {
             requirements: [
                 Requirement {
                     body: FnId(
-                        63,
+                        64,
                     ),
                     text: "N < M",
                 },
                 Requirement {
                     body: FnId(
-                        64,
+                        65,
                     ),
                     text: "M <= LIMIT",
                 },
@@ -248,7 +248,7 @@ Hir {
             requirements: [
                 Requirement {
                     body: FnId(
-                        65,
+                        66,
                     ),
                     text: "N < LIMIT",
                 },
@@ -304,7 +304,7 @@ Hir {
             requirements: [
                 Requirement {
                     body: FnId(
-                        66,
+                        67,
                     ),
                     text: "bounded(N) > 0",
                 },
@@ -392,7 +392,7 @@ Hir {
             requirements: [
                 Requirement {
                     body: FnId(
-                        68,
+                        69,
                     ),
                     text: "size_of(Self) == size_of(T)",
                 },
@@ -471,13 +471,13 @@ Hir {
             requirements: [
                 Requirement {
                     body: FnId(
-                        69,
+                        70,
                     ),
                     text: "is_copy(T)",
                 },
                 Requirement {
                     body: FnId(
-                        70,
+                        71,
                     ),
                     text: "N > 0",
                 },
@@ -629,7 +629,7 @@ Hir {
                             volatile: false,
                             referent: Computed(
                                 FnId(
-                                    73,
+                                    74,
                                 ),
                             ),
                         },
@@ -654,7 +654,7 @@ Hir {
                 FnOwner {
                     ty: Computed(
                         FnId(
-                            73,
+                            74,
                         ),
                     ),
                     receiver: Some(
@@ -678,13 +678,13 @@ Hir {
             requirements: [
                 Requirement {
                     body: FnId(
-                        74,
+                        75,
                     ),
                     text: "is_integer(T)",
                 },
                 Requirement {
                     body: FnId(
-                        76,
+                        77,
                     ),
                     text: "size_of(Self) > N",
                 },
@@ -732,7 +732,7 @@ Hir {
                             volatile: false,
                             referent: Computed(
                                 FnId(
-                                    77,
+                                    78,
                                 ),
                             ),
                         },
@@ -765,7 +765,7 @@ Hir {
                 FnOwner {
                     ty: Computed(
                         FnId(
-                            77,
+                            78,
                         ),
                     ),
                     receiver: Some(
@@ -792,7 +792,7 @@ Hir {
             requirements: [
                 Requirement {
                     body: FnId(
-                        78,
+                        79,
                     ),
                     text: "I < N",
                 },
@@ -1256,7 +1256,7 @@ Hir {
                                     kind: SizeOf(
                                         Computed(
                                             FnId(
-                                                67,
+                                                68,
                                             ),
                                         ),
                                     ),
@@ -1723,7 +1723,7 @@ Hir {
                                     kind: SizeOf(
                                         Computed(
                                             FnId(
-                                                75,
+                                                76,
                                             ),
                                         ),
                                     ),
@@ -1918,7 +1918,7 @@ Hir {
             span: 858..859,
             ty: Computed(
                 FnId(
-                    67,
+                    68,
                 ),
             ),
             position: Memory(
@@ -1938,7 +1938,7 @@ Hir {
             span: 979..980,
             ty: Computed(
                 FnId(
-                    71,
+                    72,
                 ),
             ),
             position: Memory(
@@ -1954,7 +1954,7 @@ Hir {
             span: 1038..1042,
             ty: Computed(
                 FnId(
-                    75,
+                    76,
                 ),
             ),
             position: Memory(

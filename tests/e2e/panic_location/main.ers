@@ -42,6 +42,7 @@ panic fn on_panic(info: &PanicInfo) -> ! {
         PanicReason::NoVariant => &b"enum value is no variant",
         PanicReason::FieldOutOfRange => &b"value does not fit its field",
         PanicReason::UnhandledVector => &b"vector not handled",
+        PanicReason::LoopVariant => &b"loop variant did not decrease",
     };
     print(reason);
     print(&b" at ");

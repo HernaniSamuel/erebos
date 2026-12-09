@@ -490,7 +490,7 @@ Hir {
                     offset: (
                         Comptime(
                             FnId(
-                                57,
+                                58,
                             ),
                         ),
                         610..613,
@@ -546,7 +546,7 @@ Hir {
             address: (
                 Comptime(
                     FnId(
-                        58,
+                        59,
                     ),
                 ),
                 813..823,

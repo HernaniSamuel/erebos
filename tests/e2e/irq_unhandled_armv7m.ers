@@ -39,6 +39,7 @@ fn reason(reason: core::PanicReason) -> &[u8] {
         .NoVariant => &b"enum value is no variant",
         .FieldOutOfRange => &b"value does not fit its field",
         .UnhandledVector => &b"vector not handled",
+        .LoopVariant => &b"loop variant did not decrease",
     }
 }
 

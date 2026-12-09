@@ -246,7 +246,7 @@ Hir {
             is_comptime_fn: false,
             ret: Computed(
                 FnId(
-                    63,
+                    64,
                 ),
             ),
             ret_span: Some(
@@ -272,7 +272,7 @@ Hir {
                     name: "a",
                     ty: Computed(
                         FnId(
-                            65,
+                            66,
                         ),
                     ),
                     mutable: false,
@@ -282,7 +282,7 @@ Hir {
                     name: "b",
                     ty: Computed(
                         FnId(
-                            67,
+                            68,
                         ),
                     ),
                     mutable: false,
@@ -303,7 +303,7 @@ Hir {
                                 kind: TypePath {
                                     ty: Computed(
                                         FnId(
-                                            64,
+                                            65,
                                         ),
                                     ),
                                     ty_span: 924..925,
@@ -337,7 +337,7 @@ Hir {
                                 kind: TypeLit {
                                     ty: Computed(
                                         FnId(
-                                            66,
+                                            67,
                                         ),
                                     ),
                                     ty_span: 950..951,
@@ -370,7 +370,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        68,
+                                        69,
                                     ),
                                 ),
                                 ty_span: 966..967,
@@ -550,7 +550,7 @@ Hir {
                                 kind: TypePath {
                                     ty: Computed(
                                         FnId(
-                                            69,
+                                            70,
                                         ),
                                     ),
                                     ty_span: 1045..1050,
@@ -584,7 +584,7 @@ Hir {
                                 kind: TypePath {
                                     ty: Computed(
                                         FnId(
-                                            70,
+                                            71,
                                         ),
                                     ),
                                     ty_span: 1086..1094,
@@ -618,7 +618,7 @@ Hir {
                                 kind: TypePath {
                                     ty: Computed(
                                         FnId(
-                                            71,
+                                            72,
                                         ),
                                     ),
                                     ty_span: 1130..1137,
@@ -652,7 +652,7 @@ Hir {
                                 kind: TypeLit {
                                     ty: Computed(
                                         FnId(
-                                            72,
+                                            73,
                                         ),
                                     ),
                                     ty_span: 1173..1178,
@@ -687,7 +687,7 @@ Hir {
                                 kind: TypePath {
                                     ty: Computed(
                                         FnId(
-                                            73,
+                                            74,
                                         ),
                                     ),
                                     ty_span: 1214..1222,
@@ -709,7 +709,7 @@ Hir {
                                 kind: TypePath {
                                     ty: Computed(
                                         FnId(
-                                            74,
+                                            75,
                                         ),
                                     ),
                                     ty_span: 1255..1263,
@@ -741,7 +741,7 @@ Hir {
                             kind: TypePath {
                                 ty: Computed(
                                     FnId(
-                                        75,
+                                        76,
                                     ),
                                 ),
                                 ty_span: 1278..1283,
@@ -1861,7 +1861,7 @@ Hir {
             span: 905..906,
             ty: Computed(
                 FnId(
-                    63,
+                    64,
                 ),
             ),
             position: Return,
@@ -1871,7 +1871,7 @@ Hir {
             span: 920..921,
             ty: Computed(
                 FnId(
-                    65,
+                    66,
                 ),
             ),
             position: Variable,
@@ -1881,7 +1881,7 @@ Hir {
             span: 946..947,
             ty: Computed(
                 FnId(
-                    67,
+                    68,
                 ),
             ),
             position: Variable,

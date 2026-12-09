@@ -142,6 +142,7 @@ enum core__PanicReason : uint8_t {
     core__PanicReason_NoVariant = 3,
     core__PanicReason_FieldOutOfRange = 4,
     core__PanicReason_UnhandledVector = 5,
+    core__PanicReason_LoopVariant = 6,
 };
 struct core__PanicInfo {
     struct { const uint8_t *ptr; size_t len; } file;
