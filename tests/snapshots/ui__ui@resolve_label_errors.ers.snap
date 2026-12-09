@@ -1,0 +1,130 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/resolve_label_errors.ers
+---
+--- errors ---
+resolve::unknown-label
+
+  × no enclosing loop has the label `'a`
+   ╭─[resolve_label_errors.ers:8:11]
+ 7 │ fn unknown_without_loops() {
+ 8 │     break 'a;
+   ·           ─┬
+   ·            ╰── unknown label
+ 9 │     continue 'a;
+   ╰────
+  help: a label names an enclosing `loop`, `while` or `for`, written `'name: loop ...` (ADR 0153)
+resolve::unknown-label
+
+  × no enclosing loop has the label `'a`
+    ╭─[resolve_label_errors.ers:9:14]
+  8 │     break 'a;
+  9 │     continue 'a;
+    ·              ─┬
+    ·               ╰── unknown label
+ 10 │ }
+    ╰────
+  help: a label names an enclosing `loop`, `while` or `for`, written `'name: loop ...` (ADR 0153)
+resolve::unknown-label
+
+  × no enclosing loop has the label `'c`
+    ╭─[resolve_label_errors.ers:15:19]
+ 14 │         'b: while true {
+ 15 │             break 'c;
+    ·                   ─┬
+    ·                    ╰── unknown label
+ 16 │             continue 'c;
+    ╰────
+  help: the enclosing labels are `'a`, `'b` (ADR 0153)
+resolve::unknown-label
+
+  × no enclosing loop has the label `'c`
+    ╭─[resolve_label_errors.ers:16:22]
+ 15 │             break 'c;
+ 16 │             continue 'c;
+    ·                      ─┬
+    ·                       ╰── unknown label
+ 17 │         }
+    ╰────
+  help: the enclosing labels are `'a`, `'b` (ADR 0153)
+resolve::unknown-label
+
+  × no enclosing loop has the label `'a`
+    ╭─[resolve_label_errors.ers:25:18]
+ 24 │     'a: loop { break; }
+ 25 │     loop { break 'a; }
+    ·                  ─┬
+    ·                   ╰── unknown label
+ 26 │ }
+    ╰────
+  help: a label names an enclosing `loop`, `while` or `for`, written `'name: loop ...` (ADR 0153)
+resolve::duplicate-label
+
+  × the label `'a` is already used by an enclosing loop
+    ╭─[resolve_label_errors.ers:30:9]
+ 28 │ fn duplicate() {
+ 29 │     'a: loop {
+    ·     ─┬
+    ·      ╰── the enclosing loop has it
+ 30 │         'a: while true { break 'a; }
+    ·         ─┬
+    ·          ╰── repeated label
+ 31 │     }
+    ╰────
+  help: give the inner loop another label; a `break 'name` must name one loop (ADR 0153)
+resolve::duplicate-label
+
+  × the label `'b` is already used by an enclosing loop
+    ╭─[resolve_label_errors.ers:34:13]
+ 31 │     }
+ 32 │     'b: for i: u32 in 0..3 {
+    ·     ─┬
+    ·      ╰── the enclosing loop has it
+ 33 │         loop {
+ 34 │             'b: loop { break 'b; }
+    ·             ─┬
+    ·              ╰── repeated label
+ 35 │         }
+    ╰────
+  help: give the inner loop another label; a `break 'name` must name one loop (ADR 0153)
+resolve::unknown-label
+
+  × no enclosing loop has the label `'a`
+    ╭─[resolve_label_errors.ers:41:39]
+ 40 │     'a: loop {
+ 41 │         let v: u32 = comptime { break 'a; 1 };
+    ·                                       ─┬
+    ·                                        ╰── unknown label
+ 42 │     }
+    ╰────
+  help: a label names an enclosing `loop`, `while` or `for`, written `'name: loop ...` (ADR 0153)
+resolve::break-value-in-while
+
+  × `break` with a value is only allowed in `loop`
+    ╭─[resolve_label_errors.ers:47:25]
+ 45 │ fn value_for_a_while() {
+ 46 │     'w: while true {
+    ·     ─┬
+    ·      ╰── the `while` loop this `break` leaves
+ 47 │         loop { break 'w 1; }
+    ·                         ┬
+    ·                         ╰── a `while` loop has no value
+ 48 │     }
+    ╰────
+  help: use `loop` with an `if` to break with a value
+resolve::break-value-in-for
+
+  × `break` with a value is only allowed in `loop`
+    ╭─[resolve_label_errors.ers:53:25]
+ 51 │ fn value_for_a_for() {
+ 52 │     'f: for i: u32 in 0..3 {
+    ·     ─┬
+    ·      ╰── the `for` loop this `break` leaves
+ 53 │         loop { break 'f 1; }
+    ·                         ┬
+    ·                         ╰── a `for` loop has no value
+ 54 │     }
+    ╰────
+  help: use `loop` with an `if` to break with a value (ADR 0152)

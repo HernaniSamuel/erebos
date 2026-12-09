@@ -7,11 +7,11 @@ use crate::syntax::ast::{
     AccessMode, Arm, AsmExpr, AsmOperand, AsmOperandKind, AsmOption, AsmOptionKind, AsmReg, Attr,
     BinOp, BitFieldDecl, BitStructDecl, Block, ClusterDecl, ComptimeDecl, ConstDecl, EntryDecl,
     EnumDecl, Expr, ExprKind, FieldDecl, FieldInit, File, FnDecl, FnKind, Ident, ImplDecl, Item,
-    Let, LogicalOp, MadeType, MadeTypeKind, MemoryDecl, ModDecl, Param, Path, Pattern, PatternKind,
-    PeripheralDecl, PeripheralTypeDecl, Placement, PlacementKind, ReadEffect, Receiver,
-    ReceiverKind, RegionDecl, RegisterDecl, Requirement, StaticDecl, Stmt, StrLit, StructDecl,
-    SymTarget, Ty, TyKind, TypeCall, TypeCallThen, UnOp, UseDecl, UseName, VariantDecl, Visibility,
-    WhereClause, WriteAction, WriteEffect,
+    Label, Let, LogicalOp, MadeType, MadeTypeKind, MemoryDecl, ModDecl, Param, Path, Pattern,
+    PatternKind, PeripheralDecl, PeripheralTypeDecl, Placement, PlacementKind, ReadEffect,
+    Receiver, ReceiverKind, RegionDecl, RegisterDecl, Requirement, StaticDecl, Stmt, StrLit,
+    StructDecl, SymTarget, Ty, TyKind, TypeCall, TypeCallThen, UnOp, UseDecl, UseName, VariantDecl,
+    Visibility, WhereClause, WriteAction, WriteEffect,
 };
 use crate::syntax::lexer;
 use crate::syntax::token::{Token, TokenKind};
@@ -61,6 +61,9 @@ const FOR_RANGE_HELP: &str = "a `for` takes a range, `a..b`; to walk a slice `s`
 
 /// The help of a `for` that leaves a bound of its range out (ADR 0152).
 const FOR_BOUND_HELP: &str = "a range in a `for` has both bounds, `a..b`, as the variable runs from `a` up to but not including `b` (ADR 0152)";
+
+/// The help of a label where none belongs (ADR 0153).
+const LABEL_HELP: &str = "a label stands before a `loop`, `while` or `for`, as in `'outer: for ...`, and `break` and `continue` name it (ADR 0153)";
 
 /// The help of the errors in the bits of a bit field (ADR 0059).
 const BITS_HELP: &str = "a bit field's bits are one bit, as `at 7`, or a range with both ends included, lowest first, as `at 0..=1` (ADR 0059)";
@@ -2357,6 +2360,7 @@ impl Parser<'_> {
         matches!(
             self.peek().kind,
             TokenKind::LBrace
+                | TokenKind::Label
                 | TokenKind::If
                 | TokenKind::While
                 | TokenKind::For
@@ -2619,6 +2623,7 @@ impl Parser<'_> {
                 | TokenKind::If
                 | TokenKind::Match
                 | TokenKind::Underscore
+                | TokenKind::Label
                 | TokenKind::While
                 | TokenKind::For
                 | TokenKind::Ident
@@ -2749,14 +2754,14 @@ impl Parser<'_> {
     /// the body, and `..` binds more loosely than every operator and `as`,
     /// as in an index (ADR 0108). Only `..` is accepted: no `..=`, no bound
     /// left out, no operand that is not a range.
-    fn for_expr(&mut self) -> PResult<Expr> {
+    fn for_expr(&mut self, label: Option<Label>) -> PResult<Expr> {
         let keyword = self.bump();
         let name = self.ident()?;
         if !self.at(TokenKind::Colon) {
             return Err(self.error_expected_help("`:`", FOR_HELP));
         }
         self.bump();
-        let ty = self.ty()?;
+        let ty = Box::new(self.ty()?);
         self.expect_word("in", FOR_HELP)?;
         if self.at(TokenKind::DotDot) || self.at(TokenKind::DotDotEq) {
             let dots = self.peek();
@@ -2797,8 +2802,12 @@ impl Parser<'_> {
         }
         let body = self.block()?;
         Ok(Expr {
-            span: keyword.span.to(body.span),
+            span: label
+                .as_ref()
+                .map_or(keyword.span, |l| l.span)
+                .to(body.span),
             kind: ExprKind::For {
+                label,
                 name,
                 ty,
                 start: Box::new(start),
@@ -2806,6 +2815,65 @@ impl Parser<'_> {
                 body,
             },
         })
+    }
+
+    /// The label that `break` or `continue` names, if one follows (ADR 0153).
+    fn opt_label(&mut self) -> Option<Label> {
+        self.at(TokenKind::Label).then(|| self.label())
+    }
+
+    /// A label token: the name without the `'`, the span with it.
+    fn label(&mut self) -> Label {
+        let token = self.bump();
+        Box::new(Ident {
+            name: self.text[token.span.range()][1..].to_owned(),
+            span: token.span,
+        })
+    }
+
+    /// `'label: loop`, `'label: while` or `'label: for`, at the label
+    /// (ADR 0153): a label stands before nothing else.
+    fn labelled_loop(&mut self) -> PResult<Expr> {
+        let label = self.label();
+        if !self.at(TokenKind::Colon) {
+            return Err(self.error_expected_help("`:`", LABEL_HELP));
+        }
+        self.bump();
+        if !matches!(
+            self.peek().kind,
+            TokenKind::Loop | TokenKind::While | TokenKind::For
+        ) {
+            let at = self.peek().span;
+            return Err(self.report_unexpected_help("`loop`, `while` or `for`", at, LABEL_HELP));
+        }
+        self.loop_expr(Some(label))
+    }
+
+    /// A `loop`, `while` or `for`, at its keyword, with the label written
+    /// before it, if any (ADR 0153).
+    fn loop_expr(&mut self, label: Option<Label>) -> PResult<Expr> {
+        let keyword = self.peek();
+        let start = label.as_ref().map_or(keyword.span, |l| l.span);
+        match keyword.kind {
+            TokenKind::For => self.for_expr(label),
+            TokenKind::While => {
+                self.bump();
+                let cond = Box::new(self.condition()?);
+                let body = self.block()?;
+                Ok(Expr {
+                    span: start.to(body.span),
+                    kind: ExprKind::While { label, cond, body },
+                })
+            }
+            _ => {
+                self.bump();
+                let body = self.block()?;
+                Ok(Expr {
+                    span: start.to(body.span),
+                    kind: ExprKind::Loop { label, body },
+                })
+            }
+        }
     }
 
     fn primary(&mut self) -> PResult<Expr> {
@@ -2841,8 +2909,15 @@ impl Parser<'_> {
                 ExprKind::Bool(token.kind == TokenKind::True)
             }
             TokenKind::Continue => {
-                self.bump();
-                ExprKind::Continue
+                let keyword = self.bump();
+                let label = self.opt_label();
+                let span = label
+                    .as_ref()
+                    .map_or(keyword.span, |l| keyword.span.to(l.span));
+                return Ok(Expr {
+                    kind: ExprKind::Continue { label },
+                    span,
+                });
             }
             // Like `return`, it covers the whole expression to its right
             // (ADR 0029).
@@ -2856,14 +2931,25 @@ impl Parser<'_> {
             }
             TokenKind::Break | TokenKind::Return => {
                 self.bump();
+                // The label of a `break` comes first: `break 'a x` is a
+                // `break` of `'a` with the value `x` (ADR 0153).
+                let label = if token.kind == TokenKind::Break {
+                    self.opt_label()
+                } else {
+                    None
+                };
                 let value = if self.at_expr_end() {
                     None
                 } else {
                     Some(Box::new(self.expr()?))
                 };
-                let span = value.as_ref().map_or(token.span, |v| token.span.to(v.span));
+                let end = value
+                    .as_ref()
+                    .map(|v| v.span)
+                    .or_else(|| label.as_ref().map(|l| l.span));
+                let span = end.map_or(token.span, |end| token.span.to(end));
                 let kind = if token.kind == TokenKind::Break {
-                    ExprKind::Break(value)
+                    ExprKind::Break { label, value }
                 } else {
                     ExprKind::Return(value)
                 };
@@ -2879,16 +2965,10 @@ impl Parser<'_> {
             TokenKind::If => return self.if_expr(),
             TokenKind::Match => return self.match_expr(),
             TokenKind::Underscore => return Err(self.underscore("an expression")),
-            TokenKind::While => {
-                self.bump();
-                let cond = Box::new(self.condition()?);
-                let body = self.block()?;
-                return Ok(Expr {
-                    span: token.span.to(body.span),
-                    kind: ExprKind::While { cond, body },
-                });
+            TokenKind::Label => return self.labelled_loop(),
+            TokenKind::While | TokenKind::For | TokenKind::Loop => {
+                return self.loop_expr(None);
             }
-            TokenKind::For => return self.for_expr(),
             TokenKind::Ident
             | TokenKind::Crate
             | TokenKind::Super
@@ -2967,14 +3047,6 @@ impl Parser<'_> {
             TokenKind::LBracket => return self.array(),
             TokenKind::SizeOf | TokenKind::AlignOf | TokenKind::OffsetOf => {
                 return self.layout_query();
-            }
-            TokenKind::Loop => {
-                self.bump();
-                let body = self.block()?;
-                return Ok(Expr {
-                    span: token.span.to(body.span),
-                    kind: ExprKind::Loop(body),
-                });
             }
             // `critical BLOCK`, a block expression like `loop` (ADR 0086).
             TokenKind::Critical => {

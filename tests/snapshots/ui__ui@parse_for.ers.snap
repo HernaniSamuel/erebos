@@ -1,5 +1,6 @@
 ---
 source: tests/ui.rs
+assertion_line: 24
 expression: output
 input_file: tests/ui/parse_for.ers
 ---
@@ -141,6 +142,7 @@ File {
                             Expr {
                                 expr: Expr {
                                     kind: For {
+                                        label: None,
                                         name: Ident {
                                             name: "i",
                                             span: 402..403,
@@ -227,6 +229,7 @@ File {
                             Expr {
                                 expr: Expr {
                                     kind: For {
+                                        label: None,
                                         name: Ident {
                                             name: "j",
                                             span: 533..534,
@@ -320,6 +323,7 @@ File {
                             Expr {
                                 expr: Expr {
                                     kind: For {
+                                        label: None,
                                         name: Ident {
                                             name: "k",
                                             span: 624..625,
@@ -415,6 +419,7 @@ File {
                                     },
                                     init: Expr {
                                         kind: For {
+                                            label: None,
                                             name: Ident {
                                                 name: "l",
                                                 span: 727..728,
@@ -463,6 +468,7 @@ File {
                             Expr {
                                 expr: Expr {
                                     kind: For {
+                                        label: None,
                                         name: Ident {
                                             name: "m",
                                             span: 803..804,
@@ -510,6 +516,7 @@ File {
                             Expr {
                                 expr: Expr {
                                     kind: For {
+                                        label: None,
                                         name: Ident {
                                             name: "p",
                                             span: 831..832,
@@ -595,6 +602,7 @@ File {
                             Expr {
                                 expr: Expr {
                                     kind: For {
+                                        label: None,
                                         name: Ident {
                                             name: "in",
                                             span: 951..953,
@@ -683,6 +691,7 @@ File {
                         tail: Some(
                             Expr {
                                 kind: For {
+                                    label: None,
                                     name: Ident {
                                         name: "i",
                                         span: 1000..1001,
@@ -722,6 +731,7 @@ File {
                                         tail: Some(
                                             Expr {
                                                 kind: For {
+                                                    label: None,
                                                     name: Ident {
                                                         name: "j",
                                                         span: 1028..1029,
@@ -801,7 +811,9 @@ File {
                                                                             stmts: [
                                                                                 Expr {
                                                                                     expr: Expr {
-                                                                                        kind: Continue,
+                                                                                        kind: Continue {
+                                                                                            label: None,
+                                                                                        },
                                                                                         span: 1068..1076,
                                                                                     },
                                                                                     semi: Some(
@@ -820,9 +832,10 @@ File {
                                                             },
                                                             Expr {
                                                                 expr: Expr {
-                                                                    kind: Break(
-                                                                        None,
-                                                                    ),
+                                                                    kind: Break {
+                                                                        label: None,
+                                                                        value: None,
+                                                                    },
                                                                     span: 1092..1097,
                                                                 },
                                                                 semi: Some(

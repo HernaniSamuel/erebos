@@ -132,10 +132,11 @@ pub(super) fn is_reference(ty: Ty) -> bool {
 }
 
 /// The `break`s in `block` that leave it: those whose loop is not inside it.
-/// Erebos has no labels, so a `break` targets the innermost loop around it,
-/// and when that loop is outside the block, the `break` crosses the block's
-/// end. A `break` that leaves a `critical` block nested in `block` too leaves
-/// the innermost one first, and is found for each block it leaves.
+/// A `break` targets the loop it names (ADR 0153), or the innermost one
+/// around it, and when that loop is outside the block, the `break` crosses
+/// the block's end. A `break` that leaves a `critical` block nested in
+/// `block` too leaves the innermost one first, and is found for each block it
+/// leaves.
 fn breaks_out_of(block: &Block, taken: &TakenBranches) -> Vec<ExprId> {
     let mut loops: HashSet<ExprId> = HashSet::new();
     let mut breaks: Vec<(ExprId, ExprId)> = Vec::new();

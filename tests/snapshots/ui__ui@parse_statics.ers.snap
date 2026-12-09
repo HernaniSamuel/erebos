@@ -1,5 +1,6 @@
 ---
 source: tests/ui.rs
+assertion_line: 24
 expression: output
 input_file: tests/ui/parse_statics.ers
 ---
@@ -203,13 +204,14 @@ File {
                         stmts: [],
                         tail: Some(
                             Expr {
-                                kind: Loop(
-                                    Block {
+                                kind: Loop {
+                                    label: None,
+                                    body: Block {
                                         stmts: [],
                                         tail: None,
                                         span: 294..296,
                                     },
-                                ),
+                                },
                                 span: 289..296,
                             },
                         ),
@@ -244,13 +246,14 @@ File {
                         stmts: [],
                         tail: Some(
                             Expr {
-                                kind: Loop(
-                                    Block {
+                                kind: Loop {
+                                    label: None,
+                                    body: Block {
                                         stmts: [],
                                         tail: None,
                                         span: 331..333,
                                     },
-                                ),
+                                },
                                 span: 326..333,
                             },
                         ),

@@ -14,6 +14,7 @@ pub fn lex(file: FileId, text: &str, diags: &mut Diagnostics) -> Vec<Token> {
         file,
         text,
         pos: 0,
+        label_end: None,
         diags,
     };
     let mut tokens = Vec::new();
@@ -31,6 +32,8 @@ struct Lexer<'a> {
     file: FileId,
     text: &'a str,
     pos: usize,
+    /// Where the last token, if a label, ended (ADR 0153).
+    label_end: Option<usize>,
     diags: &'a mut Diagnostics,
 }
 
@@ -55,6 +58,21 @@ impl Lexer<'_> {
 
     fn next_token(&mut self) -> Option<Token> {
         loop {
+            let label_end = self.label_end.take();
+            if label_end == Some(self.pos) && self.peek() == Some('\'') {
+                // `'a'`: a label, then a `'` where one meant a character
+                // literal (ADR 0153).
+                let quote = self.pos;
+                self.bump();
+                self.diags.push(
+                    Diagnostic::error("lexer::unexpected-character", "unexpected character '\\''")
+                        .label(self.span_from(quote), "not valid here")
+                        .help(
+                            "Erebos has no character literals; a byte is written `b'a'` (ADR 0016)",
+                        ),
+                );
+                continue;
+            }
             self.skip_trivia();
             let start = self.pos;
             let c = self.bump()?;
@@ -111,6 +129,10 @@ impl Lexer<'_> {
                     self.quoted(start, "string literal", "\"");
                     TokenKind::String
                 }
+                '\'' => match self.label(start) {
+                    Some(kind) => kind,
+                    None => continue,
+                },
                 c if is_ident_start(c) => {
                     while self.peek().is_some_and(is_ident_continue) {
                         self.bump();
@@ -151,6 +173,35 @@ impl Lexer<'_> {
     fn error(&mut self, code: &'static str, message: &str, span: Span, label: &str) {
         self.diags
             .push(Diagnostic::error(code, message).label(span, label));
+    }
+
+    /// Reads a loop label (ADR 0153), the `'` being consumed: an identifier
+    /// right after it, which is no keyword. Anything else is reported at the
+    /// `'`, which is skipped. A second `'` right after a label, as in `'a'`,
+    /// is reported by `next_token`, with a help on character literals.
+    fn label(&mut self, start: usize) -> Option<TokenKind> {
+        let word_len = self.text[self.pos..]
+            .char_indices()
+            .find(|&(i, c)| {
+                if i == 0 {
+                    !is_ident_start(c)
+                } else {
+                    !is_ident_continue(c)
+                }
+            })
+            .map_or(self.text.len() - self.pos, |(i, _)| i);
+        let word = &self.text[self.pos..self.pos + word_len];
+        if word.is_empty() || TokenKind::keyword(word).is_some() {
+            self.diags.push(
+                Diagnostic::error("lexer::unexpected-character", "unexpected character '\\''")
+                    .label(self.span_from(start), "not valid here")
+                    .help("a loop label is `'` and a name, with no space, as in `'outer`"),
+            );
+            return None;
+        }
+        self.pos += word_len;
+        self.label_end = Some(self.pos);
+        Some(TokenKind::Label)
     }
 
     /// Consumes the rest of an integer literal and validates it (ADR 0016).

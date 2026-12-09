@@ -1,0 +1,26 @@
+// emit: ast
+// Loop labels (ADR 0153): `'name:` before a `loop`, `while` or `for`, and
+// `break 'name`, `break 'name value` and `continue 'name`. The label comes
+// first after `break`: `break 'a x` is a `break` of `'a` with the value `x`.
+// A labelled loop is block-like, so it stands as a statement without `;`.
+fn forms(n: u32, a: u32) -> u32 {
+    'one: loop { break 'one; }
+    'two: while a < n { continue 'two; }
+    'three: for i: u32 in 0..n {
+        for j: u32 in 0..n {
+            if j == i { continue 'three; }
+            if j > i { break 'three; }
+        }
+    }
+    // A `break` of the label with a value.
+    let v: u32 = 'four: loop {
+        loop {
+            break 'four a;
+        }
+    };
+    // The label is read first: `-1` is the value, not a subtraction from it.
+    let w: u32 = 'five: loop { break 'five -1; };
+    // An unlabelled `break` and `continue` stay as they were.
+    loop { if a > n { break; } continue; }
+    'last: loop { break 'last v + w }
+}

@@ -563,6 +563,18 @@ fn injected_f(comptime injected_n: usize) {}"
         "fn injected_f() {\n    for injected_i: u32 in 0..3 {\n        break 1;\n    }\n}"
     ),
     s!(
+        "resolve::unknown-label",
+        Hir,
+        Items,
+        "fn injected_f() {\n    loop {\n        break 'injected_a;\n    }\n}"
+    ),
+    s!(
+        "resolve::duplicate-label",
+        Hir,
+        Items,
+        "fn injected_f() {\n    'injected_a: loop {\n        'injected_a: loop {\n            break 'injected_a;\n        }\n    }\n}"
+    ),
+    s!(
         "resolve::return-in-comptime",
         Hir,
         Items,

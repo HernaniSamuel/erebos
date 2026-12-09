@@ -1,5 +1,6 @@
 ---
 source: tests/ui.rs
+assertion_line: 24
 expression: output
 input_file: tests/ui/unsafe_parse.ers
 ---
@@ -1284,13 +1285,14 @@ File {
                         stmts: [],
                         tail: Some(
                             Expr {
-                                kind: Loop(
-                                    Block {
+                                kind: Loop {
+                                    label: None,
+                                    body: Block {
                                         stmts: [],
                                         tail: None,
                                         span: 1390..1392,
                                     },
-                                ),
+                                },
                                 span: 1385..1392,
                             },
                         ),
@@ -1325,13 +1327,14 @@ File {
                         stmts: [],
                         tail: Some(
                             Expr {
-                                kind: Loop(
-                                    Block {
+                                kind: Loop {
+                                    label: None,
+                                    body: Block {
                                         stmts: [],
                                         tail: None,
                                         span: 1428..1430,
                                     },
-                                ),
+                                },
                                 span: 1423..1430,
                             },
                         ),

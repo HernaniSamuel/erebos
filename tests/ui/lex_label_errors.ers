@@ -1,0 +1,12 @@
+// emit: tokens
+// What is no label (ADR 0153): `'` before anything but an identifier is
+// reported at the `'` and skipped, and the word after it lexes as it would
+// alone. After a label, a `'` right behind it, as in `'a'`, is the one
+// reported, with the help on character literals.
+'a'
+'_
+'loop
+'for
+'self
+' x
+'

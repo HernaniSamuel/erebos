@@ -1,5 +1,6 @@
 ---
 source: tests/ui.rs
+assertion_line: 24
 expression: output
 input_file: tests/ui/parse_slice_types.ers
 ---
@@ -145,13 +146,14 @@ File {
                         stmts: [],
                         tail: Some(
                             Expr {
-                                kind: Loop(
-                                    Block {
+                                kind: Loop {
+                                    label: None,
+                                    body: Block {
                                         stmts: [],
                                         tail: None,
                                         span: 171..173,
                                     },
-                                ),
+                                },
                                 span: 166..173,
                             },
                         ),

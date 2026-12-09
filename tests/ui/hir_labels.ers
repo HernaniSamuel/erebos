@@ -1,0 +1,73 @@
+// emit: hir
+// Labels in HIR (ADR 0153): a `break` or `continue` with a label carries the
+// id of the loop with that label, as an unlabelled one carries the
+// innermost's. A label is read in a loop's body: a `while`'s condition and a
+// `for`'s bounds name the enclosing loop of that name. Loops side by side,
+// and one inside a `comptime` block with the label of one outside it, may
+// repeat a label. A label and a variable of the same name do not meet.
+fn three_out() {
+    'a: loop {
+        'b: while true {
+            'c: for i: u32 in 0..3 {
+                if i == 1 { continue 'a; }
+                if i == 2 { continue 'b; }
+                if i == 3 { break 'a; }
+                break 'b;
+            }
+            break;
+        }
+    }
+}
+
+fn side_by_side() {
+    'a: loop { break 'a; }
+    'a: loop { break 'a; }
+    'a: while true { break 'a; }
+    'a: for i: u32 in 0..2 { continue 'a; }
+}
+
+// The condition and the bounds are outside the loop they start: `'a` there is
+// the loop around.
+fn outside_the_body() {
+    'a: loop {
+        'b: while (if true { break 'a } else { true }) {
+            break 'b;
+        }
+        'c: for i: u32 in 0..(if true { break 'a } else { 5 }) {
+            break 'c;
+        }
+        'd: for i: u32 in (if true { continue 'a } else { 1 })..2 {}
+    }
+}
+
+// A label is a name of its own.
+fn like_a_variable(i: u32) {
+    'i: loop {
+        let i: u32 = i + 1;
+        break 'i;
+    }
+}
+
+// A loop inside a `comptime` block starts afresh, and may use the label of a
+// loop outside it.
+fn in_comptime() {
+    'a: loop {
+        let v: u32 = comptime {
+            'a: loop { break 'a 1; }
+        };
+        break 'a;
+    }
+}
+
+// A labelled `break` with a value leaves the `loop` it names, from inside an
+// inner `for`.
+fn value_out_of_a_for() -> u32 {
+    'a: loop {
+        for i: u32 in 0..3 {
+            break 'a i;
+        }
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

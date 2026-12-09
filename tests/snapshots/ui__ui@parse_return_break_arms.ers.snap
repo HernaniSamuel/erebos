@@ -1,5 +1,6 @@
 ---
 source: tests/ui.rs
+assertion_line: 24
 expression: output
 input_file: tests/ui/parse_return_break_arms.ers
 ---
@@ -202,8 +203,9 @@ File {
                         stmts: [],
                         tail: Some(
                             Expr {
-                                kind: Loop(
-                                    Block {
+                                kind: Loop {
+                                    label: None,
+                                    body: Block {
                                         stmts: [],
                                         tail: Some(
                                             Expr {
@@ -251,9 +253,10 @@ File {
                                                                 span: 500..501,
                                                             },
                                                             body: Expr {
-                                                                kind: Break(
-                                                                    None,
-                                                                ),
+                                                                kind: Break {
+                                                                    label: None,
+                                                                    value: None,
+                                                                },
                                                                 span: 505..510,
                                                             },
                                                         },
@@ -294,8 +297,9 @@ File {
                                                                 span: 551..552,
                                                             },
                                                             body: Expr {
-                                                                kind: Break(
-                                                                    Some(
+                                                                kind: Break {
+                                                                    label: None,
+                                                                    value: Some(
                                                                         Expr {
                                                                             kind: Int(
                                                                                 Some(
@@ -305,7 +309,7 @@ File {
                                                                             span: 562..563,
                                                                         },
                                                                     ),
-                                                                ),
+                                                                },
                                                                 span: 556..563,
                                                             },
                                                         },
@@ -332,9 +336,10 @@ File {
                                                                 span: 602..603,
                                                             },
                                                             body: Expr {
-                                                                kind: Break(
-                                                                    None,
-                                                                ),
+                                                                kind: Break {
+                                                                    label: None,
+                                                                    value: None,
+                                                                },
                                                                 span: 607..612,
                                                             },
                                                         },
@@ -346,7 +351,7 @@ File {
                                         ),
                                         span: 443..628,
                                     },
-                                ),
+                                },
                                 span: 438..628,
                             },
                         ),
@@ -861,14 +866,16 @@ File {
                             },
                             Expr {
                                 expr: Expr {
-                                    kind: Loop(
-                                        Block {
+                                    kind: Loop {
+                                        label: None,
+                                        body: Block {
                                             stmts: [
                                                 Expr {
                                                     expr: Expr {
-                                                        kind: Break(
-                                                            None,
-                                                        ),
+                                                        kind: Break {
+                                                            label: None,
+                                                            value: None,
+                                                        },
                                                         span: 977..982,
                                                     },
                                                     semi: Some(
@@ -879,7 +886,7 @@ File {
                                             tail: None,
                                             span: 975..985,
                                         },
-                                    ),
+                                    },
                                     span: 970..985,
                                 },
                                 semi: None,
@@ -924,13 +931,14 @@ File {
                         stmts: [],
                         tail: Some(
                             Expr {
-                                kind: Loop(
-                                    Block {
+                                kind: Loop {
+                                    label: None,
+                                    body: Block {
                                         stmts: [],
                                         tail: None,
                                         span: 1028..1030,
                                     },
-                                ),
+                                },
                                 span: 1023..1030,
                             },
                         ),
@@ -965,13 +973,14 @@ File {
                         stmts: [],
                         tail: Some(
                             Expr {
-                                kind: Loop(
-                                    Block {
+                                kind: Loop {
+                                    label: None,
+                                    body: Block {
                                         stmts: [],
                                         tail: None,
                                         span: 1065..1067,
                                     },
-                                ),
+                                },
                                 span: 1060..1067,
                             },
                         ),

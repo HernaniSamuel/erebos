@@ -1,5 +1,6 @@
 ---
 source: tests/ui.rs
+assertion_line: 24
 expression: output
 input_file: tests/ui/parse_if_comptime.ers
 ---
@@ -683,13 +684,14 @@ File {
                         stmts: [],
                         tail: Some(
                             Expr {
-                                kind: Loop(
-                                    Block {
+                                kind: Loop {
+                                    label: None,
+                                    body: Block {
                                         stmts: [],
                                         tail: None,
                                         span: 1000..1002,
                                     },
-                                ),
+                                },
                                 span: 995..1002,
                             },
                         ),
@@ -724,13 +726,14 @@ File {
                         stmts: [],
                         tail: Some(
                             Expr {
-                                kind: Loop(
-                                    Block {
+                                kind: Loop {
+                                    label: None,
+                                    body: Block {
                                         stmts: [],
                                         tail: None,
                                         span: 1042..1044,
                                     },
-                                ),
+                                },
                                 span: 1037..1044,
                             },
                         ),

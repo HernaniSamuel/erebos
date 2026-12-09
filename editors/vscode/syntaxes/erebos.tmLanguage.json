@@ -6,6 +6,7 @@
     { "include": "#comments" },
     { "include": "#attributes" },
     { "include": "#literals" },
+    { "include": "#labels" },
     { "include": "#declarations" },
     { "include": "#contextual" },
     { "include": "#keywords" },
@@ -58,6 +59,10 @@
         { "include": "#keywords" },
         { "include": "#types" }
       ]
+    },
+    "labels": {
+      "name": "entity.name.label.erebos",
+      "match": "(?<![A-Za-z0-9_])'[A-Za-z_][A-Za-z0-9_]*\\b"
     },
     "literals": {
       "patterns": [

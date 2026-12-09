@@ -1,0 +1,54 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_labels.ers
+---
+--- typeck ---
+fn from_an_inner_for(n: u32) -> u32
+    let i: u32
+    expr 0 loop 286..399: u32
+    expr 1 for i 305..373: ()
+    expr 2 int 0 319..320: u32
+    expr 3 local n 322..323: u32
+    expr 4 if 338..363: ()
+    expr 5 binary == 341..347: bool
+    expr 6 local i 341..342: u32
+    expr 7 int 2 346..347: u32
+    expr 8 break 350..360: !
+    expr 9 local i 359..360: u32
+    expr 10 break 382..392: !
+    expr 11 int 0 391..392: u32
+fn two_values(n: u32) -> u32
+    let b: u8
+    let inner: u8
+    expr 12 loop 515..624: u8
+    expr 13 loop 546..563: u8
+    expr 14 break 553..560: !
+    expr 15 int 1 559..560: u8
+    expr 16 if 573..598: ()
+    expr 17 binary == 576..582: bool
+    expr 18 local n 576..577: u32
+    expr 19 int 0 581..582: u32
+    expr 20 break 585..595: !
+    expr 21 local b 594..595: u8
+    expr 22 break 607..617: !
+    expr 23 int 2 616..617: u8
+    expr 24 as u32 630..642: u32
+    expr 25 local inner 630..635: u8
+fn never() -> u32
+    expr 26 loop 812..885: !
+    expr 27 while 831..879: ()
+    expr 28 bool true 841..845: bool
+    expr 29 break 860..868: !
+fn never_with_continue(n: u32) -> u32
+    let i: u32
+    expr 30 loop 1041..1129: !
+    expr 31 for i 1064..1123: ()
+    expr 32 int 0 1078..1079: u32
+    expr 33 local n 1081..1082: u32
+    expr 34 continue 1097..1112: !
+entry fn main() -> !
+    expr 35 loop 1156..1163: !
+panic fn on_panic() -> !
+    expr 36 loop 1193..1200: !

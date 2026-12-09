@@ -1,5 +1,6 @@
 ---
 source: tests/ui.rs
+assertion_line: 24
 expression: output
 input_file: tests/ui/interrupt_parse.ers
 ---
@@ -147,13 +148,14 @@ File {
                         stmts: [],
                         tail: Some(
                             Expr {
-                                kind: Loop(
-                                    Block {
+                                kind: Loop {
+                                    label: None,
+                                    body: Block {
                                         stmts: [],
                                         tail: None,
                                         span: 404..406,
                                     },
-                                ),
+                                },
                                 span: 399..406,
                             },
                         ),
@@ -367,13 +369,14 @@ File {
                                         stmts: [],
                                         tail: Some(
                                             Expr {
-                                                kind: Loop(
-                                                    Block {
+                                                kind: Loop {
+                                                    label: None,
+                                                    body: Block {
                                                         stmts: [],
                                                         tail: None,
                                                         span: 661..663,
                                                     },
-                                                ),
+                                                },
                                                 span: 656..663,
                                             },
                                         ),
@@ -567,13 +570,14 @@ File {
                         stmts: [],
                         tail: Some(
                             Expr {
-                                kind: Loop(
-                                    Block {
+                                kind: Loop {
+                                    label: None,
+                                    body: Block {
                                         stmts: [],
                                         tail: None,
                                         span: 854..856,
                                     },
-                                ),
+                                },
                                 span: 849..856,
                             },
                         ),
@@ -608,13 +612,14 @@ File {
                         stmts: [],
                         tail: Some(
                             Expr {
-                                kind: Loop(
-                                    Block {
+                                kind: Loop {
+                                    label: None,
+                                    body: Block {
                                         stmts: [],
                                         tail: None,
                                         span: 892..894,
                                     },
-                                ),
+                                },
                                 span: 887..894,
                             },
                         ),

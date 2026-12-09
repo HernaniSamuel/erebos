@@ -1,5 +1,6 @@
 ---
 source: tests/ui.rs
+assertion_line: 24
 expression: output
 input_file: tests/ui/parse_type_values.ers
 ---
@@ -1714,13 +1715,14 @@ File {
                         stmts: [],
                         tail: Some(
                             Expr {
-                                kind: Loop(
-                                    Block {
+                                kind: Loop {
+                                    label: None,
+                                    body: Block {
                                         stmts: [],
                                         tail: None,
                                         span: 1504..1506,
                                     },
-                                ),
+                                },
                                 span: 1499..1506,
                             },
                         ),
@@ -1755,13 +1757,14 @@ File {
                         stmts: [],
                         tail: Some(
                             Expr {
-                                kind: Loop(
-                                    Block {
+                                kind: Loop {
+                                    label: None,
+                                    body: Block {
                                         stmts: [],
                                         tail: None,
                                         span: 1541..1543,
                                     },
-                                ),
+                                },
                                 span: 1536..1543,
                             },
                         ),

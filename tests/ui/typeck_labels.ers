@@ -1,0 +1,45 @@
+// emit: typeck
+// A labelled `break` is typed against the loop it names (ADR 0153): the type
+// of a `loop` is that of all its `break` values, the labelled ones from
+// inside inner loops included, and it is `!` only when no `break` names it.
+fn from_an_inner_for(n: u32) -> u32 {
+    'a: loop {
+        for i: u32 in 0..n {
+            if i == 2 { break 'a i; }
+        }
+        break 'a 0;
+    }
+}
+
+// The inner `loop` has its own value; `'a` carries another.
+fn two_values(n: u32) -> u32 {
+    let inner: u8 = 'a: loop {
+        let b: u8 = loop { break 1; };
+        if n == 0 { break 'a b; }
+        break 'a 2;
+    };
+    inner as u32
+}
+
+// Nothing names the outer loop with a value, so its type is `!`, which is any
+// type: the `break 'b` names an inner loop that has no value.
+fn never() -> u32 {
+    'a: loop {
+        'b: while true {
+            break 'b;
+        }
+    }
+}
+
+// An outer `loop` that no `break` names has the type `!`, with a labelled
+// `continue` in an inner `for`.
+fn never_with_continue(n: u32) -> u32 {
+    'outer: loop {
+        for i: u32 in 0..n {
+            continue 'outer;
+        }
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

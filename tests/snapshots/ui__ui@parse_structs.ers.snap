@@ -1,5 +1,6 @@
 ---
 source: tests/ui.rs
+assertion_line: 24
 expression: output
 input_file: tests/ui/parse_structs.ers
 ---
@@ -347,6 +348,7 @@ File {
                         tail: Some(
                             Expr {
                                 kind: While {
+                                    label: None,
                                     cond: Expr {
                                         kind: Binary(
                                             Lt,

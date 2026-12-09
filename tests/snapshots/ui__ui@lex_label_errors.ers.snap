@@ -1,0 +1,83 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/lex_label_errors.ers
+---
+--- errors ---
+lexer::unexpected-character
+
+  × unexpected character '\''
+   ╭─[lex_label_errors.ers:6:3]
+ 5 │ // reported, with the help on character literals.
+ 6 │ 'a'
+   ·   ┬
+   ·   ╰── not valid here
+ 7 │ '_
+   ╰────
+  help: Erebos has no character literals; a byte is written `b'a'` (ADR 0016)
+lexer::unexpected-character
+
+  × unexpected character '\''
+   ╭─[lex_label_errors.ers:7:1]
+ 6 │ 'a'
+ 7 │ '_
+   · ┬
+   · ╰── not valid here
+ 8 │ 'loop
+   ╰────
+  help: a loop label is `'` and a name, with no space, as in `'outer`
+lexer::unexpected-character
+
+  × unexpected character '\''
+   ╭─[lex_label_errors.ers:8:1]
+ 7 │ '_
+ 8 │ 'loop
+   · ┬
+   · ╰── not valid here
+ 9 │ 'for
+   ╰────
+  help: a loop label is `'` and a name, with no space, as in `'outer`
+lexer::unexpected-character
+
+  × unexpected character '\''
+    ╭─[lex_label_errors.ers:9:1]
+  8 │ 'loop
+  9 │ 'for
+    · ┬
+    · ╰── not valid here
+ 10 │ 'self
+    ╰────
+  help: a loop label is `'` and a name, with no space, as in `'outer`
+lexer::unexpected-character
+
+  × unexpected character '\''
+    ╭─[lex_label_errors.ers:10:1]
+  9 │ 'for
+ 10 │ 'self
+    · ┬
+    · ╰── not valid here
+ 11 │ ' x
+    ╰────
+  help: a loop label is `'` and a name, with no space, as in `'outer`
+lexer::unexpected-character
+
+  × unexpected character '\''
+    ╭─[lex_label_errors.ers:11:1]
+ 10 │ 'self
+ 11 │ ' x
+    · ┬
+    · ╰── not valid here
+ 12 │ '
+    ╰────
+  help: a loop label is `'` and a name, with no space, as in `'outer`
+lexer::unexpected-character
+
+  × unexpected character '\''
+    ╭─[lex_label_errors.ers:12:1]
+ 11 │ ' x
+ 12 │ '
+    · ┬
+    · ╰── not valid here
+    ╰────
+  help: a loop label is `'` and a name, with no space, as in `'outer`

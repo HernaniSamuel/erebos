@@ -1,5 +1,6 @@
 ---
 source: tests/ui.rs
+assertion_line: 24
 expression: output
 input_file: tests/ui/parse_context_variants.ers
 ---
@@ -451,6 +452,7 @@ File {
                             Expr {
                                 expr: Expr {
                                     kind: While {
+                                        label: None,
                                         cond: Expr {
                                             kind: Bool(
                                                 false,

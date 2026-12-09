@@ -1,0 +1,7 @@
+// emit: tokens
+// Loop labels (ADR 0153): `'` and an identifier, as one token, with no
+// space. A name that is a type, `'u8`, or starts with `_` is one, and so is
+// one with digits.
+'outer: loop { break 'outer; }
+'row_2 '_x 'u8 'r2d2
+continue 'outer

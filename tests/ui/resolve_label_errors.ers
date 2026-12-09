@@ -1,0 +1,65 @@
+// emit: hir
+// Labels that name nothing, or name twice (ADR 0153): an unknown label, with
+// no loop around and with loops that have other labels; a label repeated in
+// nested loops, which loops side by side may do; the label of a loop outside
+// a `comptime` block used inside it; and a `break` with a value whose label
+// names a `while` or a `for`, from inside an inner `loop`.
+fn unknown_without_loops() {
+    break 'a;
+    continue 'a;
+}
+
+fn unknown_among_others() {
+    'a: loop {
+        'b: while true {
+            break 'c;
+            continue 'c;
+        }
+    }
+}
+
+// An unlabelled loop has no label to name; the label of one that has is not
+// seen from a sibling.
+fn sibling() {
+    'a: loop { break; }
+    loop { break 'a; }
+}
+
+fn duplicate() {
+    'a: loop {
+        'a: while true { break 'a; }
+    }
+    'b: for i: u32 in 0..3 {
+        loop {
+            'b: loop { break 'b; }
+        }
+    }
+}
+
+fn across_comptime() {
+    'a: loop {
+        let v: u32 = comptime { break 'a; 1 };
+    }
+}
+
+fn value_for_a_while() {
+    'w: while true {
+        loop { break 'w 1; }
+    }
+}
+
+fn value_for_a_for() {
+    'f: for i: u32 in 0..3 {
+        loop { break 'f 1; }
+    }
+}
+
+// The innermost `loop` has a value to take, and the label names it.
+fn value_for_a_loop() {
+    'w: while true {
+        let v: u32 = 'l: loop { break 'l 1; };
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

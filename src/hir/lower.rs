@@ -2120,9 +2120,19 @@ struct Lowerer<'a> {
     locals: Vec<Local>,
     /// Innermost scope last. A `let` shadows earlier names, as in Rust.
     scopes: Vec<HashMap<String, LocalId>>,
-    /// Enclosing loops, innermost last: the expression id and the kind of
-    /// loop, which says whether its `break` carries a value.
-    loops: Vec<(ExprId, LoopKind)>,
+    /// Enclosing loops, innermost last. A `comptime` expression or block
+    /// starts with none, labels included (ADR 0153).
+    loops: Vec<EnclosingLoop>,
+}
+
+/// A loop around the expression being lowered.
+#[derive(Clone)]
+struct EnclosingLoop {
+    id: ExprId,
+    /// Says whether its `break` carries a value.
+    kind: LoopKind,
+    /// Its label (ADR 0153): the name without the `'`, the span with it.
+    label: Option<ast::Label>,
 }
 
 /// The kind of an enclosing loop: only a `loop` has a value to `break` with

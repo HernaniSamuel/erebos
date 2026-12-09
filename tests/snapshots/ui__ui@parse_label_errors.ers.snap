@@ -1,0 +1,79 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/parse_label_errors.ers
+---
+--- errors ---
+parser::unexpected-token
+
+  × expected `loop`, `while` or `for`, found `{`
+   ╭─[parse_label_errors.ers:7:9]
+ 6 │ fn block() {
+ 7 │     'a: { }
+   ·         ┬
+   ·         ╰── expected `loop`, `while` or `for`
+ 8 │ }
+   ╰────
+  help: a label stands before a `loop`, `while` or `for`, as in `'outer: for ...`, and `break` and
+        `continue` name it (ADR 0153)
+parser::unexpected-token
+
+  × expected `loop`, `while` or `for`, found `if`
+    ╭─[parse_label_errors.ers:11:9]
+ 10 │ fn if_() {
+ 11 │     'a: if true { }
+    ·         ─┬
+    ·          ╰── expected `loop`, `while` or `for`
+ 12 │ }
+    ╰────
+  help: a label stands before a `loop`, `while` or `for`, as in `'outer: for ...`, and `break` and
+        `continue` name it (ADR 0153)
+parser::unexpected-token
+
+  × expected `loop`, `while` or `for`, found identifier
+    ╭─[parse_label_errors.ers:15:9]
+ 14 │ fn call(f: u32) {
+ 15 │     'a: f(1);
+    ·         ┬
+    ·         ╰── expected `loop`, `while` or `for`
+ 16 │ }
+    ╰────
+  help: a label stands before a `loop`, `while` or `for`, as in `'outer: for ...`, and `break` and
+        `continue` name it (ADR 0153)
+parser::unexpected-token
+
+  × expected `loop`, `while` or `for`, found `match`
+    ╭─[parse_label_errors.ers:19:9]
+ 18 │ fn match_(n: u32) {
+ 19 │     'a: match n { _ => {} }
+    ·         ──┬──
+    ·           ╰── expected `loop`, `while` or `for`
+ 20 │ }
+    ╰────
+  help: a label stands before a `loop`, `while` or `for`, as in `'outer: for ...`, and `break` and
+        `continue` name it (ADR 0153)
+parser::unexpected-token
+
+  × expected `loop`, `while` or `for`, found `critical`
+    ╭─[parse_label_errors.ers:23:9]
+ 22 │ fn critical_() {
+ 23 │     'a: critical { }
+    ·         ────┬───
+    ·             ╰── expected `loop`, `while` or `for`
+ 24 │ }
+    ╰────
+  help: a label stands before a `loop`, `while` or `for`, as in `'outer: for ...`, and `break` and
+        `continue` name it (ADR 0153)
+parser::unexpected-token
+
+  × expected `:`, found `loop`
+    ╭─[parse_label_errors.ers:27:8]
+ 26 │ fn no_colon() {
+ 27 │     'a loop { }
+    ·        ──┬─
+    ·          ╰── expected `:`
+ 28 │ }
+    ╰────
+  help: a label stands before a `loop`, `while` or `for`, as in `'outer: for ...`, and `break` and
+        `continue` name it (ADR 0153)

@@ -1,0 +1,22 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/lex_labels.ers
+---
+--- tokens ---
+Label 185..191 "'outer"
+Colon 191..192 ":"
+Loop 193..197 "loop"
+LBrace 198..199 "{"
+Break 200..205 "break"
+Label 206..212 "'outer"
+Semi 212..213 ";"
+RBrace 214..215 "}"
+Label 216..222 "'row_2"
+Label 223..226 "'_x"
+Label 227..230 "'u8"
+Label 231..236 "'r2d2"
+Continue 237..245 "continue"
+Label 246..252 "'outer"
+Eof 253..253 ""

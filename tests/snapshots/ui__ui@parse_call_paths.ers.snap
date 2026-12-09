@@ -1,5 +1,6 @@
 ---
 source: tests/ui.rs
+assertion_line: 24
 expression: output
 input_file: tests/ui/parse_call_paths.ers
 ---
@@ -1871,6 +1872,7 @@ File {
                             Expr {
                                 expr: Expr {
                                     kind: While {
+                                        label: None,
                                         cond: Expr {
                                             kind: CallPath {
                                                 head: TypeCall {
@@ -1916,9 +1918,10 @@ File {
                                             stmts: [
                                                 Expr {
                                                     expr: Expr {
-                                                        kind: Break(
-                                                            None,
-                                                        ),
+                                                        kind: Break {
+                                                            label: None,
+                                                            value: None,
+                                                        },
                                                         span: 1410..1415,
                                                     },
                                                     semi: Some(

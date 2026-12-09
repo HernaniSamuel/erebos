@@ -503,6 +503,11 @@ pub struct Ident {
     pub span: Span,
 }
 
+/// A loop label `'name` (ADR 0153): an `Ident` whose name has no `'` and
+/// whose span has it. It is boxed so that an expression stays small: a
+/// loop's other fields are many, and the label is rare.
+pub type Label = Box<Ident>;
+
 /// Names separated by `::`, wherever an item is named: `x`, `Config`,
 /// `uart::Mode::Run`, `super::x` (ADR 0049). What it names is resolved
 /// later.
@@ -763,16 +768,25 @@ pub enum ExprKind {
         then: Block,
         else_: Option<Box<Expr>>,
     },
+    /// `while cond { .. }`, with an optional label (ADR 0153): `'a: while ..`.
+    /// A label is an `Ident` whose name has no `'` and whose span has it.
     While {
+        label: Option<Label>,
         cond: Box<Expr>,
         body: Block,
     },
-    Loop(Block),
+    /// `loop { .. }`, with an optional label (ADR 0153).
+    Loop {
+        label: Option<Label>,
+        body: Block,
+    },
     /// `for name: Type in start..end { .. }` (ADR 0152): the variable, its
-    /// type, the half-open range and the body.
+    /// type, the half-open range and the body, with an optional label
+    /// (ADR 0153).
     For {
+        label: Option<Label>,
         name: Ident,
-        ty: Ty,
+        ty: Box<Ty>,
         start: Box<Expr>,
         end: Box<Expr>,
         body: Block,
@@ -785,9 +799,16 @@ pub enum ExprKind {
         arms: Vec<Arm>,
         keyword: Span,
     },
-    /// `break` or `break value`
-    Break(Option<Box<Expr>>),
-    Continue,
+    /// `break`, `break value`, `break 'label` or `break 'label value`: the
+    /// label (ADR 0153) names the loop to leave.
+    Break {
+        label: Option<Label>,
+        value: Option<Box<Expr>>,
+    },
+    /// `continue` or `continue 'label` (ADR 0153).
+    Continue {
+        label: Option<Label>,
+    },
     /// `return` or `return value`
     Return(Option<Box<Expr>>),
     /// `asm("template", operands, options(...))` (ADR 0079).
@@ -1018,7 +1039,7 @@ impl ExprKind {
                 | ExprKind::If { .. }
                 | ExprKind::While { .. }
                 | ExprKind::For { .. }
-                | ExprKind::Loop(_)
+                | ExprKind::Loop { .. }
                 | ExprKind::Match { .. }
         )
     }

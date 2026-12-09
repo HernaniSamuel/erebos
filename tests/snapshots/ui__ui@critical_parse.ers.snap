@@ -1,5 +1,6 @@
 ---
 source: tests/ui.rs
+assertion_line: 24
 expression: output
 input_file: tests/ui/critical_parse.ers
 ---
@@ -207,6 +208,7 @@ File {
                             Expr {
                                 expr: Expr {
                                     kind: While {
+                                        label: None,
                                         cond: Expr {
                                             kind: Unary(
                                                 Not,
@@ -601,13 +603,14 @@ File {
                         stmts: [],
                         tail: Some(
                             Expr {
-                                kind: Loop(
-                                    Block {
+                                kind: Loop {
+                                    label: None,
+                                    body: Block {
                                         stmts: [],
                                         tail: None,
                                         span: 661..663,
                                     },
-                                ),
+                                },
                                 span: 656..663,
                             },
                         ),
@@ -642,13 +645,14 @@ File {
                         stmts: [],
                         tail: Some(
                             Expr {
-                                kind: Loop(
-                                    Block {
+                                kind: Loop {
+                                    label: None,
+                                    body: Block {
                                         stmts: [],
                                         tail: None,
                                         span: 699..701,
                                     },
-                                ),
+                                },
                                 span: 694..701,
                             },
                         ),

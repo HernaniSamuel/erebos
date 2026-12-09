@@ -1,0 +1,60 @@
+// emit: mir
+// A `break 'outer` and a `continue 'outer` that leave `critical` blocks
+// restore the interrupt state on their path, innermost block first (ADR 0153,
+// 0086): the blocks between the jump and the loop it names are left, and the
+// ones outside that loop, or inside the jump's own loop, are not.
+static mut COUNT: u32 = 0;
+static mut DONE: bool = false;
+
+fn break_outer() {
+    'outer: loop {
+        critical {
+            loop {
+                critical {
+                    if DONE { break 'outer; }
+                    COUNT += 1;
+                }
+            }
+        }
+    }
+}
+
+fn continue_outer() {
+    'outer: while COUNT < 10 {
+        critical {
+            for i: u32 in 0..3 {
+                critical {
+                    if DONE { continue 'outer; }
+                    COUNT += 1;
+                }
+            }
+        }
+    }
+}
+
+// A labelled jump to the innermost loop leaves what the unlabelled does.
+fn to_the_innermost() {
+    critical {
+        'inner: loop {
+            critical {
+                if DONE { break 'inner; }
+            }
+        }
+    }
+}
+
+// A `critical` block around the loop that the label names is not left.
+fn value_out() -> u32 {
+    critical {
+        'a: loop {
+            for i: u32 in 0..3 {
+                critical {
+                    if DONE { break 'a COUNT; }
+                }
+            }
+        }
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

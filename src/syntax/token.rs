@@ -5,6 +5,9 @@ use crate::span::Span;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TokenKind {
     Ident,
+    /// A loop label `'name` (ADR 0153): `'` and an identifier, as one token;
+    /// the name is read from the source text, after the `'`.
+    Label,
     /// Integer literal; its value is read from the source text.
     Int,
     /// Byte literal `b'x'`.
@@ -195,6 +198,7 @@ impl TokenKind {
     pub fn describe(self) -> &'static str {
         match self {
             TokenKind::Ident => "identifier",
+            TokenKind::Label => "loop label",
             TokenKind::Int => "integer literal",
             TokenKind::Byte => "byte literal",
             TokenKind::ByteString => "byte string",

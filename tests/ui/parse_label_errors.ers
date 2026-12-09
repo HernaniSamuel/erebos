@@ -1,0 +1,28 @@
+// emit: ast
+// A label stands before a `loop`, `while` or `for` and before nothing else:
+// a block, an `if`, a call, a `match`, a `critical` block and a label with no
+// `:` are `parser::unexpected-token` with the help on labels. One error in
+// each function.
+fn block() {
+    'a: { }
+}
+
+fn if_() {
+    'a: if true { }
+}
+
+fn call(f: u32) {
+    'a: f(1);
+}
+
+fn match_(n: u32) {
+    'a: match n { _ => {} }
+}
+
+fn critical_() {
+    'a: critical { }
+}
+
+fn no_colon() {
+    'a loop { }
+}

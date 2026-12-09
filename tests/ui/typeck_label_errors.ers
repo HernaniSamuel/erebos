@@ -1,0 +1,22 @@
+// emit: typeck
+// Labelled `break`s are checked against the loop they name (ADR 0153): the
+// value has the type of the other `break`s of that loop, whichever loop each
+// `break` is inside, and a `loop` that a labelled `break` leaves has the
+// type of its value.
+fn mismatch(n: u32) -> u32 {
+    'a: loop {
+        loop {
+            if n == 0 { break 'a 1; }
+            break 'a true;
+        }
+    }
+}
+
+fn wrong_type_of_the_loop() -> bool {
+    'a: loop {
+        loop { break 'a 1; }
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

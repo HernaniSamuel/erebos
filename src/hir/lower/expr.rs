@@ -15,7 +15,9 @@ use crate::span::Span;
 use crate::syntax::ast;
 
 use super::resolve::{MadeName, MadeUse};
-use super::{Def, LoopKind, Lowerer, Named, last_segment, made_type_of, plain_name, written};
+use super::{
+    Def, EnclosingLoop, LoopKind, Lowerer, Named, last_segment, made_type_of, plain_name, written,
+};
 
 impl Lowerer<'_> {
     /// `Name { field: value, ... }`: every field exactly once, in any order;
@@ -1247,9 +1249,9 @@ impl Lowerer<'_> {
                 then: self.block(then),
                 else_: else_.as_ref().map(|e| self.boxed(e)),
             },
-            ast::ExprKind::While { cond, body } => {
+            ast::ExprKind::While { label, cond, body } => {
                 let cond = self.boxed(cond);
-                self.loops.push((id, LoopKind::While));
+                self.push_loop(id, LoopKind::While, label);
                 let body = self.block(body);
                 self.loops.pop();
                 ExprKind::While { cond, body }
@@ -1259,6 +1261,7 @@ impl Lowerer<'_> {
             // the variable is in a scope of its own around the body, where a
             // `let` of the body may shadow it (ADR 0152).
             ast::ExprKind::For {
+                label,
                 name,
                 ty,
                 start,
@@ -1271,7 +1274,7 @@ impl Lowerer<'_> {
                 let ty = self.binding_ty(ty, UnsizedPosition::Variable, false);
                 self.scopes.push(HashMap::new());
                 let local = self.declare(name, ty, false);
-                self.loops.push((id, LoopKind::For));
+                self.push_loop(id, LoopKind::For, label);
                 let body = self.block(body);
                 self.loops.pop();
                 self.scopes.pop();
@@ -1283,8 +1286,8 @@ impl Lowerer<'_> {
                     body,
                 }
             }
-            ast::ExprKind::Loop(body) => {
-                self.loops.push((id, LoopKind::Loop));
+            ast::ExprKind::Loop { label, body } => {
+                self.push_loop(id, LoopKind::Loop, label);
                 let body = self.block(body);
                 self.loops.pop();
                 ExprKind::Loop(body)
@@ -1302,38 +1305,20 @@ impl Lowerer<'_> {
                     keyword: *keyword,
                 }
             }
-            ast::ExprKind::Break(value) => {
-                let target = self.loop_target(expr.span, "break");
-                match (self.loops.last(), value) {
-                    (Some((_, LoopKind::While)), Some(value)) => {
-                        self.diags.push(
-                            Diagnostic::error(
-                                "resolve::break-value-in-while",
-                                "`break` with a value is only allowed in `loop`",
-                            )
-                            .label(value.span, "a `while` loop has no value")
-                            .help("use `loop` with an `if` to break with a value"),
-                        );
-                    }
-                    (Some((_, LoopKind::For)), Some(value)) => {
-                        self.diags.push(
-                            Diagnostic::error(
-                                "resolve::break-value-in-for",
-                                "`break` with a value is only allowed in `loop`",
-                            )
-                            .label(value.span, "a `for` loop has no value")
-                            .help("use `loop` with an `if` to break with a value (ADR 0152)"),
-                        );
-                    }
-                    _ => {}
+            ast::ExprKind::Break { label, value } => {
+                let target = self.loop_target(expr.span, "break", label.as_deref());
+                if let (Some(target), Some(value)) = (&target, value) {
+                    self.break_value_check(target, label.is_some(), value);
                 }
                 ExprKind::Break {
-                    target,
+                    target: target.map_or(ExprId(0), |l| l.id),
                     value: value.as_ref().map(|e| self.boxed(e)),
                 }
             }
-            ast::ExprKind::Continue => ExprKind::Continue {
-                target: self.loop_target(expr.span, "continue"),
+            ast::ExprKind::Continue { label } => ExprKind::Continue {
+                target: self
+                    .loop_target(expr.span, "continue", label.as_deref())
+                    .map_or(ExprId(0), |l| l.id),
             },
             ast::ExprKind::Return(value) => {
                 if self.in_comptime {
@@ -1494,12 +1479,43 @@ impl Lowerer<'_> {
         }
     }
 
-    /// The innermost enclosing loop. Outside a loop this reports an error and
-    /// returns a placeholder, since lowering errors stop the pipeline.
-    fn loop_target(&mut self, span: Span, keyword: &str) -> ExprId {
-        match self.loops.last() {
-            Some(&(id, _)) => id,
-            None => {
+    /// Enters a loop, whose label (ADR 0153) an enclosing loop may not have.
+    fn push_loop(&mut self, id: ExprId, kind: LoopKind, label: &Option<ast::Label>) {
+        if let Some(label) = label
+            && let Some(outer) = self
+                .loops
+                .iter()
+                .find_map(|l| l.label.as_ref().filter(|o| o.name == label.name))
+        {
+            self.diags.push(
+                Diagnostic::error(
+                    "resolve::duplicate-label",
+                    format!("the label `'{}` is already used by an enclosing loop", label.name),
+                )
+                .label(label.span, "repeated label")
+                .label(outer.span, "the enclosing loop has it")
+                .help("give the inner loop another label; a `break 'name` must name one loop (ADR 0153)"),
+            );
+        }
+        self.loops.push(EnclosingLoop {
+            id,
+            kind,
+            label: label.clone(),
+        });
+    }
+
+    /// The loop that a `break` or `continue` leaves: the one with `label`,
+    /// or the innermost. Without one this reports an error and returns
+    /// `None`, since lowering errors stop the pipeline.
+    fn loop_target(
+        &mut self,
+        span: Span,
+        keyword: &str,
+        label: Option<&ast::Ident>,
+    ) -> Option<EnclosingLoop> {
+        let Some(label) = label else {
+            let target = self.loops.last().cloned();
+            if target.is_none() {
                 self.diags.push(
                     Diagnostic::error(
                         "resolve::outside-loop",
@@ -1507,9 +1523,58 @@ impl Lowerer<'_> {
                     )
                     .label(span, "not inside `loop`, `while` or `for`"),
                 );
-                ExprId(0)
             }
+            return target;
+        };
+        let target = self
+            .loops
+            .iter()
+            .rev()
+            .find(|l| l.label.as_ref().is_some_and(|o| o.name == label.name))
+            .cloned();
+        if target.is_none() {
+            let help = if self.loops.iter().all(|l| l.label.is_none()) {
+                "a label names an enclosing `loop`, `while` or `for`, written `'name: loop ...` (ADR 0153)".to_owned()
+            } else {
+                let names: Vec<String> = self
+                    .loops
+                    .iter()
+                    .filter_map(|l| l.label.as_ref())
+                    .map(|l| format!("`'{}`", l.name))
+                    .collect();
+                format!("the enclosing labels are {} (ADR 0153)", names.join(", "))
+            };
+            self.diags.push(
+                Diagnostic::error(
+                    "resolve::unknown-label",
+                    format!("no enclosing loop has the label `'{}`", label.name),
+                )
+                .label(label.span, "unknown label")
+                .help(help),
+            );
         }
+        target
+    }
+
+    /// A `break` with a value names a `loop`; a `while` and a `for` have
+    /// none. The check is against the loop `break` names, which `labelled`
+    /// then shows (ADR 0153).
+    fn break_value_check(&mut self, target: &EnclosingLoop, labelled: bool, value: &ast::Expr) {
+        let (code, name) = match target.kind {
+            LoopKind::Loop => return,
+            LoopKind::While => ("resolve::break-value-in-while", "while"),
+            LoopKind::For => ("resolve::break-value-in-for", "for"),
+        };
+        let help = match target.kind {
+            LoopKind::For => "use `loop` with an `if` to break with a value (ADR 0152)",
+            _ => "use `loop` with an `if` to break with a value",
+        };
+        let mut diag = Diagnostic::error(code, "`break` with a value is only allowed in `loop`")
+            .label(value.span, format!("a `{name}` loop has no value"));
+        if let (true, Some(label)) = (labelled, &target.label) {
+            diag = diag.label(label.span, format!("the `{name}` loop this `break` leaves"));
+        }
+        self.diags.push(diag.help(help));
     }
 
     fn boxed(&mut self, expr: &ast::Expr) -> Box<Expr> {

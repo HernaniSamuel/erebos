@@ -1,0 +1,27 @@
+---
+source: tests/ui.rs
+assertion_line: 24
+expression: output
+input_file: tests/ui/typeck_label_errors.ers
+---
+--- errors ---
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_label_errors.ers:10:22]
+  9 │             if n == 0 { break 'a 1; }
+ 10 │             break 'a true;
+    ·                      ──┬─
+    ·                        ╰── expected `u32`, found `bool`
+ 11 │         }
+    ╰────
+ty::mismatched-types
+
+  × mismatched types
+    ╭─[typeck_label_errors.ers:17:25]
+ 16 │     'a: loop {
+ 17 │         loop { break 'a 1; }
+    ·                         ┬
+    ·                         ╰── expected `bool`, found an integer
+ 18 │     }
+    ╰────

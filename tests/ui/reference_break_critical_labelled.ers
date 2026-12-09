@@ -1,0 +1,47 @@
+// A `break` with a label whose value is a reference cannot leave a `critical`
+// block either (ADR 0153, 0110): the loop it names is outside the block, in
+// whatever loops sit between. One error each, at the value. The accepted
+// `break` names a loop inside the block.
+fn through_an_inner_loop() -> u32 {
+    let x: u32 = 1;
+    let r: &u32 = 'a: loop {
+        critical {
+            loop {
+                break 'a &x;
+            }
+        }
+    };
+    *r
+}
+
+fn through_a_for() -> u32 {
+    let x: u32 = 1;
+    let r: &u32 = 'a: loop {
+        for i: u32 in 0..3 {
+            critical {
+                break 'a &x;
+            }
+        }
+    };
+    *r
+}
+
+fn inside_the_block() -> u32 {
+    let x: u32 = 1;
+    critical {
+        let r: &u32 = 'a: loop {
+            loop {
+                break 'a &x;
+            }
+        };
+        *r
+    }
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}
