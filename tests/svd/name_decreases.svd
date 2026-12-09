@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A register and a field named `decreases`, which is no keyword (ADR 0154), so they keep their names. -->
+<device>
+  <name>NAME_DECREASES</name>
+  <version>1.0</version>
+  <size>32</size>
+  <peripherals>
+    <peripheral>
+      <name>VARIANTS</name>
+      <description>A register and a field named decreases.</description>
+      <baseAddress>0x40000000</baseAddress>
+      <access>read-write</access>
+      <registers>
+        <register>
+          <name>DECREASES</name>
+          <addressOffset>0x00</addressOffset>
+          <fields>
+            <field><name>DECREASES</name><bitOffset>0</bitOffset><bitWidth>4</bitWidth></field>
+          </fields>
+        </register>
+      </registers>
+    </peripheral>
+  </peripherals>
+</device>

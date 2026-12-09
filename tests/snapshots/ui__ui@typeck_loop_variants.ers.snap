@@ -1,0 +1,149 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_loop_variants.ers
+---
+--- typeck ---
+fn each_type(a: u8, b: u16, c: u32, d: u64, e: usize) -> ()
+    expr 0 while 412..438: ()
+    expr 1 binary > 418..423: bool
+    expr 2 local a 418..419: u8
+    expr 3 int 0 422..423: u8
+    expr 4 local a 434..435: u8
+    expr 5 while 443..469: ()
+    expr 6 binary > 449..454: bool
+    expr 7 local b 449..450: u16
+    expr 8 int 0 453..454: u16
+    expr 9 local b 465..466: u16
+    expr 10 while 474..500: ()
+    expr 11 binary > 480..485: bool
+    expr 12 local c 480..481: u32
+    expr 13 int 0 484..485: u32
+    expr 14 local c 496..497: u32
+    expr 15 while 505..531: ()
+    expr 16 binary > 511..516: bool
+    expr 17 local d 511..512: u64
+    expr 18 int 0 515..516: u64
+    expr 19 local d 527..528: u64
+    expr 20 while 536..562: ()
+    expr 21 binary > 542..547: bool
+    expr 22 local e 542..543: usize
+    expr 23 int 0 546..547: usize
+    expr 24 local e 558..559: usize
+    expr 25 loop 567..594: ()
+    expr 26 local a 582..583: u8
+    expr 27 break 586..591: !
+    expr 28 loop 599..626: ()
+    expr 29 local b 614..615: u16
+    expr 30 break 618..623: !
+    expr 31 loop 631..658: ()
+    expr 32 local c 646..647: u32
+    expr 33 break 650..655: !
+    expr 34 loop 663..690: ()
+    expr 35 local d 678..679: u64
+    expr 36 break 682..687: !
+    expr 37 loop 695..722: ()
+    expr 38 local e 710..711: usize
+    expr 39 break 714..719: !
+fn left(n: u32) -> u32
+    expr 40 local n 755..756: u32
+fn expressions(n: u32) -> ()
+    let mut i: u32
+    expr 41 int 0 806..807: u32
+    expr 42 while 813..855: ()
+    expr 43 binary < 819..824: bool
+    expr 44 local i 819..820: u32
+    expr 45 local n 823..824: u32
+    expr 46 binary - 835..840: u32
+    expr 47 local n 835..836: u32
+    expr 48 local i 839..840: u32
+    expr 49 assign 843..852: ()
+    expr 50 local i 843..844: u32
+    expr 51 binary + 847..852: u32
+    expr 52 local i 847..848: u32
+    expr 53 int 1 851..852: u32
+    expr 54 while 860..911: ()
+    expr 55 binary < 866..871: bool
+    expr 56 local i 866..867: u32
+    expr 57 local n 870..871: u32
+    expr 58 as u64 882..896: u64
+    expr 59 binary - 882..889: u32
+    expr 60 local n 883..884: u32
+    expr 61 local i 887..888: u32
+    expr 62 assign 899..908: ()
+    expr 63 local i 899..900: u32
+    expr 64 binary + 903..908: u32
+    expr 65 local i 903..904: u32
+    expr 66 int 1 907..908: u32
+    expr 67 while 916..964: ()
+    expr 68 binary < 922..927: bool
+    expr 69 local i 922..923: u32
+    expr 70 local n 926..927: u32
+    expr 71 call 938..949: u32
+    expr 72 binary - 943..948: u32
+    expr 73 local n 943..944: u32
+    expr 74 local i 947..948: u32
+    expr 75 assign 952..961: ()
+    expr 76 local i 952..953: u32
+    expr 77 binary + 956..961: u32
+    expr 78 local i 956..957: u32
+    expr 79 int 1 960..961: u32
+    expr 80 loop 969..1004: ()
+    expr 81 binary + 984..993: u32
+    expr 82 binary - 984..989: u32
+    expr 83 local n 984..985: u32
+    expr 84 local i 988..989: u32
+    expr 85 int 1 992..993: u32
+    expr 86 break 996..1001: !
+fn never_ends(n: u32) -> u32
+    let mut i: u32
+    expr 87 int 0 1060..1061: u32
+    expr 88 loop 1067..1114: !
+    expr 89 binary - 1082..1087: u32
+    expr 90 local n 1082..1083: u32
+    expr 91 local i 1086..1087: u32
+    expr 92 assign 1098..1107: ()
+    expr 93 local i 1098..1099: u32
+    expr 94 binary + 1102..1107: u32
+    expr 95 local i 1102..1103: u32
+    expr 96 int 1 1106..1107: u32
+fn with_value(n: u32) -> u32
+    let mut i: u32
+    expr 97 int 0 1170..1171: u32
+    expr 98 loop 1177..1255: u32
+    expr 99 binary - 1192..1197: u32
+    expr 100 local n 1192..1193: u32
+    expr 101 local i 1196..1197: u32
+    expr 102 if 1208..1230: ()
+    expr 103 binary == 1211..1217: bool
+    expr 104 local i 1211..1212: u32
+    expr 105 local n 1216..1217: u32
+    expr 106 break 1220..1227: !
+    expr 107 local i 1226..1227: u32
+    expr 108 assign 1239..1248: ()
+    expr 109 local i 1239..1240: u32
+    expr 110 binary + 1243..1248: u32
+    expr 111 local i 1243..1244: u32
+    expr 112 int 1 1247..1248: u32
+fn identity(u32)(x: u32) -> u32
+    let mut i: u32
+    expr 115 local x 1321..1322: u32
+    expr 117 while 1328..1366: ()
+    expr 118 binary > 1334..1339: bool
+    expr 119 local i 1334..1335: u32
+    expr 120 int 0 1338..1339: u32
+    expr 121 local i 1350..1351: u32
+    expr 122 assign 1354..1363: ()
+    expr 123 local i 1354..1355: u32
+    expr 124 binary - 1358..1363: u32
+    expr 125 local i 1358..1359: u32
+    expr 126 int 1 1362..1363: u32
+    expr 127 local i 1371..1372: u32
+fn use_identity() -> u32
+    expr 128 call 1407..1423: u32
+    expr 129 type u32 1416..1419: type
+    expr 130 int 3 1421..1422: u32
+entry fn main() -> !
+    expr 131 loop 1450..1457: !
+panic fn on_panic() -> !
+    expr 132 loop 1487..1494: !

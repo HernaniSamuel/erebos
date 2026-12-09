@@ -1,0 +1,35 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/linear_variant_use.ers
+---
+--- errors ---
+analysis::use-after-move
+
+  × use of moved value `t`
+    ╭─[linear_variant_use.ers:18:32]
+ 16 │ fn used_after_a_move_in_a_while(t: Transfer, n: u32) {
+ 17 │     end(t);
+    ·         ┬
+    ·         ╰── moved here
+ 18 │     while n > 0 decreases size(t) {}
+    ·                                ┬┬
+    ·                                │╰── moved here, in an earlier iteration of the loop
+    ·                                ╰── used here, after it was moved
+ 19 │ }
+    ╰────
+  help: a place that was moved is valid again once it is assigned a new value (ADR 0097)
+analysis::use-after-move
+
+  × use of moved value `t`
+    ╭─[linear_variant_use.ers:23:25]
+ 21 │ fn used_after_a_move_in_a_loop(t: Transfer) {
+ 22 │     end(t);
+    ·         ┬
+    ·         ╰── moved here
+ 23 │     loop decreases size(t) { break; }
+    ·                         ┬
+    ·                         ╰── used here, after it was moved
+ 24 │ }
+    ╰────
+  help: a place that was moved is valid again once it is assigned a new value (ADR 0097)

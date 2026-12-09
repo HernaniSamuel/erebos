@@ -205,6 +205,7 @@ File {
                             Expr {
                                 kind: Loop {
                                     label: None,
+                                    variant: None,
                                     body: Block {
                                         stmts: [],
                                         tail: Some(
@@ -868,6 +869,7 @@ File {
                                 expr: Expr {
                                     kind: Loop {
                                         label: None,
+                                        variant: None,
                                         body: Block {
                                             stmts: [
                                                 Expr {
@@ -933,6 +935,7 @@ File {
                             Expr {
                                 kind: Loop {
                                     label: None,
+                                    variant: None,
                                     body: Block {
                                         stmts: [],
                                         tail: None,
@@ -975,6 +978,7 @@ File {
                             Expr {
                                 kind: Loop {
                                     label: None,
+                                    variant: None,
                                     body: Block {
                                         stmts: [],
                                         tail: None,

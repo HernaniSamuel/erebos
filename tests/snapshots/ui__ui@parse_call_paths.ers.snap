@@ -1914,6 +1914,7 @@ File {
                                             },
                                             span: 1385..1399,
                                         },
+                                        variant: None,
                                         body: Block {
                                             stmts: [
                                                 Expr {

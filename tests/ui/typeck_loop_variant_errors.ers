@@ -1,0 +1,42 @@
+// emit: typeck
+// What the check of a variant rejects (ADR 0154): a type other than the five
+// unsigned ones is `ty::variant-type`, with its help, on a `while` and on a
+// `loop`; a literal alone has no type; and a generic function whose variant
+// is accepted in the instance of `u32` is rejected in the one of `i32`.
+enum Color: u8 { Red = 0, Green = 1 }
+
+struct Flags: u8 {
+    low: u8 at 0..=3,
+    high: u8 at 4..=7,
+}
+
+fn wrong_types(n: i32, flag: bool, p: *const u32, c: Color, f: Flags) {
+    while n > 0 decreases n {}
+    while flag decreases flag {}
+    while n > 0 decreases p {}
+    while n > 0 decreases c {}
+    while n > 0 decreases f {}
+    while n > 0 decreases () {}
+    while n > 0 decreases (if flag { return } else { return }) {}
+    loop decreases n { break; }
+    loop decreases flag { break; }
+}
+
+fn literal() {
+    while true decreases 10 {}
+    loop decreases 10 { break; }
+}
+
+fn identity(comptime T: type, x: T) -> T {
+    let mut i: T = x;
+    while i > 0 decreases i { i = i - 1; }
+    i
+}
+
+fn use_identity() -> i32 {
+    identity(u32, 3);
+    identity(i32, 3)
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

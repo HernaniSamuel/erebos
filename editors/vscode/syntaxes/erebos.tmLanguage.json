@@ -189,6 +189,18 @@
         {
           "name": "keyword.other.erebos",
           "match": "\\b(clears|sets|toggles|modifies)\\b(?=\\s)"
+        },
+        {
+          "comment": "`decreases` of a loop variant (ADR 0154): right after `loop`, or, after a `while`'s condition, before the start of the variant. A line pattern cannot see the condition, so a name followed by an expression start is taken for the word; `let decreases: u32`, `decreases > 0` and `decreases as u32` are names.",
+          "match": "\\b(loop)\\s+(decreases)\\b",
+          "captures": {
+            "1": { "name": "keyword.control.erebos" },
+            "2": { "name": "keyword.control.erebos" }
+          }
+        },
+        {
+          "name": "keyword.control.erebos",
+          "match": "(?<![.\\w])decreases\\b(?=\\s+(?!as\\b)[A-Za-z_0-9(])"
         }
       ]
     },

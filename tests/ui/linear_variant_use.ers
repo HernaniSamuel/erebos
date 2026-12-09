@@ -1,0 +1,27 @@
+// emit: mir
+// A variant is code like any other for the analyses of moves and linearity,
+// which read MIR (ADR 0154, "Where it is built"): a value used in a variant
+// after it was moved is a use after a move, on a `while` and on a `loop`; the
+// variant of the `while`, which runs once per iteration, also moves it again
+// in the next iteration.
+#[linear]
+struct Transfer { channel: u32 }
+
+fn size(t: Transfer) -> u32 {
+    let n: u32 = t.channel;
+    end(t);
+    n
+}
+
+fn used_after_a_move_in_a_while(t: Transfer, n: u32) {
+    end(t);
+    while n > 0 decreases size(t) {}
+}
+
+fn used_after_a_move_in_a_loop(t: Transfer) {
+    end(t);
+    loop decreases size(t) { break; }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

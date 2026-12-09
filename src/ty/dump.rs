@@ -514,7 +514,7 @@ fn expr_label(q: &Queries, instance: InstanceId, f: &Fn, expr: &Expr) -> String 
         ExprKind::MemberQuery { query, name, .. } => format!("{} {name}", query.name()),
         ExprKind::Slice(..) => "slice".to_owned(),
         ExprKind::CompileError { .. } => "compile_error".to_owned(),
-        ExprKind::Loop(_) => "loop".to_owned(),
+        ExprKind::Loop { .. } => "loop".to_owned(),
         ExprKind::Match { .. } => "match".to_owned(),
         ExprKind::Asm(_) => "asm".to_owned(),
         ExprKind::MadeType(_) => "made type".to_owned(),

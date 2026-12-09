@@ -1,0 +1,22 @@
+// emit: typeck
+// An array of linear elements that a variant makes is `ty::linear-array`, as
+// one made anywhere else is (ADR 0101, 0154): the walk for linearity visits
+// the variant of a `while` and of a `loop` (an array of two elements in one,
+// of three in the other, since a type is reported once).
+#[linear]
+struct Transfer { channel: u32 }
+
+fn make() -> Transfer {
+    Transfer { channel: 1 }
+}
+
+fn while_variant() {
+    while true decreases len(&[make(), make()]) {}
+}
+
+fn loop_variant() {
+    loop decreases len(&[make(), make(), make()]) { break; }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

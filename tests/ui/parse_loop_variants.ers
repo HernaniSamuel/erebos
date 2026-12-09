@@ -1,0 +1,29 @@
+// emit: ast
+// Loop variants (ADR 0154): `decreases e` after a `while`'s condition and
+// right after `loop`, labelled or not, as a statement and as an expression.
+// A struct literal in the variant needs parentheses, and `decreases` is a
+// name anywhere else, a variable's among them.
+struct Pair { a: u32, b: u32 }
+
+fn forms(n: u32, a: u32) -> u32 {
+    while a < n decreases n - a { }
+    loop decreases n - a { break; }
+    'one: while a < n decreases n - a { continue 'one; }
+    'two: loop decreases n - a { break 'two; }
+    let w: () = while a < n decreases n - a { };
+    let v: u32 = loop decreases n - a { break a; };
+    let l: u32 = 'three: loop decreases n - a { break 'three a; };
+    v
+}
+
+fn parenthesized(n: u32) {
+    while n > 0 decreases (Pair { a: n, b: 0 }).a { }
+    loop decreases (Pair { a: n, b: 0 }).a { break; }
+}
+
+fn named_decreases(n: u32) {
+    let decreases: u32 = n;
+    while decreases > 0 decreases decreases { }
+    loop decreases decreases { break; }
+    let x: u32 = decreases + 1;
+}

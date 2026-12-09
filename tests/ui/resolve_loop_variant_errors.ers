@@ -1,0 +1,20 @@
+// emit: hir
+// A `break` or a `continue` in a variant names the loop around (ADR 0154), so
+// with none around it is `resolve::outside-loop`, and the label of the loop
+// that has the variant is `resolve::unknown-label` there, as in a condition.
+fn no_loop_around(n: u32) {
+    while n > 0 decreases (if true { break } else { n }) {}
+    loop decreases (if true { continue } else { n }) {
+        break;
+    }
+}
+
+fn own_label(n: u32) {
+    'a: while n > 0 decreases (if true { break 'a } else { n }) {}
+    'b: loop decreases (if true { continue 'b } else { n }) {
+        break 'b;
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

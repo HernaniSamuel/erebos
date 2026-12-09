@@ -1,0 +1,77 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/parse_loop_variant_errors.ers
+---
+--- errors ---
+parser::unexpected-token
+
+  × expected a loop variant, found `{`
+   ╭─[parse_loop_variant_errors.ers:8:27]
+ 7 │ fn while_no_variant(n: u32) {
+ 8 │     while n > 0 decreases { }
+   ·                           ┬
+   ·                           ╰── expected a loop variant
+ 9 │ }
+   ╰────
+parser::unexpected-token
+
+  × expected a loop variant, found `{`
+    ╭─[parse_loop_variant_errors.ers:12:20]
+ 11 │ fn loop_no_variant() {
+ 12 │     loop decreases { }
+    ·                    ┬
+    ·                    ╰── expected a loop variant
+ 13 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected `{`, found identifier
+    ╭─[parse_loop_variant_errors.ers:16:29]
+ 15 │ fn while_twice(n: u32) {
+ 16 │     while n > 0 decreases n decreases n { }
+    ·                             ────┬────
+    ·                                 ╰── expected `{`
+ 17 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected `{`, found identifier
+    ╭─[parse_loop_variant_errors.ers:20:22]
+ 19 │ fn loop_twice(n: u32) {
+ 20 │     loop decreases n decreases n { }
+    ·                      ────┬────
+    ·                          ╰── expected `{`
+ 21 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected `{`, found `,`
+    ╭─[parse_loop_variant_errors.ers:24:28]
+ 23 │ fn while_comma(a: u32, b: u32) {
+ 24 │     while a > 0 decreases a, b { }
+    ·                            ┬
+    ·                            ╰── expected `{`
+ 25 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected `{`, found `,`
+    ╭─[parse_loop_variant_errors.ers:28:21]
+ 27 │ fn loop_comma(a: u32, b: u32) {
+ 28 │     loop decreases a, b { }
+    ·                     ┬
+    ·                     ╰── expected `{`
+ 29 │ }
+    ╰────
+parser::unexpected-token
+
+  × expected `{`, found identifier
+    ╭─[parse_loop_variant_errors.ers:32:24]
+ 31 │ fn for_variant(n: u32) {
+ 32 │     for i: u32 in 0..n decreases n - i { }
+    ·                        ────┬────
+    ·                            ╰── expected `{`
+ 33 │ }
+    ╰────
+  help: a `for` always ends; it takes no variant (ADR 0154)

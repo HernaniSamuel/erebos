@@ -7,8 +7,8 @@ use crate::syntax::ast::{
     AccessMode, Arm, AsmExpr, AsmOperand, AsmOperandKind, AsmOption, AsmOptionKind, AsmReg, Attr,
     BinOp, BitFieldDecl, BitStructDecl, Block, ClusterDecl, ComptimeDecl, ConstDecl, EntryDecl,
     EnumDecl, Expr, ExprKind, FieldDecl, FieldInit, File, FnDecl, FnKind, Ident, ImplDecl, Item,
-    Label, Let, LogicalOp, MadeType, MadeTypeKind, MemoryDecl, ModDecl, Param, Path, Pattern,
-    PatternKind, PeripheralDecl, PeripheralTypeDecl, Placement, PlacementKind, ReadEffect,
+    Label, Let, LogicalOp, LoopVariant, MadeType, MadeTypeKind, MemoryDecl, ModDecl, Param, Path,
+    Pattern, PatternKind, PeripheralDecl, PeripheralTypeDecl, Placement, PlacementKind, ReadEffect,
     Receiver, ReceiverKind, RegionDecl, RegisterDecl, Requirement, StaticDecl, Stmt, StrLit,
     StructDecl, SymTarget, Ty, TyKind, TypeCall, TypeCallThen, UnOp, UseDecl, UseName, VariantDecl,
     Visibility, WhereClause, WriteAction, WriteEffect,
@@ -2792,6 +2792,14 @@ impl Parser<'_> {
             return Err(self.report_unexpected_help("the end of a range", at, FOR_BOUND_HELP));
         }
         let end = self.condition()?;
+        if self.at_word("decreases") {
+            let word = self.peek().span;
+            return Err(self.report_unexpected_help(
+                "`{`",
+                word,
+                "a `for` always ends; it takes no variant (ADR 0154)",
+            ));
+        }
         if self.at(TokenKind::DotDot) || self.at(TokenKind::DotDotEq) {
             let again = self.peek();
             return Err(self.report_unexpected_help(
@@ -2859,21 +2867,53 @@ impl Parser<'_> {
             TokenKind::While => {
                 self.bump();
                 let cond = Box::new(self.condition()?);
+                let variant = self.loop_variant()?;
                 let body = self.block()?;
                 Ok(Expr {
                     span: start.to(body.span),
-                    kind: ExprKind::While { label, cond, body },
+                    kind: ExprKind::While {
+                        label,
+                        cond,
+                        variant,
+                        body,
+                    },
                 })
             }
             _ => {
                 self.bump();
+                let variant = self.loop_variant()?;
                 let body = self.block()?;
                 Ok(Expr {
                     span: start.to(body.span),
-                    kind: ExprKind::Loop { label, body },
+                    kind: ExprKind::Loop {
+                        label,
+                        variant,
+                        body,
+                    },
                 })
             }
         }
+    }
+
+    /// The variant of a `while` or a `loop`, if the word `decreases` is next
+    /// (ADR 0154): `decreases e`, with `e` read as a `while`'s condition is.
+    /// The word is recognized only here, after a condition and after `loop`,
+    /// where no name can stand. Afterwards a second `decreases`, or a `,`, is
+    /// not `{`, reported at that token: a loop has one variant.
+    fn loop_variant(&mut self) -> PResult<Option<Box<LoopVariant>>> {
+        if !self.at_word("decreases") {
+            return Ok(None);
+        }
+        let keyword = self.bump().span;
+        if self.at(TokenKind::LBrace) {
+            return Err(self.error_expected("a loop variant"));
+        }
+        let expr = self.condition()?;
+        if self.at_word("decreases") || self.at(TokenKind::Comma) {
+            let again = self.peek().span;
+            return Err(self.report_unexpected("`{`", again));
+        }
+        Ok(Some(Box::new(LoopVariant { keyword, expr })))
     }
 
     fn primary(&mut self) -> PResult<Expr> {

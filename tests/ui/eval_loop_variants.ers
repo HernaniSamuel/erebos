@@ -1,0 +1,28 @@
+// emit: mir
+// A loop with a variant at compile time (ADR 0154, "Compile time"): the
+// evaluator runs the MIR of the block it stands for. A `while` whose variant
+// would wrap past its condition ends with a value, since the variant is not
+// evaluated where the condition is `false`.
+const STEPS: u32 = comptime {
+    let n: u32 = 7;
+    let mut i: u32 = 0;
+    let mut steps: u32 = 0;
+    while i < n decreases n - i {
+        i = i + 2;
+        steps = steps + 1;
+    }
+    steps
+};
+
+const FOUND: u32 = comptime {
+    let mut lo: u32 = 0;
+    let mut hi: u32 = 100;
+    loop decreases hi - lo {
+        if hi - lo < 2 { break lo; }
+        let mid: u32 = lo + (hi - lo) / 2;
+        if mid * mid <= 50 { lo = mid; } else { hi = mid; }
+    }
+};
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

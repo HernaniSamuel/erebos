@@ -2094,11 +2094,19 @@ pub enum ExprKind {
         then: Block,
         else_: Option<Box<Expr>>,
     },
+    /// `while cond decreases variant { body }`; the variant is optional
+    /// (ADR 0154).
     While {
         cond: Box<Expr>,
+        variant: Option<Box<LoopVariant>>,
         body: Block,
     },
-    Loop(Block),
+    /// `loop decreases variant { body }`; the variant is optional
+    /// (ADR 0154).
+    Loop {
+        variant: Option<Box<LoopVariant>>,
+        body: Block,
+    },
     /// `for NAME: TYPE in start..end { body }` (ADR 0152): `local` is the
     /// variable, declared for the body only, and the bounds are checked
     /// against its type, written at `ty_span`. Its value is `()`.
@@ -2235,6 +2243,14 @@ pub enum AsmSym {
     /// An item that is neither: what it is, as a diagnostic says it, and the
     /// span of its path. The type checker reports it (`ty::asm-sym`).
     Other(&'static str, Span),
+}
+
+/// The variant of a `while` or a `loop` (ADR 0154): the expression, and the
+/// span of the word `decreases`, where a failed check is located.
+#[derive(Debug)]
+pub struct LoopVariant {
+    pub keyword: Span,
+    pub expr: Expr,
 }
 
 /// `pattern => body`, an arm of a `match` (ADR 0037). A variable the
@@ -2495,11 +2511,14 @@ impl Expr {
                 a.walk_checked(taken, f);
                 b.walk_checked(taken, f);
             }
-            ExprKind::Block(block)
-            | ExprKind::Critical(block)
-            | ExprKind::Unsafe(block)
-            | ExprKind::Loop(block) => {
+            ExprKind::Block(block) | ExprKind::Critical(block) | ExprKind::Unsafe(block) => {
                 block.walk_checked(taken, f);
+            }
+            ExprKind::Loop { variant, body } => {
+                if let Some(variant) = variant {
+                    variant.expr.walk_checked(taken, f);
+                }
+                body.walk_checked(taken, f);
             }
             ExprKind::Asm(asm) => {
                 for operand in &asm.operands {
@@ -2518,8 +2537,15 @@ impl Expr {
                     else_.walk_checked(taken, f);
                 }
             }
-            ExprKind::While { cond, body } => {
+            ExprKind::While {
+                cond,
+                variant,
+                body,
+            } => {
                 cond.walk_checked(taken, f);
+                if let Some(variant) = variant {
+                    variant.expr.walk_checked(taken, f);
+                }
                 body.walk_checked(taken, f);
             }
             ExprKind::For {
@@ -2600,7 +2626,7 @@ impl Expr {
             ExprKind::Block(block)
             | ExprKind::Critical(block)
             | ExprKind::Unsafe(block)
-            | ExprKind::Loop(block)
+            | ExprKind::Loop { body: block, .. }
             | ExprKind::While { body: block, .. } => block.declare_into(declared),
             // The variable is declared for the body, and is a local of the
             // function like those of a `let`.

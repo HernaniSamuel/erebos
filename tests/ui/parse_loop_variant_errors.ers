@@ -1,0 +1,33 @@
+// emit: ast
+// What is not the variant of ADR 0154, one error in each function: a block
+// where the variant is, after a `while`'s condition and after `loop`; a
+// second `decreases` after the variant of a `while` and of a `loop`, and a
+// `,` after it, each "expected `{`" at that token; and `decreases` after the
+// range of a `for`, with the help that a `for` takes no variant.
+fn while_no_variant(n: u32) {
+    while n > 0 decreases { }
+}
+
+fn loop_no_variant() {
+    loop decreases { }
+}
+
+fn while_twice(n: u32) {
+    while n > 0 decreases n decreases n { }
+}
+
+fn loop_twice(n: u32) {
+    loop decreases n decreases n { }
+}
+
+fn while_comma(a: u32, b: u32) {
+    while a > 0 decreases a, b { }
+}
+
+fn loop_comma(a: u32, b: u32) {
+    loop decreases a, b { }
+}
+
+fn for_variant(n: u32) {
+    for i: u32 in 0..n decreases n - i { }
+}

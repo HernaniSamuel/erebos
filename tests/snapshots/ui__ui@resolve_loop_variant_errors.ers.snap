@@ -1,0 +1,48 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/resolve_loop_variant_errors.ers
+---
+--- errors ---
+resolve::outside-loop
+
+  × `break` outside of a loop
+   ╭─[resolve_loop_variant_errors.ers:6:38]
+ 5 │ fn no_loop_around(n: u32) {
+ 6 │     while n > 0 decreases (if true { break } else { n }) {}
+   ·                                      ──┬──
+   ·                                        ╰── not inside `loop`, `while` or `for`
+ 7 │     loop decreases (if true { continue } else { n }) {
+   ╰────
+resolve::outside-loop
+
+  × `continue` outside of a loop
+   ╭─[resolve_loop_variant_errors.ers:7:31]
+ 6 │     while n > 0 decreases (if true { break } else { n }) {}
+ 7 │     loop decreases (if true { continue } else { n }) {
+   ·                               ────┬───
+   ·                                   ╰── not inside `loop`, `while` or `for`
+ 8 │         break;
+   ╰────
+resolve::unknown-label
+
+  × no enclosing loop has the label `'a`
+    ╭─[resolve_loop_variant_errors.ers:13:48]
+ 12 │ fn own_label(n: u32) {
+ 13 │     'a: while n > 0 decreases (if true { break 'a } else { n }) {}
+    ·                                                ─┬
+    ·                                                 ╰── unknown label
+ 14 │     'b: loop decreases (if true { continue 'b } else { n }) {
+    ╰────
+  help: a label names an enclosing `loop`, `while` or `for`, written `'name: loop ...` (ADR 0153)
+resolve::unknown-label
+
+  × no enclosing loop has the label `'b`
+    ╭─[resolve_loop_variant_errors.ers:14:44]
+ 13 │     'a: while n > 0 decreases (if true { break 'a } else { n }) {}
+ 14 │     'b: loop decreases (if true { continue 'b } else { n }) {
+    ·                                            ─┬
+    ·                                             ╰── unknown label
+ 15 │         break 'b;
+    ╰────
+  help: a label names an enclosing `loop`, `while` or `for`, written `'name: loop ...` (ADR 0153)

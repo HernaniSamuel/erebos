@@ -1959,6 +1959,9 @@ pub enum PanicCause {
     /// A value written to a field of a bit-field struct that does not fit
     /// in its bits (ADR 0059).
     FieldOutOfRange,
+    /// The variant of a `while` or a `loop` did not decrease from one
+    /// iteration to the next (ADR 0154).
+    LoopVariant,
 }
 
 impl PanicCause {
@@ -1969,6 +1972,7 @@ impl PanicCause {
             PanicCause::AssertionFailed(_) => "assertion failed",
             PanicCause::NoVariant => "enum value is no variant",
             PanicCause::FieldOutOfRange => "value does not fit its field",
+            PanicCause::LoopVariant => "loop variant did not decrease",
         }
     }
 
@@ -1980,6 +1984,7 @@ impl PanicCause {
             PanicCause::AssertionFailed(_) => "AssertionFailed",
             PanicCause::NoVariant => "NoVariant",
             PanicCause::FieldOutOfRange => "FieldOutOfRange",
+            PanicCause::LoopVariant => "LoopVariant",
         }
     }
 }

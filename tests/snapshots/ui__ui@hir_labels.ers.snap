@@ -54,8 +54,9 @@ Hir {
                             id: ExprId(
                                 0,
                             ),
-                            kind: Loop(
-                                Block {
+                            kind: Loop {
+                                variant: None,
+                                body: Block {
                                     stmts: [],
                                     tail: Some(
                                         Expr {
@@ -72,6 +73,7 @@ Hir {
                                                     ),
                                                     span: 510..514,
                                                 },
+                                                variant: None,
                                                 body: Block {
                                                     stmts: [
                                                         Expr {
@@ -353,7 +355,7 @@ Hir {
                                     ),
                                     span: 490..754,
                                 },
-                            ),
+                            },
                             span: 481..754,
                         },
                     ),
@@ -406,8 +408,9 @@ Hir {
                                 id: ExprId(
                                     23,
                                 ),
-                                kind: Loop(
-                                    Block {
+                                kind: Loop {
+                                    variant: None,
+                                    body: Block {
                                         stmts: [
                                             Expr {
                                                 expr: Expr {
@@ -430,7 +433,7 @@ Hir {
                                         tail: None,
                                         span: 791..804,
                                     },
-                                ),
+                                },
                                 span: 782..804,
                             },
                             semi: None,
@@ -440,8 +443,9 @@ Hir {
                                 id: ExprId(
                                     25,
                                 ),
-                                kind: Loop(
-                                    Block {
+                                kind: Loop {
+                                    variant: None,
+                                    body: Block {
                                         stmts: [
                                             Expr {
                                                 expr: Expr {
@@ -464,7 +468,7 @@ Hir {
                                         tail: None,
                                         span: 818..831,
                                     },
-                                ),
+                                },
                                 span: 809..831,
                             },
                             semi: None,
@@ -484,6 +488,7 @@ Hir {
                                         ),
                                         span: 846..850,
                                     },
+                                    variant: None,
                                     body: Block {
                                         stmts: [
                                             Expr {
@@ -624,8 +629,9 @@ Hir {
                             id: ExprId(
                                 34,
                             ),
-                            kind: Loop(
-                                Block {
+                            kind: Loop {
+                                variant: None,
+                                body: Block {
                                     stmts: [
                                         Expr {
                                             expr: Expr {
@@ -694,6 +700,7 @@ Hir {
                                                         },
                                                         span: 1068..1104,
                                                     },
+                                                    variant: None,
                                                     body: Block {
                                                         stmts: [
                                                             Expr {
@@ -921,7 +928,7 @@ Hir {
                                     ),
                                     span: 1048..1310,
                                 },
-                            ),
+                            },
                             span: 1039..1310,
                         },
                     ),
@@ -982,8 +989,9 @@ Hir {
                             id: ExprId(
                                 57,
                             ),
-                            kind: Loop(
-                                Block {
+                            kind: Loop {
+                                variant: None,
+                                body: Block {
                                     stmts: [
                                         Let {
                                             local: LocalId(
@@ -1041,7 +1049,7 @@ Hir {
                                     tail: None,
                                     span: 1389..1442,
                                 },
-                            ),
+                            },
                             span: 1380..1442,
                         },
                     ),
@@ -1094,8 +1102,9 @@ Hir {
                             id: ExprId(
                                 62,
                             ),
-                            kind: Loop(
-                                Block {
+                            kind: Loop {
+                                variant: None,
+                                body: Block {
                                     stmts: [
                                         Let {
                                             local: LocalId(
@@ -1118,8 +1127,9 @@ Hir {
                                                                         id: ExprId(
                                                                             65,
                                                                         ),
-                                                                        kind: Loop(
-                                                                            Block {
+                                                                        kind: Loop {
+                                                                            variant: None,
+                                                                            body: Block {
                                                                                 stmts: [
                                                                                     Expr {
                                                                                         expr: Expr {
@@ -1152,7 +1162,7 @@ Hir {
                                                                                 tail: None,
                                                                                 span: 1631..1646,
                                                                             },
-                                                                        ),
+                                                                        },
                                                                         span: 1622..1646,
                                                                     },
                                                                 ),
@@ -1186,7 +1196,7 @@ Hir {
                                     tail: None,
                                     span: 1576..1681,
                                 },
-                            ),
+                            },
                             span: 1567..1681,
                         },
                     ),
@@ -1243,8 +1253,9 @@ Hir {
                             id: ExprId(
                                 69,
                             ),
-                            kind: Loop(
-                                Block {
+                            kind: Loop {
+                                variant: None,
+                                body: Block {
                                     stmts: [],
                                     tail: Some(
                                         Expr {
@@ -1315,7 +1326,7 @@ Hir {
                                     ),
                                     span: 1825..1895,
                                 },
-                            ),
+                            },
                             span: 1816..1895,
                         },
                     ),
@@ -1361,13 +1372,14 @@ Hir {
                             id: ExprId(
                                 75,
                             ),
-                            kind: Loop(
-                                Block {
+                            kind: Loop {
+                                variant: None,
+                                body: Block {
                                     stmts: [],
                                     tail: None,
                                     span: 1927..1929,
                                 },
-                            ),
+                            },
                             span: 1922..1929,
                         },
                     ),
@@ -1413,13 +1425,14 @@ Hir {
                             id: ExprId(
                                 76,
                             ),
-                            kind: Loop(
-                                Block {
+                            kind: Loop {
+                                variant: None,
+                                body: Block {
                                     stmts: [],
                                     tail: None,
                                     span: 1964..1966,
                                 },
-                            ),
+                            },
                             span: 1959..1966,
                         },
                     ),

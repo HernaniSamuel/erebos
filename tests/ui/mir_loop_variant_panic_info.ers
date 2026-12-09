@@ -1,0 +1,16 @@
+// emit: mir
+// With a panic function that takes a `&core::PanicInfo`, the check of a
+// variant passes the address of read-only data of its own, holding the reason
+// `LoopVariant` and the line and column of the word `decreases` (ADR 0154,
+// 0053): on a `while` and on a `loop`, each its own.
+fn counting(n: u32) -> u32 {
+    let mut i: u32 = 0;
+    while i < n decreases n - i {
+        i = i + 1;
+    }
+    loop decreases n - i { break; }
+    i
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic(info: &core::PanicInfo) -> ! { loop {} }

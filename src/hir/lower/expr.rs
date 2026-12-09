@@ -7,7 +7,7 @@ use crate::diag::Diagnostic;
 use crate::hir::literal;
 use crate::hir::{
     Asm, AsmOperand, AsmOperandKind, AsmOption, AsmReg, AsmSym, BitStructId, Block, BuiltinEnum,
-    Comptime, EnumId, Expr, ExprId, ExprKind, FnId, IntTy, Local, LocalId, MadeTypeId,
+    Comptime, EnumId, Expr, ExprId, ExprKind, FnId, IntTy, Local, LocalId, LoopVariant, MadeTypeId,
     MadeTypeKind, MemberQuery, ModuleId, NeverPosition, Stmt, StructId, Ty, TypeQuery,
     UnsizedPosition,
 };
@@ -1249,12 +1249,26 @@ impl Lowerer<'_> {
                 then: self.block(then),
                 else_: else_.as_ref().map(|e| self.boxed(e)),
             },
-            ast::ExprKind::While { label, cond, body } => {
+            // The condition and the variant are resolved outside the loop,
+            // so a `break` or a `continue` in them names the loop around,
+            // and this loop's own label is not visible there (ADR 0153,
+            // 0154).
+            ast::ExprKind::While {
+                label,
+                cond,
+                variant,
+                body,
+            } => {
                 let cond = self.boxed(cond);
+                let variant = self.loop_variant(variant);
                 self.push_loop(id, LoopKind::While, label);
                 let body = self.block(body);
                 self.loops.pop();
-                ExprKind::While { cond, body }
+                ExprKind::While {
+                    cond,
+                    variant,
+                    body,
+                }
             }
             // The bounds are resolved outside the loop and before the
             // variable exists, so `for n: u32 in 0..n` reads an outer `n`;
@@ -1286,11 +1300,16 @@ impl Lowerer<'_> {
                     body,
                 }
             }
-            ast::ExprKind::Loop { label, body } => {
+            ast::ExprKind::Loop {
+                label,
+                variant,
+                body,
+            } => {
+                let variant = self.loop_variant(variant);
                 self.push_loop(id, LoopKind::Loop, label);
                 let body = self.block(body);
                 self.loops.pop();
-                ExprKind::Loop(body)
+                ExprKind::Loop { variant, body }
             }
             ast::ExprKind::Match {
                 scrutinee,
@@ -1579,6 +1598,18 @@ impl Lowerer<'_> {
 
     fn boxed(&mut self, expr: &ast::Expr) -> Box<Expr> {
         Box::new(self.expr(expr))
+    }
+
+    /// The variant of a loop (ADR 0154), if it has one.
+    fn loop_variant(
+        &mut self,
+        variant: &Option<Box<ast::LoopVariant>>,
+    ) -> Option<Box<LoopVariant>> {
+        let variant = variant.as_deref()?;
+        Some(Box::new(LoopVariant {
+            keyword: variant.keyword,
+            expr: self.expr(&variant.expr),
+        }))
     }
 }
 

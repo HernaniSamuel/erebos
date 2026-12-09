@@ -11920,6 +11920,7 @@ Every error has a stable code, shown with the message.
 | `ty::write-through-const` | assignment through a `*const` pointer or a `&` reference |
 | `ty::not-assignable` | assignment to something that is not a place, or to part of a temporary; an `inout` operand of `asm` without `=>` whose expression is not a place |
 | `ty::for-variable-type` | the variable of a `for` with a type that is not an integer type |
+| `ty::variant-type` | the variant of a `while` or a `loop` (`decreases e`, ADR 0154) with a type other than `u8`, `u16`, `u32`, `u64` or `usize` |
 | `ty::assign-immutable` | assignment to a variable without `mut`, a `static`, an `extern static` without `mut`, or a byte string |
 | `ty::not-a-place` | `&raw` of a value that is not a place, or of a constant or any element, range or field of it |
 | `ty::address-of-immutable` | `&raw mut` of a place that cannot be written, one through a `&` reference included |

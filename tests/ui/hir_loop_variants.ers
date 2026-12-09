@@ -1,0 +1,24 @@
+// emit: hir
+// The variant of a loop (ADR 0154) is outside the loop it belongs to, as the
+// condition of a `while` is: a `break` or a `continue` in it carries the id of
+// the loop around, and the label of an outer loop is read there. The variant
+// stands after the condition and before the body.
+fn around(n: u32) {
+    'a: loop {
+        while n > 0 decreases (if true { break } else { n }) {
+            break;
+        }
+        loop decreases (if true { continue } else { n }) {
+            break;
+        }
+        'b: while n > 0 decreases (if true { break 'a } else { n }) {
+            break 'b;
+        }
+        'c: loop decreases (if true { continue 'a } else { n }) {
+            break 'c;
+        }
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

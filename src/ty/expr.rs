@@ -450,6 +450,28 @@ impl Checker<'_, '_> {
         }
     }
 
+    /// The variant of a `while` or a `loop` (ADR 0154): checked with no
+    /// expected type, outside the loop, so a `break` in it names the loop
+    /// around. Its type must be an unsigned integer type; `Ty::Error` was
+    /// reported where it arose.
+    pub(super) fn loop_variant(&mut self, f: &Fn, variant: &hir::LoopVariant) {
+        let ty = self.check(f, &variant.expr, None);
+        if matches!(
+            ty,
+            Ty::Int(IntTy::U8 | IntTy::U16 | IntTy::U32 | IntTy::U64 | IntTy::Usize) | Ty::Error
+        ) {
+            return;
+        }
+        self.q.diags.push(
+            Diagnostic::error(
+                "ty::variant-type",
+                format!("a loop variant needs an unsigned integer type, found `{ty}`"),
+            )
+            .label(variant.expr.span, format!("has type `{ty}`"))
+            .help("a variant is an unsigned integer that each iteration makes smaller; a signed value that cannot be negative converts with `as` (ADR 0154)"),
+        );
+    }
+
     pub(super) fn in_loop(
         &mut self,
         id: ExprId,

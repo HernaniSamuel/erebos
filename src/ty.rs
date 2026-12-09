@@ -1628,8 +1628,15 @@ impl Checker<'_, '_> {
                     }
                 }
             }
-            ExprKind::While { cond, body } => {
+            ExprKind::While {
+                cond,
+                variant,
+                body,
+            } => {
                 self.check(f, cond, Some(Ty::Bool));
+                if let Some(variant) = variant {
+                    self.loop_variant(f, variant);
+                }
                 self.in_loop(expr.id, None, |this| this.block(f, body, Some(Ty::Unit)));
                 // The condition is not evaluated at compile time, so even
                 // `while true` may finish.
@@ -1668,7 +1675,10 @@ impl Checker<'_, '_> {
                 // but the compiler does not use that.
                 Ty::Unit
             }
-            ExprKind::Loop(body) => {
+            ExprKind::Loop { variant, body } => {
+                if let Some(variant) = variant {
+                    self.loop_variant(f, variant);
+                }
                 let ctx = self.in_loop(expr.id, expected, |this| {
                     this.block(f, body, Some(Ty::Unit))
                 });

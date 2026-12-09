@@ -459,6 +459,7 @@ File {
                                             ),
                                             span: 694..699,
                                         },
+                                        variant: None,
                                         body: Block {
                                             stmts: [],
                                             tail: None,

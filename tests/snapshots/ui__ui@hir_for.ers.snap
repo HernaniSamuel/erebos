@@ -731,8 +731,9 @@ Hir {
                             id: ExprId(
                                 42,
                             ),
-                            kind: Loop(
-                                Block {
+                            kind: Loop {
+                                variant: None,
+                                body: Block {
                                     stmts: [
                                         Expr {
                                             expr: Expr {
@@ -915,7 +916,7 @@ Hir {
                                     ),
                                     span: 874..1002,
                                 },
-                            ),
+                            },
                             span: 869..1002,
                         },
                     ),
@@ -961,13 +962,14 @@ Hir {
                             id: ExprId(
                                 57,
                             ),
-                            kind: Loop(
-                                Block {
+                            kind: Loop {
+                                variant: None,
+                                body: Block {
                                     stmts: [],
                                     tail: None,
                                     span: 1034..1036,
                                 },
-                            ),
+                            },
                             span: 1029..1036,
                         },
                     ),
@@ -1013,13 +1015,14 @@ Hir {
                             id: ExprId(
                                 58,
                             ),
-                            kind: Loop(
-                                Block {
+                            kind: Loop {
+                                variant: None,
+                                body: Block {
                                     stmts: [],
                                     tail: None,
                                     span: 1071..1073,
                                 },
-                            ),
+                            },
                             span: 1066..1073,
                         },
                     ),

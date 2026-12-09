@@ -1,0 +1,152 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_loop_variant_errors.ers
+---
+--- errors ---
+ty::variant-type
+
+  × a loop variant needs an unsigned integer type, found `i32`
+    ╭─[typeck_loop_variant_errors.ers:14:27]
+ 13 │ fn wrong_types(n: i32, flag: bool, p: *const u32, c: Color, f: Flags) {
+ 14 │     while n > 0 decreases n {}
+    ·                           ┬
+    ·                           ╰── has type `i32`
+ 15 │     while flag decreases flag {}
+    ╰────
+  help: a variant is an unsigned integer that each iteration makes smaller; a signed value that
+        cannot be negative converts with `as` (ADR 0154)
+ty::variant-type
+
+  × a loop variant needs an unsigned integer type, found `bool`
+    ╭─[typeck_loop_variant_errors.ers:15:26]
+ 14 │     while n > 0 decreases n {}
+ 15 │     while flag decreases flag {}
+    ·                          ──┬─
+    ·                            ╰── has type `bool`
+ 16 │     while n > 0 decreases p {}
+    ╰────
+  help: a variant is an unsigned integer that each iteration makes smaller; a signed value that
+        cannot be negative converts with `as` (ADR 0154)
+ty::variant-type
+
+  × a loop variant needs an unsigned integer type, found `*const u32`
+    ╭─[typeck_loop_variant_errors.ers:16:27]
+ 15 │     while flag decreases flag {}
+ 16 │     while n > 0 decreases p {}
+    ·                           ┬
+    ·                           ╰── has type `*const u32`
+ 17 │     while n > 0 decreases c {}
+    ╰────
+  help: a variant is an unsigned integer that each iteration makes smaller; a signed value that
+        cannot be negative converts with `as` (ADR 0154)
+ty::variant-type
+
+  × a loop variant needs an unsigned integer type, found `Color`
+    ╭─[typeck_loop_variant_errors.ers:17:27]
+ 16 │     while n > 0 decreases p {}
+ 17 │     while n > 0 decreases c {}
+    ·                           ┬
+    ·                           ╰── has type `Color`
+ 18 │     while n > 0 decreases f {}
+    ╰────
+  help: a variant is an unsigned integer that each iteration makes smaller; a signed value that
+        cannot be negative converts with `as` (ADR 0154)
+ty::variant-type
+
+  × a loop variant needs an unsigned integer type, found `Flags`
+    ╭─[typeck_loop_variant_errors.ers:18:27]
+ 17 │     while n > 0 decreases c {}
+ 18 │     while n > 0 decreases f {}
+    ·                           ┬
+    ·                           ╰── has type `Flags`
+ 19 │     while n > 0 decreases () {}
+    ╰────
+  help: a variant is an unsigned integer that each iteration makes smaller; a signed value that
+        cannot be negative converts with `as` (ADR 0154)
+ty::variant-type
+
+  × a loop variant needs an unsigned integer type, found `()`
+    ╭─[typeck_loop_variant_errors.ers:19:27]
+ 18 │     while n > 0 decreases f {}
+ 19 │     while n > 0 decreases () {}
+    ·                           ─┬
+    ·                            ╰── has type `()`
+ 20 │     while n > 0 decreases (if flag { return } else { return }) {}
+    ╰────
+  help: a variant is an unsigned integer that each iteration makes smaller; a signed value that
+        cannot be negative converts with `as` (ADR 0154)
+ty::variant-type
+
+  × a loop variant needs an unsigned integer type, found `!`
+    ╭─[typeck_loop_variant_errors.ers:20:27]
+ 19 │     while n > 0 decreases () {}
+ 20 │     while n > 0 decreases (if flag { return } else { return }) {}
+    ·                           ──────────────────┬─────────────────
+    ·                                             ╰── has type `!`
+ 21 │     loop decreases n { break; }
+    ╰────
+  help: a variant is an unsigned integer that each iteration makes smaller; a signed value that
+        cannot be negative converts with `as` (ADR 0154)
+ty::variant-type
+
+  × a loop variant needs an unsigned integer type, found `i32`
+    ╭─[typeck_loop_variant_errors.ers:21:20]
+ 20 │     while n > 0 decreases (if flag { return } else { return }) {}
+ 21 │     loop decreases n { break; }
+    ·                    ┬
+    ·                    ╰── has type `i32`
+ 22 │     loop decreases flag { break; }
+    ╰────
+  help: a variant is an unsigned integer that each iteration makes smaller; a signed value that
+        cannot be negative converts with `as` (ADR 0154)
+ty::variant-type
+
+  × a loop variant needs an unsigned integer type, found `bool`
+    ╭─[typeck_loop_variant_errors.ers:22:20]
+ 21 │     loop decreases n { break; }
+ 22 │     loop decreases flag { break; }
+    ·                    ──┬─
+    ·                      ╰── has type `bool`
+ 23 │ }
+    ╰────
+  help: a variant is an unsigned integer that each iteration makes smaller; a signed value that
+        cannot be negative converts with `as` (ADR 0154)
+ty::untyped-literal
+
+  × cannot tell the type of this literal
+    ╭─[typeck_loop_variant_errors.ers:26:26]
+ 25 │ fn literal() {
+ 26 │     while true decreases 10 {}
+    ·                          ─┬
+    ·                           ╰── no type is expected here
+ 27 │     loop decreases 10 { break; }
+    ╰────
+  help: literals take the type expected where they appear; bind it first, e.g. `let x: u32 = ...`
+        (ADR 0008)
+ty::untyped-literal
+
+  × cannot tell the type of this literal
+    ╭─[typeck_loop_variant_errors.ers:27:20]
+ 26 │     while true decreases 10 {}
+ 27 │     loop decreases 10 { break; }
+    ·                    ─┬
+    ·                     ╰── no type is expected here
+ 28 │ }
+    ╰────
+  help: literals take the type expected where they appear; bind it first, e.g. `let x: u32 = ...`
+        (ADR 0008)
+ty::variant-type
+
+  × a loop variant needs an unsigned integer type, found `i32`
+    ╭─[typeck_loop_variant_errors.ers:32:27]
+ 31 │     let mut i: T = x;
+ 32 │     while i > 0 decreases i { i = i - 1; }
+    ·                           ┬
+    ·                           ╰── has type `i32`
+ 33 │     i
+    ╰────
+  help: a variant is an unsigned integer that each iteration makes smaller; a signed value that
+        cannot be negative converts with `as` (ADR 0154)
+
+  in `identity(i32)`, called at typeck_loop_variant_errors.ers:38:5

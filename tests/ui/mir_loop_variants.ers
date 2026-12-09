@@ -1,0 +1,64 @@
+// emit: mir
+// A loop with a variant (ADR 0154, "Meaning"): `first` is set and `last` is
+// zeroed where the loop is entered; after the condition, `now` takes the
+// variant; the panic function is called unless it is the first iteration or
+// `now < last`, unsigned; then `last` and `first` are updated, and the body
+// follows. A `continue` goes to the head, so it reaches the variant of the
+// next iteration. A `loop` has no condition: its head is the variant.
+fn counting(n: u32) -> u32 {
+    let mut i: u32 = 0;
+    while i < n decreases n - i {
+        i = i + 1;
+    }
+    i
+}
+
+fn skipping(n: u32) -> u32 {
+    let mut i: u32 = 0;
+    while i < n decreases n - i {
+        i = i + 1;
+        if i == 3 { continue; }
+        i = i + 1;
+    }
+    i
+}
+
+fn search(n: u32) -> u32 {
+    let mut lo: u32 = 0;
+    let mut hi: u32 = n;
+    loop decreases hi - lo {
+        if lo == hi { break lo; }
+        lo = lo + 1;
+    }
+}
+
+// The inner loop sets `first` where it is entered, not at the function's
+// start: each entry compares nothing in its first iteration. The variant of a
+// `u8` is compared as a `u8`.
+fn nested(n: u8) -> u32 {
+    let mut total: u32 = 0;
+    let mut i: u8 = 0;
+    while i < n decreases n - i {
+        let mut j: u8 = 0;
+        while j < n decreases n - j {
+            total = total + 1;
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    total
+}
+
+// `return` and `?` leave the loop with no check of their own.
+fn leaving(n: u32, o: Option(u32)) -> Option(u32) {
+    let mut i: u32 = 0;
+    while i < n decreases n - i {
+        if i == 5 { return .None; }
+        let v: u32 = o?;
+        i = i + v;
+    }
+    .Some(i)
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

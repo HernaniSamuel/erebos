@@ -1,0 +1,32 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/linear_array_variant.ers
+---
+--- errors ---
+ty::linear-array
+
+  × `[Transfer; 2]` has elements of the linear type `Transfer`
+    ╭─[linear_array_variant.ers:14:31]
+ 13 │ fn while_variant() {
+ 14 │     while true decreases len(&[make(), make()]) {}
+    ·                               ────────┬───────
+    ·                                       ╰── makes `[Transfer; 2]`, whose elements are linear
+ 15 │ }
+    ╰────
+  help: no element of an array or a slice is ever moved out (ADR 0097, 0100), so none could be
+        consumed, only forgotten; keep each linear value in a variable of its own, or in a field
+        of a struct (ADR 0101)
+ty::linear-array
+
+  × `[Transfer; 3]` has elements of the linear type `Transfer`
+    ╭─[linear_array_variant.ers:18:25]
+ 17 │ fn loop_variant() {
+ 18 │     loop decreases len(&[make(), make(), make()]) { break; }
+    ·                         ────────────┬───────────
+    ·                                     ╰── makes `[Transfer; 3]`, whose elements are linear
+ 19 │ }
+    ╰────
+  help: no element of an array or a slice is ever moved out (ADR 0097, 0100), so none could be
+        consumed, only forgotten; keep each linear value in a variable of its own, or in a field
+        of a struct (ADR 0101)

@@ -277,7 +277,7 @@ impl Checker<'_, '_> {
         arg.walk(&mut |e| {
             if matches!(
                 e.kind,
-                ExprKind::Loop(_) | ExprKind::While { .. } | ExprKind::For { .. }
+                ExprKind::Loop { .. } | ExprKind::While { .. } | ExprKind::For { .. }
             ) {
                 loops.insert(e.id);
             }

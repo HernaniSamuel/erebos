@@ -1,0 +1,14 @@
+// emit: llvm-ir
+// A `while` with a variant (ADR 0154) at `-O0`: the variant is compared with
+// an unsigned `icmp ult`, and the subtraction of the variant and the counting
+// add carry no `nsw` or `nuw` (ADR 0007).
+fn counting(n: u32) -> u32 {
+    let mut i: u32 = 0;
+    while i < n decreases n - i {
+        i = i + 1;
+    }
+    i
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

@@ -1,0 +1,437 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/mir_loop_variants.ers
+---
+--- mir ---
+enum Option(u32): u8 { 0 None = 0, 1 Some(0 u32 at 4) = 1 } // size 8, align 4
+
+fn counting(_1: u32) -> u32 {
+    let _0: u32;
+    let _1: u32; // n
+    let _2: u32; // i
+    let _3: bool;
+    let _4: u32;
+    let _5: u32;
+    let _6: bool;
+    let _7: u32;
+    let _8: bool;
+    let _9: u32;
+
+    bb0: {
+        _2 = const 0_u32;
+        _3 = const true;
+        _4 = const 0_u32;
+        goto -> bb1;
+    }
+
+    bb1: {
+        _6 = Lt(copy _2, copy _1);
+        if copy _6 -> [true: bb2, false: bb3];
+    }
+
+    bb2: {
+        _7 = Sub(copy _1, copy _2);
+        _5 = copy _7;
+        if copy _3 -> [true: bb5, false: bb4];
+    }
+
+    bb3: {
+        _0 = copy _2;
+        return;
+    }
+
+    bb4: {
+        _8 = Lt(copy _5, copy _4);
+        if copy _8 -> [true: bb6, false: bb7];
+    }
+
+    bb5: {
+        _4 = copy _5;
+        _3 = const false;
+        _9 = Add(copy _2, const 1_u32);
+        _2 = copy _9;
+        goto -> bb1;
+    }
+
+    bb6: {
+        goto -> bb5;
+    }
+
+    bb7: {
+        panic(loop variant did not decrease);
+    }
+}
+
+fn skipping(_1: u32) -> u32 {
+    let _0: u32;
+    let _1: u32; // n
+    let _2: u32; // i
+    let _3: bool;
+    let _4: u32;
+    let _5: u32;
+    let _6: bool;
+    let _7: u32;
+    let _8: bool;
+    let _9: u32;
+    let _10: bool;
+    let _11: u32;
+
+    bb0: {
+        _2 = const 0_u32;
+        _3 = const true;
+        _4 = const 0_u32;
+        goto -> bb1;
+    }
+
+    bb1: {
+        _6 = Lt(copy _2, copy _1);
+        if copy _6 -> [true: bb2, false: bb3];
+    }
+
+    bb2: {
+        _7 = Sub(copy _1, copy _2);
+        _5 = copy _7;
+        if copy _3 -> [true: bb5, false: bb4];
+    }
+
+    bb3: {
+        _0 = copy _2;
+        return;
+    }
+
+    bb4: {
+        _8 = Lt(copy _5, copy _4);
+        if copy _8 -> [true: bb6, false: bb7];
+    }
+
+    bb5: {
+        _4 = copy _5;
+        _3 = const false;
+        _9 = Add(copy _2, const 1_u32);
+        _2 = copy _9;
+        _10 = Eq(copy _2, const 3_u32);
+        if copy _10 -> [true: bb8, false: bb9];
+    }
+
+    bb6: {
+        goto -> bb5;
+    }
+
+    bb7: {
+        panic(loop variant did not decrease);
+    }
+
+    bb8: {
+        goto -> bb1;
+    }
+
+    bb9: {
+        goto -> bb10;
+    }
+
+    bb10: {
+        _11 = Add(copy _2, const 1_u32);
+        _2 = copy _11;
+        goto -> bb1;
+    }
+}
+
+fn search(_1: u32) -> u32 {
+    let _0: u32;
+    let _1: u32; // n
+    let _2: u32; // lo
+    let _3: u32; // hi
+    let _4: u32;
+    let _5: bool;
+    let _6: u32;
+    let _7: u32;
+    let _8: u32;
+    let _9: bool;
+    let _10: bool;
+    let _11: u32;
+
+    bb0: {
+        _2 = const 0_u32;
+        _3 = copy _1;
+        _5 = const true;
+        _6 = const 0_u32;
+        goto -> bb1;
+    }
+
+    bb1: {
+        _8 = Sub(copy _3, copy _2);
+        _7 = copy _8;
+        if copy _5 -> [true: bb3, false: bb2];
+    }
+
+    bb2: {
+        _9 = Lt(copy _7, copy _6);
+        if copy _9 -> [true: bb4, false: bb5];
+    }
+
+    bb3: {
+        _6 = copy _7;
+        _5 = const false;
+        _10 = Eq(copy _2, copy _3);
+        if copy _10 -> [true: bb6, false: bb7];
+    }
+
+    bb4: {
+        goto -> bb3;
+    }
+
+    bb5: {
+        panic(loop variant did not decrease);
+    }
+
+    bb6: {
+        _4 = copy _2;
+        goto -> bb8;
+    }
+
+    bb7: {
+        goto -> bb9;
+    }
+
+    bb8: {
+        _0 = copy _4;
+        return;
+    }
+
+    bb9: {
+        _11 = Add(copy _2, const 1_u32);
+        _2 = copy _11;
+        goto -> bb1;
+    }
+}
+
+fn nested(_1: u8) -> u32 {
+    let _0: u32;
+    let _1: u8; // n
+    let _2: u32; // total
+    let _3: u8; // i
+    let _4: u8; // j
+    let _5: bool;
+    let _6: u8;
+    let _7: u8;
+    let _8: bool;
+    let _9: u8;
+    let _10: bool;
+    let _11: bool;
+    let _12: u8;
+    let _13: u8;
+    let _14: bool;
+    let _15: u8;
+    let _16: bool;
+    let _17: u32;
+    let _18: u8;
+    let _19: u8;
+
+    bb0: {
+        _2 = const 0_u32;
+        _3 = const 0_u8;
+        _5 = const true;
+        _6 = const 0_u8;
+        goto -> bb1;
+    }
+
+    bb1: {
+        _8 = Lt(copy _3, copy _1);
+        if copy _8 -> [true: bb2, false: bb3];
+    }
+
+    bb2: {
+        _9 = Sub(copy _1, copy _3);
+        _7 = copy _9;
+        if copy _5 -> [true: bb5, false: bb4];
+    }
+
+    bb3: {
+        _0 = copy _2;
+        return;
+    }
+
+    bb4: {
+        _10 = Lt(copy _7, copy _6);
+        if copy _10 -> [true: bb6, false: bb7];
+    }
+
+    bb5: {
+        _6 = copy _7;
+        _5 = const false;
+        _4 = const 0_u8;
+        _11 = const true;
+        _12 = const 0_u8;
+        goto -> bb8;
+    }
+
+    bb6: {
+        goto -> bb5;
+    }
+
+    bb7: {
+        panic(loop variant did not decrease);
+    }
+
+    bb8: {
+        _14 = Lt(copy _4, copy _1);
+        if copy _14 -> [true: bb9, false: bb10];
+    }
+
+    bb9: {
+        _15 = Sub(copy _1, copy _4);
+        _13 = copy _15;
+        if copy _11 -> [true: bb12, false: bb11];
+    }
+
+    bb10: {
+        _19 = Add(copy _3, const 1_u8);
+        _3 = copy _19;
+        goto -> bb1;
+    }
+
+    bb11: {
+        _16 = Lt(copy _13, copy _12);
+        if copy _16 -> [true: bb13, false: bb14];
+    }
+
+    bb12: {
+        _12 = copy _13;
+        _11 = const false;
+        _17 = Add(copy _2, const 1_u32);
+        _2 = copy _17;
+        _18 = Add(copy _4, const 1_u8);
+        _4 = copy _18;
+        goto -> bb8;
+    }
+
+    bb13: {
+        goto -> bb12;
+    }
+
+    bb14: {
+        panic(loop variant did not decrease);
+    }
+}
+
+fn leaving(_1: u32, _2: Option(u32)) -> Option(u32) {
+    let _0: Option(u32);
+    let _1: u32; // n
+    let _2: Option(u32); // o
+    let _3: u32; // i
+    let _4: u32; // v
+    let _5: bool;
+    let _6: u32;
+    let _7: u32;
+    let _8: bool;
+    let _9: u32;
+    let _10: bool;
+    let _11: bool;
+    let _12: Option(u32);
+    let _13: Option(u32);
+    let _14: u32;
+    let _15: u32;
+    let _16: Option(u32);
+
+    bb0: {
+        _3 = const 0_u32;
+        _5 = const true;
+        _6 = const 0_u32;
+        goto -> bb1;
+    }
+
+    bb1: {
+        _8 = Lt(copy _3, copy _1);
+        if copy _8 -> [true: bb2, false: bb3];
+    }
+
+    bb2: {
+        _9 = Sub(copy _1, copy _3);
+        _7 = copy _9;
+        if copy _5 -> [true: bb5, false: bb4];
+    }
+
+    bb3: {
+        (_16 as 1).0 = copy _3;
+        _16.tag = const 1_u8;
+        _0 = copy _16;
+        return;
+    }
+
+    bb4: {
+        _10 = Lt(copy _7, copy _6);
+        if copy _10 -> [true: bb6, false: bb7];
+    }
+
+    bb5: {
+        _6 = copy _7;
+        _5 = const false;
+        _11 = Eq(copy _3, const 5_u32);
+        if copy _11 -> [true: bb8, false: bb9];
+    }
+
+    bb6: {
+        goto -> bb5;
+    }
+
+    bb7: {
+        panic(loop variant did not decrease);
+    }
+
+    bb8: {
+        _12.tag = const 0_u8;
+        _0 = copy _12;
+        return;
+    }
+
+    bb9: {
+        goto -> bb10;
+    }
+
+    bb10: {
+        _13 = copy _2;
+        switch copy _13.tag -> [1_u8: bb11, 0_u8: bb12, otherwise: bb13];
+    }
+
+    bb11: {
+        _14 = copy (_13 as 1).0;
+        _4 = copy _14;
+        _15 = Add(copy _3, copy _4);
+        _3 = copy _15;
+        goto -> bb1;
+    }
+
+    bb12: {
+        _0.tag = const 0_u8;
+        return;
+    }
+
+    bb13: {
+        panic(enum value is no variant);
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}

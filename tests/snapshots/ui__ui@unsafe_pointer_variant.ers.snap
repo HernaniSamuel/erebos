@@ -1,0 +1,58 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/unsafe_pointer_variant.ers
+---
+--- errors ---
+ty::unsafe-required
+
+  × reading through a raw pointer needs an `unsafe` block
+   ╭─[unsafe_pointer_variant.ers:7:26]
+ 6 │ fn while_variant(p: *const u32) {
+ 7 │     while true decreases *p {}
+   ·                          ─┬
+   ·                           ╰── this dereferences a raw pointer
+ 8 │ }
+   ╰────
+  help: the compiler cannot check that a raw pointer is valid, aligned and in bounds: access
+        through it inside an `unsafe { }` block, after checking that it is; `&raw` of the place,
+        `len`, `slice` and casts need no block (ADR 0119)
+ty::unsafe-required
+
+  × reading through a raw pointer needs an `unsafe` block
+    ╭─[unsafe_pointer_variant.ers:11:20]
+ 10 │ fn loop_variant(p: *const u32) {
+ 11 │     loop decreases *p { break; }
+    ·                    ─┬
+    ·                     ╰── this dereferences a raw pointer
+ 12 │ }
+    ╰────
+  help: the compiler cannot check that a raw pointer is valid, aligned and in bounds: access
+        through it inside an `unsafe { }` block, after checking that it is; `&raw` of the place,
+        `len`, `slice` and casts need no block (ADR 0119)
+ty::unsafe-required
+
+  × reading through a raw pointer needs an `unsafe` block
+    ╭─[unsafe_pointer_variant.ers:15:26]
+ 14 │ fn two_accesses(p: *const u32, q: *const u32) {
+ 15 │     while true decreases *p + *q {}
+    ·                          ─┬
+    ·                           ╰── this dereferences a raw pointer
+ 16 │ }
+    ╰────
+  help: the compiler cannot check that a raw pointer is valid, aligned and in bounds: access
+        through it inside an `unsafe { }` block, after checking that it is; `&raw` of the place,
+        `len`, `slice` and casts need no block (ADR 0119)
+ty::unsafe-required
+
+  × reading through a raw pointer needs an `unsafe` block
+    ╭─[unsafe_pointer_variant.ers:15:31]
+ 14 │ fn two_accesses(p: *const u32, q: *const u32) {
+ 15 │     while true decreases *p + *q {}
+    ·                               ─┬
+    ·                                ╰── this dereferences a raw pointer
+ 16 │ }
+    ╰────
+  help: the compiler cannot check that a raw pointer is valid, aligned and in bounds: access
+        through it inside an `unsafe { }` block, after checking that it is; `&raw` of the place,
+        `len`, `slice` and casts need no block (ADR 0119)

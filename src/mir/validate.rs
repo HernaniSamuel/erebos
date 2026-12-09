@@ -1737,7 +1737,8 @@ impl<'a> Checker<'a> {
                     | PanicCause::DivisionByZero
                     | PanicCause::IndexOutOfBounds
                     | PanicCause::NoVariant
-                    | PanicCause::FieldOutOfRange => {}
+                    | PanicCause::FieldOutOfRange
+                    | PanicCause::LoopVariant => {}
                 }
                 self.panic_site(*site);
             }

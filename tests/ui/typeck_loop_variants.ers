@@ -1,0 +1,58 @@
+// emit: typeck
+// What the check of a variant accepts (ADR 0154): any expression of the five
+// unsigned integer types, on a `while` and on a `loop`; the type of a `loop`
+// is not changed, `!` without a `break` and the type of the `break` values
+// with one. A generic function whose variant is an unsigned type in one
+// instance is accepted there.
+fn each_type(a: u8, b: u16, c: u32, d: u64, e: usize) {
+    while a > 0 decreases a {}
+    while b > 0 decreases b {}
+    while c > 0 decreases c {}
+    while d > 0 decreases d {}
+    while e > 0 decreases e {}
+    loop decreases a { break; }
+    loop decreases b { break; }
+    loop decreases c { break; }
+    loop decreases d { break; }
+    loop decreases e { break; }
+}
+
+fn left(n: u32) -> u32 {
+    n
+}
+
+fn expressions(n: u32) {
+    let mut i: u32 = 0;
+    while i < n decreases n - i { i = i + 1; }
+    while i < n decreases (n - i) as u64 { i = i + 1; }
+    while i < n decreases left(n - i) { i = i + 1; }
+    loop decreases n - i + 1 { break; }
+}
+
+fn never_ends(n: u32) -> u32 {
+    let mut i: u32 = 0;
+    loop decreases n - i {
+        i = i + 1;
+    }
+}
+
+fn with_value(n: u32) -> u32 {
+    let mut i: u32 = 0;
+    loop decreases n - i {
+        if i == n { break i; }
+        i = i + 1;
+    }
+}
+
+fn identity(comptime T: type, x: T) -> T {
+    let mut i: T = x;
+    while i > 0 decreases i { i = i - 1; }
+    i
+}
+
+fn use_identity() -> u32 {
+    identity(u32, 3)
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

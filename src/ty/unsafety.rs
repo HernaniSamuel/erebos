@@ -745,8 +745,12 @@ fn children_of<'a>(expr: &'a Expr, taken: &TakenBranches, out: &mut Vec<&'a Expr
             out.push(b);
         }
         // `Unsafe` is handled by the visit itself, which keeps its stack.
-        ExprKind::Block(b) | ExprKind::Critical(b) | ExprKind::Unsafe(b) | ExprKind::Loop(b) => {
+        ExprKind::Block(b) | ExprKind::Critical(b) | ExprKind::Unsafe(b) => {
             block(b, out);
+        }
+        ExprKind::Loop { variant, body } => {
+            out.extend(variant.iter().map(|v| &v.expr));
+            block(body, out);
         }
         ExprKind::Asm(asm) => {
             for operand in &asm.operands {
@@ -773,8 +777,13 @@ fn children_of<'a>(expr: &'a Expr, taken: &TakenBranches, out: &mut Vec<&'a Expr
             }
             out.extend(else_);
         }
-        ExprKind::While { cond, body } => {
+        ExprKind::While {
+            cond,
+            variant,
+            body,
+        } => {
             out.push(cond);
+            out.extend(variant.iter().map(|v| &v.expr));
             block(body, out);
         }
         ExprKind::For {

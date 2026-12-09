@@ -92,6 +92,7 @@ File {
                                                 span: 355..359,
                                             },
                                         ),
+                                        variant: None,
                                         body: Block {
                                             stmts: [
                                                 Expr {
@@ -164,6 +165,7 @@ File {
                                             ),
                                             span: 398..403,
                                         },
+                                        variant: None,
                                         body: Block {
                                             stmts: [
                                                 Expr {
@@ -465,12 +467,14 @@ File {
                                                     span: 644..649,
                                                 },
                                             ),
+                                            variant: None,
                                             body: Block {
                                                 stmts: [],
                                                 tail: Some(
                                                     Expr {
                                                         kind: Loop {
                                                             label: None,
+                                                            variant: None,
                                                             body: Block {
                                                                 stmts: [
                                                                     Expr {
@@ -550,6 +554,7 @@ File {
                                                     span: 812..817,
                                                 },
                                             ),
+                                            variant: None,
                                             body: Block {
                                                 stmts: [
                                                     Expr {
@@ -598,6 +603,7 @@ File {
                                 expr: Expr {
                                     kind: Loop {
                                         label: None,
+                                        variant: None,
                                         body: Block {
                                             stmts: [
                                                 Expr {
@@ -693,6 +699,7 @@ File {
                                             span: 955..960,
                                         },
                                     ),
+                                    variant: None,
                                     body: Block {
                                         stmts: [],
                                         tail: Some(

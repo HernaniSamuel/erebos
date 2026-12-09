@@ -1,0 +1,26 @@
+// emit: typeck
+// A variant is part of the code the walk for `unsafe` visits (ADR 0154, 0119):
+// an access through a raw pointer in it, outside an `unsafe` block, is
+// `ty::unsafe-required` on a `while` and on a `loop`, once for each access,
+// and inside an `unsafe` block it is accepted.
+fn while_variant(p: *const u32) {
+    while true decreases *p {}
+}
+
+fn loop_variant(p: *const u32) {
+    loop decreases *p { break; }
+}
+
+fn two_accesses(p: *const u32, q: *const u32) {
+    while true decreases *p + *q {}
+}
+
+fn inside(p: *const u32) {
+    unsafe {
+        while true decreases *p {}
+        loop decreases *p { break; }
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

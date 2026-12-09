@@ -1717,6 +1717,7 @@ File {
                             Expr {
                                 kind: Loop {
                                     label: None,
+                                    variant: None,
                                     body: Block {
                                         stmts: [],
                                         tail: None,
@@ -1759,6 +1760,7 @@ File {
                             Expr {
                                 kind: Loop {
                                     label: None,
+                                    variant: None,
                                     body: Block {
                                         stmts: [],
                                         tail: None,

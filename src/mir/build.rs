@@ -201,6 +201,15 @@ fn test_place(scrutinee: Place, position: &[hir::PayloadStep], ty: hir::Ty) -> (
     }
 }
 
+/// The unnamed locals of a loop with a variant (ADR 0154, "Meaning"):
+/// whether the iteration is the first of this entry, the variant of the
+/// iteration before, and the variant of this one.
+struct VariantState {
+    first: Place,
+    last: Place,
+    now: Place,
+}
+
 struct LoopScope {
     /// The HIR expression of the loop, which `break`/`continue` name.
     id: hir::ExprId,
@@ -1406,7 +1415,12 @@ impl Builder<'_, '_> {
                     None => self.if_(ty, cond, then, else_.as_deref()),
                 }
             }
-            hir::ExprKind::While { cond, body } => {
+            hir::ExprKind::While {
+                cond,
+                variant,
+                body,
+            } => {
+                let state = variant.as_deref().and_then(|v| self.variant_enter(v));
                 let head = self.new_block();
                 self.terminate(Terminator::Goto(head));
                 self.current = Some(head);
@@ -1422,6 +1436,9 @@ impl Builder<'_, '_> {
                 });
                 self.current = Some(body_bb);
                 self.checked_if(known != Some(false), |this| {
+                    if let (Some(variant), Some(state)) = (variant.as_deref(), &state) {
+                        this.variant_check(variant, state);
+                    }
                     this.in_loop(expr.id, head, Some(exit), None, |this| {
                         this.block(body);
                     })
@@ -1495,11 +1512,15 @@ impl Builder<'_, '_> {
                 self.current = Some(exit);
                 Operand::Const(Const::Unit)
             }
-            hir::ExprKind::Loop(body) => {
+            hir::ExprKind::Loop { variant, body } => {
                 let result = self.result_place(ty);
+                let state = variant.as_deref().and_then(|v| self.variant_enter(v));
                 let head = self.new_block();
                 self.terminate(Terminator::Goto(head));
                 self.current = Some(head);
+                if let (Some(variant), Some(state)) = (variant.as_deref(), &state) {
+                    self.variant_check(variant, state);
+                }
                 let scope = self.in_loop(expr.id, head, None, result, |this| {
                     this.block(body);
                 });
@@ -2827,6 +2848,69 @@ impl Builder<'_, '_> {
         let panic = self.panic(cause, at);
         self.terminate(panic);
         self.current = Some(ok_bb);
+    }
+
+    /// Where a loop is entered, the start of what ADR 0154, "Meaning",
+    /// writes as `let mut first = true; let mut last = 0;`: the unnamed
+    /// locals of the variant, set afresh at each entry. `None` for a variant
+    /// that is no integer, which type checking rejected.
+    fn variant_enter(&mut self, variant: &hir::LoopVariant) -> Option<VariantState> {
+        let Ty::Int(int) = self.ty_of(&variant.expr) else {
+            return None;
+        };
+        let state = VariantState {
+            first: Place::local(self.new_local(Ty::Bool, None)),
+            last: Place::local(self.new_local(Ty::Int(int), None)),
+            now: Place::local(self.new_local(Ty::Int(int), None)),
+        };
+        self.assign_at(
+            variant.keyword,
+            state.first,
+            Rvalue::Use(Operand::Const(Const::Bool(true))),
+        );
+        self.assign_at(
+            variant.keyword,
+            state.last,
+            Rvalue::Use(Operand::Const(Const::Int(0, int))),
+        );
+        Some(state)
+    }
+
+    /// The start of each iteration of a loop with a variant, after its
+    /// condition and before its body (ADR 0154, "Meaning"): `now = VARIANT;`,
+    /// the panic function unless this is the first iteration or `now < last`
+    /// (unsigned), then `last = now; first = false;`. `continue` goes to the
+    /// head, so it reaches this too.
+    fn variant_check(&mut self, variant: &hir::LoopVariant, state: &VariantState) {
+        let value = self.expr(&variant.expr);
+        let at = variant.keyword;
+        self.assign_at(at, state.now, Rvalue::Use(value));
+        if self.current.is_none() {
+            return;
+        }
+        let outer = std::mem::replace(&mut self.span, at);
+        let compare = self.new_block();
+        let store = self.new_block();
+        self.terminate(Terminator::If {
+            cond: Operand::Copy(state.first),
+            then: store,
+            else_: compare,
+        });
+        self.current = Some(compare);
+        let decreased = self.temp(
+            Ty::Bool,
+            Rvalue::Binary(
+                BinOp::Lt,
+                Operand::Copy(state.now),
+                Operand::Copy(state.last),
+            ),
+        );
+        self.panic_unless(decreased, PanicCause::LoopVariant, at);
+        self.terminate(Terminator::Goto(store));
+        self.current = Some(store);
+        self.assign(state.last, Rvalue::Use(Operand::Copy(state.now)));
+        self.assign(state.first, Rvalue::Use(Operand::Const(Const::Bool(false))));
+        self.span = outer;
     }
 
     fn store_result(&mut self, result: Option<Place>, value: Operand) {

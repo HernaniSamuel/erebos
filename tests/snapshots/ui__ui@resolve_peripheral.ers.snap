@@ -72,13 +72,14 @@ Hir {
                             id: ExprId(
                                 0,
                             ),
-                            kind: Loop(
-                                Block {
+                            kind: Loop {
+                                variant: None,
+                                body: Block {
                                     stmts: [],
                                     tail: None,
                                     span: 856..858,
                                 },
-                            ),
+                            },
                             span: 851..858,
                         },
                     ),
@@ -124,13 +125,14 @@ Hir {
                             id: ExprId(
                                 1,
                             ),
-                            kind: Loop(
-                                Block {
+                            kind: Loop {
+                                variant: None,
+                                body: Block {
                                     stmts: [],
                                     tail: None,
                                     span: 893..895,
                                 },
-                            ),
+                            },
                             span: 888..895,
                         },
                     ),

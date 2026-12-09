@@ -1,0 +1,25 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/eval_loop_variant_errors.ers
+---
+--- errors ---
+eval::panic
+
+  × the evaluation called the panic function: loop variant did not decrease
+    ╭─[eval_loop_variant_errors.ers:7:17]
+  3 │     // variant did not decrease", at `decreases` (ADR 0154, "Compile time").
+  4 │ ╭─▶ const STUCK: u32 = comptime {
+  5 │ │       let mut i: u32 = 0;
+  6 │ │       let mut other: u32 = 5;
+  7 │ │       while i < 3 decreases other {
+    · │                   ────┬────
+    · │                       ╰── loop variant did not decrease
+  8 │ │           i = i + 1;
+  9 │ │       }
+ 10 │ │       i
+ 11 │ ├─▶ };
+    · ╰──── while evaluating this `comptime` expression
+ 12 │     
+    ╰────
+  help: this code runs at compile time (ADR 0027)

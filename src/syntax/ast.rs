@@ -508,6 +508,14 @@ pub struct Ident {
 /// loop's other fields are many, and the label is rare.
 pub type Label = Box<Ident>;
 
+/// The variant of a `while` or a `loop` (ADR 0154): `decreases e`. The span
+/// of the word `decreases` is where a failed check is located.
+#[derive(Debug)]
+pub struct LoopVariant {
+    pub keyword: Span,
+    pub expr: Expr,
+}
+
 /// Names separated by `::`, wherever an item is named: `x`, `Config`,
 /// `uart::Mode::Run`, `super::x` (ADR 0049). What it names is resolved
 /// later.
@@ -770,14 +778,18 @@ pub enum ExprKind {
     },
     /// `while cond { .. }`, with an optional label (ADR 0153): `'a: while ..`.
     /// A label is an `Ident` whose name has no `'` and whose span has it.
+    /// The variant is `decreases e` after the condition (ADR 0154).
     While {
         label: Option<Label>,
         cond: Box<Expr>,
+        variant: Option<Box<LoopVariant>>,
         body: Block,
     },
-    /// `loop { .. }`, with an optional label (ADR 0153).
+    /// `loop { .. }`, with an optional label (ADR 0153) and an optional
+    /// variant, `loop decreases e { .. }` (ADR 0154).
     Loop {
         label: Option<Label>,
+        variant: Option<Box<LoopVariant>>,
         body: Block,
     },
     /// `for name: Type in start..end { .. }` (ADR 0152): the variable, its

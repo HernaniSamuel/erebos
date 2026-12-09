@@ -1,0 +1,15 @@
+// emit: mir
+// The variant is built where the body is, so the rules on known values
+// (ADR 0032) apply to it as to the body (ADR 0154, "Checks on known values"):
+// `7 / 0` (of `7 as u32`) in the variant of a `while` whose condition is `false` is not
+// reported, and in that of a `while c` it is, once.
+fn never_runs() {
+    while false decreases (7 as u32) / 0 {}
+}
+
+fn may_run(c: bool) {
+    while c decreases (7 as u32) / 0 {}
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

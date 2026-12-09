@@ -1,0 +1,14 @@
+// emit: mir
+// A variant that does not decrease is `eval::panic` at compile time, "loop
+// variant did not decrease", at `decreases` (ADR 0154, "Compile time").
+const STUCK: u32 = comptime {
+    let mut i: u32 = 0;
+    let mut other: u32 = 5;
+    while i < 3 decreases other {
+        i = i + 1;
+    }
+    i
+};
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

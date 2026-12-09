@@ -612,8 +612,12 @@ fn operands_of<'a>(
             operands.push(a);
             operands.push(b);
         }
-        ExprKind::Block(b) | ExprKind::Critical(b) | ExprKind::Unsafe(b) | ExprKind::Loop(b) => {
+        ExprKind::Block(b) | ExprKind::Critical(b) | ExprKind::Unsafe(b) => {
             blocks.push(b);
+        }
+        ExprKind::Loop { variant, body } => {
+            operands.extend(variant.iter().map(|v| &v.expr));
+            blocks.push(body);
         }
         // Each expression inside an operand, however deep: the operands of
         // `asm` have no types of their own to look at.
@@ -630,8 +634,13 @@ fn operands_of<'a>(
             blocks.extend(then);
             operands.extend(else_);
         }
-        ExprKind::While { cond, body } => {
+        ExprKind::While {
+            cond,
+            variant,
+            body,
+        } => {
             operands.push(cond);
+            operands.extend(variant.iter().map(|v| &v.expr));
             blocks.push(body);
         }
         ExprKind::For {
