@@ -1,0 +1,56 @@
+// A loop variant that does not decrease calls a panic function that takes the
+// panic information (ADR 0053, 0154): it prints the reason, the file, the line
+// and the column of the `decreases` of the loop. The variant is 10 in the first
+// iteration and 9 in the second, which decreased, and 9 in the third, which did
+// not: the body of the third iteration does not run.
+// expect-output: 10
+// expect-output: 9
+// expect-output: loop variant did not decrease at panic_loop_variant.ers:17:17
+// expect-exit: 1
+
+mod board;
+use board::{exit, print, print_u32};
+
+entry fn main() -> ! {
+    let mut state: u32 = 10;
+    let mut i: u32 = 0;
+    while i < 5 decreases state {
+        print_u32(state);
+        print(&b"\n");
+        if i == 0 {
+            state -= 1;
+        }
+        i += 1;
+    }
+    exit(0)
+}
+
+fn reason(reason: core::PanicReason) -> &[u8] {
+    match reason {
+        .DivisionByZero => &b"division by zero",
+        .IndexOutOfBounds => &b"index out of bounds",
+        .AssertionFailed => &b"assertion failed",
+        .NoVariant => &b"enum value is no variant",
+        .FieldOutOfRange => &b"value does not fit its field",
+        .UnhandledVector => &b"vector not handled",
+        .LoopVariant => &b"loop variant did not decrease",
+    }
+}
+
+// Prints `<reason>[: <message>] at <file>:<line>:<column>`; the message of
+// these checks is empty (ADR 0053).
+panic fn on_panic(info: &core::PanicInfo) -> ! {
+    print(reason(info.reason));
+    if len(info.message) > 0 {
+        print(&b": ");
+        unsafe { print(&*info.message); }
+    }
+    print(&b" at ");
+    unsafe { print(&*info.file); }
+    print(&b":");
+    print_u32(info.line);
+    print(&b":");
+    print_u32(info.column);
+    print(&b"\n");
+    exit(1)
+}

@@ -1,0 +1,319 @@
+// Loops with variants (ADR 0154) on the emulated CPU: every loop here ends, and
+// no check of a variant fails (`panic_loop_variant.ers` has the one that
+// does). A binary search over a sorted array is a `loop decreases hi - lo`
+// left with `break value`, written so that `lo <= hi` holds at the start of
+// every iteration, the one that breaks included, since a `loop` has no
+// condition to guard its variant; a `while i < n decreases n - i` steps `i` by
+// 2 with `n` odd, so `n - i` would wrap on the last step, and is never
+// evaluated there; a `continue` skips the rest of the body and still reaches
+// the variant of the next iteration; a countdown over a `u8` starts at a
+// variant of 255; a labelled `while` with a variant around an inner `for` is
+// left with `break 'outer`; an inner `while` with a variant is entered several
+// times by an outer loop, each entry starting afresh (the second entry's first
+// variant is larger than the first entry's last one) and left by `continue
+// 'outer` on one entry and `break 'outer` on another; a variant read through a
+// call that counts how often it runs shows one evaluation per iteration that
+// starts, and none when the condition is `false`; a `loop` left by `return`
+// and one left by `?`, each in an iteration after which the next variant would
+// not have decreased, show that nothing is checked at the exit. Each result is
+// printed, must equal the same function evaluated at compile time (`const
+// ..._CT`), and is also written out here, so a result that both computations
+// get wrong still fails.
+// expect-output: search 11 401
+// expect-output: search 2 4
+// expect-output: search 19 703
+// expect-output: search 4 9904
+// expect-output: step by 2, n odd 5010
+// expect-output: step by 2, n even 4008
+// expect-output: step by 2, n zero 0
+// expect-output: continue 5030
+// expect-output: u8 countdown from 255 255
+// expect-output: u8 countdown from 1 1
+// expect-output: u8 countdown from 0 0
+// expect-output: find 7 1308
+// expect-output: find 5 2009
+// expect-output: find 1 203
+// expect-output: find 100 9912
+// expect-output: entered again 4018
+// expect-output: counted, to the end 5005
+// expect-output: counted, left by break 4003
+// expect-output: counted, false 0
+// expect-output: leave by return 4
+// expect-output: leave by ? 9999
+// expect-output: no ? exit 6
+// expect-exit: 0
+
+mod board;
+use board::{exit, print, print_u32, putc};
+
+// Prints `name value`, and stops with exit code 1 when `value` is not what
+// the compiler computed.
+fn report(name: &[u8], value: u32, compiled: u32) {
+    print(name);
+    putc(b' ');
+    print_u32(value);
+    putc(b'\n');
+    if value != compiled {
+        exit(1)
+    }
+}
+
+static SORTED: [u32; 8] = [2, 3, 5, 7, 11, 13, 17, 19];
+
+// Binary search for `key` in `SORTED`, in the half-open range `lo..hi`:
+// `lo <= hi` holds at the start of every iteration, so the variant `hi - lo`
+// never wraps, the iteration that breaks included. The result is `index * 100
+// + iterations`, with 99 for the index when `key` is not there.
+fn search(key: u32) -> u32 {
+    let mut lo: usize = 0;
+    let mut hi: usize = 8;
+    let mut iterations: u32 = 0;
+    let at: u32 = loop decreases hi - lo {
+        iterations += 1;
+        if lo == hi {
+            break 99;
+        }
+        let mid: usize = lo + (hi - lo) / 2;
+        if SORTED[mid] == key {
+            break mid as u32;
+        }
+        if SORTED[mid] < key {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    };
+    at * 100 + iterations
+}
+
+// `i` steps by 2 up to `n`. With `n` odd, the last step takes `i` to `n + 1`,
+// where `n - i` would wrap: the condition is `false` there and the variant is
+// not evaluated. The result is `runs * 1000 + i`.
+fn step_by_two(n: u32) -> u32 {
+    let mut i: u32 = 0;
+    let mut runs: u32 = 0;
+    while i < n decreases n - i {
+        runs += 1;
+        i += 2;
+    }
+    runs * 1000 + i
+}
+
+// The even numbers up to `n`, with `continue` skipping the odd ones after the
+// step: the variant of the next iteration is still evaluated and compared. The
+// result is `skipped * 1000 + sum`.
+fn skip_odd(n: u32) -> u32 {
+    let mut i: u32 = 0;
+    let mut sum: u32 = 0;
+    let mut skipped: u32 = 0;
+    while i < n decreases n - i {
+        i += 1;
+        if i % 2 == 1 {
+            skipped += 1;
+            continue;
+        }
+        sum += i;
+    }
+    skipped * 1000 + sum
+}
+
+// How many iterations a countdown from `start` makes; the first variant of
+// `countdown(255)` is the largest `u8`.
+fn countdown(start: u8) -> u32 {
+    let mut v: u8 = start;
+    let mut runs: u32 = 0;
+    while v > 0 decreases v {
+        runs += 1;
+        v -= 1;
+    }
+    runs
+}
+
+const ROWS: u32 = 3;
+
+// Where `key` is in a grid, left with `break 'outer`: `row * 1000 + column *
+// 100 + visited`, or `9900 + visited` when it is not there. `visited` counts
+// the cells read. The rows are walked by a `while` with a variant, the cells
+// by a `for`.
+fn find(key: u8) -> u32 {
+    let grid: [[u8; 4]; 3] = [[3, 8, 1, 6], [4, 9, 2, 7], [5, 0, 7, 2]];
+    let mut at: u32 = 99;
+    let mut visited: u32 = 0;
+    let mut r: u32 = 0;
+    'outer: while r < ROWS decreases ROWS - r {
+        for c: usize in 0..4 {
+            visited += 1;
+            if grid[r as usize][c] == key {
+                at = r * 10 + c as u32;
+                break 'outer;
+            }
+        }
+        r += 1;
+    }
+    at * 100 + visited
+}
+
+// An inner `while` with a variant, entered again by each iteration of the
+// outer `for`: its first variant is `tops[k]`, larger than the last variant of
+// the entry before (7 follows the 1 of entry 0, and 9 follows the 3 of entry
+// 1), which is not compared with it. Entry 1 is left by `continue 'outer` at
+// `j` = 4, entry 3 by `break 'outer` at `j` = 2, so entry 4 never happens. The result is `entries * 1000 + work`: 4 entries, and
+// 3 + 4 + 9 + 2 units of work.
+fn entered_again() -> u32 {
+    let tops: [u32; 5] = [3, 7, 9, 6, 8];
+    let mut work: u32 = 0;
+    let mut entries: u32 = 0;
+    'outer: for k: usize in 0..5 {
+        entries += 1;
+        let top: u32 = tops[k];
+        let mut j: u32 = 0;
+        while j < top decreases top - j {
+            if k == 1 && j == 4 {
+                continue 'outer;
+            }
+            if k == 3 && j == 2 {
+                break 'outer;
+            }
+            work += 1;
+            j += 1;
+        }
+    }
+    entries * 1000 + work
+}
+
+// The variant, read through a call that counts: `log` is the number of times
+// it ran.
+fn bound(log: &mut u32, n: u32, i: u32) -> u32 {
+    *log = *log + 1;
+    n - i
+}
+
+// A loop to `n`, left with `break` when `i` is `stop`. The variant runs once
+// per iteration that starts, the one that breaks included, and never when the
+// condition is `false`. The result is `calls * 1000 + runs`, with `runs` the
+// iterations whose body completed.
+fn counted(n: u32, stop: u32) -> u32 {
+    let mut calls: u32 = 0;
+    let mut runs: u32 = 0;
+    let mut i: u32 = 0;
+    while i < n decreases bound(&mut calls, n, i) {
+        if i == stop {
+            break;
+        }
+        runs += 1;
+        i += 1;
+    }
+    calls * 1000 + runs
+}
+
+// Leaves with `return` in the fourth iteration, after setting `i` to 0: the
+// variant of an iteration after that one would be `n`, larger than the
+// 4th's (`n - 3`), and nothing compares them. Returns the iterations made.
+fn leave_by_return(n: u32) -> u32 {
+    let mut i: u32 = 0;
+    let mut runs: u32 = 0;
+    loop decreases n - i {
+        runs += 1;
+        if runs == 4 {
+            i = 0;
+            return runs;
+        }
+        i += 1;
+    }
+}
+
+// `None` when `runs` is `bad`, else `Some(runs)`.
+fn fails_at(runs: u32, bad: u32) -> Option(u32) {
+    if runs == bad {
+        .None
+    } else {
+        .Some(runs)
+    }
+}
+
+// Leaves with `?` in the iteration `bad`, after setting `i` to 0, as above.
+// With no such iteration, the loop ends with `break` in the iteration where
+// `i` reaches `n`, whose variant is 0, and gives the iterations made.
+fn leave_by_try(n: u32, bad: u32) -> Option(u32) {
+    let mut i: u32 = 0;
+    let mut runs: u32 = 0;
+    let made: u32 = loop decreases n - i {
+        runs += 1;
+        if runs == bad {
+            i = 0;
+        }
+        let seen: u32 = fails_at(runs, bad)?;
+        if i == n {
+            break seen;
+        }
+        i += 1;
+    };
+    .Some(made)
+}
+
+// The value of `r`, or 9999 for `None`.
+fn flatten(r: Option(u32)) -> u32 {
+    match r {
+        .Some(let v: u32) => v,
+        .None => 9999,
+    }
+}
+
+const SEARCH_11_CT: u32 = search(11);
+const SEARCH_2_CT: u32 = search(2);
+const SEARCH_19_CT: u32 = search(19);
+const SEARCH_4_CT: u32 = search(4);
+const STEP_ODD_CT: u32 = step_by_two(9);
+const STEP_EVEN_CT: u32 = step_by_two(8);
+const STEP_ZERO_CT: u32 = step_by_two(0);
+const SKIP_ODD_CT: u32 = skip_odd(10);
+const COUNTDOWN_255_CT: u32 = countdown(255);
+const COUNTDOWN_1_CT: u32 = countdown(1);
+const COUNTDOWN_0_CT: u32 = countdown(0);
+const FIND_7_CT: u32 = find(7);
+const FIND_5_CT: u32 = find(5);
+const FIND_1_CT: u32 = find(1);
+const FIND_100_CT: u32 = find(100);
+const ENTERED_AGAIN_CT: u32 = entered_again();
+const COUNTED_END_CT: u32 = counted(5, 100);
+const COUNTED_BREAK_CT: u32 = counted(10, 3);
+const COUNTED_FALSE_CT: u32 = counted(0, 100);
+const RETURN_CT: u32 = leave_by_return(10);
+const TRY_CT: u32 = flatten(leave_by_try(5, 3));
+const NO_TRY_CT: u32 = flatten(leave_by_try(5, 100));
+
+entry fn main() -> ! {
+    report(&b"search 11", search(11), SEARCH_11_CT);
+    report(&b"search 2", search(2), SEARCH_2_CT);
+    report(&b"search 19", search(19), SEARCH_19_CT);
+    report(&b"search 4", search(4), SEARCH_4_CT);
+
+    report(&b"step by 2, n odd", step_by_two(9), STEP_ODD_CT);
+    report(&b"step by 2, n even", step_by_two(8), STEP_EVEN_CT);
+    report(&b"step by 2, n zero", step_by_two(0), STEP_ZERO_CT);
+    report(&b"continue", skip_odd(10), SKIP_ODD_CT);
+
+    report(&b"u8 countdown from 255", countdown(255), COUNTDOWN_255_CT);
+    report(&b"u8 countdown from 1", countdown(1), COUNTDOWN_1_CT);
+    report(&b"u8 countdown from 0", countdown(0), COUNTDOWN_0_CT);
+
+    report(&b"find 7", find(7), FIND_7_CT);
+    report(&b"find 5", find(5), FIND_5_CT);
+    report(&b"find 1", find(1), FIND_1_CT);
+    report(&b"find 100", find(100), FIND_100_CT);
+    report(&b"entered again", entered_again(), ENTERED_AGAIN_CT);
+
+    report(&b"counted, to the end", counted(5, 100), COUNTED_END_CT);
+    report(&b"counted, left by break", counted(10, 3), COUNTED_BREAK_CT);
+    report(&b"counted, false", counted(0, 100), COUNTED_FALSE_CT);
+
+    report(&b"leave by return", leave_by_return(10), RETURN_CT);
+    report(&b"leave by ?", flatten(leave_by_try(5, 3)), TRY_CT);
+    report(&b"no ? exit", flatten(leave_by_try(5, 100)), NO_TRY_CT);
+
+    exit(0)
+}
+
+panic fn on_panic() -> ! {
+    exit(1)
+}
