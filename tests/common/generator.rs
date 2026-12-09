@@ -27,6 +27,15 @@
 //!   own, and a `break` may name any enclosing loop. A jump is under a
 //!   condition that is not known at compile time, so that the code after it
 //!   is not dead.
+//! - A `while` or a `loop` sometimes has the variant `BOUND - COUNTER`
+//!   (ADR 0154), which decreases by one on every iteration: the counter steps
+//!   at the end of the body, and no `continue` skips that step (above). It
+//!   never wraps: in a `while` the counter is below the bound where the
+//!   variant is evaluated, and in a `loop` the iteration that breaks starts
+//!   with the counter equal to the bound, so the variant is 0, below the 1 of
+//!   the iteration before. The bound is cast, `(BOUND as u8) - COUNTER`, for a
+//!   literal has no type there; the counter is a local, so the variant is not
+//!   known at compile time (ADR 0154, "Checks on known values").
 //!
 //! The generator records which operators, types and constructs it used in
 //! `Program::uses`, so that a test can demand that a run exercises all of
@@ -207,6 +216,7 @@ pub enum Feature {
     For,
     LabelledBreak,
     LabelledContinue,
+    Variant,
     Critical,
     TyU8,
     TyU16,
@@ -264,6 +274,7 @@ impl Feature {
         Feature::For,
         Feature::LabelledBreak,
         Feature::LabelledContinue,
+        Feature::Variant,
         Feature::Critical,
         Feature::TyU8,
         Feature::TyU16,
@@ -795,7 +806,8 @@ panic fn on_panic() -> ! {{
 
     /// A `while`, a `loop` or a `for`, sometimes labelled (ADR 0153). A `while`
     /// or a `loop` is run `bound` times by a counter that the body can read
-    /// but not assign; a `for` by its bounds.
+    /// but not assign, and sometimes carries the variant `BOUND - COUNTER`
+    /// (see the module comment); a `for` by its bounds.
     fn loop_stmt(&mut self, depth: u32, indent: usize, out: &mut String) {
         let pad = "    ".repeat(indent);
         let kind = self.rng.below(3);
@@ -808,6 +820,12 @@ panic fn on_panic() -> ! {{
         }
         let counter = self.fresh("i");
         let bound = 1 + self.rng.below(4);
+        let variant = if self.rng.chance(1, 2) {
+            self.use_feature(Feature::Variant);
+            format!(" decreases ({bound} as u8) - {counter}")
+        } else {
+            String::new()
+        };
         self.use_feature(Ty::U8.feature());
         let _ = writeln!(out, "{pad}let mut {counter}: u8 = 0;");
         let mark = self.vars.len();
@@ -818,11 +836,11 @@ panic fn on_panic() -> ! {{
         });
         if kind == 0 {
             self.use_feature(Feature::While);
-            let _ = writeln!(out, "{pad}{prefix}while {counter} < {bound} {{");
+            let _ = writeln!(out, "{pad}{prefix}while {counter} < {bound}{variant} {{");
         } else {
             self.use_feature(Feature::Loop);
             self.use_feature(Feature::Break);
-            let _ = writeln!(out, "{pad}{prefix}loop {{");
+            let _ = writeln!(out, "{pad}{prefix}loop{variant} {{");
             // Sometimes inside a `critical` block, so that the `break` leaves
             // it and the exit is on that path (ADR 0086).
             let masked = self.rng.chance(1, 3);
