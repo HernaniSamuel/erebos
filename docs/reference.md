@@ -108,7 +108,10 @@ block.
   `clears`, `sets`, `toggles` and `modifies`, recognized only in an
   effect; and `in` after an entry's offset (see "Bit-field structs" and
   "Peripherals") and between the type and the range of a `for` (see "Control
-  flow"). Nor are `in`, `out`, `lateout`, `inout`, `sym`,
+  flow"); `decreases`, recognized only after the condition of a `while` and
+  right after `loop` (ADR 0154, see "Loop variants"), so that `let decreases:
+  u32 = 3;` still compiles and `erebos svd` does not rename a register or a
+  field of that name. Nor are `in`, `out`, `lateout`, `inout`, `sym`,
   `clobber_abi`, `options`, `reg` and the names of the options, recognized
   only where an operand or an option of `asm` starts (see "Inline
   assembly"); elsewhere they are ordinary names, `in` included.
@@ -7225,6 +7228,7 @@ These are errors when the operand is known, not only when it is a literal:
 | a divisor of `/` or `%` that is zero | `ty::division-by-zero` |
 | an array index not below the array's length, a register array's or a cluster array's included; a bound of a range of an array (`a[x..y]`) past the length, or the start after the end when both are known | `ty::index-out-of-bounds` |
 | a value written to a bit field, by a literal or an assignment (not a compound assignment), that does not fit in the field's bits | `ty::field-value-out-of-range` |
+| the variant of a `while` or a `loop` (`decreases e`, ADR 0154), when it is known at all: it never changes, so it allows one iteration at most (see "Loop variants") | `ty::known-variant` |
 
 The compound assignments (`<<=`, `>>=`, `/=`, `%=`) are checked too. When
 the operand is not a literal, the diagnostic shows its value
@@ -7250,6 +7254,9 @@ checked by these rules (type checking still covers it):
   `while` with a known `false` condition. The variable of a `for` is never known,
   even when both bounds are: `x / i` in `for i: u32 in 0..3` is accepted, and so
   is an index `a[i]`, which keeps its check at run time;
+- the variant of a `while` whose condition is known `false` (`decreases e`, ADR
+  0154): it is not checked by these rules, nor by `ty::known-variant`, as the
+  body is not;
 - the message of an `assert` whose condition is known `true`;
 - the arms a `match` whose scrutinee is known never takes (ADR 0037): it
   runs at most one arm, and only that one is checked. When no arm matches,
@@ -7399,9 +7406,11 @@ hardware (`fence iorw, iorw` on riscv32, `dmb sy` on thumbv7m). Both are
   `ty::if-without-else` where another value is expected, whatever `cond` is.
 - `match value { pattern => expr, ... }` runs the first arm whose pattern
   matches; see "`match`".
-- `while cond { ... }` has type `()`, even with a constant `true`.
+- `while cond { ... }` has type `()`, even with a constant `true`. It may carry
+  a variant, `while cond decreases e { ... }` (ADR 0154, see "Loop variants").
 - `loop { ... }` runs until `break`. Its type is that of its `break` values,
-  or `!` if it has no `break`. `break value` is only allowed in `loop`.
+  or `!` if it has no `break`. `break value` is only allowed in `loop`. It may
+  carry a variant too, `loop decreases e { ... }`.
 - `for NAME: TYPE in START..END { ... }` counts over a range of integers and has
   type `()` (ADR 0152, see "`for`").
 - `continue` jumps to the next iteration; `break` and `continue` refer to
@@ -7549,6 +7558,122 @@ the step cannot be skipped or wrap.
 - **Nothing at run time.** A label costs nothing: HIR resolves it to the loop's
   id, which every `break` and `continue` already carried, and nothing after HIR
   changes. The `hir` and `typeck` dumps do not show labels; `--emit=ast` does.
+
+### Loop variants (ADR 0154)
+
+```
+while i < n decreases n - i {
+    i = i + 2;
+}
+
+loop decreases hi - lo {
+    // binary search, with lo <= hi at the start of every iteration
+}
+```
+
+A variant is the argument that a loop ends, written down and checked at run
+time: an unsigned integer that every iteration makes smaller. A loop with a
+variant ends or calls the panic function, and never hangs silently.
+
+- **The form.** `decreases VARIANT` follows the condition of a `while` and
+  stands right after `loop`; a label comes first, as always: `'search: loop
+  decreases hi - lo { .. }`. `decreases` is a word recognized only in these two
+  places (see "Lexical structure"); elsewhere it is a name. `VARIANT` is read as
+  the condition of a `while` is, so a struct literal in it needs parentheses,
+  and a `{` right after `decreases` is `parser::unexpected-token` ("expected a
+  loop variant"): a block as the variant needs parentheses too. A loop has one
+  variant: a second `decreases`, or a `,` after the variant (`decreases a, b`),
+  is `parser::unexpected-token` at it, "expected `{`". A variant may be a
+  variable named `decreases`: `while x decreases decreases {` is accepted. A
+  `for` takes no variant: `decreases` after its range is
+  `parser::unexpected-token`, with a help that a `for` always ends. A `while` or
+  a `loop` without `decreases` is unchanged, and nothing requires one.
+- **Types.** `VARIANT` is checked with no expected type, and its type must be
+  `u8`, `u16`, `u32`, `u64` or `usize`; any other type (a signed integer,
+  `bool`, a pointer, an enum, a bit-field struct, `!`, `()`) is
+  `ty::variant-type`, at the variant, with a help that a signed value that
+  cannot be negative converts with `as`. A literal alone, `decreases 10`, is
+  `ty::untyped-literal` (ADR 0008). Any expression of such a type will do,
+  calls and reads through pointers or of statics included, and in a generic
+  function the check is made in each instance. The variant is an operand of the
+  loop like its condition: `*p` in it needs `unsafe`, and a value moved in it
+  is moved from there on, in the next iteration too.
+- **Meaning.** A `while` with a variant means exactly this block, where
+  `first`, `last` and `now` are variables no code can name, and `T` is the
+  variant's type:
+
+  ```
+  {
+      let mut first: bool = true;
+      let mut last: T = 0;
+      while COND {
+          let now: T = VARIANT;
+          if !first && !(now < last) {
+              // the panic function, with `PanicReason::LoopVariant`,
+              // located at `decreases`
+          }
+          last = now;
+          first = false;
+          BODY
+      }
+  }
+  ```
+
+  and a `loop` with a variant means the same with `loop` in place of `while
+  COND`. `<` is unsigned, and the check wraps nothing and uses no `nsw` or `nuw`
+  (ADR 0007). So, in each iteration `COND`, then `VARIANT`, then `BODY` run
+  (ADR 0018), and `VARIANT` runs once per iteration that starts and never when
+  `COND` is `false`: in `while i < n decreases n - i`, `n - i` is never
+  evaluated with `i > n`, where it would wrap.
+- **A `loop` has no condition to guard its variant.** `VARIANT` runs at the
+  start of every iteration of a `loop`, the one whose body then leaves with
+  `break` included, so it must still be smaller there: `loop decreases n - i {
+  if i >= n { break; } i = i + 2; }` with `n` odd reaches `i = n + 1`, where `n
+  - i` wraps, and calls the panic function although the `break` would have ended
+  the loop. A variant that is meaningful only under a test belongs on a `while`
+  with that test as its condition. A binary search `loop decreases hi - lo` that
+  keeps `lo <= hi` at the start of every iteration is safe.
+- **What is compared.** The variant of each iteration is compared with that of
+  the iteration before it; the first iteration compares nothing. An iteration
+  starts only with a variant strictly below the one before, or the panic function
+  is called, so a first variant `v` lets at most `v + 1` iterations start. Each
+  time the loop is entered it starts afresh: a loop with a variant inside another
+  loop compares nothing in its first iteration of each entry, and a value of an
+  earlier entry is never compared.
+- **`continue`, `break`, `return` and `?`.** `continue` goes to the test of
+  `COND`, as it does without a variant, and so reaches the variant of the next
+  iteration: no path skips the check, and `continue` has no rule of its own.
+  `break`, `return` and `?` leave the loop with no check: the variant of the last
+  iteration is compared with nothing after it, so a body may make the next
+  variant larger and then leave. A `break` or `continue` in `VARIANT` names the
+  loop around this one, and this loop's own label is not visible there, as in
+  `COND` (see "Loop labels").
+- **The type of the loop** does not change: a `while` is `()`, and a `loop` is
+  the type of its `break` values, or `!` without a `break`, in which case it ends
+  only by calling the panic function. A variant bounds the number of iterations
+  of its loop, not the time one takes: a body that calls a function that never
+  returns, or holds a `loop` without a variant, still hangs.
+- **The panic.** A failed check calls the panic function with `reason` set to
+  `PanicReason::LoopVariant`, located at the word `decreases`, with an empty
+  `message` (see "Panic information"). At compile time it is `eval::panic`, with
+  the cause "loop variant did not decrease", at `decreases`; the statements of the
+  check count against the step limit (`eval::step-limit`) like all others.
+- **Known at compile time.** A `VARIANT` known at compile time (see "Checks on
+  values known at compile time") never changes, and allows one iteration at most:
+  it is `ty::known-variant`, at the variant, even where the loop may leave in its
+  first iteration, as `loop decreases LIMIT { ..; break x; }` does. A `comptime`
+  parameter is a constant of its instance, so `decreases N` is reported in the
+  instance. It is not reported where those rules do not check: in a `while`
+  whose condition is known `false`, and in the code they leave out. A variant
+  that is not known but never changes (`decreases n` with `n` never assigned) is
+  found at run time.
+- **In the compiler**, `--emit=ast` and `--emit=hir` show the variant as part of
+  the `while` or `loop` node; MIR has the blocks of
+  the block above with `first`, `last` and `now` as unnamed locals, and its check
+  is a `panic(loop variant did not decrease)` terminator. Validation, the
+  analyses, the evaluator and code generation see an ordinary loop and an
+  ordinary check. Proving that a variant decreases, and removing its check, is
+  not done yet (M7.3).
 
 ### Evaluation order (ADR 0018)
 
@@ -11549,6 +11674,7 @@ panic fn on_panic(info: &PanicInfo) -> ! {
         PanicReason::NoVariant => &b"enum value is no variant",
         PanicReason::FieldOutOfRange => &b"value does not fit its field",
         PanicReason::UnhandledVector => &b"vector not handled",
+        PanicReason::LoopVariant => &b"loop variant did not decrease",
     };
     print(reason);
     print(&b" at ");
@@ -11597,6 +11723,7 @@ pub enum PanicReason: u8 {
     NoVariant = 3,
     FieldOutOfRange = 4,
     UnhandledVector = 5,
+    LoopVariant = 6,
 }
 ```
 
@@ -11628,6 +11755,7 @@ clang's.
   | `NoVariant` | `e?` (ADR 0046) | the `?` |
   | `FieldOutOfRange` | a value written to a bit field that does not fit its bits, by a literal, an assignment or a compound assignment (ADR 0059) | the field's name |
   | `UnhandledVector` | a trap whose vector has no handler, through a default handler (ADR 0085, see "Interrupts") | nowhere: empty file, line and column 0 |
+  | `LoopVariant` | the variant of a `while` or a `loop` that is not below that of the iteration before (ADR 0154, see "Loop variants") | the word `decreases` |
 
 - **`reason`** is the cause of the check.
 - **`message`** is the message of `assert(c, msg)`, computed only when the
@@ -11691,9 +11819,9 @@ with `eval::panic` and its cause, or `eval::assertion-failed` for an
 `assert` (see "Compile-time execution"); the panic function's body never
 runs there, and no `PanicInfo` is read.
 
-A new kind of check would add a variant to `PanicReason`; a handler that
-matches the reason without a catch-all arm, as above, would then fail to
-compile until it handles it.
+A new kind of check adds a variant to `PanicReason`, as the loop variant did
+(ADR 0154); a handler that matches the reason without a catch-all arm, as
+above, then fails to compile until it handles it.
 
 ## Building
 
@@ -12020,7 +12148,7 @@ Every error has a stable code, shown with the message.
 | `ty::naked-body` | the body of a `#[naked]` function that is not exactly one `asm` expression with `noreturn` and only `sym` and `const` operands; an `unsafe` block around the `asm` is one of these cases, whose help says that `#[naked]` is the mark (ADR 0119) |
 | `ty::unsafe-required` | an unsafe operation outside an `unsafe` block: a read, write or borrow of a place reached through a raw pointer, an `asm` outside a naked body, a call to an `extern fn`, to a `#[naked]` function or to an `unsafe fn` (to any instance of a generic one), or a read, write or borrow of an `extern static`; one error per operation, at the operation, in the body of an `unsafe fn` and in code run at compile time too, where the help says that the body of an `unsafe fn` is not an `unsafe` block; in an instance of a generic function, reported in the generic body with the chain of the instance, and in a type that a query computes of a function of a made type, with the chain of its signature (ADR 0119, 0127, 0148, see "`unsafe`") |
 | `ty::unused-unsafe` | an `unsafe` block with no unsafe operation directly inside it, not inside an `unsafe` block nested in it; at its `unsafe`, and for a nested block with a label at the block around it (ADR 0119). In a generic function, a block that no checked instance uses (a type, length or `comptime` expression computed inside an instance is part of the function), once and with no note of an instance; not for the blocks of a function that is never instantiated, other than those in a type of it that a query computes (`fn_param`, `fn_return`), which is checked in its signature with no instance (ADR 0148); nor, when an instance of it was never checked (`ty::instantiation-depth`), for its blocks, nor, after `ty::too-many-instances`, for any block of a generic function (ADR 0127). A block that holds an `if comptime` is reported only if every branch of every `if comptime` inside it is taken, in a generic function each by some instance (ADR 0143, see "`unsafe { }`") |
-| `eval::panic` | compile-time code reached the panic function: a zero divisor, an index or a range out of bounds, an enum value that is no variant in a `match` that no arm matches or under `?`, a value that does not fit the bit field it is written to, an explicit call |
+| `eval::panic` | compile-time code reached the panic function: a zero divisor, an index or a range out of bounds, an enum value that is no variant in a `match` that no arm matches or under `?`, a value that does not fit the bit field it is written to, a loop variant that did not decrease, an explicit call |
 | `eval::assertion-failed` | `assert` with a false condition at compile time, with its message if it has one |
 | `eval::member-query` | compile-time code asked, with `field_type`, for the type of a field for which `has_field` is false there; or, with `is_generic_fn`, `fn_params`, `fn_param` or `fn_return`, about a function for which `has_fn` is false there; or, with `fn_param`, for a parameter past the last; or, with `fn_params`, `fn_param` or `fn_return`, about a function with `comptime` parameters of its own (ADR 0148) |
 | `eval::step-limit` | compile-time code ran more than 10,000,000 steps |

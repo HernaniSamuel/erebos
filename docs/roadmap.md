@@ -12,7 +12,7 @@ and ends with a program running on QEMU, verified by an automated test.
 | **M4** ✅ | Interrupt handlers, vector tables, inline `asm`, compiler and hardware fences (ADR 0023), in the steps below. |
 | **M5** (M5.1 to M5.11 ✅) | Moves/ownership, then references and borrow checking (ADR 0009); methods (`impl`, `self`, `&self`, `&mut self`, `x.f()`); references returned when tied to the one reference parameter (ADR 0118); `unsafe` for what the checks do not cover (ADR 0119); no recursion in code that runs on the target (ADR 0120); the stack bound (ADR 0121 to 0123). |
 | **M6** (M6.1 to M6.5 ✅) | Types as values and `comptime` parameters: generics in the Zig model, monomorphized (ADR 0027, 0124), in the steps below. |
-| **M7** (M7.1 ✅) | Loops that end: `for` over integer ranges and loop labels, then loop variants checked at run time, then a proof that removes the checks it can, in the steps below. |
+| **M7** (M7.1, M7.2 ✅) | Loops that end: `for` over integer ranges and loop labels, then loop variants checked at run time, then a proof that removes the checks it can, in the steps below. |
 
 ## M2 steps
 
@@ -248,7 +248,7 @@ design not yet agreed, the second needs tier 3 for its full form.
 | Step | Delivers | Program on QEMU |
 |------|----------|-----------------|
 | **M7.1** ✅ `for` and loop labels | `for i in a..b` over integer ranges, without general iterators: the bounds evaluated once, `i` not assignable in the body, so the loop always ends; labels on `loop`, `while` and `for`, with `break` and `continue` naming one | counting loops written with `for`, a nested search left with a labelled `break`, each result compared with the same computation under `comptime` |
-| **M7.2** Loop variants | `decreases e` on a `while` or a `loop`, as SPARK Ada and Dafny have it: `e`, an unsigned integer, must decrease at every iteration, checked at run time like division (ADR 0007); a loop with a variant ends or calls the panic function, and never hangs silently | loops with variants that end, compared with `comptime`, and one whose variant does not decrease, which calls the panic function, checked by its output and exit code |
+| **M7.2** ✅ Loop variants | `decreases e` on a `while` or a `loop`, as SPARK Ada and Dafny have it: `e`, an unsigned integer, must decrease at every iteration, checked at run time like division (ADR 0007); a loop with a variant ends or calls the panic function, and never hangs silently | loops with variants that end, compared with `comptime`, and one whose variant does not decrease, which calls the panic function, checked by its output and exit code |
 | **M7.3** Variants proved | an analysis over MIR (ADR 0093) that proves a variant decreases where it can, as `i = i + 1` with `n` fixed under `decreases n - i`, and removes those checks; the others stay | the programs of M7.2 unchanged, the same output, with a test that the proved checks are gone from the code and the others are still there, at both levels |
 
 Agreed so far (the entries the steps came from):
@@ -2405,3 +2405,49 @@ Documentation owed:
   no `for` or label takes part in (a `debug_assert` of `FieldDefs::deref` with
   two made structs that point to each other and a `#[linear]` struct). The
   plan keeps the decisions of each step. Next is M7.2, loop variants.
+- **M7.2 done: loop variants.** `while COND decreases V { }` and `loop decreases
+  V { }` state why a loop ends (ADR 0154): `V` is an unsigned integer
+  (`u8`, `u16`, `u32`, `u64` or `usize`, else `ty::variant-type`), evaluated at
+  the start of each iteration that starts, after the condition holds and before
+  the body, and compared with the value of the iteration before; an iteration
+  that starts with a variant not below it calls the panic function, with the new
+  reason `PanicReason::LoopVariant = 6` ("loop variant did not decrease"),
+  located at `decreases`. So a loop with a variant ends or panics, and never
+  hangs silently. The first iteration of each entry compares nothing,
+  `continue` reaches the check through the condition, and `break`, `return` and
+  `?` leave without one. `decreases` is a word recognized after a condition and
+  after `loop`, no keyword, and a `for` takes none. The variant of a `loop` has
+  no condition to guard it, so it must still be smaller in the iteration that
+  breaks; a `while` with the test as its condition is the form for a variant
+  that only holds under one. A variant known at compile time never changes and
+  is `ty::known-variant`, also on a `loop` that leaves in its first iteration,
+  and not in code the rules on known values do not check. No loop needs a
+  variant: requiring one stays deferred to the effect system. The code is in
+  `src/syntax/` (`loop_variant`), `src/hir/` (the variant on `While` and `Loop`),
+  `src/ty/` (the check and the walks), and `src/mir/build.rs` and
+  `src/mir/build/known.rs`: MIR has no new construct but the cause
+  `PanicCause::LoopVariant`, so validation, the analyses, the evaluator and
+  codegen see an ordinary loop with an ordinary check. `rt/core.ers` gains the
+  variant of `PanicReason`, and every handler of `tests/e2e` that matches the
+  reason without a catch-all arm gained an arm. The programs on QEMU are
+  `tests/e2e/loop_variants.ers` (a binary search, a step of 2 with `n` odd, a
+  `continue`, a `u8` countdown from 255, a labelled `while` around a `for`, an
+  inner loop re-entered with a larger first variant, a variant read through a
+  call that counts how often it runs, and a `return` and a `?` out of loops
+  whose next variant would not have decreased; each result printed and compared
+  with the same computation under `comptime`) and
+  `tests/e2e/panic_loop_variant.ers` (a variant that does not decrease on the
+  third iteration, checked by the reason, file, line and column that its panic
+  function prints, and by its exit code), on both targets at both levels. The
+  program generator of ADR 0068 writes variants (`BOUND - COUNTER`), and
+  `tests/rejected.rs` has a snippet for each of `ty::variant-type` and
+  `ty::known-variant`. The count of panics in `tests/architecture.rs` did not
+  grow. The rules are in `docs/reference.md`, under "Lexical structure",
+  "Control flow" ("Loop variants"), "Checks on values known at compile time",
+  "Panic information" and "Diagnostics". Not in M7.2, and with no step yet:
+  signed variants and several variants compared in order. The compiler panic
+  that M7.1 left open (a `debug_assert` of `FieldDefs::deref` with two made
+  structs that point to each other and a `#[linear]` struct) showed again while
+  step 3 added a snippet, and was fixed in 405b9de. The plan
+  `.claude/plans/M7.2.md` keeps the decisions of each step. Next is M7.3,
+  variants proved.
