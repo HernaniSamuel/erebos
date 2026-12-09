@@ -260,12 +260,13 @@ Agreed so far (the entries the steps came from):
   without it.
 - A `loop` is infinite on purpose and needs no variant.
 
-Questions for the ADRs of each step, not decided:
+Questions for the ADRs of each step (open unless marked settled):
 
-- M7.1: the type of `i` and of the bounds, with no inference (ADR 0008); a
-  half-open range only, or an inclusive one too; whether `for` at compile time
-  counts against the evaluator's limits as `while` does; the syntax of a
-  label, and whether a labelled block (not a loop) can be left with `break`.
+- M7.1 (settled by ADR 0152 and 0153, 2026-12-09): the type of `i` and of the
+  bounds, with no inference (ADR 0008); a half-open range only, or an
+  inclusive one too; whether `for` at compile time counts against the
+  evaluator's limits as `while` does; the syntax of a label, and whether a
+  labelled block (not a loop) can be left with `break`.
 - M7.2: where the check runs (at the end of each iteration, or before each
   test of the condition) and what `continue` does to it; whether `loop` with a
   `break` may carry a variant; whether a variant may be required, for example

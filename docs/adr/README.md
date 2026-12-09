@@ -137,7 +137,7 @@ Do not write one for local implementation details that the code already explains
 | 0105 | [References](0105-references.md) | Accepted, amended by 0108, 0110, 0114, 0116, 0118, 0119, 0132, 0151 |
 | 0106 | [The borrow check](0106-the-borrow-check.md) | Accepted, amended 2026-11-11, amended by 0108, 0111, 0118 |
 | 0107 | [References in MIR, and the borrow analysis](0107-references-in-mir-and-the-borrow-analysis.md) | Accepted, amended 2026-11-11, amended by 0109, 0112, 0118 |
-| 0108 | [Slices behind references](0108-slices-behind-references.md) | Accepted, amended by 0110, 0116, 0118 |
+| 0108 | [Slices behind references](0108-slices-behind-references.md) | Accepted, amended by 0110, 0116, 0118, 0152 |
 | 0109 | [Slices behind references in MIR](0109-slices-behind-references-in-mir.md) | Accepted, amended 2026-11-12, amended by 0112 |
 | 0110 | [References to statics, peripherals and volatile places](0110-references-to-statics-peripherals-and-volatile-places.md) | Accepted, amended by 0115, 0118 |
 | 0111 | [Borrows of statics and peripherals, across calls](0111-borrows-of-statics-and-peripherals-across-calls.md) | Accepted, amended by 0116 |
@@ -181,3 +181,5 @@ Do not write one for local implementation details that the code already explains
 | 0149 | [Requirements on the arguments of a generic function: `where`](0149-requirements.md) | Accepted |
 | 0150 | [The stack bound and recursion that only compile time runs](0150-compile-time-recursion-and-the-stack-bound.md) | Accepted |
 | 0151 | [One report past a signature, and type values that hold a reference](0151-one-report-past-a-signature-and-type-values.md) | Accepted |
+| 0152 | [`for` over integer ranges](0152-for-over-integer-ranges.md) | Accepted |
+| 0153 | [Loop labels](0153-loop-labels.md) | Accepted |
