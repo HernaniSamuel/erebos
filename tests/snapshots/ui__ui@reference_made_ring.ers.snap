@@ -1,0 +1,49 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/reference_made_ring.ers
+---
+--- errors ---
+ty::reference-position
+
+  × a reference cannot be an array element
+    ╭─[reference_made_ring.ers:9:20]
+  8 │ fn Wrap(comptime T: type) -> type {
+  9 │     enum: u8 { Has(T) = 0, Next(*const Back(T)) = 1 }
+    ·                    ┬
+    ·                    ╰── `[&u8; 2]` holds the reference `&u8`
+ 10 │ }
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `Wrap([&u8; 2])`, called at reference_made_ring.ers:25:19
+ty::reference-position
+
+  × a reference cannot be an array element
+    ╭─[reference_made_ring.ers:9:40]
+  8 │ fn Wrap(comptime T: type) -> type {
+  9 │     enum: u8 { Has(T) = 0, Next(*const Back(T)) = 1 }
+    ·                                        ───┬───
+    ·                                           ╰── `Back([&u8; 2])` holds the reference `&u8`
+ 10 │ }
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `Wrap([&u8; 2])`, called at reference_made_ring.ers:25:19
+ty::reference-position
+
+  × a reference cannot be an array element
+    ╭─[reference_made_ring.ers:27:33]
+ 26 │ 
+ 27 │ fn walk(a: *const Ok, b: *const Bad) {}
+    ·                                 ─┬─
+    ·                                  ╰── `Wrap([&u8; 2])` holds the reference `&u8`
+ 28 │ 
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`

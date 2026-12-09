@@ -1,0 +1,21 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/linear_array_made_ring_errors.ers
+---
+--- errors ---
+ty::linear-array
+
+  × `[Handle; 2]` has elements of the linear type `Handle`
+    ╭─[linear_array_made_ring_errors.ers:13:44]
+ 12 │ fn Holder(comptime T: type) -> type {
+ 13 │     struct { next: *const Other(T), items: [T; 2] }
+    ·                                            ───┬──
+    ·                                               ╰── its elements are linear, of type `Handle`
+ 14 │ }
+    ╰────
+  help: no element of an array or a slice is ever moved out (ADR 0097, 0100), so none could be
+        consumed, only forgotten; keep each linear value in a variable of its own, or in a field
+        of a struct (ADR 0101)
+
+  in `Holder(Handle)`, called at linear_array_made_ring_errors.ers:20:20

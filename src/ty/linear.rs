@@ -52,14 +52,17 @@ impl LinearArrays {
     /// Whether to report `ty` at `place`, `on_demand` if it is written in a
     /// branch of an `if comptime`, in a requirement or in a type that a query
     /// may compute; if so, the number of the report. The first call for a
-    /// type reports it. A later one reports it too only if its place or the
-    /// one kept is on demand, and its place comes no later than that: a
-    /// branch is reported when its body is checked, a requirement when a call
-    /// asks for its verdict and a queried type when a query or an instance
-    /// does, which depends on what is needed first (ADR 0143, 0148, 0149),
-    /// so the order of the calls says nothing of the order of the places. Two
-    /// instances of one branch both report it, and the final pass keeps the
-    /// one of the first chain.
+    /// type reports it. A later one reports it too if its place comes
+    /// earlier than the one kept, or the same and its place or the one kept is
+    /// on demand: a branch is reported when its body is checked, a requirement
+    /// when a call asks for its verdict and a queried type when a query or an
+    /// instance does, which depends on what is needed first (ADR 0143, 0148,
+    /// 0149), so the order of the calls says nothing of the order of the
+    /// places. Nor does it within the members of a made type, where the types
+    /// that its members compute are reported before the arrays written in
+    /// them (`report_types_of`): an array in a ring of made types is made
+    /// from a use before it is written. Two instances of one branch both
+    /// report it, and the final pass keeps the one of the first chain.
     fn candidate(&mut self, ty: Ty, place: Place, on_demand: bool) -> Option<usize> {
         let found = (self.0.iter_mut().enumerate()).find(|(_, array)| array.ty == ty);
         let Some((report, array)) = found else {
@@ -70,7 +73,7 @@ impl LinearArrays {
             });
             return Some(self.0.len() - 1);
         };
-        if !(on_demand || array.on_demand) || place > array.place {
+        if place > array.place || (place == array.place && !(on_demand || array.on_demand)) {
             return None;
         }
         array.place = place;
@@ -246,11 +249,21 @@ impl Reach<'_, '_, '_> {
                 }
                 Ty::Ptr(ptr) => todo.push(Reached::Visit(*ptr.pointee)),
                 Ty::Struct(s) if self.seen.insert(Open::Struct(s.id)) => {
-                    let fields = &self.q.struct_def(s.id).fields;
+                    // A made struct whose members are being computed has no
+                    // fields yet: the walk got to it through a pointer from
+                    // one of its own parts (`*const Self` through the types
+                    // that point back). Its members are reported when they
+                    // are done, which reaches what it reaches.
+                    let Some(fields) = self.q.struct_def(s.id).fields.computed() else {
+                        continue;
+                    };
                     todo.extend(fields.iter().rev().map(|field| Reached::Visit(field.ty)));
                 }
                 Ty::Enum(e) if e.payloads && self.seen.insert(Open::Enum(e.id)) => {
-                    let variants = &self.q.enum_def(e.id).variants;
+                    // A made enum being computed, as a struct is above.
+                    let Some(variants) = self.q.enum_def(e.id).variants.computed() else {
+                        continue;
+                    };
                     let payloads = variants.iter().flat_map(|variant| &variant.payload);
                     let payloads: Vec<_> = payloads.collect();
                     todo.extend(payloads.iter().rev().map(|p| Reached::Visit(p.ty)));

@@ -1,0 +1,32 @@
+// emit: typeck
+// The arrays of linear elements in made types that point to each other are
+// still reported once each, where they are written (ADR 0101): the walk that
+// does not look into a type whose members are being computed
+// (`linear_array_made_ring`) loses none, as the members of that type are
+// reported when they are done, and the array written in them is the first
+// place even when a use that reaches it was reported before.
+#[linear]
+struct Handle { id: u32 }
+
+// The array is computed from the argument, in a type of the ring.
+fn Holder(comptime T: type) -> type {
+    struct { next: *const Other(T), items: [T; 2] }
+}
+
+fn Other(comptime T: type) -> type {
+    struct { next: *const Holder(T), value: u32 }
+}
+
+const Ring: type = Holder(Handle);
+
+fn walk(r: *const Ring) -> usize {
+    size_of(Ring)
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

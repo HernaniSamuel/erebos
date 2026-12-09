@@ -97,8 +97,11 @@ fn held_below(q: &Queries, ty: Ty, seen: &mut HashSet<EnumId>) -> Option<(String
         // `Option(T)` and `Result(T, E)`, which are the only enums whose
         // payloads are types that were written as arguments.
         Ty::Enum(e) if e.payloads && seen.insert(e.id) => {
-            let def = q.enum_def(e.id);
-            let payloads = def.variants.iter().flat_map(|variant| &variant.payload);
+            // A made enum whose members are being computed has no variants
+            // yet: reached through a pointer from one of its own parts. It
+            // holds what its members hold, reported when they are done.
+            let variants = q.enum_def(e.id).variants.computed()?;
+            let payloads = variants.iter().flat_map(|variant| &variant.payload);
             (
                 NeverPosition::TypeArgument,
                 payloads.map(|payload| payload.ty).collect(),

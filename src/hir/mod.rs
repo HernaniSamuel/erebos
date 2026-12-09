@@ -1075,7 +1075,10 @@ impl StructDef {
 /// definition is shared by everything that holds the type, so the cell is set
 /// through a shared reference. Until it is set it reads as no fields, which no
 /// reader meets: the queries that give a type to a reader compute its members
-/// first (a read before that fails a `debug_assert`).
+/// first (a read before that fails a `debug_assert`). A reader that walks
+/// types it was not given, through pointers, may meet one whose members are
+/// being computed: it reads them with `computed`, which is `None` until they
+/// are set.
 #[derive(Default)]
 pub struct FieldDefs(std::sync::OnceLock<Vec<FieldDef>>);
 
@@ -1088,6 +1091,13 @@ impl FieldDefs {
     /// Sets the fields, once; a second call changes nothing.
     pub fn set(&self, fields: Vec<FieldDef>) {
         let _ = self.0.set(fields);
+    }
+
+    /// The fields, or `None` while they are not computed: for a reader that
+    /// can be handed a type whose members are being computed, a made type
+    /// that holds a pointer to itself, through the types that point back.
+    pub fn computed(&self) -> Option<&[FieldDef]> {
+        self.0.get().map(Vec::as_slice)
     }
 }
 
@@ -1238,7 +1248,9 @@ pub struct EnumDef {
 /// definition is shared by everything that holds the type, as a made struct's
 /// (`FieldDefs`). Until it is set it reads as no variants, which no reader
 /// meets: the queries that give a type to a reader compute its members first (a
-/// read before that fails a `debug_assert`).
+/// read before that fails a `debug_assert`). A reader that walks types it was
+/// not given, through pointers, may meet one whose members are being computed:
+/// it reads them with `computed`, which is `None` until they are set.
 #[derive(Default)]
 pub struct Variants(std::sync::OnceLock<Vec<VariantDef>>);
 
@@ -1251,6 +1263,11 @@ impl Variants {
     /// Sets the variants, once; a second call changes nothing.
     pub fn set(&self, variants: Vec<VariantDef>) {
         let _ = self.0.set(variants);
+    }
+
+    /// The variants, or `None` while they are not computed (`FieldDefs::computed`).
+    pub fn computed(&self) -> Option<&[VariantDef]> {
+        self.0.get().map(Vec::as_slice)
     }
 }
 

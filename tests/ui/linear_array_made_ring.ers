@@ -1,0 +1,49 @@
+// emit: typeck
+// Made types that point to each other, in a ring, in a program that has a
+// linear struct: what is written in the members of each is looked into for
+// the arrays of linear elements it reaches (ADR 0101), through the pointers
+// too, so the walk gets to a type whose own members are being computed, which
+// has no fields yet. It does not look into it: the members are reported when
+// they are done, and the program is accepted.
+#[linear]
+struct Handle { id: u32 }
+
+// A ring of structs, and one whose array is of a made struct.
+fn A() -> type {
+    struct { next: *const B(), value: u32 }
+}
+
+fn B() -> type {
+    struct { next: *const A(), value: u32 }
+}
+
+fn C() -> type {
+    struct { next: *const D(), value: u32 }
+}
+
+fn D() -> type {
+    struct { back: *const C(), pair: [C(); 2] }
+}
+
+// A ring of enums.
+fn P() -> type {
+    enum: u8 { Next(*const Q()) = 0, End = 1 }
+}
+
+fn Q() -> type {
+    enum: u8 { Next(*const P()) = 0, End = 1 }
+}
+
+const RingA: type = A();
+const RingC: type = C();
+const RingP: type = P();
+
+fn walk(a: *const RingA, c: *const RingC, p: *const RingP) {}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

@@ -1,0 +1,35 @@
+// emit: typeck
+// Made enums that point to each other, in a ring, with no linear type in the
+// program: the type that a use computes is looked into for the references it
+// holds below its top (ADR 0105, 0132), through the pointers too, so the walk
+// gets to an enum whose own members are being computed, which has no variants
+// yet. It does not look into it: the members are reported when they are done.
+// The reference held by the payload of the enum is reported once.
+fn Wrap(comptime T: type) -> type {
+    enum: u8 { Has(T) = 0, Next(*const Back(T)) = 1 }
+}
+
+fn Back(comptime T: type) -> type {
+    enum: u8 { Next(*const Wrap(T)) = 0, End = 1 }
+}
+
+fn Plain() -> type {
+    enum: u8 { Next(*const Plain2()) = 0, End = 1 }
+}
+
+fn Plain2() -> type {
+    enum: u8 { Next(*const Plain()) = 0, End = 1 }
+}
+
+const Ok: type = Plain();
+const Bad: type = Wrap([&u8; 2]);
+
+fn walk(a: *const Ok, b: *const Bad) {}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

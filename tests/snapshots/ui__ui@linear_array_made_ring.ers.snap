@@ -1,0 +1,64 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/linear_array_made_ring.ers
+---
+--- typeck ---
+struct Handle { id: u32 at 0 } size 4, align 4
+fn A() -> type
+    expr 0 made type 569..608: type
+struct A() { next: *const B() at 0, value: u32 at 4 } size 8, align 4
+fn B() -> type
+    expr 2 made type 633..672: type
+struct B() { next: *const A() at 0, value: u32 at 4 } size 8, align 4
+fn C() -> type
+    expr 4 made type 697..736: type
+struct C() { next: *const D() at 0, value: u32 at 4 } size 8, align 4
+fn D() -> type
+    expr 6 made type 761..804: type
+struct D() { back: *const C() at 0, pair: [C(); 2] at 4 } size 20, align 4
+fn P() -> type
+    expr 9 made type 849..891: type
+enum P(): u8 { Next(*const Q() at 4) = 0, End = 1 } size 8, align 4
+fn Q() -> type
+    expr 13 made type 916..958: type
+enum Q(): u8 { Next(*const P() at 4) = 0, End = 1 } size 8, align 4
+fn walk(a: *const A(), c: *const C(), p: *const P()) -> ()
+entry fn main() -> !
+    expr 20 loop 1128..1135: !
+panic fn on_panic() -> !
+    expr 21 loop 1170..1177: !
+comptime fn RingA() -> type
+    expr 22 call 982..985: type
+comptime fn RingC() -> type
+    expr 23 call 1007..1010: type
+comptime fn RingP() -> type
+    expr 24 call 1032..1035: type
+comptime fn type() -> type
+    expr 1 call 591..594: type
+comptime fn type() -> type
+    expr 3 call 655..658: type
+comptime fn type() -> type
+    expr 5 call 719..722: type
+comptime fn type() -> type
+    expr 7 call 783..786: type
+comptime fn type() -> type
+    expr 8 call 795..798: type
+comptime fn type() -> type
+    expr 10 call 872..875: type
+comptime fn Next() -> u8
+    expr 11 int 0 879..880: u8
+comptime fn End() -> u8
+    expr 12 int 1 888..889: u8
+comptime fn type() -> type
+    expr 14 call 939..942: type
+comptime fn Next() -> u8
+    expr 15 int 0 946..947: u8
+comptime fn End() -> u8
+    expr 16 int 1 955..956: u8
+comptime fn type() -> type
+    expr 17 const RingA 1056..1061: type
+comptime fn type() -> type
+    expr 18 const RingC 1073..1078: type
+comptime fn type() -> type
+    expr 19 const RingP 1090..1095: type
