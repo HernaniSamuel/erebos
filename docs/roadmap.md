@@ -12,7 +12,7 @@ and ends with a program running on QEMU, verified by an automated test.
 | **M4** ✅ | Interrupt handlers, vector tables, inline `asm`, compiler and hardware fences (ADR 0023), in the steps below. |
 | **M5** (M5.1 to M5.11 ✅) | Moves/ownership, then references and borrow checking (ADR 0009); methods (`impl`, `self`, `&self`, `&mut self`, `x.f()`); references returned when tied to the one reference parameter (ADR 0118); `unsafe` for what the checks do not cover (ADR 0119); no recursion in code that runs on the target (ADR 0120); the stack bound (ADR 0121 to 0123). |
 | **M6** (M6.1 to M6.5 ✅) | Types as values and `comptime` parameters: generics in the Zig model, monomorphized (ADR 0027, 0124), in the steps below. |
-| **M7** | Loops that end: `for` over integer ranges and loop labels, then loop variants checked at run time, then a proof that removes the checks it can, in the steps below. |
+| **M7** (M7.1 ✅) | Loops that end: `for` over integer ranges and loop labels, then loop variants checked at run time, then a proof that removes the checks it can, in the steps below. |
 
 ## M2 steps
 
@@ -247,7 +247,7 @@ design not yet agreed, the second needs tier 3 for its full form.
 
 | Step | Delivers | Program on QEMU |
 |------|----------|-----------------|
-| **M7.1** `for` and loop labels | `for i in a..b` over integer ranges, without general iterators: the bounds evaluated once, `i` not assignable in the body, so the loop always ends; labels on `loop`, `while` and `for`, with `break` and `continue` naming one | counting loops written with `for`, a nested search left with a labelled `break`, each result compared with the same computation under `comptime` |
+| **M7.1** ✅ `for` and loop labels | `for i in a..b` over integer ranges, without general iterators: the bounds evaluated once, `i` not assignable in the body, so the loop always ends; labels on `loop`, `while` and `for`, with `break` and `continue` naming one | counting loops written with `for`, a nested search left with a labelled `break`, each result compared with the same computation under `comptime` |
 | **M7.2** Loop variants | `decreases e` on a `while`, as SPARK Ada and Dafny have it: `e`, an unsigned integer, must decrease at every iteration, checked at run time like division (ADR 0007); a loop with a variant ends or calls the panic function, and never hangs silently | loops with variants that end, compared with `comptime`, and one whose variant does not decrease, which calls the panic function, checked by its output and exit code |
 | **M7.3** Variants proved | an analysis over MIR (ADR 0093) that proves a variant decreases where it can, as `i = i + 1` with `n` fixed under `decreases n - i`, and removes those checks; the others stay | the programs of M7.2 unchanged, the same output, with a test that the proved checks are gone from the code and the others are still there, at both levels |
 
@@ -2361,3 +2361,45 @@ Documentation owed:
   What is agreed as useful and not scheduled is under "Deferred ideas", with
   a suggested order; M7 (defined 2026-12-09) takes the first three items of
   its tier 1, under "M7 steps".
+- **M7.1 done: `for` and loop labels.** `for NAME: TYPE in START..END { }`
+  counts over a half-open range of integers (ADR 0152): `for` is a keyword, the
+  type of the variable is written and checked, with the bounds, against an
+  integer type (`ty::for-variable-type`), and `in` is a word recognized only
+  there. The bounds run once, in order, before the first iteration; the
+  variable is a new immutable local of each iteration; the step comes before the
+  body, so `continue` goes on with the next value and nothing skips it or
+  wraps, and `END` may be the largest value of the type. `..=`, a bound left
+  out, a range that is no range, `break value` (`resolve::break-value-in-for`)
+  and a `for` without a type are errors with helps. At compile time a `for`
+  counts against the step limit as a `while` does, and the body of one whose
+  bounds are both known with start not below end is not checked by the rules on
+  known values. Labels (ADR 0153) are a token, `'` and a name, on `loop`,
+  `while` and `for`, named by `break 'a`, `break 'a value` and `continue 'a`,
+  which leave the `critical` blocks between them as an unlabelled jump does; a
+  label no enclosing loop has is `resolve::unknown-label`, and one an enclosing
+  loop has is `resolve::duplicate-label`. A lone `'` stays
+  `lexer::unexpected-character`, with a help on `'a'` and on a label that is a
+  keyword. The code is in `src/syntax/` (the label token, `for_expr`,
+  `loop_expr`), `src/hir/lower/expr.rs` (the loops stack with kinds and labels),
+  `src/ty.rs` and the walks over HIR that had a `while` case, and
+  `src/mir/build.rs` and `src/mir/build/known.rs`: MIR has no new construct,
+  so validation, the analyses, the evaluator and codegen did not change. The
+  program on QEMU, `tests/e2e/for_loops.ers`, has bounds that are calls
+  counting how often they run, bodies that assign what a bound read, a `u8`
+  range ending at 255, signed ranges across zero, empty ranges, a search over a
+  grid left with `break 'outer` and `continue 'outer`, and a `loop` left with
+  `break 'outer value` from inside a `for`, also inside `critical`; each result
+  is printed and compared with the same computation under `comptime`, on both
+  targets at both levels. The program generator of ADR 0068 writes `for` and
+  labelled jumps, and `tests/rejected.rs` knows an empty `for` as a block that is
+  not checked. The count of panics in `tests/architecture.rs` did not grow. The
+  rules are in `docs/reference.md`, under "Lexical structure", "Control flow"
+  ("`for`", "Loop labels"), "Checks on values known at compile time" and
+  "Diagnostics". Not in M7.1, and with no step yet: general iterators, ranges
+  going down, steps other than 1, inclusive ranges, labelled blocks, and
+  removing the index checks that the bounds of a `for` prove. Left open, in the
+  plan `.claude/plans/M7.1.md` ("Left open"): a compiler panic in type checking
+  found while checking step 3, that the commit before M7.1 already has and that
+  no `for` or label takes part in (a `debug_assert` of `FieldDefs::deref` with
+  two made structs that point to each other and a `#[linear]` struct). The
+  plan keeps the decisions of each step. Next is M7.2, loop variants.

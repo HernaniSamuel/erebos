@@ -1,4 +1,4 @@
-# Erebos language reference (M6.5)
+# Erebos language reference (M7.1)
 
 This describes the language as the compiler implements it today. The
 reasoning behind each rule lives in the ADRs (`docs/adr/`), cited as
@@ -86,13 +86,15 @@ block.
   or `rt` (see "Modules and paths"), nor may a struct, enum or peripheral type
   of it be named `llvm`.
 - **Keywords:** `align_of as asm break comptime const continue crate critical
-  else entry enum extern false fn if impl interrupt let loop match mod mut
+  else entry enum extern false fn for if impl interrupt let loop match mod mut
   offset_of panic pub return self Self size_of static struct super true type
   unsafe use volatile where while`. `self` and `Self` name the receiver and the
   type of an `impl` (see "Functions of a type and methods"); `impl` starts an
   item. `type` is the type of types (ADR 0125). `unsafe` starts a block or marks
   a function (see "`unsafe`"). `where` begins the requirements of a generic
-  function (see "Requirements").
+  function (see "Requirements"). `for` starts a loop over a range (see "Control
+  flow"); a register or a field named `for` in an SVD file is renamed by
+  `erebos svd`, as for every keyword.
   `raw` is a keyword only right after `&`. `memory`, and the words inside a `memory`
   block (`region`, `origin`, `size`, `code`, `data`, `stack`, `in`), are no
   keywords: they are recognized only in their place (see "Memory maps"),
@@ -105,15 +107,28 @@ block.
   after an entry's offset and `over` after a peripheral's address;
   `clears`, `sets`, `toggles` and `modifies`, recognized only in an
   effect; and `in` after an entry's offset (see "Bit-field structs" and
-  "Peripherals"). Nor are `in`, `out`, `lateout`, `inout`, `sym`,
+  "Peripherals") and between the type and the range of a `for` (see "Control
+  flow"). Nor are `in`, `out`, `lateout`, `inout`, `sym`,
   `clobber_abi`, `options`, `reg` and the names of the options, recognized
   only where an operand or an option of `asm` starts (see "Inline
   assembly"); elsewhere they are ordinary names, `in` included.
 - **`..`** ends a literal of a bit-field struct, giving the fields it
   leaves out their defaults, and **`..=`** joins the two ends of a bit
-  field's bits (see "Bit-field structs"); neither has another use, and
-  there are no range expressions. `0..=1` is three tokens, and `...` is
-  `..` followed by `.`.
+  field's bits (see "Bit-field structs"). `..` also joins the two ends of a
+  range, in an index (see "Sub-slices") and in the head of a `for` (see
+  "Control flow"); `..=` has no use in either. There are no range
+  expressions: a range stands only in those two places. `0..=1` is three
+  tokens, and `...` is `..` followed by `.`.
+- **A label** (ADR 0153) is one token, `'` immediately followed by an
+  identifier with no space: `'outer`, `'row_2`, `'_x`, and `'u8`, as `u8` is a
+  name. `'_` is no label, as `_` is no identifier, and neither is `'` before a
+  keyword (`'loop`, `'for`, `'self`): a word that is a keyword is no name. A `'`
+  that is no label is `lexer::unexpected-character`, with a help that a label is
+  `'` and a name. In `'a'` the label is `'a` and the second `'` is the error,
+  with a help that Erebos has no character literals and a byte is `b'a'`. A
+  label names a loop, in `'outer: for ...` and `break 'outer` (see "Control
+  flow"); labels are names of their own, so a label `'i` and a variable `i` do
+  not meet.
 - **`_`** is a token of its own, the wildcard pattern of `match`, and
   nothing else (ADR 0037): no variable, parameter, item, field or variant
   can be named `_` (`let _: u32` and `const _: u32` are
@@ -377,9 +392,9 @@ x + y;                   // expression statement
 A block `{ ... }` is an expression (ADR 0015). Its value is its final
 expression without `;`; with no such expression it has type `()`, or `!` if
 it cannot reach its end. A block-like expression (`if`, `match`, `while`,
-`loop`, `critical`, `unsafe { }`, `{ }`) may stand as a statement without `;`, but must then have
-type `()`. A statement that starts with one ends with it: `if c { } - 1`
-is not a subtraction.
+`loop`, `for`, a labelled loop, `critical`, `unsafe { }`, `{ }`) may stand as a
+statement without `;`, but must then have type `()`. A statement that starts
+with one ends with it: `if c { } - 1` is not a subtraction.
 
 Names are scoped to their block; a `let` may shadow an earlier name.
 
@@ -431,8 +446,9 @@ buf[i] = buf[0];
   it is declared `#[copy]` (see "Copies and moves"). `==` and `!=` do not
   apply to them; compare their parts.
 - A struct may contain itself only behind a pointer (`next: *mut Node`).
-- In the condition of `if` and `while`, a `{` opens the body, so a struct
-  literal there needs parentheses: `if (Point { x: 0, y: 0 }).x == 0 { }`.
+- In the condition of `if` and `while`, and in either bound of a `for`, a `{`
+  opens the body, so a struct literal there needs parentheses:
+  `if (Point { x: 0, y: 0 }).x == 0 { }`.
 
 ### Addresses: `&raw`
 
@@ -911,8 +927,8 @@ fn forms(mut line: [u8; 8], f: &mut Frame, s: &mut [u8], n: usize) {
 ```
 
 A **range in an index** makes a place of type `[T]` that is part of an array or
-of a slice. It has no value, no type of its own and no meaning outside `[ ]`:
-`a..b` is no expression.
+of a slice. It has no value, no type of its own and no meaning outside `[ ]`
+and the head of a `for` (see "Control flow"): `a..b` is no expression.
 
 - **Forms.** `base[a..b]` is the elements from `a` up to but not including `b`;
   `base[a..]` is `base[a..L]` and `base[..b]` is `base[0..b]`, with `L` the
@@ -1393,8 +1409,8 @@ match msg {
 - `match scrutinee { arms }`, where an arm is `pattern => expression`. Arms
   are separated by commas, with an optional trailing comma.
 - **An arm whose expression starts with a block-like expression** (`{ }`,
-  `if`, `match`, `while`, `loop`) **ends with it**, as a statement does,
-  and needs no comma. So after `0 => {}`, `-1 => {}` is the next arm, not
+  `if`, `match`, `while`, `loop`, `for`, a labelled loop) **ends with it**, as a
+  statement does, and needs no comma. So after `0 => {}`, `-1 => {}` is the next arm, not
   a subtraction. To continue such an expression, put it in parentheses.
 - As in the condition of `if`, a `{` after the scrutinee opens the arms,
   so a struct literal there needs parentheses.
@@ -2244,7 +2260,7 @@ containing it, and through no assignment to it since. Then:
 - A move in a loop reaches the next iteration through the loop's back edge,
   so a value moved in a loop and not assigned again in it is an error at its
   use in the next iteration, including its own move.
-- The same holds on the paths of `if`, `match`, `while`, `loop` and `?`: a
+- The same holds on the paths of `if`, `match`, `while`, `loop`, `for` and `?`: a
   value moved on one path is moved after the paths join.
 
 Each fault is `analysis::use-after-move`, at the use. The message is `use of
@@ -7108,7 +7124,10 @@ see each instance's types.
 | 14 | `return`, `break` and `comptime` with a value | cover the whole expression to their right |
 
 So `flags & MASK == 0` means `(flags & MASK) == 0`, `*p.x` means `*(p.x)`,
-`-f()?` means `-(f()?)`, and `a < b < c` is an error.
+`-f()?` means `-(f()?)`, and `a < b < c` is an error. The label of a `break`
+comes first and is no operand: `break 'a x` is a `break` of `'a` with the value
+`x`, and `break 'a -1` the value `-1`. In the head of a `for`, `..` is looser
+than every operator in the table (see "Control flow").
 
 ### Typing
 
@@ -7226,6 +7245,11 @@ checked by these rules (type checking still covers it):
 - the right operand of `&&` when the left one is known `false`, and of
   `||` when it is known `true`;
 - the body of a `while` whose condition is known `false`;
+- the body of a `for` whose bounds are both known and whose start is not below
+  its end (`for i: u32 in 5..5`): the step and the body are not checked, as a
+  `while` with a known `false` condition. The variable of a `for` is never known,
+  even when both bounds are: `x / i` in `for i: u32 in 0..3` is accepted, and so
+  is an index `a[i]`, which keeps its check at run time;
 - the message of an `assert` whose condition is known `true`;
 - the arms a `match` whose scrutinee is known never takes (ADR 0037): it
   runs at most one arm, and only that one is checked. When no arm matches,
@@ -7378,9 +7402,12 @@ hardware (`fence iorw, iorw` on riscv32, `dmb sy` on thumbv7m). Both are
 - `while cond { ... }` has type `()`, even with a constant `true`.
 - `loop { ... }` runs until `break`. Its type is that of its `break` values,
   or `!` if it has no `break`. `break value` is only allowed in `loop`.
+- `for NAME: TYPE in START..END { ... }` counts over a range of integers and has
+  type `()` (ADR 0152, see "`for`").
 - `continue` jumps to the next iteration; `break` and `continue` refer to
-  the innermost loop. A `break` whose value is a reference is not allowed out
-  of a `critical` block (see "`critical` blocks").
+  the innermost loop, or to the loop whose label they name (see "Loop labels").
+  A `break` whose value is a reference is not allowed out of a `critical` block
+  (see "`critical` blocks").
 - `critical { ... }` runs its block with interrupts masked and has the
   block's value and type; see "Interrupts".
 - `unsafe { ... }` is a block that may hold unsafe operations, with the
@@ -7389,6 +7416,139 @@ hardware (`fence iorw, iorw` on riscv32, `dmb sy` on thumbv7m). Both are
 - `break`, `continue` and `return` have type `!`.
 - `e?` gives the value of an `Option` or a `Result`, or returns its
   `.None` or `.Err(x)` from the function; see "The `?` operator".
+
+### `for` (ADR 0152)
+
+```
+for NAME: TYPE in START..END {
+    BODY
+}
+```
+
+A counting loop over a half-open range of integers, whose end follows from its
+form: the bounds are fixed when it starts, the variable cannot be written, and
+the step cannot be skipped or wrap.
+
+- **The form.** `for` is a keyword; `in` is a word recognized only there. `NAME`
+  is an identifier, never `_`. `: TYPE` is required, as on every `let` (ADR
+  0008): `for i in a..b` is `parser::unexpected-token` at `in`, with a help that
+  shows `for i: u32 in a..b`. A `for` may carry a label (see "Loop labels"). It is
+  block-like and has type `()`: as a statement it needs no `;`.
+- **The range.** `START..END` runs from `START` up to but not including `END`,
+  and both bounds are required. `..` is looser than every operator and than
+  `as`, as in an index: `for i: u32 in a + 1..n as u32` is `(a + 1)..(n as
+  u32)`. Each bound is read as the condition of a `while` is, so a `{` ends it
+  and a struct literal or a block in a bound needs parentheses. All of these are
+  `parser::unexpected-token`, with a help: `..=` (a range in a `for` is half-open;
+  write `a..b + 1` to include `b`, or use a `while` to reach the largest value of
+  the type); a bound left out, `a..`, `..b` or `..`; anything after `in` that is
+  no range, as in `for x: u8 in s {` or `for i: u32 in n {` (a `for` takes a
+  range; to walk a slice `s`, write `for i: usize in 0..len(s)`); and a second
+  `..`, as in `a..b..c`. The range is no expression (see "Sub-slices").
+- **Scope.** `NAME` is in scope in the body only: the bounds see the names around
+  the `for`, so in `for n: u32 in 0..n` the bound is the outer `n`. A `let` of
+  the body may shadow `NAME`. A `break` or `continue` in a bound names the loop
+  around the `for`, and a bound that has none is `resolve::outside-loop`.
+- **Types.** `TYPE` is an integer type: `u8`, `u16`, `u32`, `u64`, `usize`,
+  `i8`, `i16`, `i32`, `i64` or `isize`; any other is `ty::for-variable-type`, at
+  the type, and the bounds then report nothing more. In a generic function it is
+  checked in each instance. `START` and `END` are checked against `TYPE`, and a
+  literal takes it: a value of another type is `ty::mismatched-types`, with no
+  conversion, and `for i: u8 in 0..300` is `ty::literal-out-of-range`.
+- **Meaning.** A `for` means exactly this block, where `next` and `end` are
+  variables no code can name, and `<` is signed or unsigned as `TYPE` is:
+
+  ```
+  {
+      let mut next: TYPE = START;
+      let end: TYPE = END;
+      while next < end {
+          let NAME: TYPE = next;
+          next = next + 1;
+          BODY
+      }
+  }
+  ```
+
+  So `START` and then `END` run once, in that order (ADR 0018), before the first
+  iteration, and a body that assigns what `END` read changes nothing: `end`
+  holds a copy. When `START >= END` the body never runs. The step comes before
+  the body, so `continue` goes on with the next value and no path through the
+  body skips it. As `next < end` before the step, `next + 1` never wraps: the
+  loop runs `END - START` times when that is positive, and `END` may be the
+  largest value of `TYPE`, which `NAME` never takes (`for i: u8 in 0..255` runs
+  255 times), unless the body leaves the loop with `break`, `return` or `?`, or
+  never reaches its end. A range that includes the largest value, a count
+  down and a step other than 1 are written with a `while`.
+- **The variable.** `NAME` is a variable without `mut`, a new one in each
+  iteration: assigning it is `ty::assign-immutable`, `&mut NAME` is
+  `ty::mut-borrow-of-immutable` and `&raw mut NAME` is
+  `ty::address-of-immutable`. Its value may be copied, borrowed with `&` for the
+  iteration and shadowed. It is never known at compile time (see "Checks on
+  values known at compile time"), and an index by it keeps its check at run
+  time even when the bounds show it in range.
+- **`break` and `continue`.** `break` leaves the loop. `break value` is
+  `resolve::break-value-in-for`, as it is `resolve::break-value-in-while` in a
+  `while`: a `for` has no value.
+- **At compile time** a `for` runs as the MIR of the block above, so each of its
+  statements and terminators counts against the step limit, as those of a
+  `while` do (`eval::step-limit`), even when the loop is known to end: `for i:
+  u64 in 0..1 << 40` ends and is still stopped by the limit. Inside a `comptime`
+  expression or block, and inside the argument of a `comptime` parameter, a
+  `for` there is a loop that a `break` or `continue` in it may leave, and its
+  variable may be read, as for a `while` and a `let`.
+- **In the compiler**, `--emit=ast`, `--emit=hir` and `--emit=typeck` show a
+  `for` as a node of its own, with `NAME` among the locals; MIR, validation, the
+  analyses, the evaluator and code generation see the loop of the block above,
+  with no new construct.
+
+### Loop labels (ADR 0153)
+
+```
+'outer: for r: usize in 0..rows {
+    for c: usize in 0..cols {
+        if grid[r][c] == key { break 'outer; }
+    }
+}
+```
+
+- **The form.** A label (see "Lexical structure") followed by `:` stands before
+  `loop`, `while` or `for`, and before nothing else: `'a: { ... }`, `'a: if ...`
+  and a label before any other expression, or without `:`, are
+  `parser::unexpected-token`, with a help that a label names a `loop`, `while`
+  or `for`. The labelled loop starts at its label, and ends a statement without
+  `;` as the loop does. There are no labelled blocks.
+- **`break` and `continue`.** `break 'name`, `break 'name value` and `continue
+  'name` name the loop that has the label `'name`; without a label they name the
+  innermost loop, as before. The label comes first after the keyword: `break 'a
+  x` is a `break` of `'a` with the value `x`. `return` takes no label.
+- **Which loop.** A label names its loop inside the loop's body. A `while`'s
+  condition and a `for`'s bounds are outside its body, as they are for an
+  unlabelled `break`: a label used there names an enclosing loop of that name.
+  A label that no enclosing loop has is `resolve::unknown-label`, at the label
+  (a `break 'a` or `continue 'a` with no loop around it at all too, not
+  `resolve::outside-loop`). A `comptime` expression or block starts with no enclosing
+  loops: the label of a loop
+  outside is unknown inside, and a loop inside may take the same label as one
+  outside. A loop whose label an enclosing loop already has is
+  `resolve::duplicate-label`, at the inner label with the outer one shown; there
+  is no shadowing. Loops side by side, and in different functions, may have the
+  same label.
+- **What it does.** `break 'a` leaves the loop `'a` and every loop and
+  `critical` block between them, each `critical` block restoring the interrupt
+  state it saved (ADR 0086, see "`critical` blocks"). `continue 'a` goes on with
+  the next iteration of `'a` (for a `for`, with its next value) in the same way.
+- **Values.** `break 'a value` is allowed when `'a` is a `loop`. When `'a` is a
+  `while` or a `for` it is `resolve::break-value-in-while` or
+  `resolve::break-value-in-for`: the check is against the loop the label names,
+  not the innermost one, and the diagnostic has a second label at that loop. The
+  type of a `loop` is that of all its `break` values, those from inside inner
+  loops included, and it is `!` only when no `break` names it. A `break` whose
+  value is a reference is `ty::reference-position` when it leaves a `critical`
+  block, labelled or not.
+- **Nothing at run time.** A label costs nothing: HIR resolves it to the loop's
+  id, which every `break` and `continue` already carried, and nothing after HIR
+  changes. The `hir` and `typeck` dumps do not show labels; `--emit=ast` does.
 
 ### Evaluation order (ADR 0018)
 
