@@ -60,27 +60,3 @@ comptime fn PICK() -> bool {
         return;
     }
 }
-
-comptime fn length() -> usize {
-    let _0: usize;
-    let _1: usize;
-
-    bb0: {
-        _1 = const 4_usize;
-        _0 = copy _1;
-        return;
-    }
-}
-
-comptime fn One() -> u8 {
-    let _0: u8;
-    let _1: usize; // size
-    let _2: u8;
-
-    bb0: {
-        _1 = const 4_usize;
-        _2 = const 1_u8;
-        _0 = copy _2;
-        return;
-    }
-}

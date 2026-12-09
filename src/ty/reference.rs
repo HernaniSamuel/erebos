@@ -11,7 +11,7 @@ use std::collections::HashSet;
 
 use crate::diag::Diagnostic;
 use crate::hir::{
-    Block, ExprId, ExprKind, Fn, NeverPosition, ReferencePosition, TakenBranches, Ty,
+    Block, EnumId, ExprId, ExprKind, Fn, NeverPosition, ReferencePosition, TakenBranches, Ty,
 };
 use crate::query::{Queries, ReportScope};
 use crate::span::Span;
@@ -76,6 +76,54 @@ pub(super) fn reference_position(span: Span, ty: Ty, position: ReferencePosition
     diagnostic(&describe(position))
         .label(span, format!("`{ty}` is a reference"))
         .help(help(position))
+}
+
+/// The first reference that the type `ty` holds below its top, and how it
+/// holds it, as `ty::reference-position` says a position: `[&u8; 2]` holds
+/// `&u8` as an array element, `*const &u8` as a pointee, `&&u8` as a referent
+/// and `Option(&u8)` as a type argument. A type no reference may be in, wherever
+/// it is used (ADR 0094, 0105, 0132).
+pub(super) fn held_reference(q: &Queries, ty: Ty) -> Option<(String, Ty)> {
+    let mut seen = HashSet::new();
+    held_below(q, ty, &mut seen)
+}
+
+fn held_below(q: &Queries, ty: Ty, seen: &mut HashSet<EnumId>) -> Option<(String, Ty)> {
+    let (position, parts): (NeverPosition, Vec<Ty>) = match ty {
+        Ty::Array(elem, _) => (NeverPosition::Element, vec![*elem]),
+        Ty::Slice(elem) => (NeverPosition::SliceElement, vec![*elem]),
+        Ty::Ptr(ptr) => (NeverPosition::Pointee, vec![*ptr.pointee]),
+        Ty::Ref(r) => (NeverPosition::Referent, vec![*r.referent]),
+        // `Option(T)` and `Result(T, E)`, which are the only enums whose
+        // payloads are types that were written as arguments.
+        Ty::Enum(e) if e.payloads && seen.insert(e.id) => {
+            let def = q.enum_def(e.id);
+            let payloads = def.variants.iter().flat_map(|variant| &variant.payload);
+            (
+                NeverPosition::TypeArgument,
+                payloads.map(|payload| payload.ty).collect(),
+            )
+        }
+        _ => return None,
+    };
+    for part in parts {
+        if is_reference(part) {
+            return Some((memory_position(position), part));
+        }
+        if let Some(found) = held_below(q, part, seen) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+/// `ty::reference-position` for the type `ty`, used at `span`, that holds the
+/// reference `inner` as `what` (`held_reference`): the type is no type of
+/// memory, so nothing that needs a layout of it can be built.
+pub(super) fn reference_held(span: Span, ty: Ty, what: &str, inner: Ty) -> Diagnostic {
+    diagnostic(what)
+        .label(span, format!("`{ty}` holds the reference `{inner}`"))
+        .help(MEMORY_HELP)
 }
 
 /// Whether `ty` is a reference type.

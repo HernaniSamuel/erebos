@@ -1,0 +1,50 @@
+// emit: mir
+// A function that makes a type but that nothing evaluates makes no type
+// (ADR 0129), so `--emit=mir` builds no body for what is computed in the
+// members of the type and reports nothing of them: the value of a variant, the
+// argument of `#[align(N)]`, the condition of `#[copy(e)]` and the length of
+// an array, each failing here, the last two ways with no report at all (the
+// compiler panicked at the body left out). They are bodies of the function,
+// and are built when something evaluates it
+// (`typeck_made_type_attrs_errors`).
+const PICK: bool = true;
+
+fn UnseenEnum() -> type {
+    enum: usize {
+        A = 1 / 0,
+    }
+}
+
+fn UnseenAlign() -> type {
+    #[align(1 / 0)]
+    struct {
+        a: u8,
+    }
+}
+
+fn UnseenCopy() -> type {
+    #[copy(size_of(u8) / 0 == 0)]
+    struct {
+        a: u8,
+    }
+}
+
+fn UnseenLength() -> type {
+    struct {
+        data: [u8; size_of([!; 23])],
+    }
+}
+
+fn UnseenBranch() -> type {
+    struct {
+        data: [u8; if comptime PICK { size_of([!; 23]) } else { 1 }],
+    }
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

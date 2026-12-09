@@ -1,0 +1,84 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_depth_signature_order_b_first.ers
+---
+--- errors ---
+ty::instantiation-depth
+
+  × `Ring(96)` is more than 64 instances deep
+    ╭─[typeck_depth_signature_order_b_first.ers:11:45]
+ 10 │ fn Ring(comptime N: usize) -> type {
+ 11 │     struct { pub fn get(&self) -> fn_return(Ring(N + 1), get) { loop {} } }
+    ·                                             ─────┬─────
+    ·                                                  ╰── this call makes `Ring(96)`
+ 12 │ }
+    ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `Ring(95)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(94)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(93)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(92)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(91)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(90)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(89)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(88)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(87)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(86)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(85)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(84)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(83)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(82)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(81)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(80)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(79)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(78)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(77)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(76)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(75)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(74)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(73)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(72)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(71)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(70)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(69)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(68)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(67)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(66)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(65)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(64)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(63)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(62)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(61)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(60)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(59)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(58)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(57)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(56)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(55)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(54)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(53)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(52)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(51)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(50)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(49)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(48)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(47)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(46)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(45)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(44)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(43)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(42)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(41)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(40)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(39)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(38)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(37)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(36)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(35)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(34)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(33)::get`, called at typeck_depth_signature_order_b_first.ers:11:35
+  in `Ring(32)::get`, called at typeck_depth_signature_order_b_first.ers:14:17

@@ -215,14 +215,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   accurate, and step 1's decision does not name the two. `rt/arch/armv7m.ers`
   (around line 291): the comment line added for the `__aeabi_` divisions is 91
   characters where the paragraph wraps near 78. (M5.7, final review)
-- `src/analysis/borrows.rs`, `Flow::refusal`: `&CONST` returned from a
-  function is told as "a constant, which has no address of its own", with the
-  help to declare a `static`, only when the constant is an aggregate (MIR
-  building copies its data into a temporary with `LocalDecl::constant` set);
-  for a scalar constant (`const LIMIT: u32 = 8; fn f() -> &u32 { &LIMIT }`) the
-  error is "a temporary value of this function" with the local's help. Both
-  are `analysis::returned-borrow`, so the program is rejected either way; ADR
-  0118 asks for the constant's help in both. (M5.8, step 11)
 - `src/analysis/borrows.rs`: an `analysis::borrow-conflict` whose sites are
   held through two calls and read by one use (`let b: &u8 = if c { first(&buf)
   } else { other(&buf) }; buf[0] = 1; *b`) repeats the label "the borrow is
@@ -300,23 +292,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   n - 1) } }`, meets both limits, `ty::type-depth` (ADR 0128) and
   `ty::instantiation-depth` (ADR 0126), at 64; which is reported, first or at
   all, is not decided and not tested. (M6.1)
-- A maker that nothing evaluates is reported under `--emit=mir` for the values
-  its type holds, against ADR 0129 ("a maker that nothing evaluates makes no
-  type", so it reports nothing of its members). `fn Unseen() -> type { enum:
-  usize { A = 1 / 0 } }` with an `entry` and a `panic fn` that never call it
-  is accepted by `--emit=typeck` and reports `ty::division-by-zero` under
-  `--emit=mir`; the same for a `#[align(1 / 0)]` on a non-generic maker's
-  struct. A generic maker is silent. Cause: `--emit=mir` builds the body of
-  every value that is not generic, and the variant values of a made enum and
-  the argument of a made struct's `#[align(N)]` are bodies of the maker like a
-  length's (`check_all` skips them for the `comptime` loop through
-  `made_values`, but the MIR build does not). Seen since step 9 for variant
-  values; the arguments of attributes share it
-  (`typeck_made_type_attrs_unevaluated.ers` is a `--emit=typeck` file because
-  of it), and so does the condition of a made type's `#[copy(e)]`:
-  `#[copy(size_of(u8) / 0 == 0)]` on a non-generic maker's struct is reported
-  under `--emit=mir` (`typeck_copy_cond_unevaluated.ers` has generic makers
-  and `--emit=typeck`). (M6.2, step 10; extended in step 15)
 - The help of a use after a move that the MIR analysis gives (`suggest_copy` in
   `src/analysis/moves.rs`, ADR 0097) offers `#[copy]` for a type that has
   `#[copy(false)]`, or a `#[copy(is_copy(T))]` that is false for this `T`,
@@ -461,52 +436,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   `K256`. ADR 0141 allows it ("the set of the chains that are reported may depend
   on the order"), but the first label points at code that is not wrong.
   (M6.4a, final review)
-- An array of references or of linear values written as a type value is not
-  reported (`ty::reference-position`, `ty::linear-array`; ADR 0101, 0105,
-  0132). Where nothing needs its layout the program is accepted, as with
-  `const T: type = [&u8; 2];`, or `fn id(comptime T: type) {}` called as
-  `id([&u8; 2])`. Where a body needs it, the body is left out with no report
-  and the compiler panics. With `--emit=mir` (`--emit=typeck` accepts it),
-  this panics in `src/query/program.rs` ("every body of a well-typed program
-  is built"), and so it does with `of([L; 2])` for a
-  `#[linear] struct L { a: u8 }`:
-
-  ```
-  fn of(comptime T: type) -> usize { size_of(T) }
-  fn f() { of([&u8; 2]); }
-  entry fn main() -> ! { loop {} }
-  panic fn on_panic() -> ! { loop {} }
-  ```
-
-  Where what needs the layout is in the argument of a `comptime` parameter,
-  the debug build panics sooner, with `--emit=typeck` too, in
-  `no_instance_is_reported` ("a call that makes no instance has an error
-  reported"):
-
-  ```
-  fn show(comptime n: usize) -> usize { n }
-  fn of(comptime T: type) { show({ size_of(T) }); }
-  fn f() { of([&u8; 2]); }
-  entry fn main() -> ! { loop {} }
-  panic fn on_panic() -> ! { loop {} }
-  ```
-
-  (M6.4b)
-- A length that breaks a rule of position, in a member of a type that is
-  never made, is accepted by `--emit=typeck`, and the compiler panics with
-  `--emit=mir`, `--emit=llvm-ir` and `build` ("every body of a well-typed
-  program is built", `src/query/program.rs`). The body of the length fails,
-  and its report follows the members, which nothing makes. A fix decides what
-  happens to a body that fails with no report. A branch of an `if comptime` in
-  such a length does the same.
-
-  ```
-  fn Holder() -> type { struct { data: [u8; size_of([!; 23])] } }
-  entry fn main() -> ! { loop {} }
-  panic fn on_panic() -> ! { loop {} }
-  ```
-
-  (M6.4b)
 - A struct too large that is made only by a type written in a branch of an
   `if comptime` is not `ty::too-large` with `--emit=mir`,
   `--emit=llvm-ir` or `build` (`--emit=typeck` reports it): the loop of
@@ -544,47 +473,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   scan every branch of the program, and that each branch taken makes a pass
   over lists of the whole program. It does not matter at realistic sizes.
   (M6.4b)
-- A call of `compile_error` with a wrong message can get a second report,
-  though ADR 0144 says it is one error for the call and the argument is never
-  evaluated. In `unsafe { compile_error({ let v: u32 = *p; &b"x" }) }` the
-  block is also `ty::unused-unsafe`, since the argument is dropped with its
-  only unsafe operation. In a function that is not generic, a length written
-  inside the argument is still evaluated and reported, and so is one inside an
-  `if comptime false` of the argument, whose branches are never checked. Only
-  code that is already wrong in an unusual way sees it. (M6.4b)
-- A known departure from ADR 0142, whose Consequences say that a mistake gives
-  one `ty::instantiation-depth`: a recursion that goes from signature to
-  signature gives one for each instance past the depth, 191 for the program
-  below. The ADR reports an instance past the depth if no instance before it on
-  its chain is reported, and never reports a signature. Here each signature is
-  made from the one before it, so none of these instances has another before it
-  on its chain. A query on a function makes the shape easy to write; through a
-  type function that asks the query (`-> Pick(N)`) the same recursion gives 2.
-
-  ```
-  fn Ring(comptime N: usize) -> type {
-      struct { pub fn get(&self) -> fn_return(Ring(N + 1), get) { loop {} } }
-  }
-  const A: bool = fn_return(Ring(0), get) == u8;
-  entry fn main() -> ! { loop {} }
-  panic fn on_panic() -> ! { loop {} }
-  ```
-
-  It needs no query, and so predates the queries on functions: the type of a
-  `comptime` parameter that calls the function again does it too, 191 for the
-  program below.
-
-  ```
-  fn Leaf(comptime N: usize) -> type { u8 }
-  fn Pick(comptime T: type, comptime y: usize) -> type { usize }
-  fn F(comptime N: usize, comptime x: Pick(Leaf(N), F(N + 1, 0))) -> type { u8 }
-  const A: F(0, 0) = 0;
-  entry fn main() -> ! { loop {} }
-  panic fn on_panic() -> ! { loop {} }
-  ```
-
-  The user decided on 2026-12-01 to record it, to be handled between steps, and
-  not to hold M6.5 for it. (M6.5)
 - `Queries::generic_symbol_named` finds the body where an evaluation failed by
   its symbol, which a body computed at compile time (a requirement, a length)
   shares with an instance of a generic function of the same name and
@@ -621,10 +509,6 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   ```
 
   (M6.5)
-- A `comptime fn` takes part in `resolve::duplicate-symbol`, as a type function
-  does, though ADR 0147 says it has no symbol: one in the root module and an
-  `extern fn` of its name in another clash. Leaving both kinds out of the check
-  is the alternative. (M6.5)
 - A type function written without `comptime` accepts `#[export]`, `#[align(8)]`
   and `#[stack(8)]` without a word, and `#[naked]` gives errors that do not say
   why, while `comptime fn` rejects the four (`resolve::misplaced-attribute`).

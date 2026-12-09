@@ -1,0 +1,96 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_made_type_reference.ers
+---
+--- errors ---
+ty::reference-position
+
+  × a reference cannot be an array element
+    ╭─[typeck_made_type_reference.ers:12:13]
+ 11 │ fn of(comptime T: type) -> usize {
+ 12 │     size_of(T)
+    ·             ┬
+    ·             ╰── `[&u8; 2]` holds the reference `&u8`
+ 13 │ }
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `of([&u8; 2])`, called at typeck_made_type_reference.ers:26:5
+ty::reference-position
+
+  × a reference cannot be the pointee of a pointer
+    ╭─[typeck_made_type_reference.ers:12:13]
+ 11 │ fn of(comptime T: type) -> usize {
+ 12 │     size_of(T)
+    ·             ┬
+    ·             ╰── `*const &u8` holds the reference `&u8`
+ 13 │ }
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `of(*const &u8)`, called at typeck_made_type_reference.ers:27:5
+ty::reference-position
+
+  × a reference cannot be a type argument
+    ╭─[typeck_made_type_reference.ers:12:13]
+ 11 │ fn of(comptime T: type) -> usize {
+ 12 │     size_of(T)
+    ·             ┬
+    ·             ╰── `Option(&u8)` holds the reference `&u8`
+ 13 │ }
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `of(Option(&u8))`, called at typeck_made_type_reference.ers:28:5
+ty::reference-position
+
+  × a reference cannot be a type argument
+    ╭─[typeck_made_type_reference.ers:12:13]
+ 11 │ fn of(comptime T: type) -> usize {
+ 12 │     size_of(T)
+    ·             ┬
+    ·             ╰── `Result(u8, &u8)` holds the reference `&u8`
+ 13 │ }
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `of(Result(u8, &u8))`, called at typeck_made_type_reference.ers:29:5
+ty::reference-position
+
+  × a reference cannot be an array element
+    ╭─[typeck_made_type_reference.ers:12:13]
+ 11 │ fn of(comptime T: type) -> usize {
+ 12 │     size_of(T)
+    ·             ┬
+    ·             ╰── `[[&u8; 2]; 2]` holds the reference `&u8`
+ 13 │ }
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `of([[&u8; 2]; 2])`, called at typeck_made_type_reference.ers:30:5
+ty::reference-position
+
+  × a reference cannot be an array element
+    ╭─[typeck_made_type_reference.ers:20:20]
+ 19 │ fn through(comptime T: type) {
+ 20 │     show({ size_of(T) });
+    ·                    ┬
+    ·                    ╰── `[&u8; 3]` holds the reference `&u8`
+ 21 │ }
+    ╰────
+  help: a reference is held only by a parameter, a `let` without `mut` or the result of a call,
+        and lent to calls (ADR 0094, 0105, 0118); to keep an address, use a raw pointer, `*const
+        T` or `*mut T`
+
+  in `through([&u8; 3])`, called at typeck_made_type_reference.ers:31:5

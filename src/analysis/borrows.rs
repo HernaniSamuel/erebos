@@ -1333,16 +1333,25 @@ impl<'b> Flow<'b> {
     }
 
     /// Whether `local` is a temporary that only ever holds a copy of a
-    /// constant's data: every write to it is `local = copy c` with `c` a whole
-    /// local that holds constant data, and there is one. MIR building copies a
-    /// constant into a temporary when its address is taken (ADR 0029), so
-    /// that is the local a `&CONST` borrows, not the constant's own.
+    /// constant: every write to it is `local = copy c` with `c` a whole local
+    /// that holds constant data (an aggregate), or `local = <integer, bool or
+    /// unit constant>` (a scalar, which MIR building keeps as an operand), and
+    /// there is one. MIR building copies a constant into a temporary when its
+    /// address is taken (ADR 0029), so that is the local a `&CONST` borrows,
+    /// not the constant's own. A literal written where a reference is made
+    /// (`&8`) is the same to MIR, so it is told as a constant too.
     fn copies_a_constant(&self, local: Local) -> bool {
         let mut written = false;
         for data in &self.body.blocks {
             for statement in &data.statements {
                 let (dest, from) = match statement {
-                    Statement::Assign(dest, Rvalue::Use(Operand::Copy(from))) => (dest, Some(from)),
+                    Statement::Assign(dest, Rvalue::Use(Operand::Copy(from))) => {
+                        (dest, Some(Some(from)))
+                    }
+                    Statement::Assign(
+                        dest,
+                        Rvalue::Use(Operand::Const(Const::Int(..) | Const::Bool(_) | Const::Unit)),
+                    ) => (dest, Some(None)),
                     Statement::Assign(dest, _) => (dest, None),
                     Statement::Call {
                         dest: Some(dest), ..
@@ -1354,9 +1363,11 @@ impl<'b> Flow<'b> {
                 }
                 let constant = dest.projection.is_empty()
                     && from.is_some_and(|from| {
-                        from.projection.is_empty()
-                            && (self.body.locals.get(from.local.0 as usize))
-                                .is_some_and(|decl| decl.constant.is_some())
+                        from.is_none_or(|from| {
+                            from.projection.is_empty()
+                                && (self.body.locals.get(from.local.0 as usize))
+                                    .is_some_and(|decl| decl.constant.is_some())
+                        })
                     });
                 if !constant {
                     return false;

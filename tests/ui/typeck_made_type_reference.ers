@@ -1,0 +1,42 @@
+// emit: mir
+// A type that holds a reference below its top is a value like any other
+// (`is_copy(Option(&u8))`, `typeck_option_result_copy.ers`), but no type of memory:
+// where something needs its layout, `size_of(T)` with `T = [&u8; 2]`, it is
+// `ty::reference-position` at the type written there, in the instance. These
+// panicked: `of([&u8; 2])` (the body was left out with no report), and its use
+// in the argument of a `comptime` parameter (a call that makes no instance,
+// with no report). `ALIAS` and `id` take the types and use no layout of them.
+const ALIAS: type = [&u8; 2];
+
+fn of(comptime T: type) -> usize {
+    size_of(T)
+}
+
+fn show(comptime n: usize) -> usize {
+    n
+}
+
+fn through(comptime T: type) {
+    show({ size_of(T) });
+}
+
+fn id(comptime T: type) {}
+
+fn f() {
+    of([&u8; 2]);
+    of(*const &u8);
+    of(Option(&u8));
+    of(Result(u8, &u8));
+    of([[&u8; 2]; 2]);
+    through([&u8; 3]);
+    id([&u8; 4]);
+    id(ALIAS);
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

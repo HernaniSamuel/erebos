@@ -1,0 +1,45 @@
+// emit: typeck
+// A `compile_error` whose message is wrong is one error for the call, and its
+// argument is dropped, never checked nor evaluated (ADR 0144): the
+// `unsafe` block around the call holding the argument's only unsafe
+// operation is not `ty::unused-unsafe`, and a length written in the
+// argument, or inside an `if comptime false` of it, is not evaluated.
+fn in_unsafe(p: *const u32) {
+    unsafe {
+        compile_error({
+            let v: u32 = *p;
+            &b"x"
+        })
+    }
+}
+
+fn length() {
+    compile_error({
+        let a: [u8; 1 / 0] = [0; 1];
+        &b"x"
+    })
+}
+
+fn branch() {
+    compile_error({
+        if comptime false {
+            let a: [u8; 1 / 0] = [0; 1];
+        }
+        &b"x"
+    })
+}
+
+fn generic(comptime N: usize) {
+    compile_error({
+        let a: [u8; 1 / 0] = [0; 1];
+        &b"x"
+    })
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

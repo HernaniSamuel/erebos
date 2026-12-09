@@ -1,0 +1,19 @@
+// emit: typeck
+// The same through the type of a `comptime` parameter that calls its own
+// function again: the signature of `F(N, ..)` makes `Leaf(N)` and the
+// signature of `F(N + 1, ..)`. One `ty::instantiation-depth` (ADR 0142), at
+// the first instance past the depth, not one for each of the 190 that the
+// evaluations make before ADR 0141's limit.
+fn Leaf(comptime N: usize) -> type { u8 }
+fn Pick(comptime T: type, comptime y: usize) -> type { usize }
+fn F(comptime N: usize, comptime x: Pick(Leaf(N), F(N + 1, 0))) -> type { u8 }
+
+const A: F(0, 0) = 0;
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

@@ -12,10 +12,11 @@
 // - `exact_ring` has 64: its last instance is at depth 64, within the limit,
 //   and its last `mark` is at depth 65, `ty::instantiation-depth`.
 // - `long_ring` has 65: its last instance is at depth 65,
-//   `ty::instantiation-depth`,
-//   and so are its last two `mark`s, at depths 65 and 66; the signature of the
-//   last instance, at depth 65, is past the limit too, and is never reported
-//   itself.
+//   `ty::instantiation-depth`, and so is its last but one `mark`, at depth 65,
+//   made by a signature within the limit. The last `mark`, at depth 66, is
+//   made by the signature of the last instance, at depth 65, which is past the
+//   limit and is never reported itself: that `mark` is behind the instance
+//   that the same call makes, and is not reported (ADR 0142).
 fn short_mark(comptime N: usize) -> type { u8 }
 
 fn short_ring(comptime N: usize, comptime tag: short_mark(N)) {

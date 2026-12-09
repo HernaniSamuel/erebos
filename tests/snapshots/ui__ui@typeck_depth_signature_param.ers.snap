@@ -1,0 +1,84 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_depth_signature_param.ers
+---
+--- errors ---
+ty::instantiation-depth
+
+  × `Leaf(63)` is more than 64 instances deep
+    ╭─[typeck_depth_signature_param.ers:9:42]
+  8 │ fn Pick(comptime T: type, comptime y: usize) -> type { usize }
+  9 │ fn F(comptime N: usize, comptime x: Pick(Leaf(N), F(N + 1, 0))) -> type { u8 }
+    ·                                          ───┬───
+    ·                                             ╰── this call makes `Leaf(63)`
+ 10 │ 
+    ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:9:51
+  in `F`, called at typeck_depth_signature_param.ers:11:10

@@ -1,0 +1,84 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_depth_signature_query.ers
+---
+--- errors ---
+ty::instantiation-depth
+
+  × `Ring(64)` is more than 64 instances deep
+   ╭─[typeck_depth_signature_query.ers:7:45]
+ 6 │ fn Ring(comptime N: usize) -> type {
+ 7 │     struct { pub fn get(&self) -> fn_return(Ring(N + 1), get) { loop {} } }
+   ·                                             ─────┬─────
+   ·                                                  ╰── this call makes `Ring(64)`
+ 8 │ }
+   ╰────
+  help: instances may call others only to a fixed depth, which catches a function that
+        instantiates itself with ever new arguments, as `fn f(comptime N: usize) { f(N + 1); }`
+        does (ADR 0028, 0126)
+
+  in `Ring(63)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(62)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(61)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(60)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(59)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(58)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(57)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(56)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(55)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(54)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(53)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(52)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(51)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(50)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(49)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(48)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(47)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(46)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(45)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(44)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(43)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(42)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(41)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(40)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(39)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(38)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(37)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(36)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(35)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(34)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(33)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(32)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(31)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(30)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(29)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(28)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(27)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(26)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(25)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(24)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(23)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(22)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(21)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(20)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(19)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(18)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(17)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(16)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(15)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(14)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(13)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(12)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(11)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(10)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(9)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(8)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(7)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(6)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(5)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(4)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(3)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(2)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(1)::get`, called at typeck_depth_signature_query.ers:7:35
+  in `Ring(0)::get`, called at typeck_depth_signature_query.ers:10:17

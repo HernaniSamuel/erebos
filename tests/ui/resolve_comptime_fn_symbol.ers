@@ -1,0 +1,29 @@
+// emit: typeck
+// A `comptime fn` and a type function have no symbol (ADR 0147), so they take
+// no part in `resolve::duplicate-symbol`: the root module's `twice` and
+// `Twice` do not clash with the `extern fn`s of the same names in `ext`,
+// whose symbols are their bare names. Only `plain`, a function of the program
+// with the symbol of `ext::plain`, is reported.
+comptime fn twice() -> u8 {
+    1
+}
+
+fn Twice() -> type {
+    u8
+}
+
+fn plain() {}
+
+mod ext {
+    extern fn twice() -> u8;
+    extern fn Twice() -> u8;
+    extern fn plain();
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

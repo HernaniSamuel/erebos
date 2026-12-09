@@ -13,7 +13,8 @@ use crate::hir::{
 use crate::query::{Queries, ReportScope};
 use crate::span::Span;
 
-use super::reference::reference_position;
+use super::linear::report_computed_arrays;
+use super::reference::{held_reference, reference_held, reference_position};
 use super::{Checker, NeverHelp, memory_position, never_in_memory, unsized_ty};
 
 /// Reports each `type` written where memory would have its type, which HIR
@@ -171,7 +172,16 @@ fn report_computed_use(q: &mut Queries, found: &ComputedUse) {
         (Ty::Ref(_), _) if let Some(position) = found.reference => {
             q.diags.push(reference_position(span, ty, position));
         }
-        _ => {}
+        _ => {
+            // A type that holds a reference below its top, or an array of
+            // linear elements, where nothing wrote it as such: it came as a
+            // value, `of([&u8; 2])`, and what uses it needs its layout, which
+            // it has none of (ADR 0101, 0105, 0132).
+            if let Some((what, inner)) = held_reference(q, ty) {
+                q.diags.push(reference_held(span, ty, &what, inner));
+            }
+            report_computed_arrays(q, ty, span);
+        }
     }
 }
 

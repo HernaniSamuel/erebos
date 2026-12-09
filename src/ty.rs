@@ -28,7 +28,8 @@ pub use copy::{
 };
 pub use dump::dump;
 pub use linear::{
-    LinearArrays, has_linear_elements, is_linear, report_linear_arrays, report_linear_statics,
+    LinearArrays, has_linear_elements, is_linear, report_computed_arrays, report_linear_arrays,
+    report_linear_statics,
 };
 use place::{Unmovable, is_place};
 use reference::is_reference;

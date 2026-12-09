@@ -70,7 +70,9 @@ impl Queries<'_> {
     /// symbol. A generic function has no instance without arguments, so its
     /// instances take its place. The own instance of a body written in a
     /// branch of an `if comptime` that is not taken is not among them: that
-    /// body has no MIR (ADR 0143). Asked once every body is checked.
+    /// body has no MIR (ADR 0143); nor is the own instance of a value of a
+    /// type that no evaluation made (`members_of_unmade_types`). Asked once
+    /// every body is checked.
     pub(super) fn canonical_order(&self) -> Vec<InstanceId> {
         let mut with_args: Vec<Vec<(String, InstanceId)>> = vec![Vec::new(); self.hir.fns.len()];
         for (index, instance) in self.fn_instances.iter().enumerate() {
@@ -79,10 +81,14 @@ impl Queries<'_> {
                 with_args[instance.fn_id.0 as usize].push((self.instance_symbol(id), id));
             }
         }
+        let unmade = self.members_of_unmade_types();
         let mut order = Vec::with_capacity(self.fn_instances.len());
         for (index, mut instances) in with_args.into_iter().enumerate() {
             let own = self.own_instances[index];
-            if own.0 != u32::MAX && self.in_checked_code(self.hir.fns[index].span) {
+            if own.0 != u32::MAX
+                && !unmade.contains(&FnId(index as u32))
+                && self.in_checked_code(self.hir.fns[index].span)
+            {
                 order.push(own);
             }
             instances.sort();

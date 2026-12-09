@@ -1680,6 +1680,8 @@ struct Symbol<'a> {
 /// Every symbol of the program and of `core` is unique (ADR 0051, 0052):
 /// two functions or statics with one, in any modules, are
 /// `resolve::duplicate-symbol`, each later one reported against the first.
+/// A `comptime fn` and a type function are left out: they have no symbol
+/// (ADR 0147).
 /// An item that did not get its name in its module's namespace was reported
 /// as `resolve::duplicate-item`, and an item of the program named with `__`
 /// as `resolve::reserved-name` (ADR 0020): both are left out, the latter
@@ -1718,6 +1720,11 @@ fn check_symbols(
     let mut items: Vec<Symbol> = Vec::new();
     for (i, f) in fns.iter().enumerate() {
         let Some(symbol) = &f.symbol else { continue };
+        // A compile-time function and a type function have no symbol: nothing
+        // is compiled for the target (ADR 0147).
+        if f.is_comptime_fn || f.is_type_fn() {
+            continue;
+        }
         let def = Def::Fn(FnId(i as u32));
         let held = match f.owner {
             Some(owner) => type_checked(f, owner, FnId(i as u32)),
@@ -1934,6 +1941,58 @@ struct GenericScope {
     /// The type of each of `params`, which the bodies computed inside the
     /// function cannot read from its locals (ADR 0130).
     types: Vec<Ty>,
+}
+
+/// How much of what lowering records of the code it lowers was recorded at a
+/// moment (`Lowerer::recorded`): the bodies of the values computed at compile
+/// time, and the reports over the types written.
+struct Recorded {
+    values: usize,
+    never_in_memory: usize,
+    types_in_memory: usize,
+    computed_uses: usize,
+    unsized_types: usize,
+    peripherals_by_value: usize,
+    volatile_peripherals: usize,
+    applications: usize,
+    array_types: usize,
+    reference_types: usize,
+}
+
+impl Lowerer<'_> {
+    /// What has been recorded so far.
+    fn recorded(&self) -> Recorded {
+        Recorded {
+            values: self.values.len(),
+            never_in_memory: self.never_in_memory.len(),
+            types_in_memory: self.types_in_memory.len(),
+            computed_uses: self.computed_uses.len(),
+            unsized_types: self.unsized_types.len(),
+            peripherals_by_value: self.peripherals_by_value.len(),
+            volatile_peripherals: self.volatile_peripherals.len(),
+            applications: self.applications.len(),
+            array_types: self.array_types.len(),
+            reference_types: self.reference_types.len(),
+        }
+    }
+
+    /// Forgets what was recorded after `kept`: for code that is lowered to
+    /// resolve its names and then dropped, so that nothing that it wrote is
+    /// checked or evaluated.
+    fn forget_recorded_since(&mut self, kept: Recorded) {
+        self.values.truncate(kept.values);
+        self.never_in_memory.truncate(kept.never_in_memory);
+        self.types_in_memory.truncate(kept.types_in_memory);
+        self.computed_uses.truncate(kept.computed_uses);
+        self.unsized_types.truncate(kept.unsized_types);
+        self.peripherals_by_value
+            .truncate(kept.peripherals_by_value);
+        self.volatile_peripherals
+            .truncate(kept.volatile_peripherals);
+        self.applications.truncate(kept.applications);
+        self.array_types.truncate(kept.array_types);
+        self.reference_types.truncate(kept.reference_types);
+    }
 }
 
 struct Lowerer<'a> {

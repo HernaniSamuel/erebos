@@ -1,0 +1,23 @@
+// emit: typeck
+// The report does not depend on the order in which the compiler meets the
+// roots (ADR 0151, 0126). This is `typeck_depth_signature_query` with a second
+// constant, `B`, whose `Ring(32)` is the middle of the chain of the first,
+// `A`: `Ring(32)` is one call from `B`, so the instances past it go through
+// `B` and `Ring(96)` is the one reported. Here `B` is declared before
+// `A`, in `typeck_depth_signature_order_a_first.ers` the other way; the two
+// snapshots give the same instance and the same chain, and differ only in the
+// file name and the line of the call of `B`, the last of the chain.
+fn Ring(comptime N: usize) -> type {
+    struct { pub fn get(&self) -> fn_return(Ring(N + 1), get) { loop {} } }
+}
+
+const B: bool = fn_return(Ring(32), get) == u8;
+const A: bool = fn_return(Ring(0), get) == u8;
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

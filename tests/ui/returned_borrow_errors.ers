@@ -10,6 +10,7 @@
 // through two paths is one. The accepted returns are in
 // `returned_references.ers`.
 const LIMITS: [u8; 2] = [1, 2];
+const LIMIT: u32 = 8;
 static mut COUNT: u32 = 0;
 extern static mut OUTSIDE: u32;
 
@@ -66,6 +67,16 @@ fn literal() -> &Config {
 
 fn constant() -> &[u8; 2] {
     &LIMITS
+}
+
+// A scalar constant is an operand, not data, but is told as a constant too.
+fn scalar_constant() -> &u32 {
+    &LIMIT
+}
+
+// A literal is a scalar constant too: MIR cannot tell `&8` from `&LIMIT`.
+fn scalar_literal() -> &u32 {
+    &8
 }
 
 fn static_mut() -> &u32 {

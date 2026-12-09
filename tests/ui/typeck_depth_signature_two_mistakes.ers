@@ -1,0 +1,24 @@
+// emit: typeck
+// Two separate mistakes under one first signature past the limit give one
+// report (ADR 0151). `F` and `G` each call themselves again in the type of a
+// `comptime` parameter, endlessly; alone, each gives its own report (the same
+// `Zed(1)` and `Alpha(1)`, by the same rule as `typeck_depth_signature_tie`).
+// Here the signature of `F(N, ..)` also makes the signature of `G(N, ..)`, so
+// the chains of both go through the signatures of `F`, and the first signature
+// past the limit is the same for both: one group, and `Zed(1)` is reported.
+// The second mistake shows when the first is fixed.
+fn Zed(comptime N: usize) -> type { u8 }
+fn Alpha(comptime N: usize) -> type { u8 }
+fn Pick(comptime T: type, comptime y: usize, comptime z: usize) -> type { usize }
+fn G(comptime N: usize, comptime x: Pick(Alpha(N / 64), G(N + 1, 0), 0)) -> type { u8 }
+fn F(comptime N: usize, comptime x: Pick(Zed(N / 64), F(N + 1, 0), G(N, 0))) -> type { u8 }
+
+const A: F(0, 0) = 0;
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

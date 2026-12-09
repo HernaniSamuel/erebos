@@ -1,0 +1,93 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/mir_made_type_unevaluated.ers
+---
+--- mir ---
+comptime fn UnseenEnum() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made UnseenEnum() ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn UnseenAlign() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made UnseenAlign() ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn UnseenCopy() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made UnseenCopy() ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn UnseenLength() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made UnseenLength() ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+comptime fn UnseenBranch() -> type {
+    let _0: type;
+    let _1: type;
+
+    bb0: {
+        _1 = type made UnseenBranch() ();
+        _0 = copy _1;
+        return;
+    }
+}
+
+entry fn main() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+panic fn on_panic() -> ! {
+    let _0: !;
+
+    bb0: {
+        goto -> bb1;
+    }
+
+    bb1: {
+        goto -> bb1;
+    }
+}
+
+comptime fn PICK() -> bool {
+    let _0: bool;
+
+    bb0: {
+        _0 = const true;
+        return;
+    }
+}

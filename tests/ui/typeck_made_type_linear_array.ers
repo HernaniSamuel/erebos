@@ -1,0 +1,41 @@
+// emit: mir
+// An array or a slice of linear elements that is a type value, `[L; 2]` as an
+// argument, is `ty::linear-array` where something needs its layout,
+// `size_of(T)`, once per type (ADR 0101): `of([L; 2])` panicked, the body being
+// left out with no report. `[L; 2]` written elsewhere is the same report. An
+// array of a made struct that holds a linear field is told there too. `id` and
+// `ALIAS` take the types and use no layout of them.
+#[linear]
+struct L {
+    a: u8,
+}
+
+const ALIAS: type = [L; 2];
+
+fn Wrap(comptime T: type) -> type {
+    struct {
+        x: T,
+    }
+}
+
+fn of(comptime T: type) -> usize {
+    size_of(T)
+}
+
+fn id(comptime T: type) {}
+
+fn f() {
+    of([L; 2]);
+    id([L; 2]);
+    id([L]);
+    of([Wrap(L); 2]);
+    of(*const [L; 3]);
+}
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

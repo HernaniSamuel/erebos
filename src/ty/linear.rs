@@ -6,6 +6,7 @@ use std::collections::HashSet;
 use crate::diag::Diagnostic;
 use crate::hir::{self, Block, EnumId, Expr, ExprKind, Fn, Stmt, StructId, TakenBranches, Ty};
 use crate::query::{Queries, ReportScope};
+use crate::span::Span;
 
 use super::Checker;
 use super::place::Through;
@@ -315,6 +316,33 @@ pub fn report_linear_arrays(q: &mut Queries, reach: ReportScope) -> bool {
         q.diags.push_candidate(diag, report, place.rank());
     }
     found
+}
+
+/// Reports each array or slice of linear elements that `ty`, the type
+/// computed at `span` that its use needs a layout of, is or reaches, unless it
+/// was reported at another place: `size_of(T)` with `T = [L; 2]`, where nothing
+/// wrote the array as a type (ADR 0101). Once per type, as the arrays that are
+/// written or made by an expression are.
+pub fn report_computed_arrays(q: &mut Queries, ty: Ty, span: Span) {
+    // An array of linear elements needs a linear struct.
+    if !(0..q.struct_count()).any(|id| q.struct_def(StructId(id as u32)).linear.is_some()) {
+        return;
+    }
+    let mut reached = Vec::new();
+    arrays_reached(q, ty, &mut reached);
+    for array in reached {
+        // Every type reached has linear elements.
+        let Some(elem) = linear_elements(q, array) else {
+            continue;
+        };
+        let Some(report) = q.linear_arrays.candidate(array, Place::Made, false) else {
+            continue;
+        };
+        let diag = array_diag(array, elem)
+            .label(span, format!("its elements are linear, of type `{elem}`"))
+            .help(ARRAY_HELP);
+        q.diags.push_candidate(diag, report, Place::Made.rank());
+    }
 }
 
 /// Reports each static, `extern static` included, whose type is linear, at

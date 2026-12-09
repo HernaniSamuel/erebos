@@ -2,6 +2,8 @@
 //! definitions, found with those of the declared ones, their members, and
 //! the order their outputs show them in.
 
+use std::collections::HashSet;
+
 use crate::diag::Diagnostic;
 use crate::hir::{
     self, ArrayLen, BuiltinEnum, EnumDef, EnumId, FnId, PatternKind, StructDef, StructId,
@@ -101,6 +103,36 @@ impl<'h> Queries<'h> {
             args,
             queried: false,
         })
+    }
+
+    /// The bodies computed at compile time that are written in the members of
+    /// a type that no instance of its function made: the value of a variant,
+    /// the argument of `#[align(N)]`, the condition of `#[copy(e)]`, the
+    /// length of an array in a field. A function that makes a type but that
+    /// nothing evaluates makes no type, so it reports nothing of its members
+    /// (ADR 0129): these bodies are not built either, since one that fails
+    /// would fail with no report. A generic function has no body of its own
+    /// for them, so it is silent already.
+    pub(super) fn members_of_unmade_types(&self) -> HashSet<FnId> {
+        if self.hir.made_types.is_empty() {
+            return HashSet::new();
+        }
+        let made: HashSet<FnId> = (self.made_by_instance.keys())
+            .map(|&instance| self.instance_def(instance).fn_id)
+            .collect();
+        let mut bodies = HashSet::new();
+        for (id, f) in self.hir.fns() {
+            if f.comptime.is_none() {
+                continue;
+            }
+            let unmade = self
+                .made_members_at(f.span)
+                .is_some_and(|found| !made.contains(&self.hir.made_types[found.0 as usize].maker));
+            if unmade {
+                bodies.insert(id);
+            }
+        }
+        bodies
     }
 
     /// The arguments of the instance of `maker`, the function that makes a

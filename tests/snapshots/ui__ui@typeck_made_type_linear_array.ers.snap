@@ -1,0 +1,51 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_made_type_linear_array.ers
+---
+--- errors ---
+ty::linear-array
+
+  × `[L; 2]` has elements of the linear type `L`
+    ╭─[typeck_made_type_linear_array.ers:22:13]
+ 21 │ fn of(comptime T: type) -> usize {
+ 22 │     size_of(T)
+    ·             ┬
+    ·             ╰── its elements are linear, of type `L`
+ 23 │ }
+    ╰────
+  help: no element of an array or a slice is ever moved out (ADR 0097, 0100), so none could be
+        consumed, only forgotten; keep each linear value in a variable of its own, or in a field
+        of a struct (ADR 0101)
+
+  in `of([L; 2])`, called at typeck_made_type_linear_array.ers:28:5
+ty::linear-array
+
+  × `[Wrap(L); 2]` has elements of the linear type `Wrap(L)`
+    ╭─[typeck_made_type_linear_array.ers:22:13]
+ 21 │ fn of(comptime T: type) -> usize {
+ 22 │     size_of(T)
+    ·             ┬
+    ·             ╰── its elements are linear, of type `Wrap(L)`
+ 23 │ }
+    ╰────
+  help: no element of an array or a slice is ever moved out (ADR 0097, 0100), so none could be
+        consumed, only forgotten; keep each linear value in a variable of its own, or in a field
+        of a struct (ADR 0101)
+
+  in `of([Wrap(L); 2])`, called at typeck_made_type_linear_array.ers:31:5
+ty::linear-array
+
+  × `[L; 3]` has elements of the linear type `L`
+    ╭─[typeck_made_type_linear_array.ers:22:13]
+ 21 │ fn of(comptime T: type) -> usize {
+ 22 │     size_of(T)
+    ·             ┬
+    ·             ╰── its elements are linear, of type `L`
+ 23 │ }
+    ╰────
+  help: no element of an array or a slice is ever moved out (ADR 0097, 0100), so none could be
+        consumed, only forgotten; keep each linear value in a variable of its own, or in a field
+        of a struct (ADR 0101)
+
+  in `of(*const [L; 3])`, called at typeck_made_type_linear_array.ers:32:5

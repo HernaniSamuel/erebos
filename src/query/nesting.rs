@@ -159,8 +159,20 @@ impl Queries<'_> {
     /// `ty::instantiation-depth` (ADR 0142). The chain of an instance is the
     /// path `paths` gives it, through instances and signatures; a signature
     /// is never reported and never ends the walk.
+    ///
+    /// A signature makes an instance at the depth of its own next signature,
+    /// so a chain of signatures makes held instances that none of them is on
+    /// the chain of another. They are one mistake: of those whose chain has no
+    /// held instance, the ones whose chain has no signature past the depth are
+    /// reported, and, when one of them is made by the node that the first
+    /// signature past the depth is made by, that is all; otherwise the first
+    /// instance of each such signature is reported, the shallowest, then the
+    /// one whose path comes first (ADR 0142).
     fn first_held(&self, paths: &PerNode<Option<Path>>) -> HashSet<InstanceId> {
         let mut first = HashSet::new();
+        // The held instances with no held instance before them, whose chain
+        // has a signature past the depth: by the first such signature.
+        let mut after_signature: HashMap<Node, Vec<InstanceId>> = HashMap::new();
         for (index, path) in paths.instances.iter().enumerate() {
             let id = InstanceId(index as u32);
             if path.is_none() || !self.held[id] {
@@ -168,6 +180,7 @@ impl Queries<'_> {
             }
             let mut before = path.as_ref().and_then(|path| path.from);
             let mut held_before = false;
+            let mut signature = None;
             while let Some(node) = before {
                 if let Node::Instance(instance) = node
                     && self.held[instance]
@@ -175,11 +188,48 @@ impl Queries<'_> {
                     held_before = true;
                     break;
                 }
-                before = paths[node].as_ref().and_then(|path| path.from);
+                let path = paths[node].as_ref();
+                if matches!(node, Node::Signature(_))
+                    && path.is_some_and(|path| path.sites.len() as u32 > MAX_INSTANCE_DEPTH)
+                {
+                    // The walk goes to the root: the last is the first.
+                    signature = Some(node);
+                }
+                before = path.and_then(|path| path.from);
             }
-            if !held_before {
-                first.insert(id);
+            match (held_before, signature) {
+                (true, _) => {}
+                (false, None) => {
+                    first.insert(id);
+                }
+                (false, Some(signature)) => after_signature.entry(signature).or_default().push(id),
             }
+        }
+        // The nodes that the instances reported so far are made by.
+        let made_by: HashSet<Option<Node>> = first
+            .iter()
+            .map(|&id| {
+                paths[Node::Instance(id)]
+                    .as_ref()
+                    .and_then(|path| path.from)
+            })
+            .collect();
+        for (signature, instances) in after_signature {
+            let parent = paths[signature].as_ref().and_then(|path| path.from);
+            if made_by.contains(&parent) {
+                continue;
+            }
+            let sites = |id: &InstanceId| {
+                paths[Node::Instance(*id)]
+                    .as_ref()
+                    .map_or(&[][..], |path| path.sites.as_slice())
+            };
+            let best = instances.iter().min_by(|a, b| {
+                (sites(a).len().cmp(&sites(b).len()))
+                    .then_with(|| cmp_sites(sites(a), sites(b)))
+                    .then_with(|| self.instance_name(**a).cmp(&self.instance_name(**b)))
+            });
+            first.extend(best.copied());
         }
         first
     }

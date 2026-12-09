@@ -313,6 +313,12 @@ impl Unsafety<'_, '_> {
                     self.close(expr.span, closed);
                 }
             }
+            // The argument of a `compile_error` that is no literal message is
+            // dropped (ADR 0144): what it held that needed `unsafe` is not
+            // known, so the block around it is not reported as unused.
+            ExprKind::CompileError { message: None, .. } => {
+                self.mark_used();
+            }
             ExprKind::Static(id) => self.static_(expr, *id, access),
             ExprKind::Deref(pointer) => {
                 match self.q.tables[self.instance].expr_ty(pointer.id) {

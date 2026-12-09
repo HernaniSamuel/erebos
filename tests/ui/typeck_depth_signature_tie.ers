@@ -1,0 +1,25 @@
+// emit: typeck
+// One report for a group of instances, the shallowest, and among those as deep
+// the one whose call site comes first (ADR 0151, 0142). The signature of
+// `F(N, ..)` calls `F(N + 1, ..)` again, so each signature is made by the one
+// before it, and `Zed(N / 64)` and `Alpha(N / 64)` are first made at `N` = 64,
+// by the first signature past the limit: `Zed(1)` and `Alpha(1)` are made by
+// the same signature, as deep as each other, and no instance made by the node
+// before it is held. They are one group, and `Zed(1)` is reported: its call
+// comes first in the text, though `Alpha` comes first by name. Without the
+// group both would be reported, as in the same program with `Zed(N)` and
+// `Alpha(N)`.
+fn Zed(comptime N: usize) -> type { u8 }
+fn Alpha(comptime N: usize) -> type { u8 }
+fn Pick(comptime T: type, comptime U: type, comptime y: usize) -> type { usize }
+fn F(comptime N: usize, comptime x: Pick(Zed(N / 64), Alpha(N / 64), F(N + 1, 0))) -> type { u8 }
+
+const A: F(0, 0) = 0;
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

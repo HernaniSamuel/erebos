@@ -2392,7 +2392,11 @@ linear value put there could never be consumed. These are rejected by type check
   and no type was written for it: an array literal, a repeat expression such
   as `[.None; 4]` of `Option(Transfer)`, `slice(p, n)` with `p: *const
   Transfer`. A nested array (`[[Transfer; 2]; 2]`) is reported once, at the
-  inner one. A body whose types include such an array is not built into MIR:
+  inner one. An array of linear elements that comes as a type value,
+  `[Transfer; 2]` written as an argument, is reported where something needs a
+  layout of it (`size_of(T)` with `T = [Transfer; 2]`), once per type like the
+  others; as a value only, it is not.
+  A body whose types include such an array is not built into MIR:
   the error is the one at the written type. A type written in a branch of an
   `if comptime` counts only where the branch is taken (see "`if comptime`"),
   when the body that holds it is checked. So where one of two places is in
@@ -2952,7 +2956,12 @@ own. A `comptime` parameter cannot have a reference type
 type that holds one, `[&u8; 2]`, is `ty::reference-position` instead (ADR 0136). A
 reference is a valid `comptime T: type` argument (`first(&u8, r)`, ADR 0132):
 the positions above are checked on each instance's types as well as on the
-types written (see "References as type arguments"). A type that
+types written (see "References as type arguments"). A type that comes as a
+value and holds a reference below its top, `[&u8; 2]`, `*const &u8`,
+`Option(&u8)`, is a value like any other, which a query may ask about
+(`is_copy(Option(&u8))`); where something needs a layout of it, as `size_of(T)`
+with `T = [&u8; 2]` does, it is `ty::reference-position` at the type written
+there, in the instance. A type that
 holds a reference is reported once, at the outermost reference that is in a
 forbidden position (`&&u32` as a field is one error, at the whole), and a type
 that failed already, as `&!`, is not reported again.
@@ -3775,8 +3784,8 @@ expression that writes the return place, and a help by case. The message names
 the root and not the part: "cannot return a reference to `x`, a local of this
 function", "cannot return a reference to a temporary value of this function",
 "cannot return a reference to a constant, which has no address of its own"
-(help: declare a `static` to return a reference to it; for a `const` of an
-aggregate type, a scalar one is told as a temporary value), "cannot return a
+(help: declare a `static` to return a reference to it; a `const` of a scalar
+type and a literal, `&8`, are told so too), "cannot return a
 reference to `COUNT`, a `static mut`" (or "an `extern static mut`"; help: a
 returned reference cannot borrow a `static mut`: borrow it in the caller and
 pass the reference in, or return a raw pointer and write `&*p` where it is
@@ -5497,11 +5506,19 @@ verdict and no output.
   reported itself, so a mistake gives one report, where an endless chain of
   evaluations that make instances (`comptime f(N + 1)`) would make about 200 of
   them. Which instances these are does not depend on the order: depth and chain
-  do not. A signature on the chain is never reported, so an instance made by a
-  signature past the limit is the one reported. A recursion that goes from
-  signature to signature is the exception, a known departure from ADR 0142: each
-  of its instances past the depth has no reported instance before it on its
-  chain, so each is reported (an entry of `docs/open-findings.md`).
+  do not. A signature on the chain is never reported. A recursion that goes
+  from signature to signature makes held instances none of which is on the
+  chain of another, since each signature makes one at the depth of the next
+  signature, so the instances whose chain has a signature past the limit are
+  grouped by the first such signature, and a group is one mistake (ADR 0151).
+  The instances whose chain has none are reported as above. A group gives
+  nothing more when one of those is made by the node that made its signature;
+  otherwise one instance of it is reported: the shallowest, then the one whose
+  call sites come first, then by name. Two separate mistakes under the same
+  first signature give one report, and so do two endless calls in the
+  `comptime` parameter types of one body when one makes a held instance and
+  the other a signature past the limit; the second shows when the first is
+  fixed.
 - A held instance that a compile-time evaluation calls is **forced**: its body is
   checked when the evaluator needs it and keeps its own diagnostics, and it may
   make instances, held or not by the same rule. If it is still held when nothing
@@ -5930,8 +5947,9 @@ place of `ty::compile-error`, so a call gives one error: a variable, a constant,
 `b"..."` without `&`, `&mut b"..."`, `&raw const b"..."`, a block around a
 literal. The message is read when the program is compiled and never evaluated.
 An argument that is no message has its names resolved, and nothing more: it is
-not type checked and calls nothing, though an array length or a type written in
-it is computed where the call is checked, as any other.
+not type checked and calls nothing, and an array length or a type written in
+it is neither computed nor reported. A block of `unsafe` around the call is not
+`ty::unused-unsafe` for what the argument held.
 `ty::compile-error-message` names no instance, so several instances that check
 one such call report it once, with the first chain. Another number of arguments
 than one is `ty::wrong-arg-count`, reported while names are resolved.
@@ -6772,11 +6790,11 @@ const H: type = Holder(&u8);
   or `#[copy(e)]`) reaches a failed value, and counts as erroneous: its uses
   report nothing more and the code using it is not built (ADR 0048). The
   other instances are not affected.
-- A maker that nothing evaluates is silent under `--emit=typeck`. Under
-  `--emit=mir`, the MIR of a non-generic maker is built whether or not it is
-  evaluated, so a failing variant value, `#[align(N)]` argument or `#[copy(e)]`
-  condition of its type is reported there (`docs/open-findings.md`); a generic
-  maker is silent.
+- A maker that nothing evaluates is silent, under `--emit=mir` and after it as
+  under `--emit=typeck`: what is computed in the members of its type (a variant
+  value, an `#[align(N)]` argument, a `#[copy(e)]` condition, an array length)
+  is built into no body, so it is not reported either, whether the maker is
+  generic or not.
 
 ### Functions of a made type (ADR 0130)
 
@@ -8287,10 +8305,9 @@ pub fn config(baud: u32) -> Config {
   as a root `fn memcpy`, the help names the function of `core` to call. Two
   items with one name in one module are `resolve::duplicate-item`, and are
   not reported again, nor is an item whose name starts with `__`, already
-  `resolve::reserved-name`. A compile-time function (ADR 0147) and a type
-  function take part in this, though the object file has no symbol of theirs: a
-  `comptime fn log` of the root module and an `extern fn log` of another module
-  clash.
+  `resolve::reserved-name`. A compile-time function and a type function have no
+  symbol (ADR 0147) and take no part in this: a `comptime fn log` of the root
+  module and an `extern fn log` of another module do not clash.
 - **Reserved names.** LLVM gives symbols starting with `llvm.` a meaning
   of their own, so `llvm` is a reserved name in the root module for a module
   and for a struct, a bit-field struct, an enum and a peripheral type, whose

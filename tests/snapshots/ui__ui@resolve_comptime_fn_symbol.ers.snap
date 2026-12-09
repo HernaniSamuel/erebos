@@ -1,0 +1,25 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/resolve_comptime_fn_symbol.ers
+---
+--- errors ---
+resolve::duplicate-symbol
+
+  × the symbol `plain` is given to more than one item
+    ╭─[resolve_comptime_fn_symbol.ers:20:15]
+ 14 │ 
+ 15 │ fn plain() {}
+    ·    ──┬──
+    ·      ╰── first given here, to `plain`
+ 16 │ 
+ 17 │ mod ext {
+ 18 │     extern fn twice() -> u8;
+ 19 │     extern fn Twice() -> u8;
+ 20 │     extern fn plain();
+    ·               ──┬──
+    ·                 ╰── given again here, to `ext::plain`
+ 21 │ }
+    ╰────
+  help: an item of the root module, an `#[export]` item and an `extern` item each have their own
+        name as their symbol: rename one of the two (ADR 0051)

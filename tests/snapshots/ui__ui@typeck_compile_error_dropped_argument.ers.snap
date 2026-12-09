@@ -1,0 +1,50 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/typeck_compile_error_dropped_argument.ers
+---
+--- errors ---
+ty::compile-error-message
+
+  × the message of `compile_error` must be a borrowed byte string literal
+    ╭─[typeck_compile_error_dropped_argument.ers:9:23]
+  8 │         unsafe {
+  9 │ ╭─▶         compile_error({
+ 10 │ │               let v: u32 = *p;
+ 11 │ │               &b"x"
+ 12 │ ├─▶         })
+    · ╰──── not a `&b"..."`
+ 13 │         }
+    ╰────
+  help: the message is read when the program is compiled and never evaluated: write it as
+        `&b"..."` (ADR 0144)
+ty::compile-error-message
+
+  × the message of `compile_error` must be a borrowed byte string literal
+    ╭─[typeck_compile_error_dropped_argument.ers:17:19]
+ 16 │     fn length() {
+ 17 │ ╭─▶     compile_error({
+ 18 │ │           let a: [u8; 1 / 0] = [0; 1];
+ 19 │ │           &b"x"
+ 20 │ ├─▶     })
+    · ╰──── not a `&b"..."`
+ 21 │     }
+    ╰────
+  help: the message is read when the program is compiled and never evaluated: write it as
+        `&b"..."` (ADR 0144)
+ty::compile-error-message
+
+  × the message of `compile_error` must be a borrowed byte string literal
+    ╭─[typeck_compile_error_dropped_argument.ers:24:19]
+ 23 │     fn branch() {
+ 24 │ ╭─▶     compile_error({
+ 25 │ │           if comptime false {
+ 26 │ │               let a: [u8; 1 / 0] = [0; 1];
+ 27 │ │           }
+ 28 │ │           &b"x"
+ 29 │ ├─▶     })
+    · ╰──── not a `&b"..."`
+ 30 │     }
+    ╰────
+  help: the message is read when the program is compiled and never evaluated: write it as
+        `&b"..."` (ADR 0144)

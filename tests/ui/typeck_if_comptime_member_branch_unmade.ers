@@ -3,11 +3,9 @@
 // made type is part of the members: its errors are reported if the type is
 // made, as those of the rest of the members are (ADR 0129, 0143). Nothing
 // makes these types, so the program is accepted and built, as it is when the
-// `if`s are ordinary ones. `typeck_if_comptime_member_branch_made.ers` makes
-// types with more kinds of error. The error here is the one that leaves the
-// body of the length it is written in whole: after another, such as a `!` as
-// an element, the compiler panics when it builds a program that never makes
-// the type, with or without the `if`.
+// `if`s are ordinary ones, with no body for what is computed in their members
+// (`mir_made_type_unevaluated.ers`). `typeck_if_comptime_member_branch_made.ers`
+// makes types with more kinds of error.
 peripheral Uart {
     read data: u8 at 0,
 }

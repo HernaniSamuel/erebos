@@ -1,0 +1,18 @@
+// emit: typeck
+// A recursion that goes from signature to signature gives one
+// `ty::instantiation-depth` (ADR 0142), not one for each instance past the
+// depth: here the signature of `get` asks for `Ring(N + 1)`'s, a query on a
+// function, and each signature is made from the one before it.
+fn Ring(comptime N: usize) -> type {
+    struct { pub fn get(&self) -> fn_return(Ring(N + 1), get) { loop {} } }
+}
+
+const A: bool = fn_return(Ring(0), get) == u8;
+
+entry fn main() -> ! {
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    loop {}
+}

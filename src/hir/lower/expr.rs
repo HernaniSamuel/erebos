@@ -950,8 +950,12 @@ impl Lowerer<'_> {
             // them, so they would be taken for variables of the code that
             // was checked (`Fn::checked_locals`) even where the call is not.
             let locals = self.locals.len();
+            let kept = self.recorded();
             self.expr(arg);
             self.locals.truncate(locals);
+            // What it recorded, its lengths and the types written in it, is
+            // no more code than it is: nothing checks it (ADR 0144).
+            self.forget_recorded_since(kept);
         }
         ExprKind::CompileError {
             message,
