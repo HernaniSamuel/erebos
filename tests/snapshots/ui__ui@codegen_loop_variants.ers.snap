@@ -35,7 +35,7 @@ bb4:                                              ; preds = %bb2
   br i1 %3, label %bb6, label %bb7
 
 bb5:                                              ; preds = %bb6, %bb2
-  %4 = add i32 %_2.0, 1
+  %4 = add i32 %_2.0, 2
   br label %bb1
 
 bb6:                                              ; preds = %bb4

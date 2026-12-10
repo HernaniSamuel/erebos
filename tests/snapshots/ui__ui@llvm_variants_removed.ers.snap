@@ -1,0 +1,182 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/llvm_variants_removed.ers
+---
+--- llvm-ir ---
+; ModuleID = 'erebos'
+source_filename = "erebos"
+target datalayout = "e-m:e-p:32:32-i64:64-n32-S128"
+target triple = "riscv32-unknown-none-elf"
+
+@__erebos_panicking = internal global i8 0, align 1
+
+; Function Attrs: nounwind null_pointer_is_valid
+define i32 @proved(i32 %0) #0 {
+bb0:
+  br label %bb1
+
+bb1:                                              ; preds = %bb4, %bb0
+  %_2.0 = phi i32 [ 0, %bb0 ], [ %3, %bb4 ]
+  %1 = icmp ult i32 %_2.0, %0
+  br i1 %1, label %bb2, label %bb3
+
+bb2:                                              ; preds = %bb1
+  %2 = sub i32 %0, %_2.0
+  br label %bb4
+
+bb3:                                              ; preds = %bb1
+  ret i32 %_2.0
+
+bb4:                                              ; preds = %bb2
+  %3 = add i32 %_2.0, 1
+  br label %bb1
+}
+
+; Function Attrs: nounwind null_pointer_is_valid
+define i32 @checked(i32 %0) #0 {
+bb0:
+  br label %bb1
+
+bb1:                                              ; preds = %bb5, %bb0
+  %_2.0 = phi i32 [ 0, %bb0 ], [ %4, %bb5 ]
+  %_3.0 = phi i1 [ true, %bb0 ], [ false, %bb5 ]
+  %_4.0 = phi i32 [ 0, %bb0 ], [ %2, %bb5 ]
+  %1 = icmp ult i32 %_2.0, %0
+  br i1 %1, label %bb2, label %bb3
+
+bb2:                                              ; preds = %bb1
+  %2 = sub i32 %0, %_2.0
+  br i1 %_3.0, label %bb5, label %bb4
+
+bb3:                                              ; preds = %bb1
+  ret i32 %_2.0
+
+bb4:                                              ; preds = %bb2
+  %3 = icmp ult i32 %2, %_4.0
+  br i1 %3, label %bb6, label %bb7
+
+bb5:                                              ; preds = %bb6, %bb2
+  %4 = add i32 %_2.0, 2
+  br label %bb1
+
+bb6:                                              ; preds = %bb4
+  br label %bb5
+
+bb7:                                              ; preds = %bb4
+  call void @on_panic()
+  unreachable
+}
+
+; Function Attrs: noreturn nounwind null_pointer_is_valid
+define void @main() #1 {
+bb0:
+  br label %bb1
+
+bb1:                                              ; preds = %bb1, %bb0
+  br label %bb1
+}
+
+; Function Attrs: noinline noreturn nounwind null_pointer_is_valid
+define void @on_panic() #2 {
+guard:
+  %panicking = load volatile i8, ptr @__erebos_panicking, align 1
+  %second = icmp ne i8 %panicking, 0
+  br i1 %second, label %spin, label %first
+
+spin:                                             ; preds = %spin, %guard
+  br label %spin
+
+first:                                            ; preds = %guard
+  store volatile i8 1, ptr @__erebos_panicking, align 1
+  br label %bb0
+
+bb0:                                              ; preds = %first
+  br label %bb1
+
+bb1:                                              ; preds = %bb1, %bb0
+  br label %bb1
+}
+
+attributes #0 = { nounwind null_pointer_is_valid }
+attributes #1 = { noreturn nounwind null_pointer_is_valid }
+attributes #2 = { noinline noreturn nounwind null_pointer_is_valid }
+--- llvm-ir -O ---
+; ModuleID = 'erebos'
+source_filename = "erebos"
+target datalayout = "e-m:e-p:32:32-i64:64-n32-S128"
+target triple = "riscv32-unknown-none-elf"
+
+@__erebos_panicking = internal global i8 0, align 1
+
+; Function Attrs: mustprogress nofree norecurse nosync nounwind null_pointer_is_valid willreturn memory(none)
+define i32 @proved(i32 returned %0) local_unnamed_addr #0 {
+bb0:
+  ret i32 %0
+}
+
+; Function Attrs: nofree norecurse nounwind null_pointer_is_valid memory(readwrite, target_mem0: none, target_mem1: none)
+define range(i32 2, 1) i32 @checked(i32 %0) local_unnamed_addr #1 {
+bb0:
+  %.not = icmp eq i32 %0, 0
+  br i1 %.not, label %bb3, label %bb5.peel
+
+bb5.peel:                                         ; preds = %bb0
+  %1 = icmp ugt i32 %0, 2
+  br i1 %1, label %bb2, label %bb3
+
+bb2:                                              ; preds = %bb5.peel, %bb5
+  %_2.09 = phi i32 [ %4, %bb5 ], [ 2, %bb5.peel ]
+  %_4.07 = phi i32 [ %2, %bb5 ], [ %0, %bb5.peel ]
+  %2 = sub nuw i32 %0, %_2.09
+  %3 = icmp ult i32 %2, %_4.07
+  br i1 %3, label %bb5, label %bb7
+
+bb3:                                              ; preds = %bb5, %bb5.peel, %bb0
+  %_2.0.lcssa = phi i32 [ 0, %bb0 ], [ 2, %bb5.peel ], [ %4, %bb5 ]
+  ret i32 %_2.0.lcssa
+
+bb5:                                              ; preds = %bb2
+  %4 = add i32 %_2.09, 2
+  %5 = icmp ult i32 %4, %0
+  br i1 %5, label %bb2, label %bb3, !llvm.loop !0
+
+bb7:                                              ; preds = %bb2
+  tail call void @on_panic()
+  unreachable
+}
+
+; Function Attrs: nofree norecurse noreturn nosync nounwind null_pointer_is_valid memory(none)
+define void @main() local_unnamed_addr #2 {
+bb0:
+  br label %bb1
+
+bb1:                                              ; preds = %bb1, %bb0
+  br label %bb1
+}
+
+; Function Attrs: nofree noinline norecurse noreturn nounwind null_pointer_is_valid memory(readwrite, argmem: none, target_mem0: none, target_mem1: none)
+define void @on_panic() local_unnamed_addr #3 {
+guard:
+  %panicking = load volatile i8, ptr @__erebos_panicking, align 1
+  %second.not = icmp eq i8 %panicking, 0
+  br i1 %second.not, label %first, label %spin
+
+spin:                                             ; preds = %guard, %spin
+  br label %spin
+
+first:                                            ; preds = %guard
+  store volatile i8 1, ptr @__erebos_panicking, align 1
+  br label %bb1
+
+bb1:                                              ; preds = %bb1, %first
+  br label %bb1
+}
+
+attributes #0 = { mustprogress nofree norecurse nosync nounwind null_pointer_is_valid willreturn memory(none) }
+attributes #1 = { nofree norecurse nounwind null_pointer_is_valid memory(readwrite, target_mem0: none, target_mem1: none) }
+attributes #2 = { nofree norecurse noreturn nosync nounwind null_pointer_is_valid memory(none) }
+attributes #3 = { nofree noinline norecurse noreturn nounwind null_pointer_is_valid memory(readwrite, argmem: none, target_mem0: none, target_mem1: none) }
+
+!0 = distinct !{!0, !1}
+!1 = !{!"llvm.loop.peeled.count", i32 1}

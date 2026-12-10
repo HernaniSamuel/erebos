@@ -1,0 +1,40 @@
+// emit: mir
+// The check of a proved loop variant is not in the MIR that code generation is
+// given (ADR 0155, "Removing a check"): `proved` shows no compare, no branch
+// and no panic for its variant, only `now`, written where the check was and
+// then not read, and `TEST` that goes on to the body. In `mixed` the first loop
+// is proved and has none, and the second, which steps by 2 and may wrap past
+// its limit, is checked as ADR 0154 builds it. The remainder in
+// `greatest_common_divisor` keeps the check of its own divisor, whose zero it
+// does not know, although the variant is proved.
+fn proved(n: u32) -> u32 {
+    let mut i: u32 = 0;
+    while i < n decreases n - i {
+        i = i + 1;
+    }
+    i
+}
+
+fn mixed(n: u32) -> u32 {
+    let mut i: u32 = 0;
+    while i < n decreases n - i {
+        i = i + 1;
+    }
+    let mut j: u32 = 0;
+    while j < n decreases n - j {
+        j = j + 2;
+    }
+    i + j
+}
+
+fn greatest_common_divisor(mut a: u32, mut b: u32) -> u32 {
+    while b != 0 decreases b {
+        let r: u32 = a % b;
+        a = b;
+        b = r;
+    }
+    a
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

@@ -1,0 +1,36 @@
+// emit: stack
+// opt: both
+// The stack bound measures the code that is flashed (ADR 0123, 0155): a
+// function whose only check was the variant of a proved loop no longer calls
+// the panic function, so `proved` has no `calls on_panic` in the report, and
+// `checked`, whose variant may fail, has it.
+memory {
+    region ROM { origin: 0x0800_0000, size: 0x1_0000 }
+    region RAM { origin: 0x2000_0000, size: 0x1_0000 }
+    code in ROM;
+    data in RAM;
+    stack in RAM { size: 4096 }
+}
+
+fn proved(n: u32) -> u32 {
+    let mut i: u32 = 0;
+    while i < n decreases n - i {
+        i = i + 1;
+    }
+    i
+}
+
+fn checked(n: u32) -> u32 {
+    let mut i: u32 = 0;
+    while i < n decreases n - i {
+        i = i + 2;
+    }
+    i
+}
+
+entry fn main() -> ! {
+    let total: u32 = proved(3) + checked(3);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

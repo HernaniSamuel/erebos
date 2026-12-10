@@ -1,0 +1,20 @@
+// emit: mir
+// With a panic function that takes a `&core::PanicInfo`, the data of a proved
+// check goes with it, and the data of the check that stays is numbered anew
+// (ADR 0155, "Removing a check"): the first loop of `mixed` is proved and the
+// second is not, so the second's information is `data0`, and the file's byte
+// string is where it was.
+fn mixed(n: u32) -> u32 {
+    let mut i: u32 = 0;
+    while i < n decreases n - i {
+        i = i + 1;
+    }
+    let mut j: u32 = 0;
+    while j < n decreases n - j {
+        j = j + 2;
+    }
+    i + j
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic(info: &core::PanicInfo) -> ! { loop {} }

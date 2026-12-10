@@ -49,7 +49,7 @@ fn counting(_1: u32) -> u32 {
     bb5: {
         _4 = copy _5;
         _3 = const false;
-        _9 = Add(copy _2, const 1_u32);
+        _9 = Add(copy _2, const 2_u32);
         _2 = copy _9;
         goto -> bb1;
     }
@@ -200,7 +200,7 @@ fn search(_1: u32) -> u32 {
     }
 
     bb9: {
-        _11 = Add(copy _2, const 1_u32);
+        _11 = Add(copy _2, const 2_u32);
         _2 = copy _11;
         goto -> bb1;
     }
@@ -286,7 +286,7 @@ fn nested(_1: u8) -> u32 {
     }
 
     bb10: {
-        _19 = Add(copy _3, const 1_u8);
+        _19 = Add(copy _3, const 2_u8);
         _3 = copy _19;
         goto -> bb1;
     }
@@ -301,7 +301,7 @@ fn nested(_1: u8) -> u32 {
         _11 = const false;
         _17 = Add(copy _2, const 1_u32);
         _2 = copy _17;
-        _18 = Add(copy _4, const 1_u8);
+        _18 = Add(copy _4, const 2_u8);
         _4 = copy _18;
         goto -> bb8;
     }

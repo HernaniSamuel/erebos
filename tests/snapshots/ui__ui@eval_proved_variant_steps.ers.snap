@@ -1,0 +1,48 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/eval_proved_variant_steps.ers
+---
+--- errors ---
+eval::step-limit
+
+  × the evaluation did not finish within 10000000 steps
+    ╭─[eval_proved_variant_steps.ers:11:17]
+ 10 │     let mut i: u32 = 0;
+ 11 │     while i < n decreases n - i {
+    ·                 ────┬────
+    ·                     ╰── still running here
+ 12 │         i = i + 1;
+ 13 │     }
+ 14 │     i
+ 15 │ }
+ 16 │ 
+ 17 │ const FITS: u32 = comptime { count_to(769230) };
+ 18 │ 
+ 19 │ const TOO_MANY: u32 = comptime { count_to(769231) };
+    ·                                ──────────┬─────────┬
+    ·                                          │         ╰── called here
+    ·                                          ╰── while evaluating this `comptime` expression
+ 20 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)
+eval::panic
+
+  × the evaluation called the panic function: loop variant did not decrease
+    ╭─[eval_proved_variant_steps.ers:26:17]
+ 25 │     let mut other: u32 = 5;
+ 26 │     while i < 3 decreases other {
+    ·                 ────┬────
+    ·                     ╰── loop variant did not decrease
+ 27 │         i = i + 1;
+ 28 │     }
+ 29 │     i
+ 30 │ }
+ 31 │ 
+ 32 │ const STUCK: u32 = comptime { stuck() };
+    ·                             ─────┬─────┬
+    ·                                  │     ╰── called here
+    ·                                  ╰── while evaluating this `comptime` expression
+ 33 │ 
+    ╰────
+  help: this code runs at compile time (ADR 0027)

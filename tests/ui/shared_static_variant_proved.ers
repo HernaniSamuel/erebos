@@ -1,0 +1,26 @@
+// emit: mir
+// The check of a proved loop variant is still a check when the analyses run
+// (ADR 0155, "Where it runs"): the proof comes after `analysis::check`, so a
+// `static mut` that the panic function and a handler share is reported
+// through a loop whose variant is proved, as it is through any check.
+use core::arch::Vector;
+
+static mut FAILS: u32 = 0;
+
+fn count_down(mut t: u32) {
+    while t > 0 decreases t { t -= 1; }
+}
+
+interrupt fn tick() at Vector::MachineTimer {
+    count_down(3);
+}
+
+entry fn main() -> ! {
+    count_down(5);
+    loop {}
+}
+
+panic fn on_panic() -> ! {
+    FAILS += 1;
+    loop {}
+}

@@ -694,6 +694,20 @@ fn front_end(
     sources: &mut SourceMap,
     diags: &mut Diagnostics,
 ) -> FrontEnd {
+    front_end_with(program, stop, target, sources, diags, true)
+}
+
+/// `front_end`, which removes the checks of proved loop variants from the MIR
+/// it gives (ADR 0155) when `remove_proved`; the tests of the proof itself ask
+/// for the MIR with all its checks.
+fn front_end_with(
+    program: &Program,
+    stop: Option<Stage>,
+    target: &'static Target,
+    sources: &mut SourceMap,
+    diags: &mut Diagnostics,
+    remove_proved: bool,
+) -> FrontEnd {
     let hir = match to_hir(program, stop, target, sources, diags) {
         Ok(hir) => hir,
         Err(end) => return end,
@@ -737,6 +751,11 @@ fn front_end(
     if stop == Some(Stage::Variants) {
         return FrontEnd::Dump(variants_report(&mir, &core, sources));
     }
+    // A proved check is not in the program, at any level (ADR 0155): every
+    // stage from `mir` on is of what code generation is given.
+    if remove_proved {
+        remove_proved_checks(&mut mir);
+    }
     if stop.is_some() && stop != Some(Stage::Stack) {
         mir.leave_out(&core);
     }
@@ -744,6 +763,18 @@ fn front_end(
         return FrontEnd::Dump(mir.to_string());
     }
     FrontEnd::Mir(Box::new(mir))
+}
+
+/// Removes the checks of the loop variants that `analysis::variants` proves,
+/// `core`'s among them (ADR 0155, "Removing a check"). It takes the proofs of
+/// the program with all its checks, and gives `mir` plain ids.
+fn remove_proved_checks(mir: &mut mir::Mir) {
+    let proved: Vec<(mir::BodyId, mir::BasicBlock)> = analysis::variants(mir)
+        .into_iter()
+        .filter(|proof| proof.verdict == analysis::Verdict::Proved)
+        .map(|proof| (proof.body, proof.check.failed))
+        .collect();
+    mir.remove_checks(&proved);
 }
 
 /// The report of `--emit=variants` (ADR 0156): a line for the check of each
@@ -853,13 +884,33 @@ pub(crate) fn hir_of(text: &'static str) -> Option<hir::Hir> {
 
 /// The whole MIR of the program of root file `main.ers` holding `text` on
 /// `target`, `core` included, before `leave_out`, for the tests of the layers
-/// after it; the error is why the program has none. It returns a `Result` so
-/// that the test helpers decide how to fail: a panic outside the test module
-/// would count against `tests/architecture.rs`.
+/// after it, as code generation is given it: without the checks that the
+/// proof of loop variants removes. The error is why the program has none. It
+/// returns a `Result` so that the test helpers decide how to fail: a panic
+/// outside the test module would count against `tests/architecture.rs`.
 #[cfg(test)]
 pub(crate) fn whole_mir_of(
     target: &'static Target,
     text: &'static str,
+) -> Result<mir::Mir, String> {
+    built_mir(target, text, true)
+}
+
+/// `whole_mir_of` with every check of the program, the proved ones too, for
+/// the tests of the proof, which look at the checks it removes.
+#[cfg(test)]
+pub(crate) fn whole_mir_with_checks_of(
+    target: &'static Target,
+    text: &'static str,
+) -> Result<mir::Mir, String> {
+    built_mir(target, text, false)
+}
+
+#[cfg(test)]
+fn built_mir(
+    target: &'static Target,
+    text: &'static str,
+    remove_proved: bool,
 ) -> Result<mir::Mir, String> {
     let program = Program {
         name: "main.ers".to_owned(),
@@ -869,7 +920,14 @@ pub(crate) fn whole_mir_of(
     };
     let mut sources = SourceMap::default();
     let mut diags = Diagnostics::default();
-    match front_end(&program, None, target, &mut sources, &mut diags) {
+    match front_end_with(
+        &program,
+        None,
+        target,
+        &mut sources,
+        &mut diags,
+        remove_proved,
+    ) {
         FrontEnd::Mir(mir) => Ok(*mir),
         FrontEnd::Dump(_) | FrontEnd::Failed => Err(format!(
             "{}: the program has errors: {:?}",
@@ -1438,7 +1496,7 @@ fn two(mut t: u32, n: u32) {
 entry fn main() -> ! { loop {} }
 panic fn on_panic(info: &core::PanicInfo) -> ! { loop {} }
 ";
-        let mir = whole_mir_of(DEFAULT, TEXT).unwrap_or_else(|e| panic!("{e}"));
+        let mir = whole_mir_with_checks_of(DEFAULT, TEXT).unwrap_or_else(|e| panic!("{e}"));
         let report = dump(
             Path::new("main.ers"),
             TEXT,

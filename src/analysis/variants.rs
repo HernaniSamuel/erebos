@@ -884,7 +884,8 @@ mod tests {
             )
             .into_boxed_str(),
         );
-        let mir = crate::driver::whole_mir_of(target, text).unwrap_or_else(|e| panic!("{e}"));
+        let mir =
+            crate::driver::whole_mir_with_checks_of(target, text).unwrap_or_else(|e| panic!("{e}"));
         variants(&mir)
             .into_iter()
             .filter(|proof| !mir.body(proof.body).comptime)

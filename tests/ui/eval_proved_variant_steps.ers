@@ -1,0 +1,35 @@
+// emit: mir
+// Code run at compile time keeps every check (ADR 0155, "What a proof does"):
+// `count_to` has a proved variant, so the program it is part of has no check
+// for it, but the evaluator runs it as MIR building made it, 13 steps for each
+// iteration. `FITS`, of 769230 iterations, ends within `eval::step-limit`
+// (10,000,000 steps) and `TOO_MANY`, of one more, does not; with the check
+// gone from what the evaluator runs, each iteration would take 10 steps and
+// both would end.
+fn count_to(n: u32) -> u32 {
+    let mut i: u32 = 0;
+    while i < n decreases n - i {
+        i = i + 1;
+    }
+    i
+}
+
+const FITS: u32 = comptime { count_to(769230) };
+
+const TOO_MANY: u32 = comptime { count_to(769231) };
+
+// A variant that fails is still `eval::panic` at compile time: this one does
+// not decrease, and no proof removes its check.
+fn stuck() -> u32 {
+    let mut i: u32 = 0;
+    let mut other: u32 = 5;
+    while i < 3 decreases other {
+        i = i + 1;
+    }
+    i
+}
+
+const STUCK: u32 = comptime { stuck() };
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

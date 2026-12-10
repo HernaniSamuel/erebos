@@ -12,8 +12,8 @@
 //! with `last = copy now; first = const false`.
 
 use super::{
-    AsmOperandKind, BasicBlock, BinOp, Body, Const, Local, Operand, PanicCause, Place, Rvalue,
-    Statement, Terminator, Ty,
+    AsmOperandKind, BasicBlock, BinOp, Body, BodyId, Const, DataId, Local, Mir, Operand,
+    PanicCause, PanicInfoAt, Place, Rvalue, Statement, Terminator, Ty, validate,
 };
 use crate::span::Span;
 
@@ -293,6 +293,218 @@ impl VariantCheck {
     }
 }
 
+impl Mir {
+    /// Removes the checks of loop variants that were proved (ADR 0155,
+    /// "Removing a check"), each named by its body and its `FAILED` block: the
+    /// `TEST` of each ends in a `goto STORE`, `COMPARE`, `PASSED` and `FAILED`
+    /// are taken out of the body and its other blocks renumbered in their
+    /// order, and the `core::PanicInfo` of the check, which no other check,
+    /// local or default handler uses, is taken out of the program and the
+    /// other read-only data renumbered. The statics, among them the byte string
+    /// that names the file, stay. The validator runs on the result. A block
+    /// that is no check (`VariantCheck::find` finds none) stays as it is; it is
+    /// no panic here, since `mir` does not know what the proof was.
+    pub fn remove_checks(&mut self, proved: &[(BodyId, BasicBlock)]) {
+        let mut infos = Vec::new();
+        for (index, body) in self.bodies.iter_mut().enumerate() {
+            let failed: Vec<BasicBlock> = proved
+                .iter()
+                .filter(|(id, _)| id.0 as usize == index)
+                .map(|&(_, failed)| failed)
+                .collect();
+            infos.extend(body.remove_checks(&failed));
+        }
+        if proved.is_empty() {
+            return;
+        }
+        self.remove_data(&infos);
+        validate::assert_valid_program(self);
+    }
+
+    /// Takes out the read-only data in `candidates` that nothing uses, and
+    /// renumbers the rest, in order, with what names it: a local, a check's
+    /// site and a default handler's information.
+    fn remove_data(&mut self, candidates: &[DataId]) {
+        let mut used = vec![false; self.data.len()];
+        let mut mark = |data: DataId| {
+            if let Some(used) = used.get_mut(data.0 as usize) {
+                *used = true;
+            }
+        };
+        for body in &self.bodies {
+            body.locals
+                .iter()
+                .filter_map(|local| local.constant)
+                .for_each(&mut mark);
+            for block in &body.blocks {
+                if let Terminator::Panic(
+                    _,
+                    Some(super::PanicSite {
+                        info: PanicInfoAt::Data(data),
+                        ..
+                    }),
+                ) = block.terminator
+                {
+                    mark(data);
+                }
+            }
+        }
+        if let Some(table) = &self.vector_table {
+            table
+                .defaults
+                .iter()
+                .filter_map(|default| default.info)
+                .for_each(&mut mark);
+        }
+
+        let mut dropped = vec![false; self.data.len()];
+        for data in candidates {
+            if let Some(dropped) = dropped.get_mut(data.0 as usize) {
+                *dropped = !used[data.0 as usize];
+            }
+        }
+        if !dropped.contains(&true) {
+            return;
+        }
+        let mut numbers = Vec::with_capacity(dropped.len());
+        let mut kept = Vec::new();
+        for (data, gone) in std::mem::take(&mut self.data).into_iter().zip(&dropped) {
+            numbers.push((!gone).then_some(DataId(kept.len() as u32)));
+            if !gone {
+                kept.push(data);
+            }
+        }
+        self.data = kept;
+        let renumbered = |data: DataId| {
+            numbers
+                .get(data.0 as usize)
+                .copied()
+                .flatten()
+                .unwrap_or(data)
+        };
+        for body in &mut self.bodies {
+            for local in &mut body.locals {
+                local.constant = local.constant.map(renumbered);
+            }
+            body.for_each_site(&mut |site| {
+                if let PanicInfoAt::Data(data) = &mut site.info {
+                    *data = renumbered(*data);
+                }
+            });
+        }
+        if let Some(table) = &mut self.vector_table {
+            for default in &mut table.defaults {
+                default.info = default.info.map(renumbered);
+            }
+        }
+    }
+}
+
+impl Body {
+    /// `Mir::remove_checks` for the checks of this body whose `FAILED` blocks
+    /// are `failed`; the data ids their panics held, which may now be unused.
+    fn remove_checks(&mut self, failed: &[BasicBlock]) -> Vec<DataId> {
+        // All are found before any is changed, since each find reads the
+        // body.
+        let found: Vec<VariantCheck> = failed
+            .iter()
+            .filter_map(|&block| VariantCheck::find(self, block).ok())
+            .collect();
+        if found.is_empty() {
+            return Vec::new();
+        }
+        let mut gone = vec![false; self.blocks.len()];
+        let mut infos = Vec::new();
+        for check in &found {
+            if let Some(Terminator::Panic(
+                _,
+                Some(super::PanicSite {
+                    info: PanicInfoAt::Data(data),
+                    ..
+                }),
+            )) = self
+                .blocks
+                .get(check.failed.0 as usize)
+                .map(|block| block.terminator)
+            {
+                infos.push(data);
+            }
+            for block in [check.compare, check.passed, check.failed] {
+                if let Some(gone) = gone.get_mut(block.0 as usize) {
+                    *gone = true;
+                }
+            }
+            if let Some(test) = self.blocks.get_mut(check.test.0 as usize) {
+                test.terminator = Terminator::Goto(check.store);
+            }
+        }
+
+        let mut numbers = Vec::with_capacity(gone.len());
+        let mut next = 0;
+        for gone in &gone {
+            numbers.push((!gone).then(|| {
+                next += 1;
+                BasicBlock(next - 1)
+            }));
+        }
+        let renumbered = |block: BasicBlock| {
+            numbers
+                .get(block.0 as usize)
+                .copied()
+                .flatten()
+                .unwrap_or(block)
+        };
+        self.blocks = std::mem::take(&mut self.blocks)
+            .into_iter()
+            .zip(&gone)
+            .filter(|(_, gone)| !**gone)
+            .map(|(mut data, _)| {
+                data.terminator = retarget(data.terminator, &renumbered);
+                data
+            })
+            .collect();
+        infos
+    }
+}
+
+/// The terminator with each block it names replaced by `f` of it.
+fn retarget(terminator: Terminator, f: &impl Fn(BasicBlock) -> BasicBlock) -> Terminator {
+    match terminator {
+        Terminator::Goto(next) => Terminator::Goto(f(next)),
+        Terminator::If { cond, then, else_ } => Terminator::If {
+            cond,
+            then: f(then),
+            else_: f(else_),
+        },
+        Terminator::Switch {
+            discr,
+            cases,
+            otherwise,
+        } => {
+            let moved: Vec<(u64, BasicBlock)> = cases
+                .iter()
+                .map(|&(value, next)| (value, f(next)))
+                .collect();
+            // Leaked like the cases of MIR building, so that terminators stay
+            // `Copy`; a switch whose blocks stay where they are keeps its own.
+            let cases = if moved == cases {
+                cases
+            } else {
+                Box::leak(moved.into_boxed_slice())
+            };
+            Terminator::Switch {
+                discr,
+                cases,
+                otherwise: f(otherwise),
+            }
+        }
+        Terminator::Return
+        | Terminator::Unreachable
+        | Terminator::Panic(..)
+        | Terminator::InlineAsm(_) => terminator,
+    }
+}
+
 /// The local a place is, when it has no projection.
 fn plain(place: Place) -> Option<Local> {
     place.projection.is_empty().then_some(place.local)
@@ -465,56 +677,68 @@ mod tests {
                 decl(Ty::Bool),
                 decl(Ty::Bool),
             ],
-            blocks: vec![
-                block(
-                    vec![
-                        assign(2, Rvalue::Use(Operand::Const(Const::Bool(true)))),
-                        assign(3, Rvalue::Use(u32_const(0))),
-                    ],
-                    Terminator::Goto(bb(1)),
-                ),
-                block(
-                    vec![assign(6, Rvalue::Binary(BinOp::Gt, copy(1), u32_const(0)))],
-                    Terminator::If {
-                        cond: copy(6),
-                        then: bb(2),
-                        else_: bb(7),
-                    },
-                ),
-                block(
-                    vec![assign(4, Rvalue::Use(copy(1)))],
-                    Terminator::If {
-                        cond: copy(2),
-                        then: bb(5),
-                        else_: bb(3),
-                    },
-                ),
-                block(
-                    vec![assign(5, Rvalue::Binary(BinOp::Lt, copy(4), copy(3)))],
-                    Terminator::If {
-                        cond: copy(5),
-                        then: bb(4),
-                        else_: bb(6),
-                    },
-                ),
-                block(Vec::new(), Terminator::Goto(bb(5))),
-                block(
-                    vec![
-                        assign(3, Rvalue::Use(copy(4))),
-                        assign(2, Rvalue::Use(Operand::Const(Const::Bool(false)))),
-                        assign(1, Rvalue::Binary(BinOp::Sub, copy(1), u32_const(1))),
-                    ],
-                    Terminator::Goto(bb(1)),
-                ),
-                block(Vec::new(), Terminator::Panic(PanicCause::LoopVariant, None)),
-                block(Vec::new(), Terminator::Return),
-            ],
+            blocks: while_blocks(0, 0, Terminator::Return),
             runtime: false,
             external: false,
             naked: false,
             align: None,
             stack: None,
         }
+    }
+
+    /// The eight blocks of `while_body`, numbered from `b`, with the locals
+    /// of the check (`first` to the condition) numbered from `2 + l`, and the
+    /// loop's variable `_1`; `exit` ends the last block, which is the end of
+    /// the loop.
+    pub(in crate::mir) fn while_blocks(b: u32, l: u32, exit: Terminator) -> Vec<BasicBlockData> {
+        let (first, last, now, d, cond) = (2 + l, 3 + l, 4 + l, 5 + l, 6 + l);
+        vec![
+            block(
+                vec![
+                    assign(first, Rvalue::Use(Operand::Const(Const::Bool(true)))),
+                    assign(last, Rvalue::Use(u32_const(0))),
+                ],
+                Terminator::Goto(bb(b + 1)),
+            ),
+            block(
+                vec![assign(
+                    cond,
+                    Rvalue::Binary(BinOp::Gt, copy(1), u32_const(0)),
+                )],
+                Terminator::If {
+                    cond: copy(cond),
+                    then: bb(b + 2),
+                    else_: bb(b + 7),
+                },
+            ),
+            block(
+                vec![assign(now, Rvalue::Use(copy(1)))],
+                Terminator::If {
+                    cond: copy(first),
+                    then: bb(b + 5),
+                    else_: bb(b + 3),
+                },
+            ),
+            block(
+                vec![assign(d, Rvalue::Binary(BinOp::Lt, copy(now), copy(last)))],
+                Terminator::If {
+                    cond: copy(d),
+                    then: bb(b + 4),
+                    else_: bb(b + 6),
+                },
+            ),
+            block(Vec::new(), Terminator::Goto(bb(b + 5))),
+            block(
+                vec![
+                    assign(last, Rvalue::Use(copy(now))),
+                    assign(first, Rvalue::Use(Operand::Const(Const::Bool(false)))),
+                    assign(1, Rvalue::Binary(BinOp::Sub, copy(1), u32_const(1))),
+                ],
+                Terminator::Goto(bb(b + 1)),
+            ),
+            block(Vec::new(), Terminator::Panic(PanicCause::LoopVariant, None)),
+            block(Vec::new(), exit),
+        ]
     }
 
     /// The same locals, for a loop whose `HEAD` is its `TEST`:
@@ -635,5 +859,328 @@ mod tests {
         assert!(error.contains("bb7"), "{error}");
         let error = VariantCheck::find(&while_body(), bb(70)).expect_err("no block");
         assert!(error.contains("bb70"), "{error}");
+    }
+
+    // `Mir::remove_checks` (ADR 0155, "Removing a check").
+
+    /// The byte string that names the file, the one static of `program`; the
+    /// validator compares the definitions, so each test thread has its own one.
+    fn file() -> crate::mir::StaticRef {
+        thread_local! {
+            static FILE: crate::mir::StaticRef =
+                crate::mir::StaticRef::byte_string(crate::mir::StaticId(0), b"main.ers".to_vec());
+        }
+        FILE.with(|file| *file)
+    }
+
+    /// A body that ends in `!`, as the entry and the panic function do.
+    fn diverging(name: &str, params: &[Ty]) -> Body {
+        let mut body = while_body();
+        body.name = name.to_owned();
+        body.ret = Ty::Never;
+        body.param_count = params.len();
+        body.locals = std::iter::once(Ty::Never)
+            .chain(params.iter().copied())
+            .map(decl)
+            .collect();
+        body.blocks = vec![block(Vec::new(), Terminator::Unreachable)];
+        body
+    }
+
+    /// A program of the entry (0), the panic function (1), which takes a
+    /// `&u32` when `info` and none otherwise, `bodies` from 2 on, `data` as
+    /// many pieces of read-only data of one byte each (the byte is the piece's
+    /// number), and one byte string, the name of the file.
+    fn program(bodies: Vec<Body>, data: u8, info: bool) -> Mir {
+        let info_ty = Ty::Ref(crate::mir::Ref {
+            mutable: false,
+            volatile: false,
+            referent: Box::leak(Box::new(Ty::Int(IntTy::U32))),
+        });
+        let params = if info { vec![info_ty] } else { Vec::new() };
+        Mir {
+            structs: Vec::new(),
+            bit_structs: Vec::new(),
+            enums: Vec::new(),
+            peripheral_types: Vec::new(),
+            peripherals: Vec::new(),
+            data: (0..data)
+                .map(|byte| crate::mir::ConstData {
+                    bytes: vec![byte],
+                    align: 1,
+                    relocations: Vec::new(),
+                })
+                .collect(),
+            statics: vec![crate::mir::Static {
+                def: file(),
+                bytes: b"main.ers".to_vec(),
+                align: 1,
+                relocations: Vec::new(),
+            }],
+            bodies: [diverging("entry", &[]), diverging("panic", &params)]
+                .into_iter()
+                .chain(bodies)
+                .collect(),
+            entry: BodyId(0),
+            panic: BodyId(1),
+            reset: None,
+            critical_enter: None,
+            critical_exit: None,
+            inserted: Vec::new(),
+            handlers: Vec::new(),
+            vector_table: None,
+            memory: None,
+        }
+    }
+
+    /// The panic of the check in `failed`, as the panic function that takes
+    /// a `&u32` is told of it: the data `data`.
+    fn with_site(body: &mut Body, failed: usize, data: u32) {
+        let file = file();
+        body.blocks[failed].terminator = Terminator::Panic(
+            PanicCause::LoopVariant,
+            Some(crate::mir::PanicSite {
+                info: PanicInfoAt::Data(DataId(data)),
+                file,
+                line: 1,
+                column: 1,
+            }),
+        );
+    }
+
+    /// Two loops one after the other over `_1`, the first's blocks `bb0` to
+    /// `bb7`, the second's `bb8` to `bb15`, with their own locals (`_2` to
+    /// `_6`, `_7` to `_11`). The `FAILED` blocks are `bb6` and `bb14`.
+    fn two_loops() -> Body {
+        let mut body = while_body();
+        body.blocks = while_blocks(0, 0, Terminator::Goto(bb(8)));
+        body.blocks.extend(while_blocks(8, 5, Terminator::Return));
+        // The locals of the second: `first` bool, `last` and `now` u32, then
+        // two bools, as in `while_body`.
+        body.locals.extend(
+            [
+                Ty::Bool,
+                Ty::Int(IntTy::U32),
+                Ty::Int(IntTy::U32),
+                Ty::Bool,
+                Ty::Bool,
+            ]
+            .map(decl),
+        );
+        body
+    }
+
+    fn panics(body: &Body) -> Vec<usize> {
+        (body.blocks.iter().enumerate())
+            .filter(|(_, data)| matches!(data.terminator, Terminator::Panic(..)))
+            .map(|(block, _)| block)
+            .collect()
+    }
+
+    #[test]
+    fn a_check_of_two_in_a_body_goes_and_the_other_stays() {
+        let mut mir = program(vec![two_loops()], 0, false);
+        mir.remove_checks(&[(BodyId(2), bb(14))]);
+        let body = &mir.bodies[2];
+        // Three blocks of the second loop are gone, and the first is as it was.
+        assert_eq!(body.blocks.len(), 13);
+        assert_eq!(panics(body), [6]);
+        assert_eq!(
+            format!("{:?}", &body.blocks[..8]),
+            format!("{:?}", &two_loops().blocks[..8])
+        );
+        // `TEST` (bb10) goes to `STORE`, which was bb13 and is bb10 now: the
+        // blocks `COMPARE` (bb11), `PASSED` (bb12), `FAILED` (bb14) are out.
+        assert_eq!(body.blocks[10].terminator, Terminator::Goto(bb(11)));
+        assert_eq!(body.blocks[11].statements.len(), 3, "STORE");
+        assert_eq!(body.blocks[11].terminator, Terminator::Goto(bb(9)));
+        assert_eq!(body.blocks[12].terminator, Terminator::Return);
+        // And the first one, when it is that one that goes.
+        let mut mir = program(vec![two_loops()], 0, false);
+        mir.remove_checks(&[(BodyId(2), bb(6))]);
+        let body = &mir.bodies[2];
+        assert_eq!(body.blocks.len(), 13);
+        assert_eq!(panics(body), [11]);
+        // `TEST` (bb2) goes to `STORE`, now bb3, which goes back to `HEAD`; the
+        // end of the loop, now bb4, goes to the second's `ENTER`, now bb5.
+        assert_eq!(body.blocks[2].terminator, Terminator::Goto(bb(3)));
+        assert_eq!(body.blocks[3].terminator, Terminator::Goto(bb(1)));
+        assert_eq!(body.blocks[4].terminator, Terminator::Goto(bb(5)));
+    }
+
+    #[test]
+    fn two_checks_in_one_body_go_in_either_order() {
+        for proved in [
+            [(BodyId(2), bb(6)), (BodyId(2), bb(14))],
+            [(BodyId(2), bb(14)), (BodyId(2), bb(6))],
+        ] {
+            let mut mir = program(vec![two_loops()], 0, false);
+            mir.remove_checks(&proved);
+            let body = &mir.bodies[2];
+            assert_eq!(body.blocks.len(), 10);
+            assert!(panics(body).is_empty());
+            // The jumps still go where they went: from `TEST` to `STORE`, and
+            // from the end of the first loop to the second.
+            assert!(checks(body).is_empty());
+            let jumps: Vec<Vec<BasicBlock>> = body
+                .blocks
+                .iter()
+                .map(|b| b.terminator.successors())
+                .collect();
+            assert_eq!(
+                jumps,
+                [
+                    vec![bb(1)],
+                    vec![bb(2), bb(4)],
+                    vec![bb(3)],
+                    vec![bb(1)],
+                    vec![bb(5)],
+                    vec![bb(6)],
+                    vec![bb(7), bb(9)],
+                    vec![bb(8)],
+                    vec![bb(6)],
+                    vec![],
+                ],
+                "{body:#?}"
+            );
+        }
+    }
+
+    /// Of four pieces of data, the first and third are the panics of two
+    /// checks, the second is a local's and the fourth a default handler's; the
+    /// panic function takes an information.
+    fn with_data() -> Mir {
+        let mut body = two_loops();
+        with_site(&mut body, 6, 0);
+        with_site(&mut body, 14, 2);
+        body.locals.push(LocalDecl {
+            ty: Ty::Unit,
+            name: None,
+            constant: Some(DataId(1)),
+        });
+        let mut mir = program(vec![body], 4, true);
+        mir.vector_table = Some(crate::mir::VectorTable {
+            words: vec![crate::mir::VectorWord::Default(0)],
+            defaults: vec![crate::mir::DefaultHandler {
+                symbol: "__erebos_unhandled".to_owned(),
+                info: Some(DataId(3)),
+            }],
+        });
+        mir
+    }
+
+    fn constant(body: &Body) -> Option<DataId> {
+        body.locals.last().and_then(|local| local.constant)
+    }
+
+    fn bytes(mir: &Mir) -> Vec<u8> {
+        mir.data.iter().map(|data| data.bytes[0]).collect()
+    }
+
+    #[test]
+    fn the_information_of_a_check_that_goes_goes_and_the_rest_is_found_after_the_renumbering() {
+        // The first check goes: data 0 is out, and 1, 2, 3 are 0, 1, 2.
+        let mut mir = with_data();
+        mir.remove_checks(&[(BodyId(2), bb(6))]);
+        assert_eq!(bytes(&mir), [1, 2, 3]);
+        let body = &mir.bodies[2];
+        assert_eq!(constant(body), Some(DataId(0)));
+        let Terminator::Panic(_, Some(site)) = body.blocks[11].terminator else {
+            panic!("the second check is still there");
+        };
+        assert_eq!(site.info, PanicInfoAt::Data(DataId(1)));
+        let table = mir.vector_table.as_ref().expect("a table");
+        assert_eq!(table.defaults[0].info, Some(DataId(2)));
+        // The file's byte string stays.
+        assert_eq!(mir.statics.len(), 1);
+
+        // The second goes: data 2 is out, and 3 is 2.
+        let mut mir = with_data();
+        mir.remove_checks(&[(BodyId(2), bb(14))]);
+        assert_eq!(bytes(&mir), [0, 1, 3]);
+        let Terminator::Panic(_, Some(site)) = mir.bodies[2].blocks[6].terminator else {
+            panic!("the first check is still there");
+        };
+        assert_eq!(site.info, PanicInfoAt::Data(DataId(0)));
+        let table = mir.vector_table.as_ref().expect("a table");
+        assert_eq!(table.defaults[0].info, Some(DataId(2)));
+
+        // Both go.
+        let mut mir = with_data();
+        mir.remove_checks(&[(BodyId(2), bb(6)), (BodyId(2), bb(14))]);
+        assert_eq!(bytes(&mir), [1, 3]);
+        assert_eq!(constant(&mir.bodies[2]), Some(DataId(0)));
+        let table = mir.vector_table.as_ref().expect("a table");
+        assert_eq!(table.defaults[0].info, Some(DataId(1)));
+    }
+
+    #[test]
+    fn data_that_something_else_uses_stays() {
+        // The second check's information is the first's too, and a default
+        // handler's: removing the first leaves it.
+        let mut mir = with_data();
+        with_site(&mut mir.bodies[2], 14, 0);
+        mir.remove_checks(&[(BodyId(2), bb(6))]);
+        assert_eq!(bytes(&mir), [0, 1, 2, 3]);
+    }
+
+    #[test]
+    fn a_program_whose_panic_function_takes_no_information_has_no_data_to_remove() {
+        let mut mir = program(vec![two_loops()], 2, false);
+        mir.remove_checks(&[(BodyId(2), bb(6)), (BodyId(2), bb(14))]);
+        assert_eq!(bytes(&mir), [0, 1]);
+        assert_eq!(mir.bodies[2].blocks.len(), 10);
+    }
+
+    #[test]
+    fn nothing_proved_changes_nothing() {
+        let mut mir = with_data();
+        mir.remove_checks(&[]);
+        assert_eq!(bytes(&mir), [0, 1, 2, 3]);
+        assert_eq!(
+            format!("{:?}", mir.bodies[2].blocks),
+            format!("{:?}", with_data().bodies[2].blocks)
+        );
+    }
+
+    #[test]
+    fn a_block_that_is_no_check_stays() {
+        let mut mir = with_data();
+        // bb7 returns; bb0 is no `FAILED`; a body that does not exist.
+        mir.remove_checks(&[(BodyId(2), bb(7)), (BodyId(2), bb(0)), (BodyId(2), bb(99))]);
+        assert_eq!(mir.bodies[2].blocks.len(), 16);
+        assert_eq!(bytes(&mir), [0, 1, 2, 3]);
+    }
+
+    #[test]
+    fn a_switch_follows_the_renumbering() {
+        let cases: &'static [(u64, BasicBlock)] =
+            Box::leak(vec![(0, bb(2)), (1, bb(5)), (2, bb(7))].into_boxed_slice());
+        let switch = Terminator::Switch {
+            discr: copy(1),
+            cases,
+            otherwise: bb(9),
+        };
+        let moved = retarget(switch, &|block: BasicBlock| bb(block.0 - 1));
+        let Terminator::Switch {
+            cases, otherwise, ..
+        } = moved
+        else {
+            panic!("a switch");
+        };
+        assert_eq!(cases, [(0, bb(1)), (1, bb(4)), (2, bb(6))]);
+        assert_eq!(otherwise, bb(8));
+        // The identity keeps the very same cases.
+        let Terminator::Switch { cases: same, .. } = retarget(switch, &|block| block) else {
+            panic!("a switch");
+        };
+        assert!(std::ptr::eq(same, cases_of(switch)));
+    }
+
+    fn cases_of(terminator: Terminator) -> &'static [(u64, BasicBlock)] {
+        match terminator {
+            Terminator::Switch { cases, .. } => cases,
+            _ => &[],
+        }
     }
 }

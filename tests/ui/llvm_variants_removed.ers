@@ -1,0 +1,26 @@
+// emit: llvm-ir
+// opt: both
+// A loop whose variant is proved has no call of the panic function at either
+// level (ADR 0155, "What a proof does"): `proved` is a loop that counts to
+// `n`, and `checked` is one that steps by 2 and can wrap past its limit, so its
+// check stays and calls `on_panic` at `-O0` and at `-O`.
+#[export]
+fn proved(n: u32) -> u32 {
+    let mut i: u32 = 0;
+    while i < n decreases n - i {
+        i = i + 1;
+    }
+    i
+}
+
+#[export]
+fn checked(n: u32) -> u32 {
+    let mut i: u32 = 0;
+    while i < n decreases n - i {
+        i = i + 2;
+    }
+    i
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

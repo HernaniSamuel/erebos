@@ -2,13 +2,15 @@
 // With a panic function that takes a `&core::PanicInfo`, the check of a
 // variant passes the address of read-only data of its own, holding the reason
 // `LoopVariant` and the line and column of the word `decreases` (ADR 0154,
-// 0053): on a `while` and on a `loop`, each its own.
+// 0053): on a `while` and on a `loop`, each its own. Neither loop is proved
+// (the `while` steps by 2 and the `loop` may go on), so that both checks stay
+// (ADR 0155).
 fn counting(n: u32) -> u32 {
     let mut i: u32 = 0;
     while i < n decreases n - i {
-        i = i + 1;
+        i = i + 2;
     }
-    loop decreases n - i { break; }
+    loop decreases n - i { if i == 5 { break; } }
     i
 }
 

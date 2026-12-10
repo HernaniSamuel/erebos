@@ -20,6 +20,7 @@ fn counting(_1: u32) -> u32 {
     let _12: u32;
     let _13: u32;
     let _14: bool;
+    let _15: bool;
 
     bb0: {
         _2 = const 0_u32;
@@ -53,7 +54,7 @@ fn counting(_1: u32) -> u32 {
     bb5: {
         _4 = copy _5;
         _3 = const false;
-        _9 = Add(copy _2, const 1_u32);
+        _9 = Add(copy _2, const 2_u32);
         _2 = copy _9;
         goto -> bb1;
     }
@@ -63,7 +64,7 @@ fn counting(_1: u32) -> u32 {
     }
 
     bb7: {
-        panic(loop variant did not decrease, data0 at mir_loop_variant_panic_info.ers:8:17);
+        panic(loop variant did not decrease, data0 at mir_loop_variant_panic_info.ers:10:17);
     }
 
     bb8: {
@@ -80,7 +81,8 @@ fn counting(_1: u32) -> u32 {
     bb10: {
         _11 = copy _12;
         _10 = const false;
-        goto -> bb13;
+        _15 = Eq(copy _2, const 5_u32);
+        if copy _15 -> [true: bb13, false: bb14];
     }
 
     bb11: {
@@ -88,12 +90,24 @@ fn counting(_1: u32) -> u32 {
     }
 
     bb12: {
-        panic(loop variant did not decrease, data1 at mir_loop_variant_panic_info.ers:11:10);
+        panic(loop variant did not decrease, data1 at mir_loop_variant_panic_info.ers:13:10);
     }
 
     bb13: {
+        goto -> bb15;
+    }
+
+    bb14: {
+        goto -> bb16;
+    }
+
+    bb15: {
         _0 = copy _2;
         return;
+    }
+
+    bb16: {
+        goto -> bb8;
     }
 }
 

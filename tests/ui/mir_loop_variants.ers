@@ -4,11 +4,14 @@
 // variant; the panic function is called unless it is the first iteration or
 // `now < last`, unsigned; then `last` and `first` are updated, and the body
 // follows. A `continue` goes to the head, so it reaches the variant of the
-// next iteration. A `loop` has no condition: its head is the variant.
+// next iteration. A `loop` has no condition: its head is the variant. The loops
+// step by 2, which may wrap past their limits, and `skipping` and `leaving`
+// are not followed by the proof, so that every check is still there; the
+// loops whose check goes are in `mir_variants_removed.ers` (ADR 0155).
 fn counting(n: u32) -> u32 {
     let mut i: u32 = 0;
     while i < n decreases n - i {
-        i = i + 1;
+        i = i + 2;
     }
     i
 }
@@ -28,7 +31,7 @@ fn search(n: u32) -> u32 {
     let mut hi: u32 = n;
     loop decreases hi - lo {
         if lo == hi { break lo; }
-        lo = lo + 1;
+        lo = lo + 2;
     }
 }
 
@@ -42,9 +45,9 @@ fn nested(n: u8) -> u32 {
         let mut j: u8 = 0;
         while j < n decreases n - j {
             total = total + 1;
-            j = j + 1;
+            j = j + 2;
         }
-        i = i + 1;
+        i = i + 2;
     }
     total
 }
