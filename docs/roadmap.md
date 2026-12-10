@@ -273,7 +273,7 @@ Questions for the ADRs of each step (open unless marked settled):
   `break` may carry a variant; whether a variant may be required, for example
   in a handler or under a requirement of the effect system later; the message
   of the panic.
-- M7.3: what the proof knows (constants, assignments in the body, the
+- M7.3 (settled by ADR 0155 and 0156, 2026-12-10): what the proof knows (constants, assignments in the body, the
   condition), whether it runs at `-O0` too so that both levels keep the same
   checks, and whether the compiler reports which checks stayed, as the stack
   bound reports its parts.

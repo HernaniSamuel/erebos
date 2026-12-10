@@ -122,9 +122,9 @@ Do not write one for local implementation details that the code already explains
 | 0090 | [The thumbv7m table with the chip's interrupts](0090-the-thumbv7m-table-with-the-chips-interrupts.md) | Accepted |
 | 0091 | [Enabling and dispatching external interrupts](0091-enabling-and-dispatching-external-interrupts.md) | Accepted |
 | 0092 | [Interrupts generated from SVD](0092-interrupts-generated-from-svd.md) | Accepted |
-| 0093 | [Shared statics checked](0093-shared-statics-checked.md) | Accepted, amended by 0110, 0112, 0115, 0123 |
+| 0093 | [Shared statics checked](0093-shared-statics-checked.md) | Accepted, amended by 0110, 0112, 0115, 0123, 0155 |
 | 0094 | [Ownership: copies, moves and references](0094-ownership-moves-and-references.md) | Accepted, amended by 0110, 0115, 0118 |
-| 0095 | [MIR validation](0095-mir-validation.md) | Accepted, amended by 0098, 0103, 0104, 0107, 0109, 0112, 0116, 0118, 0125 |
+| 0095 | [MIR validation](0095-mir-validation.md) | Accepted, amended by 0098, 0103, 0104, 0107, 0109, 0112, 0116, 0118, 0125, 0155 |
 | 0096 | [Copy types and `#[copy]`](0096-copy-types.md) | Accepted, amended by 0124, 0125, 0131, 0139 |
 | 0097 | [Moves](0097-moves.md) | Accepted, amended by 0100, 0103, 0105 |
 | 0098 | [Moves in MIR](0098-moves-in-mir.md) | Accepted, amended by 0103, 0107 |
@@ -184,3 +184,5 @@ Do not write one for local implementation details that the code already explains
 | 0152 | [`for` over integer ranges](0152-for-over-integer-ranges.md) | Accepted |
 | 0153 | [Loop labels](0153-loop-labels.md) | Accepted |
 | 0154 | [Loop variants: `decreases`](0154-loop-variants.md) | Accepted |
+| 0155 | [Loop variants proved](0155-loop-variants-proved.md) | Accepted |
+| 0156 | [The report of loop variants: `--emit=variants`](0156-report-of-loop-variants.md) | Accepted |
