@@ -1,0 +1,204 @@
+// emit: variants
+// The rules D3 to D6 (ADR 0155): a quotient by a constant of at least 2 is
+// below its dividend when that is at least 1; a binary search, whose middle is
+// `lo + (hi - lo) / 2`, halves `hi - lo` whichever half it keeps; the
+// remainder of a division is below the divisor. The last part of the file is
+// what the rules do not prove: no test of `n`, a quotient by 1, a divisor that
+// is a variable, a middle that may wrap, a half that keeps `mid` in both ends,
+// `hi - lo > 0` where D5 needs a variant of at least `k`, and the remainder
+// taken by the other operand.
+fn ready() -> bool { true }
+
+fn decimal_digits(mut n: u32) {
+    while n > 0 decreases n { n /= 10; }
+}
+
+fn decimal_digits_not_zero(mut n: u32) {
+    while n != 0 decreases n { n = n / 10; }
+}
+
+fn halves(mut n: u64) {
+    while n > 0 decreases n { n >>= 1; }
+}
+
+fn halves_by_a_shift_of_three(mut n: u8) {
+    while n != 0 decreases n { n = n >> 3; }
+}
+
+fn quotient_in_a_parameter_of_each_width(mut a: u8, mut b: u16, mut c: usize) {
+    while a > 0 decreases a { a /= 2; }
+    while b > 0 decreases b { b /= 7; }
+    while c > 0 decreases c { c /= 255; }
+}
+
+fn search_by_a_condition(lo_start: usize, hi_start: usize, key: u32, sorted: &[u32]) {
+    let mut lo: usize = lo_start;
+    let mut hi: usize = hi_start;
+    while lo < hi decreases hi - lo {
+        let mid: usize = lo + (hi - lo) / 2;
+        if sorted[mid] < key { lo = mid + 1; } else { hi = mid; }
+    }
+}
+
+fn search_by_a_shift(lo_start: usize, hi_start: usize, key: u32, sorted: &[u32]) {
+    let mut lo: usize = lo_start;
+    let mut hi: usize = hi_start;
+    while lo < hi decreases hi - lo {
+        let mid: usize = lo + ((hi - lo) >> 1);
+        if sorted[mid] < key { lo = mid + 1; } else { hi = mid; }
+    }
+}
+
+fn search_by_a_division_by_three(lo_start: usize, hi_start: usize, key: u32, sorted: &[u32]) {
+    let mut lo: usize = lo_start;
+    let mut hi: usize = hi_start;
+    while lo < hi decreases hi - lo {
+        let mid: usize = lo + (hi - lo) / 3;
+        if sorted[mid] < key { lo = mid + 1; } else { hi = mid; }
+    }
+}
+
+fn search_in_a_loop(lo_start: usize, hi_start: usize, key: u32, sorted: &[u32]) -> usize {
+    let mut lo: usize = lo_start;
+    let mut hi: usize = hi_start;
+    loop decreases hi - lo {
+        if lo == hi { break lo; }
+        let mid: usize = lo + (hi - lo) / 2;
+        if sorted[mid] < key { lo = mid + 1; } else { hi = mid; }
+    }
+}
+
+fn search_in_a_loop_with_a_shift(lo_start: usize, hi_start: usize, key: u32, sorted: &[u32]) -> usize {
+    let mut lo: usize = lo_start;
+    let mut hi: usize = hi_start;
+    loop decreases hi - lo {
+        if lo == hi { break lo; }
+        let mid: usize = lo + ((hi - lo) >> 1);
+        if sorted[mid] < key { lo = mid + 1; } else { hi = mid; }
+    }
+}
+
+fn search_in_a_loop_with_a_division_by_three(lo_start: usize, hi_start: usize, key: u32, sorted: &[u32]) -> usize {
+    let mut lo: usize = lo_start;
+    let mut hi: usize = hi_start;
+    loop decreases hi - lo {
+        if lo == hi { break lo; }
+        let mid: usize = lo + (hi - lo) / 3;
+        if sorted[mid] < key { lo = mid + 1; } else { hi = mid; }
+    }
+}
+
+fn search_that_keeps_the_upper_half(lo_start: usize, hi_start: usize) {
+    let mut lo: usize = lo_start;
+    let mut hi: usize = hi_start;
+    while hi - lo > 1 decreases hi - lo {
+        let mid: usize = lo + (hi - lo) / 2;
+        if ready() { lo = mid; } else { hi = mid; }
+    }
+}
+
+// D5 needs `hi - lo >= k`: `> 2` gives 3, which a division by 3 needs.
+fn search_that_keeps_the_upper_third(lo_start: usize, hi_start: usize) {
+    let mut lo: usize = lo_start;
+    let mut hi: usize = hi_start;
+    while hi - lo > 2 decreases hi - lo {
+        let mid: usize = lo + (hi - lo) / 3;
+        if ready() { lo = mid; } else { hi = mid; }
+    }
+}
+
+fn greatest_common_divisor(mut a: u32, mut b: u32) -> u32 {
+    while b != 0 decreases b {
+        let r: u32 = a % b;
+        a = b;
+        b = r;
+    }
+    a
+}
+
+fn remainder_by_the_variant_in_a_nested_value(mut a: u32, mut b: u32) {
+    while b > 0 decreases b {
+        let r: u32 = (a + 1) % b;
+        a = b;
+        b = r;
+    }
+}
+
+// Not proved.
+
+fn no_test(mut n: u32) {
+    while ready() decreases n { n /= 10; }
+}
+
+fn division_by_one(mut n: u32) {
+    while n > 0 decreases n { n /= 1; }
+}
+
+fn shift_by_zero(mut n: u32) {
+    while n > 0 decreases n { n >>= 0; }
+}
+
+fn division_by_a_variable(mut n: u32, d: u32) {
+    while n > 0 decreases n { n /= d; }
+}
+
+fn middle_that_may_wrap(lo_start: usize, hi_start: usize, key: u32, sorted: &[u32]) {
+    let mut lo: usize = lo_start;
+    let mut hi: usize = hi_start;
+    while lo < hi decreases hi - lo {
+        let mid: usize = (lo + hi) / 2;
+        if sorted[mid] < key { lo = mid + 1; } else { hi = mid; }
+    }
+}
+
+fn lower_end_at_the_middle(lo_start: usize, hi_start: usize, key: u32, sorted: &[u32]) {
+    let mut lo: usize = lo_start;
+    let mut hi: usize = hi_start;
+    while lo < hi decreases hi - lo {
+        let mid: usize = lo + (hi - lo) / 2;
+        if sorted[mid] < key { lo = mid; } else { hi = mid; }
+    }
+}
+
+fn upper_end_after_the_middle(lo_start: usize, hi_start: usize, key: u32, sorted: &[u32]) {
+    let mut lo: usize = lo_start;
+    let mut hi: usize = hi_start;
+    while lo < hi decreases hi - lo {
+        let mid: usize = lo + (hi - lo) / 2;
+        if sorted[mid] < key { lo = mid + 1; } else { hi = mid + 1; }
+    }
+}
+
+fn gap_of_more_than_zero(lo_start: usize, hi_start: usize) {
+    let mut lo: usize = lo_start;
+    let mut hi: usize = hi_start;
+    while hi - lo > 0 decreases hi - lo {
+        let mid: usize = lo + (hi - lo) / 2;
+        if ready() { lo = mid; } else { hi = mid; }
+    }
+}
+
+// `> 1` gives 2, and a division by 3 needs 3.
+fn gap_below_the_divisor(lo_start: usize, hi_start: usize) {
+    let mut lo: usize = lo_start;
+    let mut hi: usize = hi_start;
+    while hi - lo > 1 decreases hi - lo {
+        let mid: usize = lo + (hi - lo) / 3;
+        if ready() { lo = mid; } else { hi = mid; }
+    }
+}
+
+fn shift_by_a_variable(mut n: u32, s: u32) {
+    while n > 0 decreases n { n >>= s; }
+}
+
+fn remainder_of_the_other_operand(mut a: u32, mut b: u32) {
+    while b != 0 decreases b {
+        let r: u32 = b % a;
+        a = b;
+        b = r;
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

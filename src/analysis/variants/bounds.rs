@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use super::value::{Cmp, Val, mask};
+use super::value::{Atom, Cmp, Val, mask};
 
 /// A lower and an upper bound for some known values. A value with none has
 /// the bounds of its width, and a constant is its own.
@@ -113,15 +113,19 @@ impl Bounds {
     }
 }
 
-/// Whether the rules D1 and D2 show `next`, the variant of the second
+/// Whether the rules D1 to D6 show `next`, the variant of the second
 /// iteration, to be below `first`, the variant of the first, with these bounds.
 pub(super) fn decreases(bounds: &Bounds, first: &Val, next: &Val) -> bool {
     // D1: whatever `next` is, it is below every value `first` can be.
     if bounds.hi(next) < bounds.lo(first) {
         return true;
     }
-    // D2: `next` is `first - c`. If `first >= c`, it does not wrap. If not, it
-    // wraps to at least `lo(first) - c + 2^w`, which `hi(next)` is below.
+    d2(bounds, first, next) || quotient(bounds, first, next) || remainder(first, next)
+}
+
+/// D2: `next` is `first - c`. If `first >= c`, it does not wrap. If not, it
+/// wraps to at least `lo(first) - c + 2^w`, which `hi(next)` is below.
+fn d2(bounds: &Bounds, first: &Val, next: &Val) -> bool {
     let Some(c) = first
         .sub(next)
         .and_then(|difference| difference.as_constant())
@@ -133,6 +137,51 @@ pub(super) fn decreases(bounds: &Bounds, first: &Val, next: &Val) -> bool {
     }
     let wrapped_least = (1u128 << first.bits()) + u128::from(bounds.lo(first)) - u128::from(c);
     bounds.lo(first) >= c || u128::from(bounds.hi(next)) < wrapped_least
+}
+
+/// The divisor `k` of `atom`, when it is `first / k` with `k >= 2`.
+fn divisor_of(first: &Val, atom: &Atom) -> Option<u64> {
+    match atom {
+        Atom::Div(dividend, k) if **dividend == *first && *k >= 2 => Some(*k),
+        _ => None,
+    }
+}
+
+/// D3 to D5, with `q` for `first / k` and `k >= 2`:
+///
+/// - D3: `next` is `q`, and `lo(first) >= 1`, so that `q <= first / 2 < first`;
+/// - D4: `next` is `first - q - 1`, and `lo(first) >= 1`: `q + 1 <= first / 2 +
+///   1 <= first`, so the subtraction does not wrap and takes at least 1;
+/// - D5: `next` is `first - q`, and `lo(first) >= k`: `1 <= q <= first`.
+fn quotient(bounds: &Bounds, first: &Val, next: &Val) -> bool {
+    let lo = bounds.lo(first);
+    if let Some((0, atom)) = next.constant_and_atom()
+        && divisor_of(first, atom).is_some()
+    {
+        return lo >= 1;
+    }
+    let Some((constant @ (0 | 1), atom)) = first
+        .sub(next)
+        .as_ref()
+        .and_then(Val::constant_and_atom)
+        .map(|(constant, atom)| (constant, atom.clone()))
+    else {
+        return false;
+    };
+    match (constant, divisor_of(first, &atom)) {
+        (1, Some(_)) => lo >= 1,
+        (0, Some(k)) => lo >= k,
+        _ => false,
+    }
+}
+
+/// D6: `next` is `a % first`: the remainder was computed, so `first` is not
+/// 0 (ADR 0007), and a remainder is below its divisor.
+fn remainder(first: &Val, next: &Val) -> bool {
+    matches!(
+        next.constant_and_atom(),
+        Some((0, Atom::Rem(_, divisor))) if **divisor == *first
+    )
 }
 
 #[cfg(test)]
@@ -398,5 +447,180 @@ mod tests {
         // A step of 1 under `i < n`: `n - i >= 1`.
         let down = first.sub(&constant(32, 1)).unwrap();
         assert!(decreases(&bounds, &first, &down));
+    }
+
+    /// The bounds with `first` at least `lo`.
+    fn at_least(bits: u32, first: &Val, lo: u64) -> Bounds {
+        let mut bounds = Bounds::default();
+        assert!(bounds.assume(Cmp::Le, &constant(bits, lo), first, true, None));
+        bounds
+    }
+
+    #[test]
+    fn d3_needs_a_variant_of_at_least_one() {
+        for bits in WIDTHS {
+            let first = x(bits, 1);
+            for k in [2, 3, 10, 255] {
+                let next = first.div(k).unwrap();
+                assert!(
+                    decreases(&at_least(bits, &first, 1), &first, &next),
+                    "k = {k}"
+                );
+                assert!(
+                    decreases(&at_least(bits, &first, 2), &first, &next),
+                    "k = {k}"
+                );
+                assert!(!decreases(&Bounds::default(), &first, &next), "k = {k}");
+                // The quotient of another value, or twice the quotient, is not
+                // below `first` because of this rule.
+                let other = x(bits, 2).div(k).unwrap();
+                assert!(!decreases(&at_least(bits, &first, 1), &first, &other));
+                let twice = next.add(&next).unwrap();
+                assert!(!decreases(&at_least(bits, &first, 1), &first, &twice));
+            }
+        }
+    }
+
+    #[test]
+    fn d3_holds_for_every_value_it_applies_to_and_fails_for_zero() {
+        // At `u8`, with every divisor: `v / k < v` for `v >= 1`; 0 is its own
+        // quotient.
+        for k in 2..=255u32 {
+            assert!((1..=255u32).all(|v| v / k < v), "k = {k}");
+            assert_eq!(std::hint::black_box(0u32) / k, 0);
+        }
+    }
+
+    #[test]
+    fn d4_needs_a_variant_of_at_least_one() {
+        for bits in WIDTHS {
+            let first = x(bits, 1);
+            for k in [2, 3, 10, 255] {
+                let q = first.div(k).unwrap();
+                let next = first.sub(&q).unwrap().sub(&constant(bits, 1)).unwrap();
+                assert!(
+                    decreases(&at_least(bits, &first, 1), &first, &next),
+                    "k = {k}"
+                );
+                assert!(!decreases(&Bounds::default(), &first, &next), "k = {k}");
+                // `first - q` and `first - q - 2` are not it, at the least of 1.
+                for taken in [0, 2] {
+                    let other = first.sub(&q).unwrap().sub(&constant(bits, taken)).unwrap();
+                    assert!(
+                        !decreases(&at_least(bits, &first, 1), &first, &other),
+                        "k = {k}, taken {taken}"
+                    );
+                }
+            }
+        }
+        // At `u8`, with every dividend and divisor: `v - v / k - 1` does not wrap
+        // and is below `v` for `v >= 1`; for 0 it wraps.
+        for k in 2..=255u32 {
+            assert!(
+                (1..=255u32).all(|v| v.checked_sub(v / k + 1).is_some()),
+                "k = {k}"
+            );
+        }
+    }
+
+    #[test]
+    fn d5_needs_a_variant_of_at_least_the_divisor() {
+        for bits in WIDTHS {
+            let first = x(bits, 1);
+            for k in [2, 3, 10, 255] {
+                let q = first.div(k).unwrap();
+                let next = first.sub(&q).unwrap();
+                assert!(
+                    decreases(&at_least(bits, &first, k), &first, &next),
+                    "k = {k}"
+                );
+                if k < mask(bits) {
+                    assert!(
+                        decreases(&at_least(bits, &first, k + 1), &first, &next),
+                        "k = {k}"
+                    );
+                }
+                assert!(
+                    !decreases(&at_least(bits, &first, k - 1), &first, &next),
+                    "k = {k}"
+                );
+                assert!(!decreases(&Bounds::default(), &first, &next), "k = {k}");
+                // `first - q` of another quotient is not it.
+                let other = first.sub(&x(bits, 2).div(k).unwrap()).unwrap();
+                assert!(!decreases(&at_least(bits, &first, k), &first, &other));
+            }
+        }
+        // At `u8`: `v - v / k` is below `v` for `v >= k`, and is `v` below `k`.
+        for k in 2..=255u32 {
+            assert!((k..=255u32).all(|v| v - v / k < v), "k = {k}");
+            assert!((0..k).all(|v| v - v / k == v), "k = {k}");
+        }
+    }
+
+    #[test]
+    fn the_quotient_rules_need_a_quotient_of_the_first_variant() {
+        // `first` is `n - i`, a sum: the quotient of `n - i` is D3's, and one
+        // of `n` is not.
+        for bits in WIDTHS {
+            let (n, i) = (x(bits, 1), x(bits, 2));
+            let first = n.sub(&i).unwrap();
+            let mut bounds = Bounds::default();
+            assert!(bounds.assume(Cmp::Lt, &i, &n, true, None));
+            assert!(decreases(&bounds, &first, &first.div(2).unwrap()));
+            assert!(!decreases(&bounds, &first, &n.div(2).unwrap()));
+            // `mid - i` with `mid = i + (n - i) / 2` is `(n - i) / 2`.
+            let mid = i.add(&first.div(2).unwrap()).unwrap();
+            assert!(decreases(&bounds, &first, &mid.sub(&i).unwrap()));
+            // `n - mid` is `first - first / 2`, which needs `first >= 2`.
+            assert!(!decreases(&bounds, &first, &n.sub(&mid).unwrap()));
+            assert!(bounds.assume(Cmp::Lt, &constant(bits, 1), &first, true, None));
+            assert!(decreases(&bounds, &first, &n.sub(&mid).unwrap()));
+            // `n - mid - 1` is D4's.
+            let after = n.sub(&mid).unwrap().sub(&constant(bits, 1)).unwrap();
+            assert!(decreases(&bounds, &first, &after));
+        }
+    }
+
+    #[test]
+    fn d6_shows_a_remainder_by_the_variant_with_no_bound() {
+        for bits in WIDTHS {
+            let (first, a) = (x(bits, 1), x(bits, 2));
+            let next = a.rem(&first).unwrap();
+            assert!(decreases(&Bounds::default(), &first, &next));
+            // The remainder by `a`, by a sum, and by another value: not.
+            assert!(!decreases(
+                &Bounds::default(),
+                &first,
+                &first.rem(&a).unwrap()
+            ));
+            assert!(!decreases(
+                &Bounds::default(),
+                &first,
+                &a.rem(&x(bits, 3)).unwrap()
+            ));
+            assert!(!decreases(
+                &Bounds::default(),
+                &first,
+                &a.rem(&first.add(&constant(bits, 1)).unwrap()).unwrap()
+            ));
+            // The remainder plus one, or twice it, is not the remainder.
+            assert!(!decreases(
+                &Bounds::default(),
+                &first,
+                &next.add(&constant(bits, 1)).unwrap()
+            ));
+            assert!(!decreases(
+                &Bounds::default(),
+                &first,
+                &next.add(&next).unwrap()
+            ));
+            // A dividend that is a sum is still a remainder of `first`.
+            let sum = a.add(&constant(bits, 1)).unwrap();
+            assert!(decreases(
+                &Bounds::default(),
+                &first,
+                &sum.rem(&first).unwrap()
+            ));
+        }
     }
 }

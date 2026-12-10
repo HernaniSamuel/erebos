@@ -1,0 +1,34 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/variants_quotients.ers
+---
+--- variants ---
+variants_quotients.ers:13:17: decimal_digits: proved
+variants_quotients.ers:17:18: decimal_digits_not_zero: proved
+variants_quotients.ers:21:17: halves: proved
+variants_quotients.ers:25:18: halves_by_a_shift_of_three: proved
+variants_quotients.ers:29:17: quotient_in_a_parameter_of_each_width: proved
+variants_quotients.ers:30:17: quotient_in_a_parameter_of_each_width: proved
+variants_quotients.ers:31:17: quotient_in_a_parameter_of_each_width: proved
+variants_quotients.ers:37:19: search_by_a_condition: proved
+variants_quotients.ers:46:19: search_by_a_shift: proved
+variants_quotients.ers:55:19: search_by_a_division_by_three: proved
+variants_quotients.ers:64:10: search_in_a_loop: proved
+variants_quotients.ers:74:10: search_in_a_loop_with_a_shift: proved
+variants_quotients.ers:84:10: search_in_a_loop_with_a_division_by_three: proved
+variants_quotients.ers:94:23: search_that_keeps_the_upper_half: proved
+variants_quotients.ers:104:23: search_that_keeps_the_upper_third: proved
+variants_quotients.ers:111:18: greatest_common_divisor: proved
+variants_quotients.ers:120:17: remainder_by_the_variant_in_a_nested_value: proved
+variants_quotients.ers:130:19: no_test: checked: not shown to decrease
+variants_quotients.ers:134:17: division_by_one: checked: not shown to decrease
+variants_quotients.ers:138:17: shift_by_zero: checked: not shown to decrease
+variants_quotients.ers:142:17: division_by_a_variable: checked: not shown to decrease
+variants_quotients.ers:148:19: middle_that_may_wrap: checked: not shown to decrease
+variants_quotients.ers:157:19: lower_end_at_the_middle: checked: not shown to decrease
+variants_quotients.ers:166:19: upper_end_after_the_middle: checked: not shown to decrease
+variants_quotients.ers:175:23: gap_of_more_than_zero: checked: not shown to decrease
+variants_quotients.ers:185:23: gap_below_the_divisor: checked: not shown to decrease
+variants_quotients.ers:192:17: shift_by_a_variable: checked: not shown to decrease
+variants_quotients.ers:196:18: remainder_of_the_other_operand: checked: not shown to decrease

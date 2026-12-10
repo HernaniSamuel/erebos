@@ -10,7 +10,7 @@
 //! variant `V'` of the second is. It keeps, for the locals the function never
 //! takes the address of, the value each has along the path (`value`), and
 //! lower and upper bounds for some of those values, from the branches the path
-//! takes (`bounds`). It shows `V' < V` by the rules D1 and D2.
+//! takes (`bounds`). It shows `V' < V` by the rules D1 to D6.
 //!
 //! The names of the blocks are those of `mir::VariantCheck`.
 
@@ -648,6 +648,19 @@ impl<'a> Search<'a> {
                 match op {
                     BinOp::Add => a.add(&b).map_or(Slot::Unknown, Slot::Int),
                     BinOp::Sub => a.sub(&b).map_or(Slot::Unknown, Slot::Int),
+                    // The divisor is not 0 where the division is reached: MIR
+                    // building checks it first (ADR 0007).
+                    BinOp::Div => b
+                        .as_constant()
+                        .and_then(|k| a.div(k))
+                        .map_or(Slot::Unknown, Slot::Int),
+                    BinOp::Rem => a.rem(&b).map_or(Slot::Unknown, Slot::Int),
+                    // `a >> k` is `a / 2^k` for a constant `k` below the width.
+                    BinOp::Shr => b
+                        .as_constant()
+                        .filter(|&k| k < u64::from(a.bits()))
+                        .and_then(|k| a.div(1 << k))
+                        .map_or(Slot::Unknown, Slot::Int),
                     _ => Truth::compare(*op, a, b).map_or(Slot::Unknown, Slot::Bool),
                 }
             }
@@ -937,6 +950,167 @@ mod tests {
             }
             // A step of 1 never wraps under `i < limit`, whatever the limit.
             assert_eq!(verdict(&up_to(ty, top - 1, 1)), Verdict::Proved, "{ty}");
+        }
+    }
+
+    fn widths() -> [(&'static str, u32); 5] {
+        [
+            ("u8", 8),
+            ("u16", 16),
+            ("u32", 32),
+            ("u64", 64),
+            ("usize", IntTy::Usize.bits()),
+        ]
+    }
+
+    /// D3 at each width: `n /= k` and `n >>= s` shrink `n` under `n > 0`, and
+    /// not when the divisor is 1 or the shift 0 (ADR 0155).
+    #[test]
+    fn a_quotient_by_a_constant_is_proved_when_it_divides() {
+        for (ty, bits) in widths() {
+            let top: u128 = 1 << bits;
+            for k in [2u128, 3, 10, top - 1] {
+                let source =
+                    format!("fn f(mut n: {ty}) {{ while n > 0 decreases n {{ n /= {k}; }} }}");
+                assert_eq!(verdict(&source), Verdict::Proved, "{ty}, / {k}");
+            }
+            let one = format!("fn f(mut n: {ty}) {{ while n > 0 decreases n {{ n /= 1; }} }}");
+            assert_eq!(verdict(&one), Verdict::NotShown, "{ty}, / 1");
+            for s in [1, 2, bits - 1] {
+                let source =
+                    format!("fn f(mut n: {ty}) {{ while n != 0 decreases n {{ n = n >> {s}; }} }}");
+                assert_eq!(verdict(&source), Verdict::Proved, "{ty}, >> {s}");
+            }
+            let zero = format!("fn f(mut n: {ty}) {{ while n > 0 decreases n {{ n >>= 0; }} }}");
+            assert_eq!(verdict(&zero), Verdict::NotShown, "{ty}, >> 0");
+            let no_test =
+                format!("fn f(mut n: {ty}, c: bool) {{ while c decreases n {{ n /= 10; }} }}");
+            assert_eq!(verdict(&no_test), Verdict::NotShown, "{ty}, no test");
+        }
+    }
+
+    /// D3 to D5 at each width: the middle of a range keeps either half, and a
+    /// sum that may wrap does not.
+    #[test]
+    fn a_binary_search_is_proved_whichever_half_it_keeps() {
+        for (ty, _) in widths() {
+            let search = |mid: &str, low: &str, high: &str| {
+                format!(
+                    "fn f(mut lo: {ty}, mut hi: {ty}, c: bool) {{
+                         while lo < hi decreases hi - lo {{
+                             let mid: {ty} = {mid};
+                             if c {{ lo = {low}; }} else {{ hi = {high}; }}
+                         }}
+                     }}"
+                )
+            };
+            for mid in [
+                "lo + (hi - lo) / 2",
+                "lo + (hi - lo) / 3",
+                "lo + ((hi - lo) >> 1)",
+            ] {
+                assert_eq!(
+                    verdict(&search(mid, "mid + 1", "mid")),
+                    Verdict::Proved,
+                    "{ty}, {mid}"
+                );
+                // `lo = mid` needs `hi - lo >= 2`, which `lo < hi` does not say.
+                assert_eq!(
+                    verdict(&search(mid, "mid", "mid")),
+                    Verdict::NotShown,
+                    "{ty}, {mid}, lo = mid"
+                );
+                assert_eq!(
+                    verdict(&search(mid, "mid + 1", "mid + 1")),
+                    Verdict::NotShown,
+                    "{ty}, {mid}, hi = mid + 1"
+                );
+            }
+            assert_eq!(
+                verdict(&search("(lo + hi) / 2", "mid + 1", "mid")),
+                Verdict::NotShown,
+                "{ty}, a sum that may wrap"
+            );
+        }
+    }
+
+    /// D5 at its edge, at each width: `lo = mid` shrinks `hi - lo` when it is
+    /// at least the divisor, so `hi - lo > k - 1` does and `hi - lo > k - 2`
+    /// does not.
+    #[test]
+    fn the_upper_half_needs_a_gap_of_at_least_the_divisor() {
+        for (ty, _) in widths() {
+            for k in [2u32, 3, 10] {
+                let search = |gap: u32| {
+                    format!(
+                        "fn f(mut lo: {ty}, mut hi: {ty}, c: bool) {{
+                             while hi - lo > {gap} decreases hi - lo {{
+                                 let mid: {ty} = lo + (hi - lo) / {k};
+                                 if c {{ lo = mid; }} else {{ hi = mid; }}
+                             }}
+                         }}"
+                    )
+                };
+                assert_eq!(verdict(&search(k - 1)), Verdict::Proved, "{ty}, k = {k}");
+                assert_eq!(verdict(&search(k - 2)), Verdict::NotShown, "{ty}, k = {k}");
+            }
+        }
+    }
+
+    /// A chain of statements that feed on each other through `%` makes a value
+    /// that doubles with each, if nothing caps it: 24 of them took seconds and
+    /// 32 would not end. Past the cap the value is not known, so the loop is
+    /// not shown to decrease, and the proof ends at once.
+    #[test]
+    fn a_long_chain_of_remainders_ends() {
+        let chain = |statements: usize| {
+            let mut body = String::new();
+            for i in 0..statements {
+                if i % 2 == 0 {
+                    body.push_str("a = a % b; ");
+                } else {
+                    body.push_str("b = b % a; ");
+                }
+            }
+            format!("fn f(mut a: u32, mut b: u32) {{ while b > 0 decreases b {{ {body} }} }}")
+        };
+        let start = std::time::Instant::now();
+        assert_eq!(verdict(&chain(200)), Verdict::NotShown);
+        assert!(start.elapsed().as_secs() < 30, "{:?}", start.elapsed());
+        // Under the cap the proof is the same as ever: a short chain that ends
+        // in the remainder by the variant is proved.
+        assert_eq!(
+            verdict(
+                "fn f(mut a: u32, mut b: u32) {
+                     while b > 0 decreases b {
+                         let c: u32 = b % a;
+                         a = b % (c + 1);
+                         b = a % b;
+                     }
+                 }"
+            ),
+            Verdict::Proved
+        );
+    }
+
+    /// D6 at each width.
+    #[test]
+    fn a_remainder_by_the_variant_is_proved() {
+        for (ty, _) in widths() {
+            let gcd = |remainder: &str| {
+                format!(
+                    "fn f(mut a: {ty}, mut b: {ty}) {{
+                         while b != 0 decreases b {{
+                             let r: {ty} = {remainder};
+                             a = b;
+                             b = r;
+                         }}
+                     }}"
+                )
+            };
+            assert_eq!(verdict(&gcd("a % b")), Verdict::Proved, "{ty}");
+            assert_eq!(verdict(&gcd("b % a")), Verdict::NotShown, "{ty}, b % a");
+            assert_eq!(verdict(&gcd("a % 7")), Verdict::NotShown, "{ty}, a % 7");
         }
     }
 
