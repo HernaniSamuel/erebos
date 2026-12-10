@@ -562,6 +562,21 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   the condition of a `while` from the next token: `while n > decreases
   decreases {` colours the variable as the word, and `decreases if ..` may
   too. It has no test. (M7.2)
+- `src/analysis/variants.rs`, `Search::new`: when the `ENTER`, `HEAD`, `TEST` or
+  `STORE` index of a check is out of range it returns `None`, and `prove` turns
+  that into `Proved`, the same as "the loop body always leaves". V1 makes it
+  unreachable, but a malformed check would be reported as proved, the unsafe
+  direction. Return `NotShown`, or record in the step's Decisions that V1 rules
+  it out. (M7.3)
+- `Search::new` allocates `vec![Bits::new(blocks); blocks]` (quadratic in the
+  blocks of the body) for each check, and `analysis::variants` runs over every
+  non-`comptime` body of `core`, whose lines the driver then drops. Fine at
+  today's sizes; the first place to look if a very large body appears. (M7.3)
+- `tests/variants.rs`: the doc of `Cond` still says `ready()` "is `true`, so
+  that the model runs it as `true`", but the model now answers each call from
+  `READY_MASKS`; and the comment "The proof is of MIR, which an optimization
+  level does not change..." appears twice in a row (around line 1917). (M7.3)
+
 ## Tests
 
 - `tests/e2e/compile_time_branches.ers` would not notice an `if comptime` in
@@ -1017,6 +1032,51 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   its own passes. A foreign `cargo test` (parent `rustup`) was seen running
   during several of these gate runs, in steps 5 and 6. A temporary directory
   per run, or a lock, would stop it. (M7.2)
+- `src/mir/variants.rs`, `the_check_of_a_while_is_found`: `span()` returns the
+  same empty span for every block, so `assert_eq!(check.at, span())` cannot tell
+  the span of the terminator of `FAILED` from any other. Give that terminator a
+  distinct span. (M7.3)
+- `src/mir/validate/tests.rs`: the call case of `v1_part_5_...` and
+  `v1_the_three_locals_are_distinct_and_typed` only assert that `V1` is among
+  the rules broken, where the other cases use `breaks_variant_rule`; and no test
+  covers `first` equal to `last`, or a `COMPARE` on projected places ("not whole
+  locals"), which `VariantCheck::find` rejects. (M7.3)
+- No test of `--emit=variants` failing with the diagnostics of `analysis::check`
+  (ADR 0156; it reuses the `FrontEnd::Failed` path), nor of the `core` mask of
+  `variants_report`, because `rt/` has no loop variant today. (M7.3)
+- Unit tests of `src/analysis/variants/bounds.rs`
+  (`d3_holds_for_every_value_it_applies_to_and_fails_for_zero` and the `u8`
+  loops at the end of the D4 and D5 tests) only test Rust arithmetic, not the
+  code; they pin the ADR's inequalities and are kept as documentation. (M7.3)
+- `tests/variants.rs`: the `rules` assertion of `the_run_proves_and_leaves_loops`
+  checks the table of rules in the templates, not the compiler, because the
+  report does not say which rule proved a loop (D3, D4 and D5 have a template
+  that no other rule proves, mutation-checked by hand, not in the suite);
+  `case(seed)` for a seed at or above `EDGE_BASE` rebuilds `edge_cases()` on
+  every call and indexes past the end for a seed beyond it; a division by zero
+  ends a run as `Aborted` and is not compared with the evaluator; shifts by a
+  variable, signed variables, widths other than `u8`, fields and values read
+  from memory are not generated, so the "unknown value" parts of D2 and D3 are
+  covered only by the ui and unit tests. (M7.3)
+- `the_e2e_programs_are_proved_as_expected` (`tests/variants.rs`) reads only
+  `--emit=variants` for the two e2e programs, so no test fails if
+  `Mir::remove_checks` silently skips a block whose `VariantCheck::find` fails
+  (only the validator would object); counting the `loop variant did not
+  decrease` panics of `--emit=mir` against the `checked` lines would guard it.
+  (M7.3)
+- `tests/ui/eval_proved_variant_steps.ers` cannot fail because of
+  `remove_checks`, since the evaluator runs the MIR built before it; it only
+  guards a future change that makes the evaluator use the MIR after the
+  removal. Its comment "would take 10 steps" is a claim nothing checks. (M7.3)
+- The plan's "a `%` in a proved variant that keeps its own check" has no exact
+  instance: no proved variant divides by an unknown value, so
+  `mir_variants_removed` uses the `%` in the body of the gcd loop, whose
+  variant D6 proves. (M7.3)
+- `e2e` failed once in a gate run with `value_places [riscv32imac]: did not
+  exit within 10s`, a program with no loop variant, while other work ran at the
+  same time; it passed on rerun. A QEMU timeout under load. (M7.3, step 5
+  review)
+
 ## Docs
 
 - ADR 0138 says that `fn log(comptime E: type, e: E)` "has no instance with
@@ -1337,3 +1397,7 @@ M3.1 to M3.3 on 2026-10-28; these remain.
   wraps raggedly and reads "the blocks of the block above"; and the `loop`
   bullet of "Control flow" does not say where `decreases` goes (it points to
   the subsection). (M7.2)
+- `docs/roadmap.md` (the "M7.3 done" status entry, the sentence "A check it does
+  not prove stays as ADR 0154 builds it...") and `docs/reference.md` ("A call,
+  an `asm` and a `critical`", in "Proved loop variants") have lines that wrap
+  unevenly. (M7.3)
