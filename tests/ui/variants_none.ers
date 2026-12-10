@@ -1,0 +1,9 @@
+// emit: variants
+// A program without a loop variant prints nothing (ADR 0156).
+fn count(mut t: u32) -> u32 {
+    while t > 0 { t -= 1; }
+    t
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

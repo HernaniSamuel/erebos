@@ -1,0 +1,19 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/variants_not_known.ers
+---
+--- variants ---
+variants_not_known.ers:18:17: from_a_call: checked: the variant's value is not known
+variants_not_known.ers:22:17: through_a_reference: checked: the variant's value is not known
+variants_not_known.ers:26:17: of_a_static: checked: the variant's value is not known
+variants_not_known.ers:30:17: of_a_field: checked: the variant's value is not known
+variants_not_known.ers:34:17: widened: checked: the variant's value is not known
+variants_not_known.ers:38:17: address_in_the_loop: checked: the variant's value is not known
+variants_not_known.ers:46:17: address_before_the_loop: checked: the variant's value is not known
+variants_not_known.ers:50:17: address_after_the_loop: checked: the variant's value is not known
+variants_not_known.ers:56:17: raw_address: checked: the variant's value is not known
+variants_not_known.ers:62:17: written_once_with_a_constant: checked: the variant's value is not known
+variants_not_known.ers:67:22: slice_assigned_in_the_loop: checked: the variant's value is not known
+variants_not_known.ers:72:17: slice_assigned_in_an_inner_loop: checked: the variant's value is not known
+variants_not_known.ers:80:22: slice_only_read: proved

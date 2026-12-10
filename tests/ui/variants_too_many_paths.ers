@@ -1,0 +1,45 @@
+// emit: variants
+// A body with an `if` on each of 13 values that the variant is made of: each
+// is a path that knows something else, 8192 of them, past the limit of 4096
+// pairs that the proof follows (ADR 0155, "A limit"). With 9 of them, the
+// pairs are fewer and the loop is followed to its end.
+fn ready() -> bool { true }
+
+fn thirteen(a: u32, b: u32, c: u32, d: u32, e: u32, f: u32, g: u32, h: u32, i: u32, j: u32, k: u32, l: u32, m: u32) {
+    let mut t: u32 = 0;
+    loop decreases a + b + c + d + e + f + g + h + i + j + k + l + m {
+        if a < 1 { t += 1; }
+        if b < 1 { t += 1; }
+        if c < 1 { t += 1; }
+        if d < 1 { t += 1; }
+        if e < 1 { t += 1; }
+        if f < 1 { t += 1; }
+        if g < 1 { t += 1; }
+        if h < 1 { t += 1; }
+        if i < 1 { t += 1; }
+        if j < 1 { t += 1; }
+        if k < 1 { t += 1; }
+        if l < 1 { t += 1; }
+        if m < 1 { t += 1; }
+        if ready() { break; }
+    }
+}
+
+fn nine(a: u32, b: u32, c: u32, d: u32, e: u32, f: u32, g: u32, h: u32, i: u32) {
+    let mut t: u32 = 0;
+    loop decreases a + b + c + d + e + f + g + h + i {
+        if a < 1 { t += 1; }
+        if b < 1 { t += 1; }
+        if c < 1 { t += 1; }
+        if d < 1 { t += 1; }
+        if e < 1 { t += 1; }
+        if f < 1 { t += 1; }
+        if g < 1 { t += 1; }
+        if h < 1 { t += 1; }
+        if i < 1 { t += 1; }
+        if ready() { break; }
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

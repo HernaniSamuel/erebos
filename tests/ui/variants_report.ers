@@ -1,0 +1,50 @@
+// emit: variants
+// opt: both
+// The form of the report (ADR 0156): a line for each check, with the file, the
+// line and the column of the word `decreases`, the function by its symbol and
+// the verdict, in the order of the bodies and, in one body, of the words. A
+// generic function has a line for each instance, a function of a module and of
+// a type its path, and two loops in one function two lines. A variant in a
+// `comptime` block has none, and `-O` changes nothing.
+mod timing {
+    pub fn wait(mut t: u32) {
+        while t > 0 decreases t { t -= 1; }
+    }
+}
+
+struct Timer { ticks: u32 }
+
+impl Timer {
+    fn run(&self, n: u32) {
+        let mut i: u32 = 0;
+        while i < n decreases n - i { i += 2; }
+    }
+}
+
+fn down(comptime n: u32) {
+    let mut t: u32 = n;
+    while t > 0 decreases t { t -= 1; }
+}
+
+fn twice(n: u32, m: u32) {
+    let mut i: u32 = 0;
+    while i < n decreases n - i { i += 1; }
+    loop decreases m - i {
+        if i >= m { break; }
+        i += 2;
+    }
+}
+
+const COMPILE_TIME: u32 = comptime {
+    let mut t: u32 = 3;
+    while t > 0 decreases t { t -= 1; }
+    t
+};
+
+fn calls() {
+    down(3);
+    down(5);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

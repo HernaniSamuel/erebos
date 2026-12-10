@@ -1,0 +1,9 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/variants_modules/main.ers
+---
+--- variants ---
+wait.ers:2:17: wait.run: proved
+uart/send.ers:3:17: uart.send.all: checked: not shown to decrease
+main.ers:10:17: main: proved

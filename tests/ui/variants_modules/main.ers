@@ -1,0 +1,16 @@
+// emit: variants
+// The file in a line of the report is the one that holds the word
+// `decreases`, named as the panic function is told it (ADR 0053, 0156): the
+// root file, a module's file beside it and one below it.
+mod wait;
+mod uart;
+
+entry fn main() -> ! {
+    let mut t: u32 = 9;
+    while t > 0 decreases t { t -= 1; }
+    wait::run(3);
+    uart::send::all(4);
+    loop {}
+}
+
+panic fn on_panic() -> ! { loop {} }

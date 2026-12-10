@@ -1,0 +1,7 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/variants_proved_d1.ers
+---
+--- variants ---
+variants_proved_d1.ers:6:17: zero_or_one_less: proved

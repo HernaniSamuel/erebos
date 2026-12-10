@@ -1,0 +1,4 @@
+pub fn all(n: u32) {
+    let mut i: u32 = 0;
+    while i < n decreases n - i { i += 3; }
+}

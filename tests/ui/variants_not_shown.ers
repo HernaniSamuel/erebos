@@ -1,0 +1,98 @@
+// emit: variants
+// Variants that the proof does not show to decrease (ADR 0155): the check
+// stays, and the loop may still be right. A step of 2 up to a parameter wraps
+// when the parameter is `2^32 - 1`; a `loop` with no test says nothing of `i`
+// and `n`; a `continue` before the step, a step in one branch only and a step
+// of the wrong sign do not decrease it; `i <= n` lets `n - i` be 0; `||` does
+// not make `t > 0` hold; a `u8` below 250 with a step of 10 wraps; a variable
+// stepped in an inner loop is not known after it; a step read from memory is
+// not known, nor one known only as `a == b`; `decreases n` with `n` never
+// assigned is no error; a local written twice has no start value, and a step
+// up to a parameter is not shown whatever it is.
+fn ready() -> bool { true }
+
+fn two_up_to_a_parameter(n: u32) {
+    let mut i: u32 = 0;
+    while i < n decreases n - i { i += 2; }
+}
+
+fn no_test(n: u32) {
+    let mut i: u32 = 0;
+    loop decreases n - i {
+        i += 1;
+        if ready() { break; }
+    }
+}
+
+fn continue_before_the_step(n: u32) {
+    let mut i: u32 = 0;
+    while i < n decreases n - i {
+        if ready() { continue; }
+        i += 1;
+    }
+}
+
+fn step_in_one_branch(n: u32, c: bool) {
+    let mut i: u32 = 0;
+    while i < n decreases n - i {
+        if c { i += 1; }
+    }
+}
+
+fn wrong_sign(n: u32) {
+    let mut i: u32 = 0;
+    while i < n decreases n - i { i -= 1; }
+}
+
+fn at_most(n: u32) {
+    let mut i: u32 = 0;
+    while i <= n decreases n - i { i += 1; }
+}
+
+fn or_instead_of_and(mut t: u32) {
+    while ready() || t > 0 decreases t { t -= 1; }
+}
+
+fn wraps_under_the_limit() {
+    let mut i: u8 = 0;
+    while i < 250 decreases 250 - i { i += 10; }
+}
+
+fn stepped_in_an_inner_loop(mut t: u32) {
+    while t > 0 decreases t {
+        while ready() { t -= 1; }
+    }
+}
+
+fn step_from_memory(n: u32, step: &u32) {
+    let mut i: u32 = 0;
+    while i < n decreases n - i { i += *step; }
+}
+
+fn step_known_as_equal(n: u32, a: u32, b: u32) {
+    let mut i: u32 = 0;
+    while i < n decreases n - i {
+        if a == b { i += a; } else { i += b; }
+    }
+}
+
+fn never_assigned(n: u32) {
+    while n > 0 decreases n { ready(); }
+}
+
+fn four_up_to_a_local_written_twice() {
+    let mut n: u32 = 64;
+    let mut i: u32 = 0;
+    while i < n decreases n - i {
+        n = 64;
+        i += 4;
+    }
+}
+
+fn four_up_to_a_parameter(n: u32) {
+    let mut i: u32 = 0;
+    while i < n decreases n - i { i += 4; }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

@@ -1,0 +1,10 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/variants_thumbv7m.ers
+---
+--- variants ---
+variants_thumbv7m.ers:8:17: pointer_width: proved
+variants_thumbv7m.ers:13:17: steps_of_four: checked: not shown to decrease
+variants_thumbv7m.ers:18:26: up_to_the_edge: proved
+variants_thumbv7m.ers:23:26: past_the_edge: checked: not shown to decrease

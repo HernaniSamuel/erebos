@@ -1,0 +1,6 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/variants_none.ers
+---
+--- variants ---

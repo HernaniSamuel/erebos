@@ -1,0 +1,19 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/variants_report.ers
+---
+--- variants ---
+variants_report.ers:11:21: timing.wait: proved
+variants_report.ers:20:21: Timer.run: checked: not shown to decrease
+variants_report.ers:26:17: down(3): proved
+variants_report.ers:26:17: down(5): proved
+variants_report.ers:31:17: twice: proved
+variants_report.ers:32:10: twice: checked: not shown to decrease
+--- variants -O ---
+variants_report.ers:11:21: timing.wait: proved
+variants_report.ers:20:21: Timer.run: checked: not shown to decrease
+variants_report.ers:26:17: down(3): proved
+variants_report.ers:26:17: down(5): proved
+variants_report.ers:31:17: twice: proved
+variants_report.ers:32:10: twice: checked: not shown to decrease

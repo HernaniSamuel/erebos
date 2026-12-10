@@ -1,0 +1,84 @@
+// emit: variants
+// Variants whose value, in the first of two iterations, the proof does not
+// know (ADR 0155, "Values"): the result of a call, what a pointer or a
+// reference points to, a static, the field of a struct, a widening cast, and
+// a local whose address the function takes, in the loop, before it and after
+// it, one written once with a constant among them, and a slice that the loop
+// assigns, also in an inner loop. A local whose address is never taken is
+// followed, and a slice that is only read has a known length.
+struct Counter { left: u32 }
+
+static LEFT: u32 = 10;
+
+fn count(x: u32) -> u32 { x }
+
+fn touch(x: &mut u32) {}
+
+fn from_a_call(mut t: u32) {
+    while t > 0 decreases count(t) { t -= 1; }
+}
+
+fn through_a_reference(r: &u32, mut t: u32) {
+    while t > 0 decreases *r { t -= 1; }
+}
+
+fn of_a_static(mut t: u32) {
+    while t > 0 decreases LEFT { t -= 1; }
+}
+
+fn of_a_field(c: &Counter, mut t: u32) {
+    while t > 0 decreases c.left { t -= 1; }
+}
+
+fn widened(mut t: u32) {
+    while t > 0 decreases t as u64 { t -= 1; }
+}
+
+fn address_in_the_loop(mut t: u32) {
+    while t > 0 decreases t {
+        touch(&mut t);
+        t -= 1;
+    }
+}
+
+fn address_before_the_loop(mut t: u32) {
+    touch(&mut t);
+    while t > 0 decreases t { t -= 1; }
+}
+
+fn address_after_the_loop(mut t: u32) {
+    while t > 0 decreases t { t -= 1; }
+    touch(&mut t);
+}
+
+fn raw_address(mut t: u32) {
+    let p: *mut u32 = &raw mut t;
+    while t > 0 decreases t { t -= 1; }
+}
+
+fn written_once_with_a_constant() {
+    let mut t: u32 = 10;
+    touch(&mut t);
+    while t > 0 decreases t { t -= 1; }
+}
+
+fn slice_assigned_in_the_loop(p: *const u8, n: usize) {
+    let mut s: *const [u8] = slice(p, n);
+    while len(s) > 0 decreases len(s) { s = slice(p, len(s) - 1); }
+}
+
+fn slice_assigned_in_an_inner_loop(p: *const u8, mut t: u32) {
+    let mut s: *const [u8] = slice(p, 8);
+    while t > 0 decreases len(s) {
+        while t > 1 { s = slice(p, 2); t -= 1; }
+        t -= 1;
+    }
+}
+
+fn slice_only_read(s: &[u8]) {
+    let mut i: usize = 0;
+    while i < len(s) decreases len(s) - i { i += 1; }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

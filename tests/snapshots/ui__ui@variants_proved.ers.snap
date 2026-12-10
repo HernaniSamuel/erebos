@@ -1,0 +1,30 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/variants_proved.ers
+---
+--- variants ---
+variants_proved.ers:15:17: countdown_greater: proved
+variants_proved.ers:19:18: countdown_not_zero: proved
+variants_proved.ers:24:17: less: proved
+variants_proved.ers:29:17: greater: proved
+variants_proved.ers:34:21: not_at_least: proved
+variants_proved.ers:39:18: not_equal: proved
+variants_proved.ers:44:17: continues: proved
+variants_proved.ers:53:17: steps_in_both_branches: proved
+variants_proved.ers:60:22: length: proved
+variants_proved.ers:64:28: call_first: proved
+variants_proved.ers:68:28: call_last: proved
+variants_proved.ers:72:10: break_is_the_test: proved
+variants_proved.ers:80:10: assert_is_the_test: proved
+variants_proved.ers:89:18: to_a_literal: proved
+variants_proved.ers:94:21: to_a_constant: proved
+variants_proved.ers:99:17: to_a_comptime_parameter(64): proved
+variants_proved.ers:105:17: to_a_let: proved
+variants_proved.ers:109:17: eight_bits: proved
+variants_proved.ers:114:17: sixty_four_bits: proved
+variants_proved.ers:119:17: pointer_width: proved
+variants_proved.ers:124:17: leaves: proved
+variants_proved.ers:130:17: inside_another: proved
+variants_proved.ers:132:21: inside_another: proved
+variants_proved.ers:139:17: around_a_for: proved

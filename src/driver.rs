@@ -39,6 +39,7 @@ pub enum Stage {
     Hir,
     Typeck,
     Mir,
+    Variants,
     LinkerScript,
     LlvmIr,
     Stack,
@@ -51,6 +52,7 @@ impl Stage {
         Stage::Hir,
         Stage::Typeck,
         Stage::Mir,
+        Stage::Variants,
         Stage::LinkerScript,
         Stage::LlvmIr,
         Stage::Stack,
@@ -63,6 +65,7 @@ impl Stage {
             Stage::Hir => "hir",
             Stage::Typeck => "typeck",
             Stage::Mir => "mir",
+            Stage::Variants => "variants",
             Stage::LinkerScript => "linker-script",
             Stage::LlvmIr => "llvm-ir",
             Stage::Stack => "stack",
@@ -729,6 +732,11 @@ fn front_end(
     if diags.has_errors() {
         return FrontEnd::Failed;
     }
+    // The proof of the loop variants runs on the program with its checks, and
+    // its report leaves `core` out as the other dumps do (ADR 0155, 0156).
+    if stop == Some(Stage::Variants) {
+        return FrontEnd::Dump(variants_report(&mir, &core, sources));
+    }
     if stop.is_some() && stop != Some(Stage::Stack) {
         mir.leave_out(&core);
     }
@@ -736,6 +744,22 @@ fn front_end(
         return FrontEnd::Dump(mir.to_string());
     }
     FrontEnd::Mir(Box::new(mir))
+}
+
+/// The report of `--emit=variants` (ADR 0156): a line for the check of each
+/// loop variant of the program, `core` left out, with where the word
+/// `decreases` is, the function, and what the proof found.
+fn variants_report(mir: &mir::Mir, core: &mir::LeftOut, sources: &SourceMap) -> String {
+    let mut report = String::new();
+    for proof in analysis::variants(mir) {
+        if core.bodies.get(proof.body.0 as usize) == Some(&true) {
+            continue;
+        }
+        let (file, line, column) = sources.location(proof.check.at);
+        let name = &mir.body(proof.body).name;
+        report += &format!("{file}:{line}:{column}: {name}: {}\n", proof.verdict);
+    }
+    report
 }
 
 /// The front end up to the HIR: `Err` with what `front_end` returns when it
@@ -1394,5 +1418,55 @@ mod tests {
         }
         // 8192 frames of more than 4 KB: over 32 MB.
         assert_eq!(on_compiler_stack(|| depth(8192)), Ok(8192));
+    }
+
+    /// A line of the report of `--emit=variants` locates the check where the
+    /// panic function is told it is (ADR 0053, 0156): the file, the line and
+    /// the column that `PanicSite` holds, wherever the word `decreases` is.
+    #[test]
+    fn the_report_of_variants_locates_a_check_as_the_panic_function_is_told() {
+        const TEXT: &str = "fn count(mut t: u32) {
+    while t > 0 decreases t { t -= 1; }
+}
+
+fn two(mut t: u32, n: u32) {
+\tlet mut i: u32 = 0;
+\t\tloop decreases n - i { if i >= n { break; } i += 3; }
+  while t > 0   decreases t { t -= 1; }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic(info: &core::PanicInfo) -> ! { loop {} }
+";
+        let mir = whole_mir_of(DEFAULT, TEXT).unwrap_or_else(|e| panic!("{e}"));
+        let report = dump(
+            Path::new("main.ers"),
+            TEXT,
+            Stage::Variants,
+            DEFAULT,
+            OptLevel::None,
+            false,
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        let proofs = analysis::variants(&mir);
+        assert_eq!(proofs.len(), 3);
+        for proof in proofs {
+            let body = mir.body(proof.body);
+            let mir::Terminator::Panic(_, Some(site)) =
+                body.blocks[proof.check.failed.0 as usize].terminator
+            else {
+                panic!("the check of {} is located", body.name);
+            };
+            let file = site.file.def().byte_string.clone().unwrap_or_default();
+            let line = format!(
+                "{}:{}:{}: {}: {}",
+                String::from_utf8_lossy(&file),
+                site.line,
+                site.column,
+                body.name,
+                proof.verdict
+            );
+            assert!(report.lines().any(|l| l == line), "{line:?} in\n{report}");
+        }
     }
 }

@@ -1,0 +1,12 @@
+// emit: variants
+// The rule D1 (ADR 0155): on the path where `n` is set to 0, the second
+// variant, 0, is below the first one, which is at least 1 under `n > 0`; the
+// other path, where `n` goes down by 1, is D2's.
+fn zero_or_one_less(mut n: u32, c: bool) {
+    while n > 0 decreases n {
+        if c { n = 0; } else { n -= 1; }
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

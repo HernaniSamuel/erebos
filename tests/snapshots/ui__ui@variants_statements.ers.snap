@@ -1,0 +1,16 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/variants_statements.ers
+---
+--- variants ---
+variants_statements.ers:17:10: match_other_arm: proved
+variants_statements.ers:26:10: match_arm_with_a_value: checked: not shown to decrease
+variants_statements.ers:36:17: match_on_something_else: proved
+variants_statements.ers:47:17: call_writes_another: proved
+variants_statements.ers:55:17: asm_writes_another: proved
+variants_statements.ers:63:17: critical_writes_another: proved
+variants_statements.ers:70:17: call_writes_the_variable: checked: not shown to decrease
+variants_statements.ers:76:17: asm_writes_the_variable: checked: not shown to decrease
+variants_statements.ers:82:10: path_that_halts: proved
+variants_statements.ers:89:17: impossible_branch: proved

@@ -12,7 +12,9 @@
 //! with what its callee reaches (ADR 0111, 0112) and the rule against
 //! recursion in code that runs on the target (ADR 0120). The stack bound
 //! (ADR 0123) is a third kind: `bound`, which the driver runs after code
-//! generation, on the same MIR and the frames code generation measured.
+//! generation, on the same MIR and the frames code generation measured. The
+//! proof of loop variants (ADR 0155) is a fourth: `variants`, which the driver
+//! runs on the assembled MIR, after `check`, and which reports no diagnostic.
 
 mod bits;
 mod borrows;
@@ -23,8 +25,10 @@ mod moves;
 mod recursion;
 mod shared_statics;
 mod stack;
+mod variants;
 
 pub use stack::{Context, Part, Report, Step, StepKind, bound};
+pub use variants::{Proof, Verdict, variants};
 
 use crate::diag::Diagnostics;
 use crate::mir::{Body, Mir};

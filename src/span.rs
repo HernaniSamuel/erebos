@@ -83,4 +83,48 @@ impl SourceMap {
     pub fn snippet(&self, span: Span) -> &str {
         &self.file(span.file).text[span.range()]
     }
+
+    /// Where the first byte of `span` is, as the panic function is told where
+    /// a check is (ADR 0053): the name of its file, its line and its column,
+    /// both counted from 1, the column in bytes.
+    pub fn location(&self, span: Span) -> (&str, u32, u32) {
+        let file = self.file(span.file);
+        let bytes = file.text.as_bytes();
+        let before = &bytes[..(span.lo as usize).min(bytes.len())];
+        let line = before.iter().filter(|&&byte| byte == b'\n').count() as u32 + 1;
+        let line_start = before
+            .iter()
+            .rposition(|&byte| byte == b'\n')
+            .map_or(0, |at| at + 1);
+        let column = (before.len() - line_start) as u32 + 1;
+        (&file.name, line, column)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_location_counts_lines_and_byte_columns_from_one() {
+        let mut sources = SourceMap::default();
+        let file = sources.add("main.ers", "ab\n\r\nx / y\nb\"é\" / z");
+        let at = |lo| sources.location(Span::new(file, lo, lo));
+        assert_eq!(at(0), ("main.ers", 1, 1));
+        assert_eq!(at(2), ("main.ers", 1, 3));
+        assert_eq!(at(3), ("main.ers", 2, 1));
+        assert_eq!(at(7), ("main.ers", 3, 3));
+        // `é` has two bytes, so the `/` after it is at column 7.
+        assert_eq!(at(17), ("main.ers", 4, 7));
+    }
+
+    #[test]
+    fn a_location_past_the_end_of_the_text_is_at_its_end() {
+        let mut sources = SourceMap::default();
+        let file = sources.add("main.ers", "ab\ncd");
+        assert_eq!(
+            sources.location(Span::new(file, 100, 100)),
+            ("main.ers", 2, 3)
+        );
+    }
 }

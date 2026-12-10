@@ -1,0 +1,20 @@
+---
+source: tests/ui.rs
+expression: output
+input_file: tests/ui/variants_not_shown.ers
+---
+--- variants ---
+variants_not_shown.ers:16:17: two_up_to_a_parameter: checked: not shown to decrease
+variants_not_shown.ers:21:10: no_test: checked: not shown to decrease
+variants_not_shown.ers:29:17: continue_before_the_step: checked: not shown to decrease
+variants_not_shown.ers:37:17: step_in_one_branch: checked: not shown to decrease
+variants_not_shown.ers:44:17: wrong_sign: checked: not shown to decrease
+variants_not_shown.ers:49:18: at_most: checked: not shown to decrease
+variants_not_shown.ers:53:28: or_instead_of_and: checked: not shown to decrease
+variants_not_shown.ers:58:19: wraps_under_the_limit: checked: not shown to decrease
+variants_not_shown.ers:62:17: stepped_in_an_inner_loop: checked: not shown to decrease
+variants_not_shown.ers:69:17: step_from_memory: checked: not shown to decrease
+variants_not_shown.ers:74:17: step_known_as_equal: checked: not shown to decrease
+variants_not_shown.ers:80:17: never_assigned: checked: not shown to decrease
+variants_not_shown.ers:86:17: four_up_to_a_local_written_twice: checked: not shown to decrease
+variants_not_shown.ers:94:17: four_up_to_a_parameter: checked: not shown to decrease

@@ -1,0 +1,27 @@
+// emit: variants
+// target: thumbv7m-none-eabi
+// The report on the other target (ADR 0156): `usize` has the same 32 bits
+// there as on riscv32, so a step of 4 is proved up to `2^32 - 4` and not up to
+// `2^32 - 3`, as the unit tests of `analysis::variants` show for both targets.
+fn pointer_width(n: usize) {
+    let mut i: usize = 0;
+    while i < n decreases n - i { i += 1; }
+}
+
+fn steps_of_four(n: usize) {
+    let mut i: usize = 0;
+    while i < n decreases n - i { i += 4; }
+}
+
+fn up_to_the_edge() {
+    let mut i: usize = 0;
+    while i < 4294967292 decreases 4294967292 - i { i += 4; }
+}
+
+fn past_the_edge() {
+    let mut i: usize = 0;
+    while i < 4294967293 decreases 4294967293 - i { i += 4; }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

@@ -1,0 +1,95 @@
+// emit: variants
+// What the statements and terminators of a loop body do to the proof (ADR
+// 0155, "Values"): a `match` on the variant's variable tells the path of the
+// arm `_` that the value is none of the others, and the path of an arm with
+// a value nothing; a `match` on another value is no matter; a call, an `asm`
+// with outputs and a `critical` block write only the locals they name, so
+// the variant's variable written by a call or an `asm` is not known after it;
+// a path that ends in a call of type `!` leaves the loop; and a branch that
+// the bounds show to be impossible is not followed.
+fn ready() -> bool { true }
+
+fn halt() -> ! { loop {} }
+
+fn next(x: u32) -> u32 { x }
+
+fn match_other_arm(mut t: u32) {
+    loop decreases t {
+        match t {
+            0 => break,
+            _ => { t -= 1; }
+        }
+    }
+}
+
+fn match_arm_with_a_value(mut t: u32) {
+    loop decreases t {
+        match t {
+            0 => break,
+            1 => { t -= 1; }
+            _ => { t -= 1; }
+        }
+    }
+}
+
+fn match_on_something_else(mut t: u32, c: u8) {
+    while t > 0 decreases t {
+        match c {
+            0 => { ready(); }
+            _ => { ready(); }
+        }
+        t -= 1;
+    }
+}
+
+fn call_writes_another(mut t: u32) {
+    let mut other: u32 = 0;
+    while t > 0 decreases t {
+        other = next(other);
+        t -= 1;
+    }
+}
+
+fn asm_writes_another(mut t: u32) {
+    let mut v: u32 = 0;
+    while t > 0 decreases t {
+        unsafe { asm("csrr {}, mcause", out(reg) v, options(nomem, nostack)); }
+        t -= 1;
+    }
+}
+
+fn critical_writes_another(mut t: u32) {
+    let mut other: u32 = 0;
+    while t > 0 decreases t {
+        critical { other += 1; }
+        t -= 1;
+    }
+}
+
+fn call_writes_the_variable(mut t: u32) {
+    while t > 0 decreases t {
+        t = next(t);
+    }
+}
+
+fn asm_writes_the_variable(mut t: u32) {
+    while t > 0 decreases t {
+        unsafe { asm("csrr {}, mcause", out(reg) t, options(nomem, nostack)); }
+    }
+}
+
+fn path_that_halts(mut t: u32) {
+    loop decreases t {
+        if t == 0 { halt(); }
+        t -= 1;
+    }
+}
+
+fn impossible_branch(mut t: u32) {
+    while t > 0 decreases t {
+        if t < 1 { ready(); } else { t -= 1; }
+    }
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }

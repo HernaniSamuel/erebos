@@ -1,0 +1,3 @@
+pub fn run(mut t: u32) {
+    while t > 0 decreases t { t -= 1; }
+}

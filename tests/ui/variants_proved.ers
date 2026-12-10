@@ -1,0 +1,150 @@
+// emit: variants
+// Variants that the proof shows to decrease by the rule D2 (ADR 0155): a
+// countdown under `t > 0` and under `t != 0`; `n - i` under each way of
+// writing `i < n`; a step after which the loop goes on (`continue`), in both
+// branches of an `if`, or none because the body always leaves; the length of
+// a slice; a condition with a call on either side of `&&`; a `loop` whose
+// `break` is the test, and one with an `assert`; a step of 4 up to a
+// literal, a constant, a `comptime` parameter and a `let` never assigned; an
+// unsigned integer of each width; and loops inside others.
+const LIMIT: u32 = 64;
+
+fn ready() -> bool { true }
+
+fn countdown_greater(mut t: u32) {
+    while t > 0 decreases t { t -= 1; }
+}
+
+fn countdown_not_zero(mut t: u32) {
+    while t != 0 decreases t { t -= 1; }
+}
+
+fn less(n: u32) {
+    let mut i: u32 = 0;
+    while i < n decreases n - i { i += 1; }
+}
+
+fn greater(n: u32) {
+    let mut i: u32 = 0;
+    while n > i decreases n - i { i += 1; }
+}
+
+fn not_at_least(n: u32) {
+    let mut i: u32 = 0;
+    while !(i >= n) decreases n - i { i += 1; }
+}
+
+fn not_equal(n: u32) {
+    let mut i: u32 = 0;
+    while i != n decreases n - i { i += 1; }
+}
+
+fn continues(n: u32) {
+    let mut i: u32 = 0;
+    while i < n decreases n - i {
+        i += 1;
+        if i % 2 == 1 { continue; }
+        ready();
+    }
+}
+
+fn steps_in_both_branches(n: u32, c: bool) {
+    let mut i: u32 = 0;
+    while i < n decreases n - i {
+        if c { i += 1; ready(); } else { i += 1; }
+    }
+}
+
+fn length(s: &[u8]) {
+    let mut i: usize = 0;
+    while i < len(s) decreases len(s) - i { i += 1; }
+}
+
+fn call_first(mut t: u32) {
+    while ready() && t > 0 decreases t { t -= 1; }
+}
+
+fn call_last(mut t: u32) {
+    while t > 0 && ready() decreases t { t -= 1; }
+}
+
+fn break_is_the_test(mut t: u32) {
+    loop decreases t {
+        if t == 0 { break; }
+        t -= 1;
+    }
+}
+
+fn assert_is_the_test(n: u32) {
+    let mut i: u32 = 0;
+    loop decreases n - i {
+        assert(i < n);
+        i += 1;
+        if ready() { break; }
+    }
+}
+
+fn to_a_literal() {
+    let mut i: u32 = 0;
+    while i < 64 decreases 64 - i { i += 4; }
+}
+
+fn to_a_constant() {
+    let mut i: u32 = 0;
+    while i < LIMIT decreases LIMIT - i { i += 4; }
+}
+
+fn to_a_comptime_parameter(comptime n: u32) {
+    let mut i: u32 = 0;
+    while i < n decreases n - i { i += 4; }
+}
+
+fn to_a_let() {
+    let n: u32 = 64;
+    let mut i: u32 = 0;
+    while i < n decreases n - i { i += 4; }
+}
+
+fn eight_bits(mut t: u8) {
+    while t > 0 decreases t { t -= 1; }
+}
+
+fn sixty_four_bits(n: u64) {
+    let mut i: u64 = 0;
+    while i < n decreases n - i { i += 1; }
+}
+
+fn pointer_width(n: usize) {
+    let mut i: usize = 0;
+    while i < n decreases n - i { i += 1; }
+}
+
+fn leaves(n: u32) -> u32 {
+    let mut i: u32 = 0;
+    while i < n decreases n - i { return i; }
+    0
+}
+
+fn inside_another(n: u32, m: u32) {
+    let mut i: u32 = 0;
+    while i < n decreases n - i {
+        let mut j: u32 = 0;
+        while j < m decreases m - j { j += 1; }
+        i += 1;
+    }
+}
+
+fn around_a_for(n: u32) {
+    let mut i: u32 = 0;
+    while i < n decreases n - i {
+        for k: usize in 0..4 { ready(); }
+        i += 1;
+    }
+}
+
+fn calls() {
+    to_a_comptime_parameter(64);
+}
+
+entry fn main() -> ! { loop {} }
+panic fn on_panic() -> ! { loop {} }
