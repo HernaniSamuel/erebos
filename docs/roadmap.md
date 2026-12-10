@@ -12,7 +12,7 @@ and ends with a program running on QEMU, verified by an automated test.
 | **M4** ✅ | Interrupt handlers, vector tables, inline `asm`, compiler and hardware fences (ADR 0023), in the steps below. |
 | **M5** (M5.1 to M5.11 ✅) | Moves/ownership, then references and borrow checking (ADR 0009); methods (`impl`, `self`, `&self`, `&mut self`, `x.f()`); references returned when tied to the one reference parameter (ADR 0118); `unsafe` for what the checks do not cover (ADR 0119); no recursion in code that runs on the target (ADR 0120); the stack bound (ADR 0121 to 0123). |
 | **M6** (M6.1 to M6.5 ✅) | Types as values and `comptime` parameters: generics in the Zig model, monomorphized (ADR 0027, 0124), in the steps below. |
-| **M7** (M7.1, M7.2 ✅) | Loops that end: `for` over integer ranges and loop labels, then loop variants checked at run time, then a proof that removes the checks it can, in the steps below. |
+| **M7** (M7.1 to M7.3 ✅) | Loops that end: `for` over integer ranges and loop labels, then loop variants checked at run time, then a proof that removes the checks it can, in the steps below. |
 
 ## M2 steps
 
@@ -249,7 +249,7 @@ design not yet agreed, the second needs tier 3 for its full form.
 |------|----------|-----------------|
 | **M7.1** ✅ `for` and loop labels | `for i in a..b` over integer ranges, without general iterators: the bounds evaluated once, `i` not assignable in the body, so the loop always ends; labels on `loop`, `while` and `for`, with `break` and `continue` naming one | counting loops written with `for`, a nested search left with a labelled `break`, each result compared with the same computation under `comptime` |
 | **M7.2** ✅ Loop variants | `decreases e` on a `while` or a `loop`, as SPARK Ada and Dafny have it: `e`, an unsigned integer, must decrease at every iteration, checked at run time like division (ADR 0007); a loop with a variant ends or calls the panic function, and never hangs silently | loops with variants that end, compared with `comptime`, and one whose variant does not decrease, which calls the panic function, checked by its output and exit code |
-| **M7.3** Variants proved | an analysis over MIR (ADR 0093) that proves a variant decreases where it can, as `i = i + 1` with `n` fixed under `decreases n - i`, and removes those checks; the others stay | the programs of M7.2 unchanged, the same output, with a test that the proved checks are gone from the code and the others are still there, at both levels |
+| **M7.3** ✅ Variants proved | an analysis over MIR (ADR 0093) that proves a variant decreases where it can, as `i = i + 1` with `n` fixed under `decreases n - i`, and removes those checks; the others stay | the programs of M7.2 unchanged, the same output, with a test that the proved checks are gone from the code and the others are still there, at both levels |
 
 Agreed so far (the entries the steps came from):
 
@@ -276,7 +276,11 @@ Questions for the ADRs of each step (open unless marked settled):
 - M7.3 (settled by ADR 0155 and 0156, 2026-12-10): what the proof knows (constants, assignments in the body, the
   condition), whether it runs at `-O0` too so that both levels keep the same
   checks, and whether the compiler reports which checks stayed, as the stack
-  bound reports its parts.
+  bound reports its parts. Answers: the proof knows constants, the locals the
+  loop assigns, the conditions it passes and quotients and remainders, by six
+  rules (D1 to D6); it runs on MIR, so the same at both levels, and removes the
+  checks it proves at both; and `--emit=variants` reports each check with the
+  reason it stays.
 
 ## Deferred ideas
 
@@ -409,7 +413,9 @@ Agreed as useful, not yet scheduled:
 - Invariants between fields and registers, and pre- and postconditions as
   SPARK Ada has them: `requires` and `ensures` on a function, checked the
   way division is (ADR 0007), at run time through the panic function, and
-  removed where the compiler proves them, as for the loop variants of M7.
+  removed where the compiler proves them, as for the loop variants of M7
+  (ADR 0155: its values, bounds and removal of a check are what a proof of a
+  condition would start from).
   An example is "if `mode` is `Pwm` then `duty <= period`" over the fields
   of a register or of two. Range types (Ada-inspired types, above) bound
   one value; this relates several. Reserved bits are already settled (zero
@@ -599,7 +605,7 @@ on types), then M6.5 (medium: requirements, which use those queries).
    counting loops need none. M7.1.
 3. Loop labels (light): independent of the rest. M7.1.
 4. Pre- and postconditions, `requires` and `ensures` (heavy): reuse the
-   proof that removes checks (item 1); the first question for its ADR is
+   proof that removes checks (item 1, ADR 0155); the first question for its ADR is
    whether a `comptime` library can do it.
 5. A bound on execution time (heavy): needs item 1 for loops, the stack
    bound for its shape (ADR 0123), and, for its full form, the priorities of
@@ -2451,3 +2457,40 @@ Documentation owed:
   step 3 added a snippet, and was fixed in 405b9de. The plan
   `.claude/plans/M7.2.md` keeps the decisions of each step. Next is M7.3,
   variants proved.
+- **M7.3 done: variants proved; M7 done.** The compiler proves that the variant
+  of a loop decreases where it can, and removes the check of each loop it
+  proves, at `-O0` and at `-O` alike (ADR 0155). The proof is an analysis over
+  MIR, so it is the same at both levels and on both targets: it follows two
+  iterations in a row along every path, knowing constants, sums and differences
+  modulo `2^w`, the length of a slice, quotients, shifts by a constant and
+  remainders of the unsigned integers and `bool`s whose address is never taken,
+  and what the `if`s and `while` conditions it passes tell (a `match` only that
+  its `_` arm is none of the cases), and shows `V' < V` by one of six rules
+  (D1 to D6: a counter set low, a countdown or a step by a constant, also one
+  that wraps when the bounds put `V'` below the wrapped value, a division, the
+  two halves of a binary search, and Euclid's algorithm). A check it does not prove stays as ADR 0154 builds it, and no
+  program is accepted or rejected by the proof; code run at compile time keeps
+  every check, and the analyses of statics, recursion and borrows see the program
+  with all of them (the stack bound measures what is flashed). `erebos build --emit=variants` prints a line for each loop
+  variant, with the file, line and column of `decreases`, the function and
+  `proved` or `checked:` with a reason (`too many paths`, `the variant's value
+  is not known`, `not shown to decrease`), and `erebos build` stays silent
+  (ADR 0156). The code is in `src/mir/variants.rs` (the check found again in
+  MIR, the rule V1 of the validator, `Mir::remove_checks`), `src/analysis/variants.rs`
+  with `variants/value.rs` and `variants/bounds.rs` (the values, the bounds and
+  the rules), and `src/driver.rs` (`Stage::Variants`, the removal before
+  `leave_out`). The programs on QEMU are those of M7.2, unchanged and with the
+  same output (`tests/e2e/loop_variants.ers`, `panic_loop_variant.ers`), where
+  the checks of `search`, `skip_odd`, `countdown`, `find` and `entered_again`
+  are gone and those of `step_by_two`, `counted`, `leave_by_return`,
+  `leave_by_try` and of the panic program stay. `tests/variants.rs` guards the
+  proof: it generates loops over `u8` variables and runs each one reported as
+  proved on a model, from every starting value of two of the variables and some
+  of the third, looking for a second iteration that does not decrease (`EREBOS_VARIANT_LOOPS`, `EREBOS_VARIANT_SEED`). The
+  count of panics in `tests/architecture.rs` did not grow. The rules are in
+  `docs/reference.md`, under "Control flow" ("Proved loop variants"), "Building"
+  and "Panic information". Not in M7.3, and with no step yet: signed variants and
+  several variants compared in order (as in M7.2), values the proof does not
+  follow (fields, widening casts, products), the path or the values of a check
+  that stays in the report, and a way to demand a proof. The plan
+  `.claude/plans/M7.3.md` keeps the decisions of each step.

@@ -119,7 +119,7 @@ instead of applying it; agents are held to it when they finish
   Every program runs both unoptimized and with `-O`: the optimizer exploits
   undefined behavior, so a difference means the generated IR is wrong.
 - `erebos build <file> [-O] [--target <name>] --emit=<stage>` prints any
-  stage (`tokens`, `ast`, `hir`, `typeck`, `mir`, `linker-script`,
+  stage (`tokens`, `ast`, `hir`, `typeck`, `mir`, `variants`, `linker-script`,
   `llvm-ir`, `stack`), which is the quickest way to debug. Of these, only
   `linker-script` needs a `memory` block, so a ui test needs one only at
   that stage.
@@ -150,6 +150,19 @@ instead of applying it; agents are held to it when they finish
   and requires the bytes they overwrote to be at most the bound. It needs
   `llvm-objdump`, found like clang: `EREBOS_OBJDUMP`, or the one in the LLVM
   archive, and QEMU.
+- **Proved loop variants** (`tests/variants.rs`, ADR 0155) guard the proof
+  that removes the check of a loop variant, which would otherwise fail in
+  silence. It generates loops over three `u8` variables (the proved loops of
+  the ui tests with one thing changed, and random ones), asks
+  `--emit=variants` which are proved, and runs each of those on a model of the
+  loop written in the test, from every starting value of two of the variables
+  and some of the third, looking for a second iteration whose variant is not
+  below the first's. A failure prints the loop, its seed and the values. It
+  needs no QEMU. `EREBOS_VARIANT_LOOPS` sets how many loops (default 300) and
+  `EREBOS_VARIANT_SEED` the seed of the first (default 0); with a seed set the
+  fixed edge loops are left out, and a seed from `EDGE_BASE` on is the edge
+  loop of that number. A change to the proof also needs a ui program in
+  `tests/ui/variants_*.ers`, which snapshots the report.
 - **Reproducible builds** (`tests/reproducible.rs`) compile a program twice
   at each level, for every target, and require identical executables
   (ADR 0027).

@@ -163,8 +163,8 @@ Hello from Erebos!
 ```
 
 `erebos build --emit=<stage>` prints any stage of the compiler instead of
-building (`tokens`, `ast`, `hir`, `typeck`, `mir`, `linker-script`, `llvm-ir`,
-`stack`). This is the quickest way to see what the compiler does with a
+building (`tokens`, `ast`, `hir`, `typeck`, `mir`, `variants`, `linker-script`,
+`llvm-ir`, `stack`). This is the quickest way to see what the compiler does with a
 program.
 
 For more programs, see [`tests/e2e/`](tests/e2e/): every file there is a

@@ -3940,7 +3940,7 @@ access ("`COUNT` is read here"). The first access in the order of the search is
 the one labelled. The help says to pass the reference on instead of naming the
 static in the callee, or to end the borrow before the call. The error needs a
 program without errors in any body, as the check of shared statics does: it is
-reported at `--emit=mir` and every later stage, after the analyses of one body
+reported at `--emit=mir` and every later stage (`--emit=variants` too), after the analyses of one body
 passed. Compile-time evaluation runs bodies before this check has seen the
 whole program, and runs a conflict as the program says it; the program is
 rejected afterwards.
@@ -7624,7 +7624,9 @@ variant ends or calls the panic function, and never hangs silently.
   (ADR 0007). So, in each iteration `COND`, then `VARIANT`, then `BODY` run
   (ADR 0018), and `VARIANT` runs once per iteration that starts and never when
   `COND` is `false`: in `while i < n decreases n - i`, `n - i` is never
-  evaluated with `i > n`, where it would wrap.
+  evaluated with `i > n`, where it would wrap. The compiler removes the check of
+  a loop it proves, which changes nothing of this meaning (see "Proved loop
+  variants").
 - **A `loop` has no condition to guard its variant.** `VARIANT` runs at the
   start of every iteration of a `loop`, the one whose body then leaves with
   `break` included, so it must still be smaller there: `loop decreases n - i {
@@ -7657,7 +7659,8 @@ variant ends or calls the panic function, and never hangs silently.
   `PanicReason::LoopVariant`, located at the word `decreases`, with an empty
   `message` (see "Panic information"). At compile time it is `eval::panic`, with
   the cause "loop variant did not decrease", at `decreases`; the statements of the
-  check count against the step limit (`eval::step-limit`) like all others.
+  check count against the step limit (`eval::step-limit`) like all others, and
+  the compiler removes no check from code that runs at compile time.
 - **Known at compile time.** A `VARIANT` known at compile time (see "Checks on
   values known at compile time") never changes, and allows one iteration at most:
   it is `ty::known-variant`, at the variant, even where the loop may leave in its
@@ -7672,8 +7675,135 @@ variant ends or calls the panic function, and never hangs silently.
   the block above with `first`, `last` and `now` as unnamed locals, and its check
   is a `panic(loop variant did not decrease)` terminator. Validation, the
   analyses, the evaluator and code generation see an ordinary loop and an
-  ordinary check. Proving that a variant decreases, and removing its check, is
-  not done yet (M7.3).
+  ordinary check. The compiler removes the check it proves, and reports which
+  (ADR 0155 and 0156, see "Proved loop variants" below).
+
+### Proved loop variants (ADR 0155, 0156)
+
+This section is about what this compiler does, and no part of the language: a
+program means what "Loop variants" says whether or not a check is removed, and
+no program is accepted or rejected because of a proof.
+
+```
+while t > 0 decreases t { t -= 1; }          // proved: its check is removed
+while i < n decreases n - i { i += 2; }      // not proved: its check stays
+```
+
+- **What a proof does.** A check is **proved** when no iteration can fail it. The
+  compiler removes a proved check from the program, at `-O0` and at `-O`
+  alike: the loop has no comparison, no branch and no call of the panic function
+  for it. A check it does not prove stays as ADR 0154 builds it, and still ends
+  the loop or calls the panic function. A variant that the proof would show to
+  never decrease is no error either, and its check stays: a later compiler may
+  prove more without breaking a program.
+- **Where it runs.** On the MIR of the whole program, after the analyses of the
+  program (shared statics, recursion, moves and borrows, see "Shared statics")
+  and before the code is made, for `erebos build` and for every stage from `mir`
+  on. So those analyses see the program with all its checks, and their errors
+  never depend on a proof. What comes after the removal sees the program without
+  the proved checks: `--emit=mir` and `--emit=llvm-ir` show it, and the stack
+  bound (see "The stack bound"), which runs after code generation, measures it (a
+  function that loses its last check no longer reaches the panic function, and
+  its bound may fall). `typeck` and the stages before it know nothing of the
+  proof. The proof reads only MIR, which is the same at both optimization
+  levels, so the same checks are removed at both and on both targets. A variant
+  in a `comptime` expression or constant is not looked at, and a function that
+  compile time calls is: but the evaluator runs it before the removal, so code
+  run at compile time keeps every check, and its step count (`eval::step-limit`)
+  does not change.
+- **What it follows.** The proof takes two iterations in a row, along every path
+  the body can take from the start of one to the start of the next, and shows
+  that the variant of the second, `V'`, is below that of the first, `V`. It
+  follows locals of an unsigned integer type or `bool` whose address is never
+  taken (no `&`, `&mut` or `&raw` of the local, inside the loop or outside it).
+  A value it knows is a constant, the value a local had at the start of the
+  iteration, the length of a slice local that the loop does not assign, a sum or
+  a difference of such values (which wrap, as always), `a / k` and `a >> k` for
+  a constant `k`, and `a % b`; a copy, and a cast between unsigned integers of
+  one width, keep the value. A local that the whole function writes once, with a
+  constant, before the loop on every path to it, has that constant. The
+  conditions of `if` and `while` that compare two known values tell the path
+  they hold, as a lower and an upper bound of a value, and a `match` on a known
+  integer tells the arm `_` that the value is none of the cases; a branch that
+  the bounds show to be impossible is not followed. A call, an `asm` and a `critical`
+  block change the locals they write, and no other.
+- **The rules.** `V'` is below `V` when one of these holds, with `c` and `k`
+  constants, `lo` and `hi` the bounds the path gave:
+
+  | Rule | `V'` is | and |
+  |------|---------|-----|
+  | D1 | any known value | `hi(V') < lo(V)` |
+  | D2 | `V - c` | `lo(V) >= c`, or `hi(V') < 2^w - c + lo(V)` (`w`: the width) |
+  | D3 | `V / k`, `k >= 2` | `lo(V) >= 1` |
+  | D4 | `V - V / k - 1`, `k >= 2` | `lo(V) >= 1` |
+  | D5 | `V - V / k`, `k >= 2` | `lo(V) >= k` |
+  | D6 | `a % V` | |
+
+  D1 is a path that sets a counter low (`n = 0`, or `n - 1` under `n > 0`), D2 a
+  countdown or a step by a constant, D3 a variant that is divided, D4 and D5 the
+  two halves of a binary search (`hi = mid`, `lo = mid + 1`, and `lo = mid` under
+  `hi - lo > 1`), and D6 Euclid's algorithm.
+- **Proved**, for any `n`, `t` and `s`: `while t > 0 decreases t { t -= 1; }`; the
+  same under `!ready() && t > 0`; `loop decreases t { if t == 0 { break; } t -=
+  1; }`; `while i < len(s) decreases len(s) - i { i += 1; }`; `while i < 64
+  decreases 64 - i { i += 4; }`; `while n > 0 decreases n { n /= 10; }`; a binary
+  search with `mid = lo + (hi - lo) / 2`; `while b != 0 decreases b { let r = a %
+  b; a = b; b = r; }`.
+- **Not proved**, because it can fail: `while i < n decreases n - i { i += 2; }`
+  (`n = 2^32 - 1` makes `i` go from `n - 1` to 0), and `loop
+  decreases n - i { i += 1; }` (nothing says `i < n`). **Not proved, although it
+  cannot fail**: what needs a value the proof does not follow (a field, a read
+  through a pointer or of a static, a product, a widening cast, a step read from
+  memory, `lo + hi` in `(lo + hi) / 2`, which may wrap, a divisor or a shift
+  amount that is a variable, quotients and remainders nested past a size cap),
+  or a fact that no branch of the two iterations tests. An `assert` states what
+  the proof does not know, at the price of its own check: `assert(i < n);`
+  before `i += 1` proves the second loop. A loop over a cursor behind a `&mut`
+  keeps its check, since a field is not followed.
+- **The limit.** The proof follows every path to its end, and past 4096 states
+  (a block and what is known there) it gives up and the check stays. The limit
+  bounds the compiler's time.
+- **The report.** `erebos build file.ers --emit=variants` prints a line for each
+  loop variant that MIR has in a function that is not `comptime`, `core`'s left
+  out as in the other dumps, and nothing for a program with no variant, for a
+  variant in a `comptime` expression, or for one in code that MIR building finds
+  unreachable (a shortened example: the line of `down(5)`, a second instance of
+  `down`, is omitted):
+
+  ```console
+  $ erebos build variants_report.ers --emit=variants
+  variants_report.ers:11:21: timing.wait: proved
+  variants_report.ers:20:21: Timer.run: checked: not shown to decrease
+  variants_report.ers:26:17: down(3): proved
+  variants_report.ers:31:17: twice: proved
+  variants_report.ers:32:10: twice: checked: not shown to decrease
+  ```
+
+  A line gives the file, the line and the column (counted in bytes from 1) of the
+  word `decreases`, as the panic function is told them, then the function by its
+  symbol, as `--emit=mir` writes it (a generic function has a line for each
+  instance), and the verdict: `proved` (the check is removed), or `checked:` and
+  the reason it stays. The lines are in the order of the functions in MIR, then
+  of the words `decreases`. The reasons, where the first that holds is the one
+  printed:
+
+  | Reason | Meaning |
+  |--------|---------|
+  | `too many paths` | the proof reached its limit |
+  | `the variant's value is not known` | on some path, the variant of the first of the two iterations is a call, a read of memory, or arithmetic the proof does not follow |
+  | `not shown to decrease` | on some path, no rule shows `V'` below `V`: the loop may be wrong, or right for a reason the proof does not see |
+
+  The stage runs after the analyses of the whole program, fails with their
+  diagnostics, and needs no `memory` block; `-O` and `--target` change nothing
+  in it but what they change in MIR. `erebos build` prints nothing about it: a
+  check that stays is no fault. The text of the verdicts is for people and may
+  change with the proof.
+- **What guards it.** A wrong proof removes a check in silence, and the loop
+  then hangs. `tests/variants.rs` generates loops over `u8` variables, asks
+  `--emit=variants` which are proved, and runs each proved one on a model of the
+  loop from every starting value of two of the variables and some of the third,
+  looking for a second iteration whose variant is not below the first's (see
+  CONTRIBUTING.md).
 
 ### Evaluation order (ADR 0018)
 
@@ -9747,11 +9877,14 @@ does not move from one context to another.
 
 **When it runs.** The check needs a program without errors: a run with a type error
 reports it first, and these only on the next run. `--emit=typeck` and the stages
-before it stop before the check; `--emit=mir`, `--emit=linker-script`,
-`--emit=llvm-ir` and `erebos build` pass through it, and an error stops them with
+before it stop before the check; `--emit=mir`, `--emit=variants`,
+`--emit=linker-script`, `--emit=llvm-ir`, `--emit=stack` and `erebos build` pass
+through it, and an error stops them with
 no dump. MIR is the same at both optimization levels, so the verdict does not
 depend on `-O`. The check changes no generated code: a program it accepts compiles
-to what it did before.
+to what it did before. It sees the program with every check of the loop variants,
+also those that the compiler then proves and removes (see "Proved loop
+variants"), so its errors never depend on a proof.
 
 **What it does not see.** Only a `static mut`, an `extern static mut` and a
 peripheral named in the program are checked. A raw pointer to one (made at
@@ -9964,7 +10097,10 @@ that is flashed, so a program may fit with `-O` and not without it, and each
 build is checked at its own level. `--emit=stack` prints the report below;
 `--emit=llvm-ir` and the stages before it do not run the bound. The stage reads
 more than MIR: the frame sizes that code generation measured (ADR 0123 amends
-the rule that analyses read only MIR for this one).
+the rule that analyses read only MIR for this one). The code that is flashed has
+no check that the compiler proved and removed (see "Proved loop variants"), so a
+function whose only check was a proved loop variant no longer reaches the panic
+function, and the bound counts what is left.
 
 **Frames.** A function's frame is what LLVM reports after register allocation. A
 function with no frame, or that LLVM inlined everywhere, has a frame of 0; its
@@ -11755,7 +11891,7 @@ clang's.
   | `NoVariant` | `e?` (ADR 0046) | the `?` |
   | `FieldOutOfRange` | a value written to a bit field that does not fit its bits, by a literal, an assignment or a compound assignment (ADR 0059) | the field's name |
   | `UnhandledVector` | a trap whose vector has no handler, through a default handler (ADR 0085, see "Interrupts") | nowhere: empty file, line and column 0 |
-  | `LoopVariant` | the variant of a `while` or a `loop` that is not below that of the iteration before (ADR 0154, see "Loop variants") | the word `decreases` |
+  | `LoopVariant` | the variant of a `while` or a `loop` that is not below that of the iteration before (ADR 0154, see "Loop variants"); not where the compiler proves the variant decreases and removes the check (ADR 0155) | the word `decreases` |
 
 - **`reason`** is the cause of the check.
 - **`message`** is the message of `assert(c, msg)`, computed only when the
@@ -11837,7 +11973,8 @@ defining `extern fn`s and `extern static`s; it may be repeated. `--target`
 names the machine to build for, `riscv32imac-unknown-none-elf` (the default)
 or `thumbv7m-none-eabi` (see "Targets"); it may be given once, and it needs
 a name. `--emit` prints a compiler stage instead: `tokens`, `ast`, `hir`,
-`typeck`, `mir`, `linker-script`, `llvm-ir` or `stack`, those of the chosen target.
+`typeck`, `mir`, `variants`, `linker-script`, `llvm-ir` or `stack`, those of the
+chosen target.
 
 - Building an executable and `linker-script` need the program's `memory`
   block (`link::no-memory-map`, see "Memory maps"); the other stages do
@@ -11847,6 +11984,11 @@ a name. `--emit` prints a compiler stage instead: `tokens`, `ast`, `hir`,
   the bound's diagnostics instead of printing when the bound finds an error. It
   follows the level, `-O` or not, as `llvm-ir` does, and needs no `memory`
   block.
+- `variants` prints the report of the loop variants that the compiler proves
+  (ADR 0156, see "Proved loop variants"): a line for each, with the verdict. It
+  runs after the analyses of the whole program, as `mir` does, and needs no
+  `memory` block. `mir` and the stages after it show the program without the
+  checks that were proved.
 - `tokens` and `ast` show the root file alone, before any module file is
   read; the later stages show the whole program.
 - The dumps leave `core` out: `mir` and `llvm-ir` show a function of `core`
