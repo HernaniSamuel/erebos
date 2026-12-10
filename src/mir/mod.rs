@@ -11,12 +11,14 @@
 mod asm;
 mod build;
 mod validate;
+mod variants;
 
 pub use asm::{AsmOperand, AsmOperandKind, AsmOptions, AsmPiece, AsmReg, AsmSym, InlineAsm};
 pub use build::{build_body, build_expr_body};
 pub use validate::{Location, Violation, assert_valid_program, check_body, check_program};
 #[cfg(test)]
 pub use validate::{bodies_checked, programs_checked};
+pub use variants::{VariantCheck, checks as variant_checks};
 
 use std::fmt::{self, Write as _};
 use std::ptr;

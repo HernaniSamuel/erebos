@@ -233,6 +233,14 @@ mod cases {
         assert_eq!(rules(body), [rule], "{:#?}", check_body(body));
     }
 
+    fn assign_local(n: u32, rvalue: Rvalue) -> Statement {
+        Statement::Assign(local(n), rvalue)
+    }
+
+    fn use_local(n: u32, operand: Operand) -> Statement {
+        assign_local(n, Rvalue::Use(operand))
+    }
+
     fn statement_of(body: &mut Body, statement: Statement) {
         body.blocks[0].statements.push(statement);
         body.blocks[0].spans.push(span());
@@ -3767,6 +3775,317 @@ mod cases {
             )]),
             "C3",
         );
+    }
+
+    // ---- Loop variants (ADR 0155, V1) ----
+
+    use crate::mir::variants::{loop_body, while_body};
+
+    /// The blocks of `while_body`.
+    const V_ENTER: usize = 0;
+    const V_TEST: usize = 2;
+    const V_COMPARE: usize = 3;
+    const V_PASSED: usize = 4;
+    const V_STORE: usize = 5;
+    const V_FAILED: u32 = 6;
+    const V_END: usize = 7;
+
+    fn goto_block(to: u32) -> BasicBlockData {
+        block(Vec::new(), Terminator::Goto(BasicBlock(to)))
+    }
+
+    fn push_statement(body: &mut Body, at: usize, statement: Statement) {
+        body.blocks[at].statements.push(statement);
+        body.blocks[at].spans.push(span());
+    }
+
+    fn remove_statement(body: &mut Body, at: usize, index: usize) {
+        body.blocks[at].statements.remove(index);
+        body.blocks[at].spans.remove(index);
+    }
+
+    /// The body breaks V1 once and nothing else, at the terminator of
+    /// `V_FAILED`.
+    #[track_caller]
+    fn breaks_variant_rule(body: &Body) {
+        breaks_only(body, "V1");
+        assert_eq!(
+            check_body(body)[0].at,
+            Location::Terminator(BasicBlock(V_FAILED))
+        );
+    }
+
+    #[test]
+    fn v1_the_check_of_a_loop_variant_is_valid() {
+        assert!(check_body(&while_body()).is_empty());
+        assert!(check_body(&loop_body()).is_empty());
+    }
+
+    #[test]
+    fn v1_part_1_failed_is_reached_from_compare_alone_and_compare_from_test_alone() {
+        // A second block that goes to `V_FAILED`.
+        let mut body = while_body();
+        body.blocks.push(goto_block(V_FAILED));
+        breaks_variant_rule(&body);
+
+        // A second block that goes to `V_COMPARE`.
+        let mut body = while_body();
+        body.blocks.push(goto_block(V_COMPARE as u32));
+        breaks_variant_rule(&body);
+
+        // `V_COMPARE` holds a statement more, one that writes `now` among them.
+        let mut body = while_body();
+        push_statement(&mut body, V_COMPARE, use_local(6, copy(5)));
+        breaks_variant_rule(&body);
+        let mut body = while_body();
+        push_statement(&mut body, V_COMPARE, use_local(4, copy(1)));
+        breaks_variant_rule(&body);
+
+        // `V_COMPARE` compares the other way round, or does not compare.
+        let mut body = while_body();
+        body.blocks[V_COMPARE].statements[0] =
+            assign_local(5, Rvalue::Binary(BinOp::Lt, copy(3), copy(4)));
+        breaks_variant_rule(&body);
+        let mut body = while_body();
+        body.blocks[V_COMPARE].statements[0] =
+            assign_local(5, Rvalue::Binary(BinOp::Le, copy(4), copy(3)));
+        breaks_variant_rule(&body);
+
+        // `V_COMPARE` goes to `V_FAILED` when the variant decreased.
+        let mut body = while_body();
+        body.blocks[V_COMPARE].terminator = Terminator::If {
+            cond: copy(5),
+            then: BasicBlock(V_FAILED),
+            else_: BasicBlock(V_PASSED as u32),
+        };
+        breaks_variant_rule(&body);
+    }
+
+    #[test]
+    fn v1_part_2_passed_is_reached_from_compare_alone_and_holds_only_its_goto() {
+        let mut body = while_body();
+        body.blocks.push(goto_block(V_PASSED as u32));
+        breaks_variant_rule(&body);
+
+        let mut body = while_body();
+        push_statement(&mut body, V_PASSED, use_local(6, copy(5)));
+        breaks_variant_rule(&body);
+        // One that writes `now`.
+        let mut body = while_body();
+        push_statement(&mut body, V_PASSED, use_local(4, copy(1)));
+        breaks_variant_rule(&body);
+
+        // `V_PASSED` goes somewhere else than `V_STORE`.
+        let mut body = while_body();
+        body.blocks[V_PASSED].terminator = Terminator::Goto(BasicBlock(V_END as u32));
+        breaks_variant_rule(&body);
+    }
+
+    #[test]
+    fn v1_part_3_test_ends_in_the_assignment_to_now_and_the_if_on_first() {
+        // No assignment to `now`.
+        let mut body = while_body();
+        remove_statement(&mut body, V_TEST, 0);
+        breaks_variant_rule(&body);
+
+        // An assignment to another local.
+        let mut body = while_body();
+        body.blocks[V_TEST].statements[0] =
+            assign_local(6, Rvalue::Use(Operand::Const(Const::Bool(true))));
+        breaks_variant_rule(&body);
+
+        // An assignment to `now`, and then another statement.
+        let mut body = while_body();
+        push_statement(&mut body, V_TEST, use_local(6, copy(5)));
+        breaks_variant_rule(&body);
+
+        // The `if` tests another local, or has its branches the other way.
+        let mut body = while_body();
+        body.blocks[V_TEST].terminator = Terminator::If {
+            cond: copy(6),
+            then: BasicBlock(V_STORE as u32),
+            else_: BasicBlock(V_COMPARE as u32),
+        };
+        breaks_variant_rule(&body);
+        let mut body = while_body();
+        body.blocks[V_TEST].terminator = Terminator::If {
+            cond: copy(2),
+            then: BasicBlock(V_COMPARE as u32),
+            else_: BasicBlock(V_STORE as u32),
+        };
+        breaks_variant_rule(&body);
+    }
+
+    #[test]
+    fn v1_part_4_store_is_reached_from_test_and_passed_alone_and_starts_with_two_writes() {
+        // A second block that goes to `V_STORE`.
+        let mut body = while_body();
+        body.blocks.push(goto_block(V_STORE as u32));
+        breaks_variant_rule(&body);
+
+        // Its first two statements are others, or in the other order.
+        let mut body = while_body();
+        body.blocks[V_STORE].statements.swap(0, 1);
+        body.blocks[V_STORE].spans.swap(0, 1);
+        breaks_variant_rule(&body);
+        let mut body = while_body();
+        body.blocks[V_STORE]
+            .statements
+            .insert(0, use_local(6, copy(5)));
+        body.blocks[V_STORE].spans.insert(0, span());
+        breaks_variant_rule(&body);
+
+        // It stores into `last` something else than `now`.
+        let mut body = while_body();
+        body.blocks[V_STORE].statements[0] = use_local(3, copy(1));
+        breaks_variant_rule(&body);
+    }
+
+    #[test]
+    fn v1_part_5_first_and_last_are_written_in_store_and_in_enter_alone() {
+        // `first` written in a third place, and `last`.
+        let mut body = while_body();
+        push_statement(
+            &mut body,
+            V_END,
+            assign_local(2, Rvalue::Use(Operand::Const(Const::Bool(false)))),
+        );
+        breaks_variant_rule(&body);
+        let mut body = while_body();
+        push_statement(&mut body, V_END, assign_local(3, Rvalue::Use(copy(1))));
+        breaks_variant_rule(&body);
+        // By the result of a call.
+        let mut body = while_body();
+        push_statement(
+            &mut body,
+            V_END,
+            Statement::Call {
+                dest: Some(local(3)),
+                callee: BodyId(0),
+                args: Vec::new(),
+            },
+        );
+        assert!(rules(&body).contains(&"V1"));
+
+        // Not written in `V_ENTER`.
+        let mut body = while_body();
+        remove_statement(&mut body, V_ENTER, 1);
+        breaks_variant_rule(&body);
+        let mut body = while_body();
+        remove_statement(&mut body, V_ENTER, 1);
+        remove_statement(&mut body, V_ENTER, 0);
+        breaks_variant_rule(&body);
+
+        // Written in `V_ENTER`, but not by its last two statements.
+        let mut body = while_body();
+        push_statement(&mut body, V_ENTER, use_local(6, copy(5)));
+        breaks_variant_rule(&body);
+        let mut body = while_body();
+        body.blocks[V_ENTER].statements.swap(0, 1);
+        breaks_variant_rule(&body);
+
+        // `first` set to `false`, or `last` set to a value.
+        let mut body = while_body();
+        body.blocks[V_ENTER].statements[0] =
+            assign_local(2, Rvalue::Use(Operand::Const(Const::Bool(false))));
+        breaks_variant_rule(&body);
+        let mut body = while_body();
+        body.blocks[V_ENTER].statements[1] =
+            assign_local(3, Rvalue::Use(Operand::Const(Const::Int(1, IntTy::U32))));
+        breaks_variant_rule(&body);
+
+        // `V_ENTER` does not end in a `goto`.
+        let mut body = while_body();
+        body.blocks[V_ENTER].terminator = Terminator::If {
+            cond: copy(6),
+            then: BasicBlock(1),
+            else_: BasicBlock(1),
+        };
+        breaks_variant_rule(&body);
+    }
+
+    #[test]
+    fn v1_part_6_nothing_takes_the_address_of_first_last_or_now() {
+        for (taken, pointee) in [(2, Ty::Bool), (3, u32_ty()), (4, u32_ty())] {
+            let mut body = while_body();
+            body.locals.push(decl(ptr(false, false, pointee)));
+            let address = Rvalue::AddressOf {
+                mutable: false,
+                place: local(taken),
+            };
+            push_statement(&mut body, V_END, assign_local(7, address));
+            breaks_variant_rule(&body);
+        }
+        let mut body = while_body();
+        body.locals.push(decl(reference(true, u32_ty())));
+        let borrow = Rvalue::Ref {
+            mutable: true,
+            place: local(4),
+        };
+        push_statement(&mut body, V_END, assign_local(7, borrow));
+        breaks_variant_rule(&body);
+    }
+
+    #[test]
+    fn v1_part_7_every_path_to_test_goes_through_head() {
+        // From `V_STORE`, which goes to `V_TEST` and not to `HEAD`.
+        let mut body = while_body();
+        body.blocks[V_STORE].terminator = Terminator::Goto(BasicBlock(V_TEST as u32));
+        breaks_variant_rule(&body);
+
+        // From the start of the body: `bb0` is no longer `V_ENTER`, and can go
+        // to `V_TEST`.
+        let mut body = while_body();
+        let enter = std::mem::replace(
+            &mut body.blocks[V_ENTER],
+            block(
+                Vec::new(),
+                Terminator::If {
+                    cond: copy(6),
+                    then: BasicBlock(8),
+                    else_: BasicBlock(V_TEST as u32),
+                },
+            ),
+        );
+        body.blocks.push(enter);
+        breaks_variant_rule(&body);
+
+        // `HEAD` is `V_TEST` itself in a `loop`, and every path goes through it.
+        let mut body = loop_body();
+        body.blocks[4].terminator = Terminator::Goto(BasicBlock(1));
+        assert!(check_body(&body).is_empty());
+    }
+
+    #[test]
+    fn v1_a_panic_of_a_loop_variant_with_none_of_the_shape_is_reported() {
+        let mut body = valid();
+        body.blocks[1].terminator = Terminator::Panic(PanicCause::LoopVariant, None);
+        breaks_only(&body, "V1");
+        assert_eq!(check_body(&body)[0].at, Location::Terminator(BasicBlock(1)));
+
+        // A second panic that no check leads to: the first check is still
+        // valid, and only the second is reported.
+        let mut body = while_body();
+        body.blocks.push(block(
+            Vec::new(),
+            Terminator::Panic(PanicCause::LoopVariant, None),
+        ));
+        assert_eq!(rules(&body), ["V1"]);
+        assert_eq!(check_body(&body)[0].at, Location::Terminator(BasicBlock(8)));
+    }
+
+    #[test]
+    fn v1_the_three_locals_are_distinct_and_typed() {
+        // `now` and `last` of a signed type.
+        let mut body = while_body();
+        body.locals[3] = decl(Ty::Int(IntTy::I32));
+        body.locals[4] = decl(Ty::Int(IntTy::I32));
+        assert!(rules(&body).contains(&"V1"));
+
+        // `first` is not a `bool`.
+        let mut body = while_body();
+        body.locals[2] = decl(u32_ty());
+        assert!(rules(&body).contains(&"V1"));
     }
 
     // ---- The program (ADR 0095, P1 to P8) ----

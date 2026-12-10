@@ -18,12 +18,15 @@
 //! R5 of ADR 0118, which says what a body that returns a reference may take,
 //! is checked once per body, over its signature. Y1 of ADR 0125, which keeps
 //! the type `type` out of the bodies compiled for the target, is checked once
-//! per body, over its locals.
+//! per body, over its locals. V1 of ADR 0155, which says what the code around
+//! the panic of a loop variant is, is checked once per such block, by
+//! `mir::variants`.
 
 use std::collections::HashSet;
 use std::fmt;
 use std::ptr;
 
+use super::variants;
 use super::{
     AsmOperandKind, AsmPiece, AsmSym, BasicBlock, BinOp, Body, BodyId, Const, ConstData, DataId,
     InlineAsm, IntTy, Local, MemberAnswer, Mir, Operand, PanicCause, PanicInfoAt, PanicSite,
@@ -259,6 +262,7 @@ impl<'a> Checker<'a> {
             checker.terminator(&data.terminator);
         }
         checker.critical();
+        checker.variants();
         checker.at = Location::Body;
         checker.type_locals();
         checker.copy_kinds();
@@ -1806,6 +1810,19 @@ impl<'a> Checker<'a> {
                     }
                     Some(_) => {}
                 }
+            }
+        }
+        self.at = Location::Body;
+    }
+
+    /// V1: every block that ends in the panic of a loop variant is the
+    /// `FAILED` of a check that `mir::variants` finds. What it reports is the
+    /// part of the rule that the code around the block breaks.
+    fn variants(&mut self) {
+        for (failed, found) in variants::checks(self.body) {
+            if let Err(text) = found {
+                self.at = Location::Terminator(failed);
+                self.violation("V1", text);
             }
         }
         self.at = Location::Body;
