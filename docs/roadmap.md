@@ -13,6 +13,7 @@ and ends with a program running on QEMU, verified by an automated test.
 | **M5** (M5.1 to M5.11 ✅) | Moves/ownership, then references and borrow checking (ADR 0009); methods (`impl`, `self`, `&self`, `&mut self`, `x.f()`); references returned when tied to the one reference parameter (ADR 0118); `unsafe` for what the checks do not cover (ADR 0119); no recursion in code that runs on the target (ADR 0120); the stack bound (ADR 0121 to 0123). |
 | **M6** (M6.1 to M6.5 ✅) | Types as values and `comptime` parameters: generics in the Zig model, monomorphized (ADR 0027, 0124), in the steps below. |
 | **M7** (M7.1 to M7.3 ✅) | Loops that end: `for` over integer ranges and loop labels, then loop variants checked at run time, then a proof that removes the checks it can, in the steps below. |
+| **M8** | Contracts: pre- and postconditions (`requires`, `ensures`) checked at run time, then proved inside the function's body, then proved at its calls, each proof removing the checks it can, in the steps below. |
 
 ## M2 steps
 
@@ -282,6 +283,73 @@ Questions for the ADRs of each step (open unless marked settled):
   checks it proves at both; and `--emit=variants` reports each check with the
   reason it stays.
 
+## M8 steps
+
+M8 takes item 4 of tier 1 of the suggested order below, pre- and
+postconditions (defined with the user on 2026-12-19). It has the shape of M7:
+a check at run time first, then a proof that removes the checks it can,
+here in two steps, since a contract has two sides: the function's body, which
+assumes its precondition and owes its postcondition, and each call, which owes
+the callee's precondition and may assume its postcondition. Each step ends with
+its ADRs, the reference updated, and a program on QEMU, on both targets.
+Invariants between fields and registers, the other half of the roadmap's entry,
+and the bound on execution time, item 5 of tier 1, stay deferred.
+
+The first question of M8.1's ADR is the one the entry asked: whether a library
+in `comptime` can do it, with errors as good as the compiler's. If it can, M8 is
+defined again before M8.2 is planned.
+
+| Step | Delivers | Program on QEMU |
+|------|----------|-----------------|
+| **M8.1** Contracts checked | `requires` and `ensures` on a function, as SPARK Ada and Dafny have them: a precondition the caller must meet and a postcondition the function must, each a `bool`, checked at run time like division (ADR 0007), a failure calling the panic function with a reason of its own and the place of the clause | functions with contracts that hold, each result compared with the same computation under `comptime`, and one program per failure (a precondition and a postcondition that fail), checked by its output and exit code |
+| **M8.2** Contracts proved in the body | an analysis over MIR (ADR 0093) that starts from the values and bounds of ADR 0155, assumes the function's precondition, and proves its postcondition on the paths where it can, removing those checks; the others stay | the programs of M8.1 unchanged, the same output, with a test that the proved checks are gone from the code and the others are still there, at both levels |
+| **M8.3** Contracts proved at the calls | the same proof at each call: the callee's precondition proved from what the caller knows, and its postcondition assumed after the call, so that a caller's own checks can be proved from it; the checks of the preconditions proved removed | a driver whose functions state a relation among their arguments or fields (as "if `mode` is `Pwm` then `duty <= period`"), called with arguments that prove it and with some that do not, with the same test of which checks are gone |
+
+Agreed so far (the entry the steps came from, and the conversation of
+2026-12-19):
+
+- A contract is a `bool` checked like a division: a failure calls the panic
+  function, and the function never runs on with a broken contract.
+- A check the compiler proves is removed; the program means the same with or
+  without it (as ADR 0155 has it for variants).
+- The proof starts from ADR 0155's values, bounds and removal of a check, with
+  rules of its own.
+- Invariants between fields and registers are not in M8.
+
+Questions for the ADRs of each step (open unless marked settled):
+
+- M8.1: whether a `comptime` library can do it (a `comptime` function cannot
+  see the flow of the body that calls it, and a postcondition must hold at every
+  way out of the function, `return` and `?` included, which a library could not
+  reach without something like `defer`); the syntax and its place in a signature
+  (before or after `where`, one clause or several); how a postcondition names the
+  result, and whether it may name a parameter's value at entry (`old`), given
+  that a parameter written `mut` may change; what a clause may contain (calls,
+  `comptime fn`s, statics, volatile reads, `*r` through a reference, effects),
+  and whether a clause is code that must be pure; where a precondition is
+  checked, in the callee or at each call, given the callers the compiler does
+  not see (`#[export]` functions called from C, `sym`); contracts on the entry,
+  panic and interrupt functions, on `extern fn` (assumed, not checked?) and on
+  `unsafe fn` (whether a precondition replaces part of what ADR 0119 leaves to
+  the reader); contracts of generic functions, checked per instance, and how
+  they differ from `where` (ADR 0149), which is checked at compile time; the
+  reasons and messages of the panic; and whether code run at compile time checks
+  contracts as code on the target does.
+- M8.2: what the proof knows beyond ADR 0155 (the fields of a struct parameter,
+  `*r` through a reference, `self`; ADR 0155 follows no field); whether a
+  precondition assumed in the body also proves other checks (a division, an
+  index, a loop variant); whether it runs at `-O0` too, as ADR 0155 does; how
+  the compiler reports the checks that stayed (`--emit=variants`, ADR 0156, or a
+  report of its own); and a test that guards the proof, as `tests/variants.rs`
+  guards ADR 0155's.
+- M8.3: whether a precondition proved at every call is removed from the callee
+  as well, which needs every caller known (no `#[export]`, no `sym`, no call
+  from code run at compile time); how an instance of a generic function counts;
+  whether a postcondition assumed after a call stays sound when the callee's
+  own check of it was removed by M8.2's proof; how a check that stays at a call
+  is reported, with its reason; and whether the program can demand a proof
+  (left open by M7.3), making a check that stays an error.
+
 ## Deferred ideas
 
 Agreed as useful, not yet scheduled:
@@ -410,20 +478,19 @@ Agreed as useful, not yet scheduled:
   the configuration is declared in the `memory` block, so that one source
   states both, or written as code and read back by the compiler. Raised
   2026-11-20.
-- Invariants between fields and registers, and pre- and postconditions as
-  SPARK Ada has them: `requires` and `ensures` on a function, checked the
-  way division is (ADR 0007), at run time through the panic function, and
-  removed where the compiler proves them, as for the loop variants of M7
-  (ADR 0155: its values, bounds and removal of a check are what a proof of a
-  condition would start from).
-  An example is "if `mode` is `Pwm` then `duty <= period`" over the fields
-  of a register or of two. Range types (Ada-inspired types, above) bound
-  one value; this relates several. Reserved bits are already settled (zero
-  in a literal, kept by a partial write; ADR 0059, 0060). Not specific to
-  hardware, so the first question for an ADR is the roadmap's own: could it
-  be a library in `comptime`, with errors as good as the compiler's? A
-  `comptime` function cannot see the flow of the body that calls it.
-  Not scheduled. Raised 2026-11-20.
+- Invariants between fields and registers: a condition over the fields of a
+  register or of two, such as "if `mode` is `Pwm` then `duty <= period`",
+  checked the way division is (ADR 0007), at run time through the panic
+  function, and removed where the compiler proves it. Pre- and postconditions
+  as SPARK Ada has them, `requires` and `ensures` on a function, were part of
+  this entry and became M8 on 2026-12-19 (see "M8 steps"); an invariant would
+  be checked and proved as they are, so it waits for M8. Range types
+  (Ada-inspired types, above) bound one value; this relates several.
+  Reserved bits are already settled (zero in a literal, kept by a partial
+  write; ADR 0059, 0060). Not specific to hardware, so the first question
+  for an ADR is the roadmap's own: could it be a library in `comptime`,
+  with errors as good as the compiler's? A `comptime` function cannot see
+  the flow of the body that calls it. Not scheduled. Raised 2026-11-20.
 - A wait with nothing to wake it: `wait_for_interrupt` (ADR 0086) in a
   program where no enabled interrupt with a handler can end it. ADR 0086
   settles the wake-up that is lost between a test and the `wfi`; this is the
@@ -596,7 +663,8 @@ before them even when it is lighter.
 on types), then M6.5 (medium: requirements, which use those queries).
 
 **Tier 1: the loop family, one chain.** Items 1 to 3 became M7 on
-2026-12-09 (see "M7 steps"); 4 and 5 stay here.
+2026-12-09 (see "M7 steps"), item 4 became M8 on 2026-12-19 (see "M8
+steps"); 5 stays here.
 
 1. Loop variants (heavy): a run-time check like division (ADR 0007) and a
    proof that removes the checks it can. Everything below that wants a bound
@@ -606,7 +674,7 @@ on types), then M6.5 (medium: requirements, which use those queries).
 3. Loop labels (light): independent of the rest. M7.1.
 4. Pre- and postconditions, `requires` and `ensures` (heavy): reuse the
    proof that removes checks (item 1, ADR 0155); the first question for its ADR is
-   whether a `comptime` library can do it.
+   whether a `comptime` library can do it. M8.
 5. A bound on execution time (heavy): needs item 1 for loops, the stack
    bound for its shape (ADR 0123), and, for its full form, the priorities of
    tier 3. Its cheaper form, a ceiling on the instructions of a `critical`
@@ -2493,4 +2561,6 @@ Documentation owed:
   several variants compared in order (as in M7.2), values the proof does not
   follow (fields, widening casts, products), the path or the values of a check
   that stays in the report, and a way to demand a proof. The plan
-  `.claude/plans/M7.3.md` keeps the decisions of each step.
+  `.claude/plans/M7.3.md` keeps the decisions of each step. M8 (defined
+  2026-12-19) takes item 4 of tier 1 of the suggested order, pre- and
+  postconditions, under "M8 steps". Next is M8.1, contracts checked.
